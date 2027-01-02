@@ -1,0 +1,45 @@
+{
+  "revision": "66c273bfbd3104b488cb202b96534c7ccfc3cca7",
+
+  "notes": [
+    {"path":"README.md","note":"The one line that points to the sharing guide still says what that guide is for.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the entries for pairing, account sign-in and routes: no module moved. The kept request gained its account and a note that it ran out; the account session gained the Station's set name.","inputs":["docs/architecture/module-map.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/core/pendingPairingCompletion.ts","src-server/routes/system/deployment-authentication-routes.ts","src-server/services/identity/deployment-authentication-loader.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the passages on the header and the Station menu: they do not describe the mark on the Station button, which now replaces the dot while there is a notice.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read the pairing and expiry passages: who may approve, single use and five minutes are unchanged. Only the asking page remembers its own wait and says when it ran out.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The terms it takes from the pairing page are unchanged; that page only gained how an expired request is remembered.","inputs":["docs/glossary.md","docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the passages on pairing, on closing an expired Device request during relay setup and on the Station menu. That relay request is another record and works as described; the direct request's page now offers Ask again.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Added the plain address with Were you invited?, that a reload keeps the wait and its number, Ask again after expiry, and the Station's name in the session answer. Checked against GuestDeviceOnboarding, InvitedSignIn and the session route and their tests.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/system/deployment-authentication-routes.ts","src-server/services/identity/__tests__/deployment-authentication-http.test.ts","src-server/services/identity/deployment-authentication-loader.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/__tests__/GuestDeviceOnboarding.test.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"It cites the browser sign-in gate for how the desktop opens a page. The gate only passes on that the Station answered; what the tray does is unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The row that names the authentication adapters still holds: the provider contract is unchanged; Station adds its own name to the session answer.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Read the guest steps: signing in, asking and approving are the same. A reload no longer loses the wait.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read the part on people and their browsers: an account-bound browser still needs the approval it describes. Nothing about what it may do changed.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Read the passages on People and on expiry of passkey enrollment requests. Those are other requests; People only words its refusal differently on a device that may not read them.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx","src-ui/src/components/LocalUiSessionGate.tsx","src-ui/src/views/settings/PeopleSection.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the ownership of control-surfaces.css: the Station button's mark stays there with its phone rule beside it. The rule that the phone row keeps its width is what the reflow test checks.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/reference/api.md","note":"Read the paragraph on the pairing panel and the account routes: request, confirm and exchange are unchanged. The session answer may now carry the Station's set name.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Added that a signed-in guest's cut-off question is asked again and how an expired request is remembered (hasExpiredRequest). Read the exports, the waiting view and Pairing interrupted against devicePairing.ts, pendingPairingCompletion.ts and the panel.","inputs":["docs/reference/connect.md","packages/connect/src/__tests__/devicePairing.test.ts","packages/connect/src/core/devicePairing.ts","packages/connect/src/index.ts","packages/connect/src/react/DevicePairingPanel.tsx","src-ui/src/components/GuidedConnect.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added stationName to the account session read and when it is absent. The other account operations are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/account-authentication.ts","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"A record of an earlier review; it cites the header for what it showed then and makes no claim about the mark on the Station button.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Read approval, the matching number and what a browser keeps. A kept request belongs to the account that asked, ends with its expiry, and what stays for a day is only the time and the account. A signed-in guest learns a name that was set, never the computer's. Asking again cannot issue twice: the Station spends a request once.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/deployment-authentication-routes.ts","src-server/services/identity/deployment-authentication-loader.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The line that points to the sharing guide is unchanged in meaning.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"packages/connect/README.md","note":"The root barrel gained one pairing helper, hasExpiredRequest, which the list covers as pairing helpers. Storage defaults are unchanged.","inputs":["packages/connect/README.md","packages/connect/src/index.ts"]}
+  ]
+}

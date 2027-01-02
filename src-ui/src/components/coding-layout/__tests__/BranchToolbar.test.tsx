@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let reposData: unknown;
@@ -28,11 +28,26 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: branchesError,
     refetch: refetchBranches,
   }),
+  useOrchestrationSessionsQuery: ({
+    enabled,
+    select,
+  }: {
+    enabled: boolean;
+    select: (sessions: unknown[]) => unknown;
+  }) => ({
+    data: enabled
+      ? select([
+          { threadId: 'codex:parse/1', displayTitle: 'Write the parser' },
+          { threadId: 'unnamed' },
+        ])
+      : undefined,
+  }),
   useGitCheckoutMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
     error: null,
   }),
+  useCodingChangesQuery: () => ({ data: undefined, isLoading: true }),
   useGitCommitMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
@@ -45,6 +60,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
 }));
 
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 vi.mock('../../../hooks/useGitStatus', () => ({
   useGitStatus: () => ({ data: undefined, isLoading: false, isError: false }),
 }));
@@ -112,5 +130,63 @@ describe('BranchToolbar (#771)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchBranches).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps the branches agents left apart from the person’s own, folded', () => {
+    const left = `station/session/codex-parse-1-${'a'.repeat(32)}`;
+    const unknown = `station/session/unnamed-${'c'.repeat(32)}`;
+    reposData = {
+      workspace: '/repo',
+      workspaceIsRepo: true,
+      repos: [{ root: '/repo', branch: 'main' }],
+    };
+    const own = `idea-${'b'.repeat(32)}`;
+    branchesData = [`${left}-1`, 'main', left, unknown, own].map((name) => ({
+      name,
+      date: '2 days ago',
+    }));
+    render(
+      <BranchToolbar
+        projectSlug="acme"
+        workingDir="/repo"
+        activeFile="/repo/a.ts"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /main/ }));
+    const names = () =>
+      screen
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent?.trim());
+    expect(names()).toEqual(['main', own]);
+    const group = screen.getByRole('menuitem', {
+      name: '3 branches of agents',
+    });
+    expect(group.getAttribute('aria-expanded')).toBe('false');
+
+    // The arrow keys reach the group and what is in it.
+    const menu = screen.getByRole('menu');
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    fireEvent.keyDown(menu, { key: 'Enter' });
+    // By the chat they come from and the day, the whole name on hover.
+    expect(names()).toEqual([
+      'main',
+      own,
+      'Write the parser · commits made on no branch2 days ago',
+      'Write the parser2 days ago',
+      `${unknown}2 days ago`,
+    ]);
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    const active = screen.getByTitle(`${left}-1`);
+    expect(active.className).toContain('--active');
+    expect(menu.getAttribute('aria-activedescendant')).toBe(active.id);
+
+    // Reached with Tab, the group opens and closes itself.
+    act(() => group.focus());
+    expect(fireEvent.keyDown(group, { key: 'Enter' })).toBe(true);
+    // An arrow key goes on from there, and the focus is the menu's again.
+    fireEvent.keyDown(group, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(menu);
+    expect(menu.getAttribute('aria-activedescendant')).toBe(active.id);
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "cebdd01b3a0cbd834d29166544eccdcdb6f9589b",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the UX-08 form and INT-09 run-to-receipt journey against the updated Automations coverage row. The new phone hit checks extend the existing fixture at 390px. They do not change journey ownership, preview status or the need for integrated delivery and restart proof.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

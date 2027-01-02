@@ -134,7 +134,20 @@ async function harness(
     );
   };
   const approve = (response: Response) => decide(response);
+  const describeReview = async (response: Response) => {
+    const { data } = await readJson<{ data: { confirmation: { id: string } } }>(
+      response,
+    );
+    const review = consentChannel.store.renderReview(
+      consentChannel.tenantId,
+      data.confirmation.id,
+      'consent-session',
+    );
+    if (!review.ok) throw new Error(`Review failed: ${review.reason}`);
+    return review.transaction.description;
+  };
   return {
+    describeReview,
     homeDirectory,
     call,
     approve,
@@ -148,6 +161,48 @@ async function harness(
 const enable = { enabled: true, publicOrigin: OFFERED };
 
 describe('Project sharing settings route (#4305)', () => {
+  test('the review says what stops, and who a computer-only address can serve', async () => {
+    const summary =
+      'Station will restart to apply this setting. Chats and automations running now will stop.';
+    const h = await harness();
+    expect(await h.describeReview(await h.call('PUT', enable))).toMatchObject({
+      summary,
+      items: [{ label: 'Sign-in address', detail: OFFERED }],
+      warning: 'People can sign in and be invited to Projects.',
+    });
+    expect(
+      await h.describeReview(
+        await h.call('PUT', {
+          enabled: true,
+          publicOrigin: 'http://localhost:3000',
+        }),
+      ),
+    ).toMatchObject({
+      items: [{ label: 'Sign-in address', detail: 'http://localhost:3000' }],
+      warning:
+        'People can sign in and be invited to Projects, but only on the computer Station runs on.',
+    });
+
+    const on = await harness({
+      state: {
+        active: {
+          projectSharing: true,
+          localAccounts: true,
+          externalProvider: false,
+          publicOrigin: OFFERED,
+        },
+      },
+    });
+    expect(
+      await on.describeReview(await on.call('PUT', { enabled: false })),
+    ).toMatchObject({
+      title: 'Turn off Project sharing?',
+      summary,
+      items: [],
+      warning: 'People will no longer be able to sign in.',
+    });
+  });
+
   test('refuses approval when deployment authority changes after review was requested', async () => {
     const h = await harness();
     const response = await h.call('PUT', enable);
@@ -316,6 +371,21 @@ describe('Project sharing settings route (#4305)', () => {
     });
   });
 
+  test('two reviews of the same choice can start only one restart', async () => {
+    const h = await harness();
+    const first = await h.call('PUT', enable);
+    const second = await h.call('PUT', enable);
+    const results = await Promise.all([h.approve(first), h.approve(second)]);
+    expect(results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ok: true, status: 'approved' }),
+        expect.objectContaining({ ok: false, reason: 'target_changed' }),
+      ]),
+    );
+    expect(h.requestHandoff).toHaveBeenCalledTimes(1);
+    expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual(enable);
+  });
+
   test('a refused or unanswered handoff withdraws the staged change', async () => {
     for (const handoff of [
       { status: 'refused', reason: 'busy' },
@@ -418,29 +488,63 @@ describe('Project sharing settings route (#4305)', () => {
   });
 });
 
-test('a published staging write with failed directory sync is never adopted', async () => {
-  const h = await harness();
-  const real = fs.fsyncSync;
-  const response = await h.call('PUT', enable);
-  let decision: Awaited<ReturnType<typeof h.approve>>;
-  try {
-    fs.fsyncSync = (fd) => {
-      if (fs.fstatSync(fd).isDirectory())
-        throw new Error('directory sync failed');
-      return real(fd);
-    };
-    syncBuiltinESMExports();
-    decision = await h.approve(response);
-  } finally {
-    fs.fsyncSync = real;
-    syncBuiltinESMExports();
-  }
-  expect(decision!).toMatchObject({ ok: false, reason: 'commit_refused' });
-  expect(h.requestHandoff).not.toHaveBeenCalled();
-  expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual({
-    enabled: false,
-  });
-});
+// Windows cannot open a directory for sync, so writeAccountSharingRecord
+// skips that step there; the refusal below can only happen where it does not.
+test.skipIf(process.platform === 'win32')(
+  'a published staging write with failed directory sync is never adopted',
+  async () => {
+    const h = await harness();
+    const real = fs.fsyncSync;
+    const response = await h.call('PUT', enable);
+    let decision: Awaited<ReturnType<typeof h.approve>>;
+    try {
+      fs.fsyncSync = (fd) => {
+        if (fs.fstatSync(fd).isDirectory())
+          throw new Error('directory sync failed');
+        return real(fd);
+      };
+      syncBuiltinESMExports();
+      decision = await h.approve(response);
+    } finally {
+      fs.fsyncSync = real;
+      syncBuiltinESMExports();
+    }
+    expect(decision!).toMatchObject({ ok: false, reason: 'commit_refused' });
+    expect(h.requestHandoff).not.toHaveBeenCalled();
+    expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual({
+      enabled: false,
+    });
+  },
+);
+
+test.skipIf(process.platform !== 'win32')(
+  'on Windows a published staging write syncs no directory and is adopted',
+  async () => {
+    const h = await harness();
+    const real = fs.fsyncSync;
+    const response = await h.call('PUT', enable);
+    let directorySyncs = 0;
+    let decision: Awaited<ReturnType<typeof h.approve>>;
+    try {
+      fs.fsyncSync = (fd) => {
+        if (fs.fstatSync(fd).isDirectory()) {
+          directorySyncs += 1;
+          throw new Error('a directory cannot be synced on Windows');
+        }
+        return real(fd);
+      };
+      syncBuiltinESMExports();
+      decision = await h.approve(response);
+    } finally {
+      fs.fsyncSync = real;
+      syncBuiltinESMExports();
+    }
+    expect(directorySyncs).toBe(0);
+    expect(decision!).toMatchObject({ ok: true, status: 'approved' });
+    expect(h.requestHandoff).toHaveBeenCalledTimes(1);
+    expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual(enable);
+  },
+);
 
 test('a failed withdrawal leaves a visible unarmed choice that boot will not adopt', async () => {
   const h = await harness({ handoff: { status: 'refused', reason: 'busy' } });
@@ -461,7 +565,7 @@ test('a failed withdrawal leaves a visible unarmed choice that boot will not ado
   }
   expect(decision!).toMatchObject({ ok: false, reason: 'commit_refused' });
   expect(decision!.ok ? '' : decision!.detail).toMatch(
-    /pending change needs reconciliation/,
+    'Station could not restart. Review the change again.',
   );
   expect(
     (await readJson<{ data: AccountSharingSettingView }>(await h.call('GET')))

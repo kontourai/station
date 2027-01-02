@@ -56,6 +56,7 @@
  */ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import {
   type CanonicalRuntimeEvent,
@@ -64,7 +65,7 @@ import {
 import type { SessionLifecycleState } from '@kontourai/station-contracts/session-lifecycle';
 import { SESSION_LIFECYCLE_STATES } from '@kontourai/station-contracts/session-lifecycle';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   awaitSessionAttachmentSettled,
   awaitSessionRecoveryCompleted,
@@ -84,6 +85,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { receiptBus } from '../../infra/receipt-bus.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import { AttentionProjectionService } from '../../projects/attention-projection.js';
@@ -873,8 +875,21 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
       createdAt: '2026-07-20T00:00:00.000Z',
       updatedAt: '2026-07-20T00:00:01.000Z',
     });
+    eventStore.appendEvent({
+      eventId: `started-${threadId}`,
+      provider: 'claude',
+      threadId,
+      createdAt: '2026-07-20T00:00:00.000Z',
+      method: 'session.started',
+      sessionId: threadId,
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+    });
     eventStore.appendEvent(
-      requestOpenedEvent({ threadId, provider: 'claude' }),
+      requestOpenedEvent({
+        threadId,
+        provider: 'claude',
+        createdAt: '2026-07-20T00:00:01.000Z',
+      }),
     );
 
     const service = new OrchestrationService({
@@ -884,18 +899,24 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
       logger,
     });
 
+    const resume = vi.spyOn(claude, 'startSession');
     service.initialize();
     await awaitSessionAttachmentSettled(service);
+    expect(resume).not.toHaveBeenCalled();
     // archive#3476: the resume this session cannot survive is now attempted
     // when the conversation is next used rather than at boot. The shape it
     // leaves behind — `status: 'error'`, retryable, still projecting — is
     // unchanged, which is what the assertions below pin.
     await expect(
-      service.dispatch({
-        type: 'sendTurn',
-        input: { threadId, input: 'first turn after restart' },
-      }),
-    ).rejects.toThrow();
+      service.dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId, input: 'first turn after restart' },
+        },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      ),
+    ).rejects.toThrow(`simulated recovery failure for ${threadId}`);
+    expect(resume).toHaveBeenCalledWith(expect.objectContaining({ threadId }));
 
     // Sanity: this really is the archive#1090 shape — the resume was attempted (the
     // adapter IS registered) and genuinely failed, folding to `failed`
@@ -1731,7 +1752,7 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
    * out of the replayed event log — which is exactly what the declined
    * cheaper read (a stored column, no replay) could not have delivered.
    */
-  test('resolveSessionProjectSlug resolves the delegation-scoped project, outranking a later session-level binding', async () => {
+  test('resolveSessionProjectSlug prefers the delegated project and isolates corruption to the requested session', async () => {
     const threadId = 'thread-delegated-project';
     eventStore.upsertSession({
       provider: 'codex',
@@ -1783,6 +1804,24 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
     );
     expect(detail?.session.delegation?.projectSlug).toBe('delegated-project');
 
+    eventStore.upsertSession({
+      provider: 'codex',
+      threadId: 'damaged',
+      status: 'running',
+      createdAt: OBSERVED_AT,
+      updatedAt: OBSERVED_AT,
+    });
+    const db = new DatabaseSync(join(tmp, 'orchestration.sqlite'));
+    try {
+      db.exec(
+        "UPDATE provider_session_state SET resume_cursor = '{' WHERE thread_id = 'damaged'",
+      );
+    } finally {
+      db.close();
+    }
+    expect(() => service.resolveSessionProjectSlug('damaged')).toThrow(
+      SyntaxError,
+    );
     expect(service.resolveSessionProjectSlug(threadId)).toBe(
       'delegated-project',
     );

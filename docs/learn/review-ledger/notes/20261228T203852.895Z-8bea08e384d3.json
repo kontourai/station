@@ -1,0 +1,11 @@
+{
+  "revision": "3e40b313800bc058d5a690e4e12eb695c1015af0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the start bar against useAgentAlone and the Project picker styles. The control now measures its existing slot for the two-line Agent and model label. The resting Project picker still gives way to the controls. The documented compact behavior and distinction from the older images hold.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The baseline phone modal at c5f0c9ec70 predates the compact start bar. Its original prompt and pickers remain a historical comparison. Reusing the sizing observer does not update that capture.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The 390px example at 7f7c805189 still shows the single control row with the scripted model. The new slot measurement and Project icon sizing apply to the later composer. The caption dates the example before the stacked names.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

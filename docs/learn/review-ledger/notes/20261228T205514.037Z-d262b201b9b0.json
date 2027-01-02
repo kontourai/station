@@ -1,0 +1,13 @@
+{
+  "revision": "e34eaa0d3bab0fc480bc5d3f6b9a4a5a5471afba",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the Factory rehearsal retry and the long-name sidebar scenes. The retry uses its own Project name and checkout, and the sidebar waits for Overview and Tasks. The documented retry policy, reduced-motion notification, sample automation seed and three telemetry scenes are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Factory rehearsal retry and the long-name sidebar scenes. The retry uses its own Project name and checkout, and the sidebar waits for Overview and Tasks. The documented retry policy, reduced-motion notification, sample automation seed and three telemetry scenes are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Factory rehearsal retry and the long-name sidebar scenes. The retry uses its own Project name and checkout, and the sidebar waits for Overview and Tasks. The documented retry policy, reduced-motion notification, sample automation seed and three telemetry scenes are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Factory rehearsal retry and the long-name sidebar scenes. The retry uses its own Project name and checkout, and the sidebar waits for Overview and Tasks. The documented retry policy, reduced-motion notification, sample automation seed and three telemetry scenes are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

@@ -39,6 +39,7 @@ import type { VoiceSessionService } from '../../voice/voice-session.js';
 import type { AgentHooksDeps } from '../agents/agent-hooks.js';
 import type { StagedPreToolPolicyEvaluator } from '../agents/pre-tool-policy.js';
 import type { RuntimeEventLog } from '../conversation/runtime-event-log.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import type { IAgentFramework } from '../types.js';
 import type { InitializeRuntimeDeps } from './runtime-initialize.js';
 
@@ -81,8 +82,10 @@ interface RuntimeInitializationContext {
     // #3586: the voice WebSocket refuses account-bound devices and tokens.
     | 'identifyDevice'
     | 'canSharePersonalConversation'
+    | 'accessState'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
+    | 'onlyOwnersSoFar'
     // #3429: this Station's Environment, which a continued attached
     // conversation records as its execution binding.
     | 'readExistingRecord'
@@ -90,6 +93,9 @@ interface RuntimeInitializationContext {
     | 'verifyOperatorCredential'
     | 'credentialLocality'
     | 'credentialHasOwnerStanding'
+    // RD-2: every stored-owner comparison asks the operator's devices.
+    | 'isOperatorOwnedPrincipalId'
+    | 'devicePairing'
   >;
   timers: NodeJS.Timeout[];
   configLoader: {
@@ -109,6 +115,7 @@ interface RuntimeInitializationContext {
   };
   storageAdapter: FileStorageAdapter;
   repositoryAcquisitions?: InitializeRuntimeDeps['repositoryAcquisitions'];
+  finishProjectCreations?: InitializeRuntimeDeps['finishProjectCreations'];
   skillService: SkillService;
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -132,6 +139,8 @@ interface RuntimeInitializationContext {
   stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
+  personMayReadProject?: (principalId: string, projectSlug: string) => boolean;
+  taskReadByOthers?: (taskId: string) => boolean;
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
   /** The `opencode-native-engine` Feature Preview selector. */
   openCodeNativeEnginePreview?: FeaturePreviewSelector;
@@ -148,7 +157,8 @@ interface RuntimeInitializationContext {
   agentSpecs: Map<string, AgentSpec>;
   mcpConfigs: Map<string, unknown>;
   mcpCustody: import('@kontourai/station-shared/mcp').MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  beginToolServers?: InitializeRuntimeDeps['beginToolServers'];
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: RuntimeIntegrationMetadata;
   toolNameMapping: ToolNameMapping;
   mcpToolProvenanceGeneration: MCPToolProvenanceGeneration;
@@ -189,8 +199,8 @@ interface RuntimeInitializationContext {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
-  checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
   runStartupMigrations: (projectHomeDir: string) => Promise<void>;
   startHealthChecks: () => Promise<void>;
@@ -227,6 +237,7 @@ export function createRuntimeInitializationDeps(
     configLoader: context.configLoader,
     storageAdapter: context.storageAdapter,
     repositoryAcquisitions: context.repositoryAcquisitions,
+    finishProjectCreations: context.finishProjectCreations,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
     pluginGatewaySource: context.pluginGatewaySource,
@@ -247,6 +258,8 @@ export function createRuntimeInitializationDeps(
     stationDefaultToolsPreview: context.stationDefaultToolsPreview,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
+    personMayReadProject: context.personMayReadProject,
+    taskReadByOthers: context.taskReadByOthers,
     projectCoordinatorEffort: context.projectCoordinatorEffort,
     openCodeNativeEnginePreview: context.openCodeNativeEnginePreview,
     durableAgentPreview: context.durableAgentPreview,
@@ -262,6 +275,7 @@ export function createRuntimeInitializationDeps(
     agentSpecs: context.agentSpecs,
     mcpConfigs: context.mcpConfigs,
     mcpCustody: context.mcpCustody,
+    beginToolServers: context.beginToolServers,
     mcpConnectionStatus: context.mcpConnectionStatus,
     integrationMetadata: context.integrationMetadata,
     toolNameMapping: context.toolNameMapping,
@@ -288,8 +302,8 @@ export function createRuntimeInitializationDeps(
     registryTrustPolicyAuthority: context.registryTrustPolicyAuthority,
     onAgentConfigurationReady: context.onAgentConfigurationReady,
     guardDefaultAgentTools: context.guardDefaultAgentTools,
+    agentLeftOut: context.agentLeftOut,
     replaceTemplateVariables: context.replaceTemplateVariables,
-    checkBedrockCredentials: context.checkBedrockCredentials,
     createDefaultSkillRegistryProvider:
       context.createDefaultSkillRegistryProvider,
     runStartupMigrations: context.runStartupMigrations,

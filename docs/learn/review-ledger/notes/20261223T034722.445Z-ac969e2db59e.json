@@ -1,0 +1,7 @@
+{
+  "revision": "43daf44ea1a8f23e342de13882a32c9aeb4a0366",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Scoped review of one cited test file, not a full reread. gallery-pr-composition.test.ts now expects the unattributed verdict for the two targeted selections the judge itself refuses. This page already says a tool failure is reported as not compared with main.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-pr-composition.test.ts"]}
+  ]
+}

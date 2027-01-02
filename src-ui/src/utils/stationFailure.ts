@@ -1,5 +1,19 @@
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  SETTINGS_FILE_CHANGED_CODE,
+  SETTINGS_FILE_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/config';
+import { isRelayPreEffectRefusalCode } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  CHAT_OWNER_UNREADABLE_CODE,
+  OWNER_ANSWERS_FIRST_CODE,
+  SOMEBODY_ELSES_PART_CODE,
+} from '@kontourai/station-contracts/orchestration';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  TOOL_SERVER_CHANGED_CODE,
+  TOOL_SERVER_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/tool';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
@@ -48,6 +62,38 @@ type StationFailureAction =
   | { kind: 'read' }
   | { kind: 'write'; refusal?: string };
 
+/**
+ * Station's own sentence when a part of the chat is somebody else's: nothing
+ * was done, and the same request is refused again.
+ */
+export function somebodyElsesPart(error: unknown): string | undefined {
+  return error instanceof Error &&
+    'code' in error &&
+    error.code === SOMEBODY_ELSES_PART_CODE
+    ? error.message
+    : undefined;
+}
+
+const WHO_MAY_GO_ON = new Set<unknown>([
+  OWNER_ANSWERS_FIRST_CODE,
+  'engine_owner_only',
+  'access_ended',
+]);
+
+/**
+ * Station's own sentence when a message goes no further because of who it is
+ * for or from. Nothing was sent, and sending it again changes nothing by
+ * itself, so no Retry stands beside it.
+ */
+export function saidByStation(error: unknown): string | undefined {
+  return error instanceof Error &&
+    'code' in error &&
+    WHO_MAY_GO_ON.has(error.code) &&
+    error.message
+    ? error.message
+    : somebodyElsesPart(error);
+}
+
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(
   error: unknown,
@@ -70,11 +116,9 @@ export function describeStationFailure(
       ? value.code
       : undefined;
   const details = value && 'details' in value ? value.details : undefined;
-  const verified =
-    value &&
-    'stationEnvelope' in value &&
-    value.stationEnvelope === true &&
-    (!connection || connection.isCurrent());
+  const stationsOwn =
+    value && 'stationEnvelope' in value && value.stationEnvelope === true;
+  const verified = stationsOwn && (!connection || connection.isCurrent());
   const target =
     connection?.routeKind === 'relay' && verified && status === 424
       ? parsePeerChatTargetRefusal(
@@ -85,7 +129,7 @@ export function describeStationFailure(
   const remoteStatus = target?.remoteStatus ?? status;
   const refused = Boolean(
     verified &&
-      code !== MODEL_PROVIDER_AMBIGUOUS_CODE &&
+      !isRelayPreEffectRefusalCode(code) &&
       (target ||
         (status !== undefined &&
           status >= 400 &&
@@ -139,6 +183,48 @@ export function describeStationFailure(
     : code
       ? translateChatError({ code, message })
       : undefined;
+  if (code === TOOL_SERVER_CHANGED_CODE)
+    return {
+      title: 'Not saved',
+      body: TOOL_SERVER_CHANGED_MESSAGE,
+      retryable: false,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'check',
+    };
+  if (code === SETTINGS_FILE_CHANGED_CODE)
+    return {
+      title: 'Not saved',
+      body: SETTINGS_FILE_CHANGED_MESSAGE,
+      retryable: true,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'retry',
+    };
+  // Station's own sentence. It names the file, and only the Station's owner is
+  // answered with it (`chatOwnerUnreadable`).
+  const elses =
+    stationsOwn && code === CHAT_OWNER_UNREADABLE_CODE
+      ? message.replace('Not sent. ', '')
+      : saidByStation(error);
+  if (elses)
+    return {
+      title: 'Not sent',
+      body: elses,
+      retryable: false,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'check',
+    };
+  if (code === 'storage_full')
+    return {
+      title: 'Not saved',
+      body: "Station couldn't save: the disk is full. Free some space, then try again.",
+      retryable: true,
+      authority,
+      delivery: 'uncertain',
+      recovery: 'retry',
+    };
   if (code === 'approval_delivery_unconfirmed')
     return {
       title: 'Decision not confirmed',
@@ -234,6 +320,20 @@ function refusalPredicate(action: StationFailureAction | undefined): string {
   return "didn't accept this message.";
 }
 
+/** The connection an add saved but could not use until the person signs in. */
+export function connectionAwaitingSignIn(error: unknown): string | undefined {
+  const { name, connectionId, lastError } = (error ?? {}) as Record<
+    string,
+    unknown
+  >;
+  return name === 'EngineDidNotConnectError' &&
+    typeof connectionId === 'string' &&
+    (lastError as { code?: unknown } | undefined)?.code ===
+      ENGINE_SIGN_IN_REQUIRED_CODE
+    ? connectionId
+    : undefined;
+}
+
 /**
  * An engine that was saved but did not connect, from the probe's own
  * recorded reason (the SDK's `EngineDidNotConnectError`, read by name). Only
@@ -261,6 +361,8 @@ function engineNotConnectedReason(
       { message, phase: String(phase), code },
       engineName,
     );
+  if (code === ENGINE_SIGN_IN_REQUIRED_CODE)
+    return `${engineName} needs you to sign in first.`;
   // A command that never launched failed at spawn: Station knows that much.
   if (phase === 'spawn')
     return `Station couldn't start ${engineName}. Check that it's installed on ${hostName}.`;
@@ -293,6 +395,8 @@ export function describeEngineProbeFailure(
 ): string {
   if (lastError.code === 'managed-runtime-not-installed')
     return `${engineName} isn't installed yet. Install it from its sign-in panel.`;
+  if (lastError.code === ENGINE_SIGN_IN_REQUIRED_CODE)
+    return `${engineName} needs you to sign in first.`;
   // Station composes this text itself from the engine's built-in entry and
   // the version it read, so it is shown as is.
   if (lastError.code === 'engine-update-required') return lastError.message;

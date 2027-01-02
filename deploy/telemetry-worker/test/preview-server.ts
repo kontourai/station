@@ -35,8 +35,6 @@ const pick = <T>(weighted: [T, number][]): T => {
   }
   return weighted[0][0];
 };
-const address = () =>
-  `10.${Math.floor(random() * 256)}.${Math.floor(random() * 256)}.${Math.floor(random() * 256)}`;
 
 const channels = ['nightly', 'preview', 'stable'] as const;
 store.createSource({
@@ -153,7 +151,6 @@ for (let day = start; day <= today; day += DAY) {
         safe_mode_entered: random() < 0.03 ? 1 : 0,
         plugin_disabled_after_crash: 0,
       },
-      address(),
       true,
       day + Math.floor(random() * DAY * partial),
     );
@@ -169,7 +166,6 @@ for (let day = start; day <= today; day += DAY) {
           ['not-useful', 1],
         ]),
       },
-      address(),
       true,
       day + 1000,
     );

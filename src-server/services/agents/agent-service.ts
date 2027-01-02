@@ -56,6 +56,7 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { validator } from '../../domain/validator.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import { agentOps } from '../../telemetry/metrics.js';
+import { AgentStewardshipStore } from './agent-stewardship-store.js';
 
 export interface AgentMetadata {
   slug: string;
@@ -90,6 +91,8 @@ export interface EnrichedAgent {
   maxSteps?: AgentSpec['maxSteps'];
   icon?: string;
   commands?: AgentSpec['commands'];
+  skills?: AgentSpec['skills'];
+  skillBindings?: AgentSpec['skillBindings'];
   toolsConfig?: AgentSpec['tools'];
   execution?: AgentExecutionConfig;
   updatedAt?: string;
@@ -107,6 +110,13 @@ export interface EnrichedAgent {
   /** #3276: who besides the operator may use this Agent; absent = operator only. */
   audience?: AgentSpec['audience'];
 }
+
+/** The engines Station knows by their own program, without a saved command. */
+const NATIVE_ENGINE_IDS: ReadonlySet<string> = new Set([
+  'claude',
+  'codex',
+  'muse',
+]);
 
 /** `POST /agents/materialize-engine` was handed an id no registry identity claims. */
 export class UnknownEngineIdentityError extends Error {
@@ -210,7 +220,7 @@ const RUNTIME_DEFAULT_AGENT_KEY = 'default';
  *  - `resolveBuiltinAgentEngineBinding` fails safe to Station "for THIS
  *    resolution only; the persisted choice itself is untouched", so writing
  *    the resolution into `agents/station/agent.json` would let one boot with
- *    an unready engine destroy the user's choice — precisely the
+ *    the engine turned off destroy the user's choice — precisely the
  *    clobber-back that `runtime-default-agent.ts` records this in metadata to
  *    avoid;
  *  - archive#1549's payoff is that the same stored choice starts resolving
@@ -299,6 +309,17 @@ export class AgentService {
       connectionId: EngineConnectionId,
     ) => Promise<{ available: boolean; reason?: string }>,
   ) {}
+
+  private stewardship(): AgentStewardshipStore | undefined {
+    return typeof this.configLoader.getProjectHomeDir === 'function'
+      ? new AgentStewardshipStore(this.configLoader.getProjectHomeDir())
+      : undefined;
+  }
+
+  /** #6397: throws while this Agent is suspended or needs a maintainer. */
+  assertMayWork(slug: string): void {
+    this.stewardship()?.assertMayWork(slug);
+  }
 
   /**
    * Names a command-backed engine connection the way its owner named it.
@@ -447,11 +468,19 @@ export class AgentService {
     }
   }
 
-  async listAgents(): Promise<AgentMetadata[]> {
+  async listAgents(slugFilter?: string): Promise<AgentMetadata[]> {
     agentOps.add(1, { operation: 'list' });
+    const pendingDefaults = this.registryDefaults();
+    // Any stored Agent can suppress a registry alias, including a runtime-bound
+    // Station. Decide against the same snapshot we merge below.
+    const scanAll =
+      slugFilter === undefined ||
+      (await pendingDefaults).some((agent) => agent.slug === slugFilter);
     const [rawStored, defaults] = await Promise.all([
-      this.configLoader.listAgents(),
-      this.registryDefaults(),
+      scanAll
+        ? this.configLoader.listAgents()
+        : this.configLoader.listAgents(undefined, slugFilter),
+      pendingDefaults,
     ]);
     // The listing carries `execution`, and a listing of the Station identity
     // read straight off the file is the same second-authority hole as a spec
@@ -464,7 +493,7 @@ export class AgentService {
     );
     // Persisted definitions win over aliases. A legacy Enable-created name
     // bound to a default connection suppresses that connection's phantom row.
-    return [
+    const agents = [
       ...stored,
       ...defaults.filter(
         (agent) =>
@@ -475,6 +504,9 @@ export class AgentService {
           ),
       ),
     ];
+    return slugFilter === undefined
+      ? agents
+      : agents.filter((agent) => agent.slug === slugFilter);
   }
 
   /** One request-scoped read owns both registered and store-only projections.
@@ -522,6 +554,8 @@ export class AgentService {
         maxSteps: spec.maxSteps,
         icon: spec.icon,
         commands: spec.commands,
+        skills: spec.skills,
+        skillBindings: spec.skillBindings,
         toolsConfig: spec.tools,
         execution: spec.execution,
         updatedAt: metadata.updatedAt,
@@ -564,6 +598,8 @@ export class AgentService {
             maxSteps: spec.maxSteps,
             icon: spec.icon,
             commands: spec.commands,
+            skills: spec.skills,
+            skillBindings: spec.skillBindings,
             toolsConfig: spec.tools,
             execution: spec.execution,
             updatedAt: metadata.updatedAt,
@@ -635,7 +671,17 @@ export class AgentService {
     engineId: string,
     options: { explicitAdd?: boolean } = {},
   ): Promise<{ slug: string; created: boolean; spec: AgentSpec }> {
-    const registry = await this.getAgentRegistry?.();
+    let registry = await this.getAgentRegistry?.();
+    // Found on this computer and never added: a person adding it is the add.
+    if (
+      options.explicitAdd &&
+      registry &&
+      NATIVE_ENGINE_IDS.has(engineId) &&
+      !registry.engineConnections.some(({ id }) => id === engineId)
+    )
+      registry = await registerEngineConnection(this.configLoader, engineId, {
+        kind: 'native',
+      });
     const defaults = await this.registryDefaults(registry);
     const identity = defaults.find(
       (agent) =>
@@ -702,30 +748,17 @@ export class AgentService {
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
     assertStationBindingNotSubmitted(slug, updates);
-    // Remove null values to allow unsetting optional fields — with two
-    // scoped exceptions, both explicit CLEAR signals that
-    // `config-loader-agents.ts`'s `updateAgentConfig` deletes the key for,
-    // under the per-Agent persistence lock:
-    //
-    //  - `project: null` — the ownership-clearing signal (archive#1004 §4);
-    //  - `execution: null` — the engine-clearing signal (archive#3662 review
-    //    HIGH-2 / delta H2). Moving an Agent from Codex to Station's own
-    //    engine means it must LOSE `execution.agentConnectionId`, and an
-    //    omitted key cannot say that: `undefined` means "no change"
-    //    downstream, so dropping the null here left the old Codex binding
-    //    persisted after a save whose whole point was changing the engine.
-    //    The editor emits exactly this null (`buildExecutionPayload`).
-    //
-    // Every other null-valued key is still dropped here.
-    const CLEAR_SIGNAL_KEYS = new Set(['project', 'execution']);
-    const filtered = Object.entries(updates).reduce(
-      (acc, [key, value]) => {
-        if (value !== null || CLEAR_SIGNAL_KEYS.has(key)) {
-          acc[key] = value;
-        }
-        return acc;
-      },
-      {} as Record<string, any>,
+    // Only these explicit clears reach the locked merge. An omitted field
+    // leaves the saved override intact.
+    const filtered = Object.fromEntries(
+      Object.entries(updates).filter(
+        ([key, value]) =>
+          value !== null ||
+          key === 'project' ||
+          key === 'execution' ||
+          key === 'maxSteps' ||
+          key === 'guardrails',
+      ),
     );
 
     // Materialize virtual agents (like 'default') to disk on first save
@@ -1017,6 +1050,7 @@ export class AgentService {
 
     beginMutation();
     await this.configLoader.deleteAgent(slug);
+    await this.stewardship()?.forget(slug);
     agentOps.add(1, { operation: 'delete', agent: slug });
     return { success: true };
   }

@@ -4,7 +4,7 @@ import {
   type AttentionItem,
   isStandingAttentionKind,
 } from '@kontourai/station-contracts/attention';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import {
   type AuthenticatedE2ERequest,
   createAuthenticatedE2ERequest,
@@ -15,6 +15,16 @@ import { resolveE2EApiBase } from './helpers/e2e-target';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const API = resolveE2EApiBase();
+
+/**
+ * Loads the server's real orchestration code: 15 seconds on a busy machine, and
+ * again in every new worker. A test's own time must not pay for that.
+ */
+let exactRequestBackend: typeof import('./helpers/exact-request-backend').exactRequestBackend;
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  ({ exactRequestBackend } = await import('./helpers/exact-request-backend'));
+});
 
 const APPROVAL_TITLE = 'Fixture approval request';
 const UPDATE_TITLE = 'Fixture update';
@@ -89,8 +99,50 @@ function attentionRegion(page: Page) {
   return page.getByRole('region', { name: /^Needs you/ });
 }
 
-function updatesRegion(page: Page) {
-  return page.getByRole('region', { name: /^Updates/ });
+function finishedRegion(page: Page) {
+  return page.getByRole('region', { name: /^Finished/ });
+}
+
+function finishedRow(page: Page) {
+  return finishedRegion(page)
+    .locator('.finished-row')
+    .filter({ hasText: UPDATE_TITLE });
+}
+
+const PREFERENCES = `${API}/api/me/preferences`;
+const SPLIT_INBOX = `${API}/api/feature-previews/notification-inbox`;
+
+/** Keeps a picture with the run, and where a review run collects them. */
+function evidenceCapture(page: Page, testInfo: TestInfo) {
+  const evidence = process.env.STATION_NOTIFICATION_EVIDENCE_DIR;
+  return async (name: string) => {
+    await page.screenshot({
+      path: testInfo.outputPath(name),
+      animations: 'disabled',
+    });
+    if (evidence) {
+      mkdirSync(evidence, { recursive: true });
+      cpSync(testInfo.outputPath(name), join(evidence, name));
+    }
+  };
+}
+
+/** Reads the person's choices; the result turns the split inbox off again. */
+async function preferencesToRestore(request: AuthenticatedE2ERequest) {
+  const before = await request.get(PREFERENCES);
+  expect(before.ok()).toBe(true);
+  const original = (await before.json()).data.values;
+  return async () => {
+    const off = await request.put(SPLIT_INBOX, { data: { enabled: false } });
+    const restored = await request.patch(PREFERENCES, {
+      data: {
+        theme: original.theme ?? null,
+        motion: original.motion ?? null,
+      },
+    });
+    expect(off.ok()).toBe(true);
+    expect(restored.ok()).toBe(true);
+  };
 }
 
 function bell(page: Page) {
@@ -106,31 +158,13 @@ test.describe('Inbox with persisted Station updates', () => {
     await resetInbox(authenticatedRequest);
   });
 
-  test('the split inbox opens from the bell and returns to the same list on a phone', async ({
+  test('alert and motion choices are made in Settings and persist', async ({
     page,
     authenticatedRequest,
   }, testInfo) => {
-    await seedOneOfEach(authenticatedRequest);
-    const evidence = process.env.STATION_NOTIFICATION_EVIDENCE_DIR;
-    const capture = async (name: string) => {
-      await page.screenshot({
-        path: testInfo.outputPath(name),
-        animations: 'disabled',
-      });
-      if (evidence) {
-        mkdirSync(evidence, { recursive: true });
-        cpSync(testInfo.outputPath(name), join(evidence, name));
-      }
-    };
-    const preferences = `${API}/api/me/preferences`;
-    const before = await authenticatedRequest.get(preferences);
-    expect(before.ok()).toBe(true);
-    const original = (await before.json()).data.values;
+    const capture = evidenceCapture(page, testInfo);
+    const restore = await preferencesToRestore(authenticatedRequest);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
-    await capture('inbox-before-1440.png');
     await page.goto('/settings?view=feature-previews');
     const toggle = page.getByRole('switch', {
       name: 'Enable Notification inbox',
@@ -161,11 +195,8 @@ test.describe('Inbox with persisted Station updates', () => {
         .press('Enter');
       await expect(page).toHaveURL(/\/inbox$/);
       await expect(toast).toHaveCount(0);
-      await expect(
-        page
-          .getByRole('region', { name: 'Recent app messages' })
-          .getByText('Your alerts are ready'),
-      ).toBeVisible();
+      // A pop-up is not an Inbox entry.
+      await expect(page.getByText('Your alerts are ready')).toHaveCount(0);
       await page.goto('/settings?view=notifications');
       await alerts.selectOption('all');
       await page.setViewportSize({ width: 390, height: 844 });
@@ -200,15 +231,6 @@ test.describe('Inbox with persisted Station updates', () => {
       await expect(icon).toHaveCSS('animation-name', 'toast-pop');
       await toast.getByRole('button', { name: 'Dismiss notification' }).click();
       await expect(toast).toHaveCount(0);
-      const details = page.getByRole('region', {
-        name: 'Notification details',
-      });
-      const row = page.getByRole('button', {
-        name: APPROVAL_TITLE,
-        exact: true,
-      });
-      const views = page.getByRole('tablist', { name: 'Notification views' });
-      const needs = views.getByRole('tab', { name: /^Needs attention/ });
       const appearance = page.getByRole('radiogroup', {
         name: 'Mode',
         exact: true,
@@ -220,7 +242,7 @@ test.describe('Inbox with persisted Station updates', () => {
           { exact: true },
         );
         await expect(mode).toBeVisible();
-        const current = await authenticatedRequest.get(preferences);
+        const current = await authenticatedRequest.get(PREFERENCES);
         expect(current.ok()).toBe(true);
         if ((await current.json()).data.values.theme !== theme) {
           const saved = page.waitForResponse(
@@ -260,6 +282,32 @@ test.describe('Inbox with persisted Station updates', () => {
           ).toBe(true);
           await capture(`motion-${width}-${theme}.png`);
         }
+        await page.setViewportSize({ width: 1440, height: 900 });
+      }
+    } finally {
+      await restore();
+    }
+  });
+
+  test('the Inbox opens from the bell, fits every width and shows an entry beside the lists on a large screen', async ({
+    page,
+    authenticatedRequest,
+  }, testInfo) => {
+    await seedOneOfEach(authenticatedRequest);
+    const capture = evidenceCapture(page, testInfo);
+    const restore = await preferencesToRestore(authenticatedRequest);
+    const approval = attentionRegion(page)
+      .getByRole('article')
+      .filter({ hasText: APPROVAL_TITLE });
+    const selected = page.getByRole('region', { name: 'Selected entry' });
+    try {
+      for (const theme of ['light', 'dark'] as const) {
+        const chosen = await authenticatedRequest.patch(PREFERENCES, {
+          data: { theme },
+        });
+        expect(chosen.ok()).toBe(true);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/appearance');
         await bell(page).click();
         await page.getByRole('link', { name: 'Open inbox' }).click();
         await expect(page).toHaveURL(/\/inbox$/);
@@ -273,97 +321,43 @@ test.describe('Inbox with persisted Station updates', () => {
             'data-theme',
             theme,
           );
-          await expect(needs).toHaveAttribute('aria-selected', 'true');
           await expect(
             page.getByRole('heading', { level: 1, name: 'Inbox', exact: true }),
-          ).toBeVisible();
-          await expect(row).toBeVisible();
-          if (width === 390) {
-            const tabs = views.getByRole('tab');
-            await expect(tabs).toHaveCount(4);
-            for (const tab of await tabs.all()) {
-              const box = await tab.boundingBox();
-              expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-              expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-            }
-          }
-          const filters = page.getByRole('button', {
-            name: 'Filters',
-            exact: true,
-          });
-          await filters.click();
-          await expect(page.getByLabel('From', { exact: true })).toBeVisible();
-          const search = page.getByPlaceholder('Search the inbox…');
-          await search.fill('unmatched');
-          await expect(row).toHaveCount(0);
-          await expect(search).toBeFocused();
-          await search.clear();
-          await filters.click();
-          await expect(row).toBeVisible();
-          await row.focus();
-          await expect(row).toBeFocused();
-          await capture(`inbox-list-${width}-${theme}.png`);
-          await row.press('Enter');
-          await expect(details.getByText(APPROVAL_TITLE)).toBeVisible();
+          ).toBeAttached();
           // A synthetic approval has no verified request to act on.
-          await expect(details.getByText('Needs approval')).toBeVisible();
+          await expect(approval.getByText('Needs approval')).toBeVisible();
           await expect(
-            details.getByRole('button', { name: /^(Allow|Allow once)$/ }),
+            approval.getByRole('button', { name: /^(Allow|Allow once)$/ }),
           ).toHaveCount(0);
-          await expect
-            .poll(() =>
-              details.evaluate((el) => el.scrollWidth - el.clientWidth),
-            )
-            .toBeLessThanOrEqual(1);
-          await capture(`inbox-detail-${width}-${theme}.png`);
-          if (width === 390) {
-            await expect(row).toBeHidden();
-            await page.getByRole('button', { name: /Back to list/ }).click();
-            await expect(row).toBeFocused();
-          } else {
-            await expect(row).toBeVisible();
-            const bounds = await row.boundingBox();
-            expect((await details.boundingBox())?.x).toBeGreaterThan(
-              bounds!.x + bounds!.width - 1,
-            );
-          }
-          await views.getByRole('tab', { name: 'All', exact: true }).click();
-          await page.getByRole('button', { name: 'Group by Project' }).click();
-          await expect(
-            page.getByRole('button', { name: 'No project', exact: true }),
-          ).toBeVisible();
-          await page
-            .getByRole('button', { name: UPDATE_TITLE, exact: true })
-            .click();
-          await expect(details.getByText(UPDATE_TITLE)).toBeVisible();
-          await expect(
-            details.getByRole('button', { name: 'Allow' }),
-          ).toHaveCount(0);
+          await expect(finishedRow(page)).toBeVisible();
+          await expect(selected).toHaveCount(0);
+          const needs = (await attentionRegion(page).boundingBox())!;
+          const done = (await finishedRegion(page).boundingBox())!;
+          if (width === 390) expect(done.y).toBeGreaterThan(needs.y);
+          else expect(done.x).toBeGreaterThan(needs.x);
           expect(
             await page.evaluate(
               () => document.documentElement.scrollWidth <= innerWidth,
             ),
           ).toBe(true);
+          await capture(`inbox-${width}-${theme}.png`);
         }
-        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.setViewportSize({ width: 2560, height: 1200 });
+        await page.reload();
+        // What needs the person first; the list keeps a row for it.
+        await expect(selected.getByText(APPROVAL_TITLE)).toBeVisible();
+        await expect(approval).toHaveCount(0);
+        await finishedRow(page)
+          .getByRole('button', { name: UPDATE_TITLE })
+          .first()
+          .click();
+        await expect(selected.getByText(UPDATE_TITLE)).toBeVisible();
+        await expect(approval).toBeVisible();
+        await capture(`inbox-2560-${theme}.png`);
       }
     } finally {
-      const off = await authenticatedRequest.put(
-        `${API}/api/feature-previews/notification-inbox`,
-        { data: { enabled: false } },
-      );
-      const restored = await authenticatedRequest.patch(preferences, {
-        data: {
-          theme: original.theme ?? null,
-          motion: original.motion ?? null,
-        },
-      });
-      expect(off.ok()).toBe(true);
-      expect(restored.ok()).toBe(true);
+      await restore();
     }
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
   });
 
   test('the Inbox reconciles a stored update delivered before the live stream opens', async ({
@@ -384,7 +378,7 @@ test.describe('Inbox with persisted Station updates', () => {
     const title = 'Report completed during startup';
     try {
       await page.goto('/inbox');
-      await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+      await expect(finishedRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
       await expect.poll(() => waiting).toBe(true);
       const created = await authenticatedRequest.post(`${API}/notifications`, {
         data: { category: 'info', title, priority: 'high' },
@@ -405,7 +399,7 @@ test.describe('Inbox with persisted Station updates', () => {
     } finally {
       release();
     }
-    await expect(updatesRegion(page).getByText(title)).toBeVisible();
+    await expect(finishedRegion(page).getByText(title)).toBeVisible();
     await expect(
       page.getByTestId('toast-card').filter({ hasText: title }),
     ).toHaveCount(0);
@@ -420,14 +414,14 @@ test.describe('Inbox with persisted Station updates', () => {
     await page.goto('/notifications');
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(attentionRegion(page)).toHaveAccessibleName(
-      `Needs you · ${initial.needsYouCount}`,
+      `Needs you ${initial.needsYouCount}`,
     );
     const approval = attentionRegion(page)
       .getByRole('article')
       .filter({ hasText: APPROVAL_TITLE });
     await expect(approval.getByText('Needs approval')).toBeVisible();
-    await expect(updatesRegion(page).getByText(APPROVAL_TITLE)).toHaveCount(0);
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+    await expect(finishedRegion(page).getByText(APPROVAL_TITLE)).toHaveCount(0);
+    await expect(finishedRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
     const bellName = `Inbox, ${initial.needsYouCount} ${initial.needsYouCount === 1 ? 'needs' : 'need'} you`;
     await expect(bell(page)).toHaveAccessibleName(bellName);
     const saved = page.waitForResponse(
@@ -437,6 +431,8 @@ test.describe('Inbox with persisted Station updates', () => {
           `/notifications/activity/${updateId}`,
     );
     await page.getByRole('button', { name: 'Mark all done' }).click();
+    // Undo can cover the click target. Hovering the notice pauses its timer.
+    await page.mouse.move(0, 0);
     await expect(
       page.getByRole('button', { name: 'Undo', exact: true }),
     ).toBeVisible();
@@ -459,10 +455,11 @@ test.describe('Inbox with persisted Station updates', () => {
   }) => {
     const updateId = await seedOneOfEach(authenticatedRequest);
     await page.goto('/inbox');
-    const row = updatesRegion(page)
-      .locator('.notification-history__row')
-      .filter({ hasText: UPDATE_TITLE });
-    await row.getByRole('button', { name: 'More actions' }).click();
+    const row = finishedRow(page);
+    await row.hover();
+    await row
+      .getByRole('button', { name: `Actions for ${UPDATE_TITLE}` })
+      .click();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === 'DELETE' &&
@@ -478,27 +475,30 @@ test.describe('Inbox with persisted Station updates', () => {
     );
   });
 
-  test('the phone keeps the update menu and bulk control reachable', async ({
+  test('the phone keeps the row menu and Mark all done reachable', async ({
     page,
     authenticatedRequest,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedOneOfEach(authenticatedRequest);
     await page.goto('/inbox');
-    for (const control of [
-      page.getByRole('button', { name: 'Mark all done' }),
-      updatesRegion(page)
-        .locator('.notification-history__row')
-        .filter({ hasText: UPDATE_TITLE })
-        .getByRole('button', { name: 'More actions' }),
+    const all = page.getByRole('button', { name: 'Mark all done' });
+    await expect(all).toBeVisible();
+    for (const box of [
+      await all.boundingBox(),
+      await finishedRow(page).boundingBox(),
     ]) {
-      await expect(control).toBeVisible();
-      const box = await control.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
       expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     }
+    // A hold on the row opens its menu; so does the menu key.
+    await finishedRow(page).click({ button: 'right' });
+    await expect(
+      page.getByRole('menuitem', { name: 'Mark done' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
     expect((await attentionRegion(page).boundingBox())!.y).toBeLessThan(
-      (await updatesRegion(page).boundingBox())!.y,
+      (await finishedRegion(page).boundingBox())!.y,
     );
     expect(
       await page.evaluate(
@@ -533,9 +533,6 @@ for (const viewport of [
   test(`inline exact request waits for full bound content on ${viewport.label}`, async ({
     page,
   }, testInfo) => {
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const backend = await exactRequestBackend(
       page,
       testInfo.outputPath('exact-spilled-request.sqlite'),
@@ -552,14 +549,20 @@ for (const viewport of [
     try {
       await page.setViewportSize(viewport);
       await expect.poll(() => backend.current().state).toBe('found');
-      await page.goto('/inbox');
+      await Promise.all([
+        page.waitForRequest('**/content-binding'),
+        page.goto('/inbox'),
+      ]);
       const request = page.getByTestId('exact-request-inline');
       const approve = request.getByRole('button', {
         name: 'Allow once',
         exact: true,
       });
-      await expect(approve).toBeHidden();
       await expect(request.getByRole('button', { name: 'Deny' })).toBeEnabled();
+      await expect(approve).toBeHidden();
+      await expect(
+        request.getByRole('button', { name: 'Allow for this session' }),
+      ).toBeHidden();
       expect(backend.effects).toEqual([]);
 
       release();
@@ -582,9 +585,6 @@ for (const viewport of [
   test(`the inline exact request records one decision on ${viewport.label}`, async ({
     page,
   }, testInfo) => {
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const backend = await exactRequestBackend(
       page,
       testInfo.outputPath('exact-request.sqlite'),
@@ -630,9 +630,6 @@ for (const [width, theme, escalated] of [
   test(`the Inbox attributes only a genuine guardian reason (${width}, ${theme}, ${escalated})`, async ({
     page,
   }, testInfo) => {
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const reason =
       'The only-if-asked rule requires a person for this file inspection.';
     const backend = await exactRequestBackend(
@@ -710,9 +707,6 @@ for (const width of [390, 1440]) {
     page,
   }, testInfo) => {
     test.setTimeout(60_000);
-    const { exactRequestBackend } = await import(
-      './helpers/exact-request-backend'
-    );
     const request = createAuthenticatedE2ERequest(page.request);
     const slug = 'sidebar-approval-project';
     const otherSlug = 'sidebar-idle-project';
@@ -785,9 +779,6 @@ for (const width of [390, 1440]) {
 test('the inline approval refuses a same-ID request reopened after inspection', async ({
   page,
 }, testInfo) => {
-  const { exactRequestBackend } = await import(
-    './helpers/exact-request-backend'
-  );
   const backend = await exactRequestBackend(
     page,
     testInfo.outputPath('exact-request.sqlite'),

@@ -7,6 +7,7 @@ import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { tenantExecutionContextFromSession } from '@kontourai/station-contracts/tenancy';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { Agent, VoltAgent } from '@voltagent/core';
+import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
 import type {
   OrchestrationUsageRef,
@@ -42,8 +43,12 @@ import {
   createRegistryAwareHasAgent,
   StationAgentAdapter,
 } from '../../providers/adapters/station-agent-adapter.js';
+import { hasBedrockConnection } from '../../providers/llm/bedrock-credentials.js';
 import { BedrockLLMProvider } from '../../providers/llm/bedrock-llm-provider.js';
-import { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
+import {
+  BedrockModelCatalog,
+  PROVIDER_SILENT_AFTER_MS,
+} from '../../providers/llm/bedrock-models.js';
 import {
   isBedrockRegionId,
   resolveBedrockRegion,
@@ -72,10 +77,6 @@ import {
   createRuntimeNativeForkReadAdmissionDomain,
   type NativeForkReadAdmissionDomain,
 } from '../../security/native-fork-read-admission.js';
-import {
-  credentialAuthorizedForScope,
-  PAIRING_WS_SCOPES,
-} from '../../security/pairing-route-scopes.js';
 import { RuntimeAuthFailureLimiter } from '../../security/runtime-request-security.js';
 import { stationOriginPolicy } from '../../security/station-browser-origins.js';
 import type { ACPManager } from '../../services/acp/acp-bridge.js';
@@ -95,6 +96,13 @@ import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { FlowRunService } from '../../services/flow/flow-run-service.js';
+import { mayGoByNumber } from '../../services/identity/chat-of-number.js';
+import {
+  isOperatorOwner,
+  ownerIsAsked,
+  registerOperatorOwnerSource,
+} from '../../services/identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   createEnvironmentRuntimeResourcePostureProbe,
   type RuntimeResourcePostureProbe,
@@ -159,6 +167,8 @@ import {
   mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
 } from '../mcp/station-control-mcp-token.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
+import { NATIVE_OUTPUT_DECLARATION_TOOL } from '../native-output-declaration.js';
 import { loadRuntimePluginAssets } from '../plugins/runtime-plugin-assets.js';
 import {
   createRuntimeFrameworkModel,
@@ -172,7 +182,6 @@ import {
 } from '../work-item-capture.js';
 import { acpResumeCursorSupport } from './acp-resume-cursor-support.js';
 import { composeAgentExecutionConfigLoader } from './agent-execution-config-loader.js';
-import { credentialPrincipal } from './orchestration-request-principal.js';
 import {
   scheduleRuntimeEngineSpawnTmpReaping,
   scheduleRuntimePluginUpdateCheck,
@@ -192,6 +201,7 @@ import {
   type StationHttpServer,
   stationHttpServer,
 } from './station-http-server.js';
+import { bootProgress } from './supervisor-link.js';
 import { installManagedVoltAgentObservability } from './voltagent-observability.js';
 
 type RuntimeFramework = VoltAgentFramework | StrandsFramework;
@@ -201,6 +211,7 @@ export interface InitializeRuntimeDeps {
     import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
     'reconcileInterrupted'
   >;
+  finishProjectCreations?: () => Promise<void>;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -250,8 +261,10 @@ export interface InitializeRuntimeDeps {
     // #3586: the voice WebSocket refuses account-bound devices and tokens.
     | 'identifyDevice'
     | 'canSharePersonalConversation'
+    | 'accessState'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
+    | 'onlyOwnersSoFar'
     // #3429: this Station's Environment, which a continued attached
     // conversation records as its execution binding.
     | 'readExistingRecord'
@@ -259,6 +272,9 @@ export interface InitializeRuntimeDeps {
     | 'verifyOperatorCredential'
     | 'credentialLocality'
     | 'credentialHasOwnerStanding'
+    // RD-2: every stored-owner comparison asks the operator's devices.
+    | 'isOperatorOwnedPrincipalId'
+    | 'devicePairing'
   >;
   timers: NodeJS.Timeout[];
   configLoader: {
@@ -283,7 +299,10 @@ export interface InitializeRuntimeDeps {
     enableExperienceExecution?: () => void;
     discoverSkills: (...args: any[]) => Promise<void>;
     /** archive#895 wave A: resolve a skill id to its installed on-disk directory. */
-    getSkill: (id: string) => Promise<{ path?: string }>;
+    getSkill: (
+      id: string,
+      bindings?: AgentSpec['skillBindings'],
+    ) => Promise<{ path?: string }>;
   };
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -312,6 +331,8 @@ export interface InitializeRuntimeDeps {
   >[0];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
+  personMayReadProject?: (principalId: string, projectSlug: string) => boolean;
+  taskReadByOthers?: (taskId: string) => boolean;
   /** #5068: a Project's coordinator effort, while its preview is on. */
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
   /**
@@ -333,7 +354,9 @@ export interface InitializeRuntimeDeps {
   agentSpecs: Map<string, AgentSpec>;
   mcpConfigs: Map<string, unknown>;
   mcpCustody: import('@kontourai/station-shared/mcp').MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  /** Start connecting every Agent's tool servers, before any is built. */
+  beginToolServers?: (appConfig: AppConfig) => Promise<unknown>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -384,8 +407,9 @@ export interface InitializeRuntimeDeps {
     selectedPackageFingerprint?: string;
   }) => void;
   guardDefaultAgentTools?: (tools: any[]) => any[];
+  /** An Agent (`default` is the Assistant) could not be built. */
+  agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
-  checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
   runStartupMigrations: (projectHomeDir: string) => Promise<void>;
   startHealthChecks: () => Promise<void>;
@@ -502,7 +526,6 @@ export async function initializeRuntime(
     createVoltAgentInstance,
     configureRoutes,
     replaceTemplateVariables,
-    checkBedrockCredentials,
     createDefaultSkillRegistryProvider,
     runStartupMigrations,
     startHealthChecks,
@@ -539,6 +562,7 @@ export async function initializeRuntime(
   const getAcpConnections = async () =>
     ((await configLoader.loadACPConfig()) as ACPConfig).connections;
   const acpAdapterOptions = {
+    onChatStart: (id, failure) => acpBridge.recordChatStart(id, failure),
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
@@ -623,6 +647,10 @@ export async function initializeRuntime(
       }) === true,
   });
   let stationAgentsReady = false;
+  let releaseResumes!: () => void;
+  const usageLimitResumeReady = new Promise<void>((resolve) => {
+    releaseResumes = resolve;
+  });
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
@@ -736,9 +764,9 @@ export async function initializeRuntime(
       readIntegrationInstanceId(configLoader.getProjectHomeDir(), id),
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
-    resolveSkillDir: async (id) => {
+    resolveSkillDir: async (id, bindings) => {
       try {
-        const skill = await skillService.getSkill(id);
+        const skill = await skillService.getSkill(id, bindings);
         return skill.path || null;
       } catch {
         return null;
@@ -806,10 +834,58 @@ export async function initializeRuntime(
   const turnPatchComments = new TurnPatchComments(
     configLoader.getProjectHomeDir(),
   );
+  // RD-2: what one of the operator's devices made stays the operator's;
+  // every stored-owner comparison asks this one source. Personal only: a
+  // hosted Station has no operator's devices.
+  registerOperatorOwnerSource(
+    hostedTenantRegistry
+      ? undefined
+      : {
+          isOperatorOwned: (principalId) =>
+            deps.environmentSecurityService.isOperatorOwnedPrincipalId(
+              principalId,
+            ),
+          isOpen: (principalId) =>
+            deps.environmentSecurityService.devicePairing.isOpenPrincipalId(
+              principalId,
+            ),
+          isAnothers: (principalId) =>
+            deps.environmentSecurityService.devicePairing.isAnothersPrincipalId(
+              principalId,
+            ),
+          operatorOwnedIds: () =>
+            deps.environmentSecurityService.devicePairing.operatorOwnedPrincipalIds(),
+          isStationConnection: (deviceId) =>
+            deps.environmentSecurityService.devicePairing.isStationConnection(
+              deviceId,
+            ),
+        },
+  );
+  const chatFiles = new FileMemoryAdapter({
+    projectHomeDir: configLoader.getProjectHomeDir(),
+  });
   const orchestrationService = new OrchestrationService({
+    // For a run for someone who is not the owner: an Agent on Station's own
+    // engine reaches the computer when it has any loaded tool besides the
+    // output declaration every Agent carries; not loaded cannot be told.
+    agentReachesComputer: (agentSlug) => {
+      const tools = agentTools.get(agentSlug);
+      if (!Array.isArray(tools)) return undefined;
+      return tools.some(
+        (tool) =>
+          (tool as { name?: unknown } | undefined)?.name !==
+          NATIVE_OUTPUT_DECLARATION_TOOL,
+      );
+    },
+    chatOfNumber: (conversationId, personId) =>
+      mayGoByNumber(chatFiles, conversationId, personId),
     deleteSessionPatchComments: (scope) =>
       turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
+    durableTurnGoesOn: (threadId, turnId) =>
+      durableOwner.goesOn(threadId, turnId),
+    accessState: (principalId) =>
+      deps.environmentSecurityService.accessState(principalId),
     ...(deps.preToolPolicyReplaced
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
@@ -821,6 +897,12 @@ export async function initializeRuntime(
     ...(deps.projectSessionContext
       ? { projectSessionContext: deps.projectSessionContext }
       : {}),
+    ...(deps.personMayReadProject
+      ? { personMayReadProject: deps.personMayReadProject }
+      : {}),
+    ...(deps.taskReadByOthers
+      ? { taskReadByOthers: deps.taskReadByOthers }
+      : {}),
     ...(deps.projectCoordinatorEffort
       ? { projectCoordinatorEffort: deps.projectCoordinatorEffort }
       : {}),
@@ -829,6 +911,8 @@ export async function initializeRuntime(
     // grant unconfined, from their next turn.
     isFullAccessGrantorCurrent: (deviceId) =>
       deps.environmentSecurityService.deviceHoldsFullAccess(deviceId),
+    unnamedFullAccessIsOwners: () =>
+      deps.environmentSecurityService.onlyOwnersSoFar(),
     // #4769: read at each start that requires confinement, so a changed
     // policy applies from the next such start.
     confinedNetworkPolicy: () =>
@@ -900,6 +984,8 @@ export async function initializeRuntime(
         deps.environmentSecurityService.personalConversationOwnerIds(
           requesterId,
         ),
+      ownedByOperator: isOperatorOwner,
+      ownerIsAsked,
     },
     flowRunService,
     resourcePosture,
@@ -926,6 +1012,10 @@ export async function initializeRuntime(
       ).connections.find((candidate) => candidate.id === connectionId);
       return connection ? acpConnectionDefaultCwd(connection) : undefined;
     },
+    readAddedEngineName: async (connectionId) =>
+      ((await configLoader.loadACPConfig()) as ACPConfig).connections.find(
+        (candidate) => candidate.id === connectionId,
+      )?.name,
     resolveProjectSessionDirectory: createProjectSessionDirectoryResolver(
       configLoader.getProjectHomeDir(),
       storageAdapter,
@@ -954,6 +1044,7 @@ export async function initializeRuntime(
       configLoader.getProjectHomeDir(),
       storageAdapter,
     ),
+    usageLimitResumeReady,
     // #3157: read when a usage-limit resume is armed and when it is due.
     resolveUsageLimitAutoResume: async () =>
       (await configLoader.loadAppConfig()).usageLimitAutoResume,
@@ -1179,9 +1270,12 @@ export async function initializeRuntime(
   bedrockAdapter.configureLaunchability({
     modelCatalog,
     llm: new BedrockLLMProvider({ region: bedrockRegion }),
+    isSetUp: () =>
+      hasBedrockConnection(storageAdapter.listProviderConnections()),
   });
   logger.debug('Bedrock model catalog initialized');
 
+  bootProgress('apps');
   await loadRuntimePluginAssets({
     packageMcpJournal:
       orchestrationEventStore.createPackageMcpAdmissionJournal(),
@@ -1198,6 +1292,7 @@ export async function initializeRuntime(
   // construction time, well before initializeRuntime() itself returns.
   onCoreConfigReady({ appConfig, framework, modelCatalog });
 
+  bootProgress('projects', { limitMs: 5 * 60_000 });
   const nextUsageAggregator = await prepareRuntimeStartup({
     projectHomeDir: configLoader.getProjectHomeDir(),
     appConfig,
@@ -1210,10 +1305,7 @@ export async function initializeRuntime(
     orchestrationUsageRef,
     runStartupMigrations,
     repositoryAcquisitions: deps.repositoryAcquisitions,
-    checkBedrockCredentials:
-      process.env.STATION_E2E_FIRST_RUN === '1'
-        ? async () => false
-        : checkBedrockCredentials,
+    finishProjectCreations: deps.finishProjectCreations,
     checkOllamaAvailability:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false
@@ -1243,8 +1335,8 @@ export async function initializeRuntime(
   // inputs is the archive#1588/#3063 reload-loop anti-pattern.
   await materializeBuiltinIntegrations(deps.configLoader);
 
-  // First-run engine adoption persists AppConfig; finish that owned write before
-  // fencing agent construction against subsequent configuration changes.
+  // Asks no engine, so none can hold Station up. One nobody has chosen yet is
+  // found, and recorded, once Station is open.
   const builtinEngineBinding =
     await deps.resolveBuiltinEngineBinding?.(appConfig);
   const registryPolicyApplication =
@@ -1253,6 +1345,12 @@ export async function initializeRuntime(
   // #4521: before the first agent exists, which would otherwise build
   // VoltAgent's remote-exporting default for itself.
   const managedVoltAgentObservability = installManagedVoltAgentObservability();
+  bootProgress('agents');
+  await deps.beginToolServers?.(appConfig);
+  // The start waits only briefly for a provider that does not answer. The
+  // request goes on, and Agents left out are built when it is answered.
+  const usualWait = modelCatalog.answerWithinMs;
+  modelCatalog.answerWithinMs = PROVIDER_SILENT_AFTER_MS;
   const agents = await initializeRuntimeAgents({
     configLoader: deps.configLoader as any,
     logger,
@@ -1328,11 +1426,19 @@ export async function initializeRuntime(
             orchestrationEventStore,
           ),
         }),
+      }).catch((error: unknown) => {
+        // Chats and every other Agent work without it, so Station starts.
+        if (!deps.agentLeftOut) throw error;
+        logger.error('Failed to load agent', { agent: 'station', error });
+        deps.agentLeftOut('default', error);
+        return {};
       })) as Record<string, Agent>,
     createVoltAgentInstance,
+    agentLeftOut: deps.agentLeftOut,
     activeAgents: activeAgents as any,
     agentMetadataMap: agentMetadataMap as any,
   });
+  modelCatalog.answerWithinMs = usualWait;
   const configurationAfter = deps.captureAgentConfigurationRevisions?.();
   if (
     configurationBefore &&
@@ -1394,6 +1500,7 @@ export async function initializeRuntime(
   await voltAgent.ready;
   if (voltAgent.initError) throw voltAgent.initError;
   onHttpServerCreated?.(httpServer);
+  bootProgress('opening-the-page');
   await httpServer.start();
 
   registerObservableGauges({
@@ -1406,6 +1513,17 @@ export async function initializeRuntime(
 
   // #2377 slice D: Station's own utility work, on the default agent's model
   // with no tools (it acts for no person, so it has no station-control caller).
+  feedbackService.setOwnersChat(
+    (conversationId) =>
+      (!orchestrationService.sessionHasNamedOwner(conversationId) ||
+        isOperatorOwner(
+          orchestrationService.sessionRecordedOwnerId(conversationId),
+        )) &&
+      !orchestrationService.ownerWritesInSomebodyElses(
+        conversationId,
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+      ),
+  );
   feedbackService.setAnalyzeCallback(
     createFeedbackAnalyzer({
       framework,
@@ -1453,28 +1571,9 @@ export async function initializeRuntime(
   // Bind the dedicated listener only after every awaited initialization step
   // succeeds, so a rejected startup cannot strand the global voice-port guard.
   attachVoiceWebSocket(port + 2, voiceService, host, {
-    // Scoped pairing (archive#1098): a valid credential must ALSO carry
-    // orchestration:operate. Shared with terminal's identical gate
-    // (`runtime-service-bootstrap.ts`) via `credentialAuthorizedForScope`.
-    verifyCredential: (credential) =>
-      credentialAuthorizedForScope(
-        deps.environmentSecurityService,
-        PAIRING_WS_SCOPES.voice,
-        credential,
-      ),
-    // #2377 slice D: the person the credential is becomes the caller of the
-    // session's Station tools. Personal Stations only: a hosted credential's
-    // tenant has no request here to read, so its sessions get no tools.
-    ...(isHostedTenantExecutionRequired()
-      ? {}
-      : {
-          resolvePrincipal: (credential: string) =>
-            credentialPrincipal(credential, deps.environmentSecurityService)
-              ?.id,
-          // The local UI's HttpOnly device cookie, read on a loopback upgrade.
-          recognizesDeviceCredential: (credential: string) =>
-            deps.environmentSecurityService.identifyDevice(credential) !== null,
-        }),
+    // Who may, and who it is: decided by the request that fetched the ticket
+    // (`voiceTicketFor` in runtime-routes.ts).
+    redeemTicket: (ticket) => voiceService.tickets.redeem(ticket)?.principal,
     limiter: new RuntimeAuthFailureLimiter(),
     // Station's own origins decide the loopback socket, and the operator's
     // added addresses are read from the same store the HTTP gate reads, so a
@@ -1494,8 +1593,10 @@ export async function initializeRuntime(
   );
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
-  logger.info('Voice WebSocket listening', { port: port + 2 });
   logger.debug('Station Runtime initialized', { port });
+  // An overdue turn can start an engine. Only release it once startup has
+  // finished loading Agents and every awaited initialization step succeeded.
+  releaseResumes();
 
   return {
     registryPolicyApplication,

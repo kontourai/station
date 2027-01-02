@@ -1,0 +1,7 @@
+{
+  "revision": "c7f83e8fdc5e53c4757f15374cb872c366eb37c7",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference's unified search paragraph now describes the include=provider opt-in and unknown-field tolerance; this guide's integration routes are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

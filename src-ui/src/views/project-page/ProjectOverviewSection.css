@@ -1,6 +1,14 @@
 .project-overview {
   padding: var(--k-space-4);
 }
+/* What to start, and the message box under it. */
+.project-overview__start {
+  display: grid;
+  gap: var(--k-space-2);
+}
+.project-overview__start > .segmented {
+  justify-self: start;
+}
 
 .project-overview__rows,
 .project-overview__views {
@@ -57,7 +65,8 @@
 
 .project-overview__next {
   list-style: none;
-  margin: 0;
+  /* The hover wash extends past the text; the text stays on the card's edge. */
+  margin: 0 calc(-1 * var(--k-space-2));
   padding: 0;
 }
 
@@ -72,9 +81,10 @@
 /* Tasks and chats under the composer, one column rhythm apart; nothing to
    list leaves no gap. */
 .project-overview__lists {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-6);
+  gap: var(--k-space-4);
 }
 
 .project-overview__lists > * {
@@ -83,6 +93,19 @@
 
 .project-overview__lists:empty {
   display: none;
+}
+
+/* In a narrow column the state goes under the title, as on a board card: the
+   title asks for the whole row until the column is wider than 30rem. */
+.project-overview__row:has(> .project-overview__state) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-block-end: clamp(0px, (30rem - 100cqi) * 999, var(--k-space-2));
+}
+
+.project-overview__row
+  > .project-overview__open:has(+ .project-overview__state) {
+  flex: 1 1 clamp(12rem, (30rem - 100cqi) * 999, 100%);
 }
 
 /* A fact still being read: its line is held in the muted tone. */

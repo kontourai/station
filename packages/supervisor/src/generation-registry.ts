@@ -3,7 +3,7 @@
  * exit when its IPC channel closes (see protocol.ts); one that does not would
  * keep holding the instance's ports. The supervisor records each generation's
  * pid with a start-time fingerprint, and the next supervisor (holding the
- * instance lock, so no other supervisor for the instance is alive) terminates
+ * home's lock, so no other supervisor for the instance is alive) terminates
  * any recorded generation that is still the same process, with its process
  * group. A pid whose fingerprint differs has been reused and is never
  * touched; one that cannot be fingerprinted is left alone and kept on record.
@@ -65,6 +65,12 @@ function run(file: string, args: string[]): Promise<RunResult> {
 }
 
 /**
+ * `windowsPowerShellProgram` in packages/shared, which this package does not
+ * depend on: use the modules Windows ships, not PowerShell 7's.
+ */
+const WINDOWS_MODULES = "$env:PSModulePath = $PSHOME + '\\Modules'";
+
+/**
  * PowerShell exits 1 on any failed statement, so the exit code says nothing
  * about whether the process exists. The script prints a sentinel instead:
  * `GONE` only when Get-Process reports no such process; `OK <microseconds>`
@@ -74,6 +80,7 @@ function run(file: string, args: string[]): Promise<RunResult> {
  */
 function windowsFingerprintScript(pid: number): string {
   return [
+    WINDOWS_MODULES,
     "$ErrorActionPreference = 'Stop'",
     `$id = ${pid}`,
     'try { $p = Get-Process -Id $id } catch [Microsoft.PowerShell.Commands.ProcessCommandException] { Write-Output GONE; exit 0 } catch { $p = $null }',
@@ -102,20 +109,6 @@ function parseWindowsFingerprint(result: RunResult): Fingerprint {
     status: 'unknown',
     reason: `powershell ${String(result.code)}: ${line || 'no sentinel'}`,
   };
-}
-
-/** The process's command line, for an operator deciding whether to break a lock. */
-export async function processCommandLine(pid: number): Promise<string> {
-  const result =
-    process.platform === 'win32'
-      ? await run('powershell.exe', [
-          '-NoProfile',
-          '-NonInteractive',
-          '-Command',
-          `(Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = ${pid}").CommandLine`,
-        ])
-      : await run('ps', ['-o', 'command=', '-p', String(pid)]);
-  return result.code === null && result.stdout ? result.stdout : 'unknown';
 }
 
 /**

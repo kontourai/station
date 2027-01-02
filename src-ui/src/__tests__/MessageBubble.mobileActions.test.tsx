@@ -51,6 +51,10 @@ vi.mock('../components/chat/message-bubble/MessageRating', () => ({
     </span>
   ),
 }));
+// Answer provenance needs an authenticated connection. This fixture covers the message sheet.
+vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
+  ConnectedAnswerBasisAffordance: () => null,
+}));
 vi.mock('../components/icons/UserIcon', () => ({
   UserIcon: () => null,
 }));
@@ -100,6 +104,7 @@ function renderRow(
     userForkSource?: ForkTurnSource | null;
     onForkFromTurn?: (source: ForkTurnSource) => void;
   } = {},
+  followUpEnabled = false,
 ) {
   const onCopy = vi.fn();
   render(
@@ -108,6 +113,7 @@ function renderRow(
         msg={msg}
         idx={0}
         activeSession={{
+          followUpEnabled,
           id: 'thread-1',
           agentSlug: 'agent',
           agentName: 'Station',
@@ -191,11 +197,12 @@ describe('MessageBubble phone copy and details actions', () => {
       screen.queryByRole('button', { name: 'Branch from this answer' }),
     ).toBeNull();
   });
-  it('puts Copy beside the ⋯ of a user message, and the sheet does not repeat it', () => {
+  it('offers a review draft in the user message sheet without repeating Copy', async () => {
     mobile.current = true;
     const { onCopy } = renderRow(
       { role: 'user', content: 'Ship the fix?' },
       { onNewChatFromMessage: () => {} },
+      true,
     );
 
     const { copy, trigger } = expectCopyBesideTrigger(
@@ -207,6 +214,9 @@ describe('MessageBubble phone copy and details actions', () => {
 
     fireEvent.click(trigger);
     const sheet = screen.getByRole('dialog', { name: 'Your message actions' });
+    expect(
+      await within(sheet).findByRole('button', { name: 'Draft review…' }),
+    ).toBeTruthy();
     expect(within(sheet).queryByRole('button', { name: /^Copy/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Copy/ })).toHaveLength(1);
   });
@@ -216,6 +226,10 @@ describe('MessageBubble phone copy and details actions', () => {
     const { onCopy } = renderRow({
       role: 'assistant',
       content: 'Here is the answer.',
+      contentParts: [
+        { type: 'reasoning', content: 'Compare both options.' },
+        { type: 'text', content: 'Here is the answer.' },
+      ],
       turnId: 'turn-7',
       answerEligible: true,
       provenance: envelope,
@@ -236,6 +250,9 @@ describe('MessageBubble phone copy and details actions', () => {
     // popup clipped the sheet title, and no row repeating that title.
     expect(
       await within(sheet).findByRole('button', { name: 'Provenance' }),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByRole('button', { name: 'Reasoning (3 words)' }),
     ).toBeTruthy();
     expect(
       within(sheet).queryByRole('button', { name: 'More answer actions' }),
@@ -528,7 +545,7 @@ describe('MessageBubble phone copy and details actions', () => {
       });
       expect(
         await within(sheet).findByRole('button', {
-          name: 'Discard unsent message',
+          name: 'Edit',
         }),
       ).toBeTruthy();
       expect(

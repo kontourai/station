@@ -12,15 +12,7 @@ export function assertProviderChatAttachments(
 ): void {
   const error = validateChatAttachments(attachments);
   if (error) throw new Error(error);
-  for (const kind of ['image', 'file'] as const) {
-    if (
-      attachments.some((attachment) => attachment.kind === kind) &&
-      !provider.capabilities.includes(`${kind}-input`)
-    )
-      throw new Error(
-        `${provider.displayName} does not support ${kind} attachments.`,
-      );
-  }
+  refuseUndeclaredAttachments(provider, attachments);
 }
 
 /**
@@ -33,15 +25,17 @@ export function refuseUndeclaredAttachments(
   provider: { displayName: string; capabilities: readonly string[] },
   attachments: readonly ChatAttachmentInput[] | undefined,
 ): void {
-  for (const kind of ['image', 'file'] as const) {
-    if (
-      attachments?.some((attachment) => attachment.kind === kind) &&
-      !provider.capabilities.includes(`${kind}-input`)
-    )
-      throw new AttachmentInputUnsupportedError(
-        `${provider.displayName} does not support ${kind} attachments.`,
-      );
-  }
+  if (!attachments?.length) return;
+  const unsupported = (['image', 'file'] as const).filter(
+    (kind) =>
+      attachments.some((attachment) => attachment.kind === kind) &&
+      !provider.capabilities.includes(`${kind}-input`),
+  );
+  if (unsupported.length)
+    throw new AttachmentInputUnsupportedError(
+      `${provider.displayName} does not support ${unsupported[0]} attachments.`,
+      unsupported,
+    );
 }
 
 /**
@@ -121,6 +115,7 @@ export function rejectFileAttachments(
       // this text reaches a Markdown surface — and it claims nothing about
       // images, which the same engine may also refuse.
       `${providerName} cannot take non-image files. Paste the file's text into the message instead.`,
+      ['file'],
     );
   }
 }

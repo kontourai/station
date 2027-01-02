@@ -11,10 +11,7 @@ const ownerModules = new Set([
   'src-ui/src/components/modals/ConfirmModal',
 ]);
 
-const anchoredRoleBindings = new Set([
-  'src-ui/src/components/AnchoredMenu',
-  'src-ui/src/components/project-sidebar/SidebarPopover',
-]);
+const anchoredRoleBindings = new Set(['src-ui/src/components/AnchoredMenu']);
 
 // The packages mount the shared DOM lifecycle through these two panel refs.
 const packagePanels = new Map([
@@ -242,7 +239,11 @@ export function checkLiteralDialogs() {
     )
       continue;
     const source = readFileSync(file, 'utf8');
-    if (!source.includes('role')) continue;
+    if (
+      !source.includes('role') ||
+      (!source.includes('dialog') && !source.includes('\\'))
+    )
+      continue;
     const findings = literalDialogRoles(file, source);
     total += findings.length;
     const ceiling = Object.hasOwn(baseline, file) ? baseline[file] : 0;

@@ -1,0 +1,7 @@
+{
+  "revision": "e3041841e3422915afea6fb89dba51a5399b4c94",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked the shortened pattern table against the shared parts: AttachedNotice, WriteOutcome, ErrorState, Empty, Dialog and DisclosureToggle exist where the table says. The file is within its size budget again.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

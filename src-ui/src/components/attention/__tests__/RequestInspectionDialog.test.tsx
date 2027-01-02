@@ -133,7 +133,7 @@ test.each([
     await screen.findByText(/fixture command shown in the inspector/);
     expect(approve.disabled).toBe(false);
     if (changesBeforeClick) {
-      actualDigest = 'sha256-' + '0'.repeat(64);
+      actualDigest = `sha256-${'0'.repeat(64)}`;
       await act(async () => {
         // The response is in the inspection cache before React has painted
         // its disabled state. This click still reaches the mounted handler.
@@ -339,6 +339,49 @@ test('a refused decision shows the server reason, not the field key', async () =
   expect(screen.getByText('Expected a request event id.')).toBeTruthy();
   expect(screen.queryByText(/Validation failed/)).toBeNull();
 });
+test("a request in a chat with a part of somebody else's says why, with no second look offered", async () => {
+  const words =
+    'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.';
+  const sent: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method !== 'POST') return response(open);
+      const { decision } = JSON.parse(String(init.body)) as {
+        decision: string;
+      };
+      sent.push(decision);
+      return decision === 'decline'
+        ? new Response(JSON.stringify({ success: true, data: null }), {
+            headers: { 'Content-Type': 'application/json' },
+          })
+        : new Response(
+            JSON.stringify({
+              success: false,
+              error: words,
+              code: 'chat-part-somebody-elses',
+            }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          );
+    }),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
+
+  await screen.findByText('Not approved');
+  expect(screen.getByText(words)).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Check request again' }),
+  ).toBeNull();
+  expect(
+    (screen.getByRole('button', { name: 'Allow once' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Deny/ }));
+  expect(await screen.findByText('Decision accepted.')).toBeTruthy();
+  expect(sent).toEqual(['accept', 'decline']);
+});
+
 test('authority revocation withholds late read data and decisions', async () => {
   let resolve!: (value: Response) => void;
   vi.stubGlobal(

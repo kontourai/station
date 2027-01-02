@@ -103,6 +103,11 @@
   justify-content: space-between;
 }
 
+/* This line wraps: the age takes only what is free on it. */
+.orbit-panel-line > .held-read-note {
+  flex: 1 1 0;
+}
+
 .orbit-panel-item {
   border-block-start: 1px solid var(--k-line);
   padding-block-start: var(--k-space-3);
@@ -138,4 +143,19 @@
 }
 .orbit-dashboard .content-stack {
   gap: var(--k-space-2);
+}
+
+.orbit-dashboard .orbit-panel-editor {
+  gap: var(--k-space-5);
+  max-inline-size: 36rem;
+}
+
+.orbit-panel-editor legend {
+  padding: 0 0 var(--k-space-2);
+  font-weight: var(--st-w-strong);
+}
+
+.orbit-panel-editor .orbit-panel-line {
+  justify-content: flex-start;
+  gap: var(--k-space-3);
 }

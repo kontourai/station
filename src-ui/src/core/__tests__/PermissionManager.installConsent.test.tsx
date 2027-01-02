@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 /**
@@ -28,6 +34,7 @@ vi.mock('../../platform/native/useNativeConsentBroker', () => ({
 }));
 
 import { PermissionManager, usePermissions } from '../PermissionManager';
+import type { ReviewedPermission } from '../permission-vocabulary';
 
 const TRUSTED_AND_ACTIVE = [
   { permission: 'network.fetch', tier: 'active' as const },
@@ -41,11 +48,11 @@ const TRUSTED_ONLY = [
 function Harness({
   onResult,
   permissions,
-  recovery = false,
+  action,
 }: {
   onResult: (granted: boolean) => void;
-  permissions: typeof TRUSTED_AND_ACTIVE;
-  recovery?: boolean;
+  permissions: ReviewedPermission[];
+  action?: 'recover' | 'reinstall';
 }) {
   const { requestInstallConsent } = usePermissions();
   return (
@@ -56,7 +63,7 @@ function Harness({
           'demo-plugin',
           'Demo Plugin',
           permissions,
-          ...(recovery ? [{ action: 'recover' as const }] : []),
+          ...(action ? [{ action }] : []),
         ).then(onResult);
       }}
     >
@@ -65,14 +72,17 @@ function Harness({
   );
 }
 
-function ask(permissions = TRUSTED_AND_ACTIVE, recovery = false) {
+function ask(
+  permissions: ReviewedPermission[] = TRUSTED_AND_ACTIVE,
+  action?: 'recover' | 'reinstall',
+) {
   const results: boolean[] = [];
   render(
     <PermissionManager>
       <Harness
         onResult={(granted) => results.push(granted)}
         permissions={permissions}
-        recovery={recovery}
+        action={action}
       />
     </PermissionManager>,
   );
@@ -177,6 +187,39 @@ test('renders the pre-install copy when the only pending permission is trusted',
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test.each([
+  ['install', false],
+  ['recovery', true],
+])(
+  'describes a dependency permission by what it does during %s, and keeps a real custom permission custom',
+  async (_action, recovery) => {
+    ask(
+      [
+        { permission: 'tools.invoke', tier: 'active' },
+        {
+          permission: 'tools.invoke',
+          tier: 'active',
+          dependency: 'shared-tools',
+        },
+        {
+          permission: 'acme.widget',
+          tier: 'trusted',
+          dependency: 'shared-tools',
+        },
+      ],
+      recovery ? 'recover' : undefined,
+    );
+    const rows = within(await screen.findByRole('dialog')).getAllByRole(
+      'listitem',
+    );
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'ActiveUse MCP toolstools.invoke',
+      'ActiveUse MCP toolsDependency shared-tools: tools.invoke',
+      'TrustedCustom permissionDependency shared-tools: acme.widget',
+    ]);
+  },
+);
+
 test('Escape denies the pending decision without granting permission', async () => {
   const results = ask();
   fireEvent.keyDown(
@@ -187,8 +230,40 @@ test('Escape denies the pending decision without granting permission', async () 
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test('installing again is called that from the question to its answer', async () => {
+  const results = ask(TRUSTED_AND_ACTIVE, 'reinstall');
+  expect(
+    await screen.findByRole('dialog', { name: 'Install this plugin again?' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      /will use the code and data Station kept\. Installing it again requires:/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/recover/i)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Install again' }));
+  await waitFor(() => expect(results).toEqual([true]));
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['install', undefined, /Installing it needs no new approval\./],
+  ['recovery', 'recover', /Recovery needs no new approval\./],
+  ['reinstall', 'reinstall', /Installing it again needs no new approval\./],
+] as const)(
+  'an %s with nothing to approve says so',
+  async (_name, action, says) => {
+    ask([], action);
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(screen.queryByText(/requires:/)).toBeNull();
+    // Nobody is asking for anything, so there is nothing to deny.
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  },
+);
+
 test('recovery review names retained activation and returns only a decision without granting trusted access', async () => {
-  const results = ask(TRUSTED_AND_ACTIVE, true);
+  const results = ask(TRUSTED_AND_ACTIVE, 'recover');
   expect(await screen.findByText('Recover this plugin?')).toBeTruthy();
   expect(
     screen.getByText(/has retained files awaiting activation/),

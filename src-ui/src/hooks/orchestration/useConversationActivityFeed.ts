@@ -48,6 +48,14 @@ export function useConversationActivityFeed(input: {
           session.conversationActivity,
         );
     }
+    // Loaded only once this tab has seen a chat someone named.
+    if (
+      sessions.some((session) => session.titleSource) ||
+      'station:chat-names' in sessionStorage
+    )
+      void import('./conversationNames').then((names) =>
+        names.applyConversationNames(client, sessions),
+      );
   }, [client, sessions, sessionsFetchedAfterMount]);
   useEffect(() => {
     if (!conversationsFetchedAfterMount) return;

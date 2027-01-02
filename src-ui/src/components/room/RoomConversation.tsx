@@ -111,19 +111,6 @@ export const ROOM_VIRTUALIZE_AFTER = 120;
 /** Live rows (a working agent) ride at the end of the virtual list. */
 const TRAILING_ROW = 'room-conversation:trailing';
 
-function gutterTime(at: string) {
-  // The gutter is narrow: hours and minutes without the day period.
-  const parts = new Intl.DateTimeFormat([], {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).formatToParts(new Date(at));
-  return parts
-    .filter((part) => part.type !== 'dayPeriod')
-    .map((part) => part.value)
-    .join('')
-    .trim();
-}
-
 function RowTime({ at, gutter = false }: { at?: string; gutter?: boolean }) {
   if (!at || !Number.isFinite(Date.parse(at))) return null;
   return (
@@ -132,7 +119,7 @@ function RowTime({ at, gutter = false }: { at?: string; gutter?: boolean }) {
       dateTime={at}
       title={roomFullTime(at)}
     >
-      {gutter ? gutterTime(at) : roomShortTime(at)}
+      {roomShortTime(at, gutter)}
     </time>
   );
 }
@@ -597,16 +584,42 @@ export function RoomConversation({
   // the reader just pressed something in the list (Show more) and is reading it.
   useLayoutEffect(() => {
     const element = content.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
+    const list = scroller.current;
+    if (!element || !list || typeof ResizeObserver === 'undefined') return;
+    const follow = () => {
       if (
         following.current &&
         performance.now() - pressedAt.current > READER_INPUT_MS
       )
         pin();
+    };
+    // So does a list that gets shorter: a notice above the room, or the phone
+    // keyboard lifting the composer. It follows once, when a frame passes
+    // without a change, not on every frame of the lift.
+    let height = list.clientHeight;
+    let frame = 0;
+    const whenStill = () => {
+      const next = list.clientHeight;
+      if (next === height) {
+        frame = 0;
+        follow();
+        return;
+      }
+      height = next;
+      frame = requestAnimationFrame(whenStill);
+    };
+    const growth = new ResizeObserver(follow);
+    const room = new ResizeObserver(() => {
+      if (!frame && list.clientHeight !== height)
+        frame = requestAnimationFrame(whenStill);
     });
-    observer.observe(element);
-    return () => observer.disconnect();
+    growth.observe(element);
+    room.observe(list);
+    return () => {
+      growth.disconnect();
+      room.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [pin]);
 
   const markReaderInput = useCallback(() => {
@@ -620,8 +633,25 @@ export function RoomConversation({
     const element = scroller.current;
     if (element) readerAnchor.current = captureChatScrollAnchor(element);
   };
+  // Reaching for older messages is reading, however it was done: a screen
+  // reader moves the focus and presses without a key or pointer event. In a
+  // short room the button shows beside the newest message, and nothing changes.
+  const leaveTheEnd = (button?: HTMLElement) => {
+    const element = scroller.current;
+    if (!element) return;
+    const above =
+      !!button &&
+      button.getBoundingClientRect().top < element.getBoundingClientRect().top;
+    if (
+      above ||
+      element.scrollHeight - element.scrollTop - element.clientHeight >
+        FOLLOW_SLACK_PX
+    )
+      setFollowing(false);
+  };
   const loadOlder = () => {
     if (!onLoadOlder || loadingOlder) return;
+    leaveTheEnd();
     captureReader();
     setAnchorVersion((version) => version + 1);
     onLoadOlder();
@@ -772,6 +802,7 @@ export function RoomConversation({
               className="room-conversation__older"
               pending={loadingOlder}
               pendingLabel="Loading earlier messages"
+              onFocus={(event) => leaveTheEnd(event.currentTarget)}
               onClick={loadOlder}
             >
               Load earlier messages

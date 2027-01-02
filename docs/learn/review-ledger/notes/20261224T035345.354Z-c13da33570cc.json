@@ -1,0 +1,75 @@
+{
+  "revision": "f8434775b0e176e6e9b71d1afe4fa93c400e5701",
+
+  "notes": [
+    {"path":"README.md","note":"The entry point links the Nightly guide for channel facts only; its verifier and retry sections changed, not channel or install statements.","inputs":["README.md","docs/guides/nightly.md"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"portable-nightly-publication.mjs gained a read-only check of an already published version; pointer, signing and version decisions here are unchanged.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","scripts/portable-nightly-publication.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Nightly terms here do not describe its job graph or retries; definitions still hold.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Its cited source testflight-delivery.yml changed only the upload job (Linux, no signing material, failure summary) and a rerun overwrite. Build, signing, icon and channel statements here are unaffected.","inputs":["docs/guides/android-build.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Its cited source scripts/actionlint-gate.mjs changed only two reviewed pins (landing automation digest, portable archive upload with overwrite). No statement here depends on either.","inputs":["docs/guides/delegation-attempt-claims.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Nightly rerun scans again and binds a decision to its attempt; the exception environment exists. Checked against nightly.yml and the advisory window test.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml",".github/workflows/nightly.yml","scripts/__tests__/release-advisory-window.test.ts","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Its cited source testflight-delivery.yml changed only the upload job (Linux, no signing material, failure summary) and a rerun overwrite. Build, signing, icon and channel statements here are unaffected.","inputs":["docs/guides/desktop-build.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Its cited source testflight-delivery.yml changed only the upload job (Linux, no signing material, failure summary) and a rerun overwrite. Build, signing, icon and channel statements here are unaffected.","inputs":["docs/guides/desktop-tray.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Corrected the iOS queue retry: a blocked retry now waits up to two hours instead of being skipped. Attempts, exclusions and opt-out still match merge-queue-dequeue.mjs.","inputs":["docs/guides/development.md",".github/workflows/landing-automation.yml",".github/workflows/portable-server-archives.yml","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Its cited source portable-server-archives.yml changed only to replace an artifact on a rerun. Archive names, contents, platforms and manifest statements are unaffected.","inputs":["docs/guides/ecosystem-packaging.md",".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Its cited source scripts/actionlint-gate.mjs changed only two reviewed pins (landing automation digest, portable archive upload with overwrite). No statement here depends on either.","inputs":["docs/guides/home-transfer-controller.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Upload job described as Linux without signing material, with its failure summary and way back; requeue section describes the two-hour wait and the pause variable. The secrets table still matches the build job.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Verifier section now names hosted Linux, bundle-plist.mjs and the recorded operating system. Checked the runner-loss, manual rerun, fence and TestFlight statements against both workflows; they still hold.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/portable-server-archives.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/verify-release-cohort.test.ts","scripts/verify-release-cohort.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Rewrote the verifier paragraph (publishers and verifier on Linux, builds on Macs) and added the retry section and the rerun note; checked against nightly.yml, nightly-native-cohort.yml, testflight-delivery.yml, nightly-retry.mjs and the published-version check.","inputs":["docs/guides/nightly.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/portable-nightly-publish-workflow.test.ts","scripts/__tests__/verify-release-cohort.test.ts","scripts/portable-nightly-publication.mjs","scripts/verify-release-cohort.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"TestFlight builds stay on the Xcode 27 image; the upload is on GitHub's Linux image because it attests. The gate changed only two reviewed pins.","inputs":["docs/guides/private-runner-partition.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Its cited source scripts/actionlint-gate.mjs changed only two reviewed pins (landing automation digest, portable archive upload with overwrite). No statement here depends on either.","inputs":["docs/guides/product-law-authoring.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Its cited source testflight-delivery.yml changed only the upload job (Linux, no signing material, failure summary) and a rerun overwrite. Build, signing, icon and channel statements here are unaffected.","inputs":["docs/guides/release-channel-ports.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Ring, pointer and version statements checked: the cohort moved three publishing jobs to Linux and gained one retry; which channels publish what is unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/portable-server-archives.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/release-advisory-window.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Corrected the dequeue paragraph (blocked retry waits) and named the one automatic Nightly retry for lost native builds. One hosted Mac at a time while staging still holds.","inputs":["docs/guides/releasing.md",".github/workflows/landing-automation.yml",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/__tests__/release-advisory-window.test.ts","scripts/actionlint-gate.mjs","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Its cited source scripts/actionlint-gate.mjs changed only two reviewed pins (landing automation digest, portable archive upload with overwrite). No statement here depends on either.","inputs":["docs/guides/repository-layout.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The upload still needs the App Store Connect key and group variables listed here; signing secrets are still needed by the build job of the same environments.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Listing and store route statements do not depend on the runner or the retry of the Nightly jobs that changed.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the workflow table, Main: Health and scheduled-failure statements: the new retry job writes only actions, checks out nothing and is part of the own-failure report. The corpus manifest gained one test entry.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml",".github/workflows/portable-server-archives.yml","docs/guides/development.md","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/actionlint-gate.mjs","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Its cited source scripts/actionlint-gate.mjs changed only two reviewed pins (landing automation digest, portable archive upload with overwrite). No statement here depends on either.","inputs":["docs/guides/work-board-security.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Its cited source scripts/actionlint-gate.mjs changed only two reviewed pins (landing automation digest, portable archive upload with overwrite). No statement here depends on either.","inputs":["docs/guides/workspace-packages.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/station-weight.md","note":"The weight measurement job in nightly.yml is unchanged.","inputs":["docs/reference/station-weight.md",".github/workflows/nightly.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Its cited source portable-server-archives.yml changed only to replace an artifact on a rerun. Archive names, contents, platforms and manifest statements are unaffected.","inputs":["packaging/manifest/README.md",".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"scripts/AGENTS.md","note":"The corpus manifest gained one test registration, as this guide requires; its rules are unchanged.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The two new scripts follow the documented naming groups; no listed file was moved or removed.","inputs":["scripts/README.md",".github/workflows/nightly.yml","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Its cited source testflight-delivery.yml changed only the upload job (Linux, no signing material, failure summary) and a rerun overwrite. Build, signing, icon and channel statements here are unaffected.","inputs":["src-desktop/icons/README.md",".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Cites development.md only for general development guidance; that section is unchanged. The edit concerns how long an iOS queue retry waits.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Cites development.md only for Linux service workload budgets; that section is unchanged. The edit concerns how long an iOS queue retry waits.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Cites development.md only for Linux service workload budgets; that section is unchanged. The edit concerns how long an iOS queue retry waits.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Cites development.md only for Linux service workload budgets; that section is unchanged. The edit concerns how long an iOS queue retry waits.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Cites development.md only for lifecycle and security conventions; that section is unchanged. The edit concerns how long an iOS queue retry waits.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

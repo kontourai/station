@@ -10,7 +10,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { SessionInventory } from '../SessionInventory';
 import { renderSessionInventoryDom } from '../session-inventory-dom';
-import { buildSessionInventoryViewModel } from '../session-inventory-view';
+import {
+  buildSessionInventoryViewModel,
+  mergeSessionInventoryGroupPages,
+} from '../session-inventory-view';
 
 const projection: SessionInventoryProjection = {
   version: 'station.session-inventory/v1',
@@ -76,6 +79,59 @@ const projection: SessionInventoryProjection = {
 };
 
 describe('Session inventory view model', () => {
+  test('keeps first-seen rows and the last page metadata across partial and retried reads', () => {
+    const { scope, version, groups } = projection;
+    const inputs = groups[0]!;
+    const first = inputs.items[0]!;
+    if (first.kind !== 'thread-authored-input')
+      throw new Error('Expected input');
+    const second = { ...first, key: 'input-2', eventId: 'event-2' };
+    const third = { ...first, key: 'input-3', eventId: 'event-3' };
+    const partial = {
+      scope,
+      version,
+      group: { ...inputs, items: [third], continuation: 'more' },
+    };
+    const retry = {
+      ...partial,
+      group: { ...partial.group, items: [{ ...third }] },
+    };
+    const last = {
+      scope,
+      version,
+      group: {
+        ...inputs,
+        items: [second, { ...first }],
+        count: { kind: 'exact' as const, value: 3 },
+        continuation: undefined,
+      },
+    };
+    const merged = mergeSessionInventoryGroupPages(
+      projection,
+      [partial, retry, last],
+      scope,
+    );
+    const result = merged?.groups[0];
+    expect(result).toEqual({ ...last.group, items: [first, third, second] });
+    expect(result?.items[0]).toBe(first);
+    expect(result?.items[1]).toBe(third);
+    expect(merged?.groups[1]).toBe(groups[1]);
+    expect(inputs.items).toEqual([first]);
+    expect(partial.group.items).toEqual([third]);
+
+    const conflict = {
+      ...retry,
+      group: { ...retry.group, items: [{ ...third, eventId: 'changed' }] },
+    };
+    expect(
+      mergeSessionInventoryGroupPages(
+        projection,
+        [partial, last, conflict],
+        scope,
+      ),
+    ).toBeUndefined();
+  });
+
   test('renders hostile labels as inert text without links or images', () => {
     const root = document.createElement('section');
     renderSessionInventoryDom(
@@ -204,7 +260,7 @@ describe('Session inventory view model', () => {
     for (const label of ['Foundation', 'Work', 'Results', 'Continuity']) {
       expect(screen.getByRole('region', { name: label })).toBeTruthy();
     }
-    const selector = screen.getByLabelText('Browse session context');
+    const selector = screen.getByLabelText('Group');
     expect(selector.tagName).toBe('SELECT');
     fireEvent.change(selector, { target: { value: 'sources' } });
     expect(onSelect).toHaveBeenCalledWith({
@@ -384,6 +440,9 @@ describe('Session inventory view model', () => {
         'button',
         { name: /^Work items 1 Available$/ },
       ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('What you can access for this answer'),
     ).toBeTruthy();
     rendered.unmount();
     const withoutCount = buildSessionInventoryViewModel(

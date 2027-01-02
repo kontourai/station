@@ -5,6 +5,7 @@ import {
   GateTestAdapter,
 } from '../../../../__test-utils__/orchestration-gate-test-harness.js';
 import type { ProviderSendTurnInput } from '../../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../identity/principal-resolver.js';
 import { EventBus } from '../../event-bus.js';
 import { EventStore } from '../../event-store.js';
 import { OrchestrationService } from '../../orchestration-service.js';
@@ -81,6 +82,7 @@ if (mandatoryContextDigest)
     if (digest !== mandatoryContextDigest)
       throw new Error('Fixture context digest changed.');
   });
+// The chat is the Station owner's: recovery resumes it for that owner.
 await service.dispatch(
   {
     type: 'startSession',
@@ -88,10 +90,10 @@ await service.dispatch(
       threadId,
       provider: 'claude',
       ...(cwd === undefined ? {} : { cwd }),
-      metadata: { userId: 'prepared-owner' },
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     },
   },
-  { userId: 'prepared-owner' },
+  { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
   mandatoryContextDigest
     ? {
         taskBrief: {
@@ -109,7 +111,7 @@ while (!store.readSessionByThread(threadId)) {
   await new Promise((resolve) => setTimeout(resolve, 10));
 }
 
-if (phase === 'prepared' || phase === 'begun') {
+if (phase === 'reserved' || phase === 'prepared' || phase === 'begun') {
   const exec = DatabaseSync.prototype.exec;
   DatabaseSync.prototype.exec = function (sql: string) {
     exec.call(this, sql);
@@ -118,7 +120,7 @@ if (phase === 'prepared' || phase === 'begun') {
       `SELECT boundary_id, state FROM orchestration_turn_boundaries
        WHERE thread_id = ? AND boundary_id LIKE 'turn-boundary:%'`,
     ).get(threadId);
-    if (row?.state !== (phase === 'prepared' ? 'prepared' : 'invoking')) return;
+    if (row?.state !== (phase === 'begun' ? 'invoking' : phase)) return;
     // Stop the actual owner immediately after its durable preparation commit.
     // SIGKILL from the parent bypasses every service finally/release path.
     report(phase, { boundaryId: row.boundary_id });

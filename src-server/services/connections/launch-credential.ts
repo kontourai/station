@@ -17,6 +17,7 @@
  * with the launch projection (`engineProxyLaunch`).
  */
 
+import { ENGINE_LOGIN_ENV } from '../../providers/auth/saved-account-env.js';
 import { managedEngineEnvironmentLocked } from '../../security/managed-engine-limits.js';
 import {
   type ConnectionEnvEngine,
@@ -33,11 +34,7 @@ export type LaunchCredential =
 
 /** Credentials an engine honours from its environment ahead of its CLI login. */
 const OVERRIDE_ENV: Record<ConnectionEnvEngine, readonly string[]> = {
-  claude: [
-    'ANTHROPIC_API_KEY',
-    'ANTHROPIC_AUTH_TOKEN',
-    'CLAUDE_CODE_OAUTH_TOKEN',
-  ],
+  claude: ENGINE_LOGIN_ENV.claude,
   // Codex 0.172.0 (the `codex app-server` Station launches): `OPENAI_API_KEY`
   // and `CODEX_API_KEY` are NOT read, because app-server builds its auth manager
   // with `enable_codex_api_key_env` false and the stored login is still required
@@ -46,7 +43,7 @@ const OVERRIDE_ENV: Record<ConnectionEnvEngine, readonly string[]> = {
   // It does read `CODEX_ACCESS_TOKEN` ahead of the persistent store
   // (https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/login/src/auth/manager.rs#L1619-L1709),
   // so only that one replaces the stored account.
-  codex: ['CODEX_ACCESS_TOKEN'],
+  codex: ENGINE_LOGIN_ENV.codex,
 };
 
 export function resolveLaunchCredential(

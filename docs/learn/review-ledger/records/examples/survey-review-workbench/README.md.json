@@ -36,7 +36,13 @@
 
     "package.json#/dependencies/@kontourai~1survey",
 
-    "package.json#/dependencies/@kontourai~1surface"
+    "package.json#/dependencies/@kontourai~1surface",
+
+    "src-ui/src/views/project-page/ProjectViewsCard.tsx",
+
+    "src-ui/src/components/app-views/AddViewMenu.tsx",
+
+    "src-ui/src/components/app-views/app-view-model.ts"
   ],
 
   "checks": [

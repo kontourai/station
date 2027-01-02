@@ -33,33 +33,9 @@
       "description": "Model for /invoke endpoint structured output",
       "examples": ["us.amazon.nova-micro-v1:0"]
     },
-    "defaultMaxTurns": {
-      "type": "number",
-      "description": "Default maximum turns for agent conversations",
-      "minimum": 1,
-      "default": 200
-    },
-    "checkoutStaleAfterCommits": {
-      "type": "integer",
-      "description": "Commits behind its upstream at which a Project's checkout reads as stale",
-      "minimum": 1,
-      "default": 50
-    },
-    "checkoutStaleAfterDays": {
-      "type": "integer",
-      "description": "Days a Project's checkout may lack an upstream commit, or go without a fetch, before it reads as stale",
-      "minimum": 1,
-      "default": 3
-    },
-    "defaultMaxOutputTokens": {
-      "type": "number",
-      "description": "Default maximum output tokens for model responses",
-      "minimum": 1,
-      "default": 16384
-    },
     "systemPrompt": {
       "type": "string",
-      "description": "Global system prompt prepended to all agent instructions"
+      "description": "Shared instructions prepended to each agent’s own instructions on Station’s engine. Empty adds nothing."
     },
     "templateVariables": {
       "type": "array",
@@ -203,6 +179,19 @@
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
             },
+            "review": {
+              "type": "object",
+              "required": ["source", "name", "packageDigest"],
+              "additionalProperties": false,
+              "properties": {
+                "source": { "enum": ["bundled", "local"] },
+                "name": {
+                  "type": "string",
+                  "pattern": "^(?!.*(?:--|[.][.]))[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$"
+                },
+                "packageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+              }
+            },
             "registrySources": {
               "type": "array",
               "items": {
@@ -283,6 +272,11 @@
     "telemetryPublisherPolicy": {
       "$ref": "#/properties/telemetryTier",
       "description": "Per-publisher operator defaults can only lower Lite; explicit user choices win and Full is never a default."
+    },
+    "keepAwakeWhileAgentsWork": {
+      "type": "boolean",
+      "default": true,
+      "description": "Keep the Station computer from idling to sleep while a chat, an automation or a long job runs. The screen may turn off, and on battery this stops at 20% charge."
     },
     "lanDiscoveryEnabled": {
       "type": "boolean",
@@ -426,7 +420,7 @@
     },
     "attachedSessionsOutsideProjects": {
       "type": "boolean",
-      "description": "Follow Claude Code and Codex conversations found on this machine whose folder belongs to no project, listed under No project in Activity. Default on; hosted Stations never follow them."
+      "description": "Follow Claude Code and Codex conversations found on this machine whose folder belongs to no project, listed under No project in Activity. Default off; hosted Stations never follow them."
     },
     "knowledgeStores": {
       "type": "boolean",

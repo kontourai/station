@@ -1,0 +1,11 @@
+{
+  "revision": "bf32848eb1b9777627e7152445038130978a1bd4",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"This page links to the user settings page; the only change there is one word in the GitHub automation Tasks row (chats instead of threads). The linked headings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"This page links to the user settings page; the only change there is one word in the GitHub automation Tasks row (chats instead of threads). The linked headings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"This page links to the user settings page; the only change there is one word in the GitHub automation Tasks row (chats instead of threads). The linked headings are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -128,6 +128,10 @@
 .provider-page__usage {
   margin-block-start: var(--k-space-3);
 }
+.provider-page__usage dd {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 
 /* Inside the filled attention callout, the hint and the refusal read on the
    tone's soft fill. Faint ink and plain --k-negative do not hold 4.5:1 there

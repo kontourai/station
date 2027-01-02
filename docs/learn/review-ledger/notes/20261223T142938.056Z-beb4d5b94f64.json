@@ -1,0 +1,7 @@
+{
+  "revision": "fc29e6dbfd99c4429d3ac9f3f6e730d5aa3e5aa3",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Merged main and added the saved history suite to the Windows floor paragraph beside the history privacy suite. Both names match files in test:windows:portable, and the saved history suite has a Windows case that holds a history file open while trimming.","inputs":["docs/guides/testing.md"]}
+  ]
+}

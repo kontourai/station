@@ -34,6 +34,37 @@ test.each([
   ['PUT', '/api/projects/demo/file-preview/visual', 200, ['projects']],
   ['POST', '/api/projects/demo/plugin-draft/lease', 200, []],
   ['POST', '/api/projects/demo/plugin-draft/lease/', 200, []],
+  ['GET', '/api/registry/layouts/installed', 200, []],
+  [
+    'POST',
+    '/api/registry/layouts/plugin%3Aexample%3Areview/disable',
+    200,
+    ['projects', 'registry'],
+  ],
+  [
+    'POST',
+    '/api/registry/layouts/builtin%3Acoding/enable',
+    200,
+    ['projects', 'registry'],
+  ],
+  [
+    'POST',
+    '/api/registry/layouts/builtin%3Areview/install',
+    200,
+    ['projects', 'registry'],
+  ],
+  [
+    'DELETE',
+    '/api/registry/layouts/plugin%3Aexample%3Areview',
+    200,
+    ['projects', 'registry', 'skills', 'integrations', 'agents'],
+  ],
+  [
+    'POST',
+    '/api/registry/skills/install',
+    201,
+    ['skills', 'integrations', 'agents'],
+  ],
   ['POST', '/api/projects/demo/room/messages', 200, []],
   ['POST', '/api/projects/demo/channels/c/messages/', 200, []],
   ['POST', '/api/projects/demo/room/messages/m/edit', 200, []],
@@ -59,6 +90,8 @@ test.each([
   ['POST', '/api/analytics/recipient-candidates/demo/outcomes', 200, []],
   ['POST', '/api/analytics/recipient-candidates/demo/query', 200, []],
   ['PUT', '/api/project-contributions/offer', 200, ['config']],
+  ['PUT', '/api/feature-previews/pane-apps', 200, ['feature-previews']],
+  ['PUT', '/api/feature-previews/pane-apps', 403, []],
   ['GET', '/api/projects/demo', 200, []],
   ['PATCH', '/api/projects/demo', 200, ['projects']],
   ['POST', '/api/projects', 201, ['projects']],
@@ -77,6 +110,9 @@ test.each([
   ['POST', '/agents', 201, ['agents']],
   ['PATCH', '/agents/demo', 200, ['agents']],
   ['DELETE', '/agents/demo', 200, ['agents']],
+  ['DELETE', '/agents/demo', 401, []],
+  ['DELETE', '/agents/demo', 403, []],
+  ['DELETE', '/agents/demo', 500, ['agents']],
   ['POST', '/agents/demo/chat/extra', 200, ['agents']],
   ['PUT', '/agents/demo/chat', 200, ['agents']],
   ['PUT', '/api/projects/demo/file-preview', 200, ['projects']],
@@ -189,6 +225,7 @@ describe('resolveRuntimeCorsOrigin', () => {
       'last-event-id, x-station-client-session, x-station-background-refresh, x-station-stream-epoch',
     ],
     ['PATCH', '/api/me/preferences', 'content-type, if-match'],
+    ['POST', '/api/orchestration/chat', 'content-type, x-station-written-for'],
   ])(
     'admits cross-origin %s %s request headers',
     async (method, path, requestedHeaders) => {
@@ -666,6 +703,45 @@ describe('resolveRuntimeCorsOrigin', () => {
     });
   });
 
+  test.each(['ENOSPC', 'EDQUOT'])(
+    'says the storage is full when that is why a request failed (%s)',
+    async (code) => {
+      const logger = {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+        trace: vi.fn(),
+        fatal: vi.fn(),
+        child: vi.fn().mockReturnThis(),
+        setLevel: vi.fn(),
+        getLevel: vi.fn(() => 'info' as const),
+      } as Logger;
+      const app = new Hono();
+      configureRuntimeHttp({
+        app: app as never,
+        logger,
+        eventBus: { emit: vi.fn() } as unknown as EventBus,
+      } as Parameters<typeof configureRuntimeHttp>[0]);
+      app.get('/save', () => {
+        throw new Error('Project storage is unavailable', {
+          cause: Object.assign(new Error('write /private/path'), { code }),
+        });
+      });
+
+      const response = await app.request('http://station.test/save');
+
+      expect(response.status).toBe(507);
+      expect(await response.json()).toEqual({
+        success: false,
+        error: { code: 'storage_full', correlationId: expect.any(String) },
+      });
+      const context = vi.mocked(logger.error).mock.calls[0]?.[1];
+      expect(context).toMatchObject({ error: { code } });
+      expect(JSON.stringify(context)).not.toContain('private');
+    },
+  );
+
   test('contains a foreign thrown value before Hono can coerce it', async () => {
     const logger: Logger = {
       info: vi.fn(),
@@ -712,6 +788,44 @@ describe('resolveRuntimeCorsOrigin', () => {
       'Unhandled runtime HTTP non-Error throw',
       { correlationId: body.error.correlationId },
     );
+  });
+});
+
+test('a waiting access token is told why, and locks nobody out', async () => {
+  const app = new Hono();
+  configureRuntimeHttp({
+    app: app as never,
+    logger: createCapturingLogger(),
+    eventBus: new EventBus(),
+    security: {
+      verifyCredential: (candidate: string) => candidate === 'works',
+      resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
+      waitingTokenReason: (candidate: string) =>
+        candidate === 'waits' ? 'maker-not-recorded' : undefined,
+    },
+  });
+  app.get('/api/projects', (c) => c.json({ success: true }));
+  const call = (token: string) =>
+    app.request('http://station.test/api/projects', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  // More often than a guess may be made from one address.
+  for (let i = 0; i < 25; i++) {
+    const refused = await call('waits');
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({
+      error: {
+        code: 'authentication_required',
+        reason: 'access_token_waiting',
+        message:
+          'Token stopped: Station can’t tell which device made it. Make a new one in Settings on your phone, or the Station’s owner can keep this one under People.',
+      },
+    });
+  }
+  expect((await call('works')).status).toBe(200);
+  // A guess learns nothing.
+  expect(await (await call('guess')).json()).toEqual({
+    error: { code: 'authentication_required' },
   });
 });
 

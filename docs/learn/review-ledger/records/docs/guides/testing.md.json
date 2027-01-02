@@ -22,8 +22,6 @@
 
     ".github/workflows/full-regression.yml",
 
-    ".github/workflows/merge-queue-regression.yml",
-
     ".github/workflows/portable-server-archives.yml",
 
     ".github/workflows/windows-pr-verification.yml",
@@ -185,10 +183,6 @@
     "scripts/lib/typecheck-host-slots.mjs",
 
     "scripts/__tests__/typecheck-host-slots.test.ts",
-
-    "scripts/install-smoke-file-server.mjs",
-
-    "scripts/__tests__/install-smoke-file-server.test.ts",
 
     "package.json#/scripts",
 
@@ -380,7 +374,27 @@
 
     "scripts/__tests__/engine-compatibility.test.ts",
 
-    "scripts/__tests__/selection-accuracy.test.ts"
+    "scripts/__tests__/selection-accuracy.test.ts",
+
+    "scripts/gallery-shards.mjs",
+
+    "scripts/__tests__/gallery-shards.test.ts",
+
+    "scripts/gallery-ui-findings.mjs",
+
+    ".github/workflows/main-guardian.yml",
+
+    "scripts/main-guardian-incident.mjs",
+
+    ".github/workflows/room-copy-platforms.yml",
+
+    "scripts/main-health-comment-policy.mjs",
+
+    ".github/workflows/browser-journeys.yml",
+
+    "scripts/browser-journeys.mjs",
+
+    "scripts/browser-journeys-report.mjs"
   ],
 
   "checks": [

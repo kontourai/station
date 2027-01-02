@@ -21,9 +21,9 @@ import {
   PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE,
   pluginRegistry,
 } from '../core/PluginRegistry';
+import { reloadStation } from '../lib/reload-station';
 import type { AgentSummary, LayoutDefinition, LayoutTab } from '../types';
 import { log } from '../utils/logger';
-import { PersonalBoardDashboard } from '../views/personal-board/PersonalBoardDashboard';
 
 export interface AgentLayoutProps {
   agent?: AgentSummary;
@@ -159,6 +159,28 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({
   // as soon as the component map is populated (or the load settles degraded).
   if (pluginTab && loadStatus.state === 'loading') {
     return <SkeletonBlock count={3} label="Loading extension layout" />;
+  }
+
+  // S3 SQ-6, authority model E-7: this plugin was withdrawn (turned off,
+  // removed, hidden or no longer ready) after its code may have run in this
+  // window. The registry disposed it, but code that ignores disposal keeps
+  // running until the window reloads, which it tries when next hidden; until
+  // then the surface says so.
+  const turnedOff =
+    pluginTab && component
+      ? (pluginRegistry.turnOff?.turnedOffPluginFor(component.name) ?? null)
+      : null;
+  if (turnedOff) {
+    return (
+      <div className="workspace-default" role="status">
+        <Empty
+          variant="prominent"
+          label={`${turnedOff} is no longer available.`}
+          description="Reload to stop it in this window."
+          action={<Button onClick={reloadStation}>Reload</Button>}
+        />
+      </div>
+    );
   }
 
   // A plugin-provided view withheld by the remote-isolation policy is not
@@ -454,12 +476,6 @@ export function LayoutRenderer({
   try {
     return (
       <>
-        {layout?.dashboard && (
-          <PersonalBoardDashboard
-            boardSlug={layout.slug}
-            definition={layout.dashboard}
-          />
-        )}
         {layout && (
           <LayoutHeader
             layoutName={layout.name}
@@ -549,7 +565,6 @@ export function LayoutRenderer({
             })
           : // Fallback for layouts without tabs
             (() => {
-              if (layout?.dashboard) return null;
               const Component = resolveLayoutComponent(componentId);
               return (
                 <Component
@@ -569,7 +584,7 @@ export function LayoutRenderer({
       <FullScreenError
         title="Error loading layout"
         description="Something unexpected happened while rendering this layout."
-        onRetry={() => window.location.reload()}
+        onRetry={reloadStation}
       />
     );
   }

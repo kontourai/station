@@ -2,9 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createElicitationCallback } from '../../../runtime/conversation/stream-orchestrator.js';
-import { isCardAlerted } from '../../notifications/delivery/card-alerted-categories.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { ON_ACTIVITY_CARD_METADATA_KEY } from '../../notifications/delivery/card-alerted-categories.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import type { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -1223,8 +1225,8 @@ describe('approval inbox notifications', () => {
     ],
     ['a plain managed chat', undefined, false, false],
   ])(
-    'a registry approval from %s (relay thread %s, ephemeral %s) is card-alerted: %s',
-    async (_label, orchestrationThreadId, ephemeral, cardAlerted) => {
+    'a registry approval from %s (relay thread %s, ephemeral %s) is marked as on the card: %s',
+    async (_label, orchestrationThreadId, ephemeral, onCard) => {
       vi.mocked(orchestrationService.isEphemeralSession).mockImplementation(
         (threadId) => {
           if (ephemeral === 'throws')
@@ -1249,7 +1251,9 @@ describe('approval inbox notifications', () => {
         requestKind: 'registry',
         sessionId: 'thread-7',
       });
-      expect(isCardAlerted(registry!)).toBe(cardAlerted);
+      expect(registry?.metadata?.[ON_ACTIVITY_CARD_METADATA_KEY] === true).toBe(
+        onCard,
+      );
 
       if (orchestrationThreadId) {
         const requestId = registry?.metadata?.approvalId as string;
@@ -1273,7 +1277,9 @@ describe('approval inbox notifications', () => {
           requestKind: 'orchestration',
           requestEventId: 'approval-opened',
         });
-        expect(isCardAlerted(row)).toBe(cardAlerted);
+        expect(row.metadata?.[ON_ACTIVITY_CARD_METADATA_KEY] === true).toBe(
+          onCard,
+        );
         vi.mocked(orchestrationService.dispatch).mockImplementationOnce(
           async (command) => {
             expect(command).toMatchObject({
@@ -1372,8 +1378,15 @@ describe('approval inbox notifications', () => {
       },
     });
 
-    const { items } = await projection.list();
-    const approvals = items.filter((item) => item.kind === 'approval');
+    // The Station owner reads both; neither names a chat Station knows here.
+    const read = async (userId: string) =>
+      (
+        await projection.list(
+          sessionReadAuthorityFromRequest(userId, undefined, undefined),
+        )
+      ).items.filter((item) => item.kind === 'approval');
+    expect(await read('human:tailscale-serve:member@example.test')).toEqual([]);
+    const approvals = await read(LOCAL_OPERATOR_PRINCIPAL_ID);
     expect(approvals).toHaveLength(2);
     for (const item of approvals) {
       expect(item.openHref).toBeTruthy();

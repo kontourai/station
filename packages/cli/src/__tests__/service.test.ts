@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import * as nodeFs from 'node:fs';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   statSync,
@@ -15,15 +16,23 @@ import {
   upsertInstance,
 } from '@kontourai/station-shared/instance-registry';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import { createStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-archive';
+import { keptHomeDataDirectory } from '@kontourai/station-shared/station-home-kept-data';
 import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '@kontourai/station-shared/station-home-schema';
+import { supervisorRunDir } from '@kontourai/station-supervisor/protocol';
+import {
+  clearStartRecord,
+  recordFailedStart,
+} from '@kontourai/station-supervisor/start-record';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import type { CollectedInstanceStatus } from '../commands/lifecycle.js';
 import type { ServiceFs } from '../commands/service.js';
 import { plutilJson } from './helpers/launchd-plist-fixture.js';
+import { leaveUpdateUnfinished } from './helpers/unfinished-update.js';
 
 const makeTempDir = trackTempDirs();
 /**
@@ -700,6 +709,50 @@ describe('station service dispatch', () => {
     }
   });
 
+  test('service status says why the last starts failed, until one succeeds', async () => {
+    const { runServiceCommand } = await import('../commands/service.js');
+    const baseDir = makeTempDir('station-service-test-');
+    ensureStationHomeSchemaSync(baseDir);
+    const deps = {
+      fs: serviceFs,
+      now: () => new Date('2026-08-02T12:00:00.000Z'),
+      platform: 'darwin' as const,
+      run: vi.fn(() => ({ status: 0, stdout: '/usr/bin:/bin\n' })),
+    };
+    await runServiceCommand(['install'], lifecycle(baseDir), deps);
+    const runDir = supervisorRunDir(baseDir);
+    mkdirSync(runDir, { recursive: true });
+    const record = recordFailedStart(
+      runDir,
+      'service-test',
+      { reason: 'stood-still', step: 'tasks', done: 40, total: 125 },
+      Date.parse('2026-08-02T11:59:00.000Z'),
+    );
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const status = async (...flags: string[]) => {
+      log.mockClear();
+      await runServiceCommand(['status', ...flags], lifecycle(baseDir), deps);
+      return log.mock.calls.map((call) => String(call[0]));
+    };
+    try {
+      expect(await status()).toContain(`last starts    ${record.says}`);
+      expect(JSON.parse((await status('--json')).join('\n'))).toMatchObject({
+        failedStarts: {
+          failures: 1,
+          lastAt: '2026-08-02T11:59:00.000Z',
+          says: record.says,
+        },
+      });
+      clearStartRecord(runDir, 'service-test');
+      expect((await status()).join('\n')).not.toContain('last starts');
+      expect(
+        JSON.parse((await status('--json')).join('\n')),
+      ).not.toHaveProperty('failedStarts');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test('reports stale launchd scheduling in text and JSON without changing the registration', async () => {
     const { runServiceCommand } = await import('../commands/service.js');
     // Installed from a shell without STATION_ROOT, so the recorded root is
@@ -1028,11 +1081,11 @@ describe('station service dispatch', () => {
       });
       const text = log.mock.calls.flat().join('\n');
       expect(text).toContain(
-        'update         NEEDS OPERATOR: the update to 1.1.0 could not be rolled back; restoring the home failed 3 times (candidate-exited:3).',
+        "update         NEEDS A DECISION: the update to 1.1.0 didn't finish, and the earlier data wasn't put back (candidate-exited:3, 3 attempts).",
       );
-      expect(text).toContain(
-        'station service stop --instance=service-test && station service start --instance=service-test',
-      );
+      // An installed launcher restores on every start, so never that.
+      expect(text).toContain("Don't restart the service");
+      expect(text).not.toMatch(/service (stop|start)/);
       log.mockClear();
       await runServiceCommand(['status', '--json'], lifecycle(baseDir), {
         fs: serviceFs,
@@ -2709,15 +2762,16 @@ describe('station service dispatch', () => {
       platform: 'darwin',
       run: vi.fn(() => ({ status: 0, stdout: '/usr/bin:/bin\n' })),
     });
-    await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(buildApplication).toHaveBeenCalledWith({
+        baseDir,
+        instanceName: 'service-test',
+        serverPort: 3242,
+        uiPort: 5274,
+      }),
+    );
 
     expect(installLaunchd).not.toHaveBeenCalled();
-    expect(buildApplication).toHaveBeenCalledWith({
-      baseDir,
-      instanceName: 'service-test',
-      serverPort: 3242,
-      uiPort: 5274,
-    });
 
     releaseBuild?.();
     await install;
@@ -3157,6 +3211,86 @@ describe('station service dispatch', () => {
       installed: true,
     });
   });
+
+  test.each(['start', 'install'])(
+    'closes a choice that was cut off before its last step, then goes on to %s',
+    async (action) => {
+      const { runServiceCommand } = await import('../commands/service.js');
+      const baseDir = join(makeTempDir('station-service-test-'), 'home');
+      ensureStationHomeSchemaSync(baseDir);
+      const installRoot = makeTempDir('station-service-install-');
+      const registration = {
+        darwin: launchdRegistration,
+        win32: windowsRegistration,
+      }[process.platform as string];
+      const backup = leaveUpdateUnfinished(
+        baseDir,
+        installRoot,
+        (registration ?? systemdRegistration)('service-test'),
+      );
+      nodeFs.rmSync(backup, { recursive: true });
+      createStationHomeUpdateBackup({ homeDir: baseDir, backupDir: backup });
+      const kept = keptHomeDataDirectory(baseDir, backup);
+      nodeFs.mkdirSync(kept, { recursive: true, mode: 0o700 });
+      nodeFs.renameSync(backup, join(kept, 'earlier'));
+      const path = join(installRoot, 'runtime', 'service-state.json');
+      const record = () => JSON.parse(readFileSync(path, 'utf8'));
+      nodeFs.writeFileSync(
+        path,
+        JSON.stringify({ ...record(), protocol: 0, settling: 'current' }),
+      );
+      // What it does next is up to the mocked service manager.
+      const refusal = await runServiceCommand([action], lifecycle(baseDir), {
+        platform: process.platform,
+      }).then(
+        () => '',
+        (error) => String(error),
+      );
+      expect(refusal).not.toContain('Refusing to');
+      expect(record()).toMatchObject({
+        protocol: 1,
+        update: { status: 'failed', reason: 'current-data-chosen' },
+      });
+    },
+  );
+
+  test.each(['uninstall', 'start', 'install'])(
+    'refuses to %s while its last update is unfinished',
+    async (action) => {
+      const { runServiceCommand } = await import('../commands/service.js');
+      const baseDir = makeTempDir('station-service-test-');
+      const registration = {
+        darwin: launchdRegistration,
+        win32: windowsRegistration,
+      }[process.platform as string];
+      const backup = leaveUpdateUnfinished(
+        baseDir,
+        makeTempDir('station-service-install-'),
+        (registration ?? systemdRegistration)('service-test'),
+      );
+      await expect(
+        runServiceCommand([action], lifecycle(baseDir), {
+          platform: process.platform,
+        }),
+      ).rejects.toThrow(`Refusing to ${action} Station user service`);
+      expect(existsSync(join(baseDir, 'service', 'service-test.json'))).toBe(
+        true,
+      );
+      expect(existsSync(backup)).toBe(true);
+      for (const backend of [
+        uninstallLaunchd,
+        uninstallSystemd,
+        uninstallWindowsService,
+        startLaunchd,
+        startSystemd,
+        startWindowsService,
+        installLaunchd,
+        installSystemd,
+        installWindowsService,
+      ])
+        expect(backend).not.toHaveBeenCalled();
+    },
+  );
 
   test('uninstall converges when no manifest exists', async () => {
     const { runServiceCommand } = await import('../commands/service.js');

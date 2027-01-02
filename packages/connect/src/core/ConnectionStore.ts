@@ -31,6 +31,10 @@ import type {
   StorageAdapter,
 } from './types';
 
+function canSelectAutomatically(connection: SavedConnection): boolean {
+  return !connection.brokerRoute && !connection.nativeBrokerRoute;
+}
+
 const DEFAULT_KEY = 'station-connect-connections';
 const ACTIVE_KEY_SUFFIX = '-active';
 const CREDENTIAL_KEY_SUFFIX = '-credentials';
@@ -526,7 +530,9 @@ export class ConnectionStore {
     const matchingManagedLoopback =
       injected?.injectedSource === 'managed-loopback' && injected.ownerId
         ? connections.find(
-            (connection) => connection.ownerId === injected.ownerId,
+            (connection) =>
+              connection.ownerId === injected.ownerId &&
+              canSelectAutomatically(connection),
           )
         : undefined;
     const listedInjected = matchingManagedLoopback ? null : injected;
@@ -538,9 +544,7 @@ export class ConnectionStore {
     // connection (a not-running supervised bundled server) is never selectable
     // — there is no base to talk to — so it is excluded here even if an
     // `activeId` somehow names it. It still appears in `composed`. Otherwise the
-    // injected connection wins when it is usable as a base, else the first saved
-    // connection. The url-carrying path (a running loopback or a CLI base) is
-    // byte-for-byte the prior behavior.
+    // injected connection wins when usable, then the first saved non-broker route.
     const injectedActive =
       listedInjected && this.injectedIsActive(listedInjected)
         ? listedInjected
@@ -560,7 +564,7 @@ export class ConnectionStore {
       usableExplicit ??
       injectedActive ??
       matchingManagedLoopback ??
-      connections.find((connection) => !connection.brokerRoute) ??
+      connections.find(canSelectAutomatically) ??
       null;
     this._cacheValid = true;
   }
@@ -695,7 +699,8 @@ export class ConnectionStore {
     const { connections, activeId } = snapshot;
     // Avoid duplicate URLs
     const existing = connections.find(
-      (connection) => connection.url === url && !connection.brokerRoute,
+      (connection) =>
+        connection.url === url && canSelectAutomatically(connection),
     );
     if (existing) {
       // Just activate it
@@ -830,7 +835,7 @@ export class ConnectionStore {
     const updated = connections.filter((c) => c.id !== id);
     const newActive =
       activeId === id
-        ? (updated.find((connection) => !connection.brokerRoute)?.id ?? null)
+        ? (updated.find(canSelectAutomatically)?.id ?? null)
         : activeId;
     // Retire the counters globally rather than merely deleting them here: a
     // deleted key reads as 0 in shared storage while other documents keep
@@ -1624,12 +1629,18 @@ export class ConnectionStore {
     );
   }
 
+  /**
+   * An address answered. That is evidence for this address; it changes which
+   * one is in use only for a search that began at `searchedFrom`, while that
+   * is still the one in use.
+   */
   recordEndpointSuccess(
     id: string,
     url: string,
     at = Date.now(),
     bootId?: string,
     accessMethodId?: string,
+    searchedFrom?: string,
   ): void {
     const snapshot = this.read();
     const { connections, activeId } = snapshot;
@@ -1641,6 +1652,7 @@ export class ConnectionStore {
           at,
           ...(bootId ? { bootId } : {}),
           ...(accessMethodId ? { accessMethodId } : {}),
+          ...(searchedFrom ? { searchedFrom } : {}),
           endpointFor: (value) => this.endpointFor(value),
         });
       }),
@@ -1687,8 +1699,7 @@ export class ConnectionStore {
    *      and records `required`; A then lands and erases it. The user is
    *      locked out with no banner and no way back.
    *   2. A connection keeps its ID while its endpoint changes. An in-flight
-   *      2xx from the OLD address clears the NEW address's requirement — and
-   *      `recordConnectionSuccess` would reselect the old URL as verified.
+   *      2xx from the OLD address clears the NEW address's requirement.
    *
    * So `generation` is captured by the caller when the request STARTS and
    * checked here: anything that invalidates a credential in the meantime — a
@@ -1761,8 +1772,10 @@ export class ConnectionStore {
         // another tab (#3599).
         const displaced = item.displacedCredentialState;
         const recovered = ConnectionStore.withoutDisplacedCredentialState(
+          // The address in use, which `url` was matched against above.
           recordConnectionSuccess(item, {
-            url,
+            url: item.url,
+            searchedFrom: item.selectedEndpointId,
             at,
             endpointFor: (value) => this.endpointFor(value),
           }),
@@ -1915,8 +1928,7 @@ export class ConnectionStore {
     // This can replace `url`, the selected endpoint and the transport, so it
     // is an address change like `selectEndpoint` and `update({ url })`. Without
     // the bump a same-origin endpoint switch leaves a stale response able to
-    // reach `recordConnectionSuccess`, which reselects that response's exact
-    // URL as the verified one.
+    // clear what the new one still has to prove.
     this.invalidateCredentialGeneration(id);
     let selected: SavedConnection | null = null;
     const updated = connections.map((item) => {

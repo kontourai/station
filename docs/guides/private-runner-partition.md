@@ -30,6 +30,15 @@ commit is needed.
 gh variable set STATION_CI_RUNNERS --repo kontourai/station --body depot-queue
 ```
 
+Two jobs are exceptions, because a provider bills their minutes at several times
+the Linux rate. The Windows check runs on the provider only in the merge queue.
+The iOS build of a commit that already landed on `main` runs on GitHub.
+
+PR checks normally share three static-check slots and five test-shard slots,
+sized for GitHub's pool. Trains (`train/…` branches) share two and eight of
+their own. With `depot` or `blacksmith` each PR run gets its own,
+so PRs do not wait for each other and use more paid minutes at once.
+
 To go back to GitHub's runners, which are free for this public repository:
 
 ```bash
@@ -47,7 +56,7 @@ passing them to GitHub, so switch back before that happens.
 A provider's image is not GitHub's. A job must install what it uses, such as a
 default Rust toolchain. Depot's machines also carry an AWS identity, so the
 browser suites start Station with `AWS_EC2_METADATA_DISABLED=true`; otherwise
-Bedrock finds that identity and is refused.
+a Bedrock connection finds that identity and is refused.
 
 These jobs name a GitHub-hosted image directly and ignore the switch:
 
@@ -58,11 +67,22 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - The Linux portable archives and `node-pty` prebuilds, which build on Ubuntu
   22.04 to keep their glibc floor low, and the Intel macOS archive, because
   the providers' Macs are Apple silicon.
-- TestFlight delivery, which needs the reviewed Xcode 27 image.
+- TestFlight builds, which need the reviewed Xcode 27 image. The TestFlight
+  upload runs on GitHub's Linux image, because it attests the uploaded app.
 - The Seatbelt kernel checks, because Blacksmith's Mac image prints an extra
   line that those tests read as output.
+- The full test run behind `Main: Qualification` and releases.
+  Some process and network tests depend on the machine: on Depot `lsof` prints a
+  warning they read as an unclean result.
+- The cold Home measurement on `main` (`Main cold Home start`). It runs after a
+  landing, so no pull request waits for it.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
+
+Short helper jobs, such as the status publishers and the jobs that decide what a
+pull request needs, name `ubuntu-24.04` as their GitHub image. At busy times
+GitHub hands out `ubuntu-22.04` more slowly, and a late status holds back a
+finished pull request. Jobs that build for shipping stay on Ubuntu 22.04.
 
 [`scripts/lib/ci-runners.mjs`](../../scripts/lib/ci-runners.mjs) lists the
 reviewed images. `npm run gate:workflows` refuses any other provider image, a

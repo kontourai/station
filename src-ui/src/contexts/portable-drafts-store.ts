@@ -1,3 +1,4 @@
+import { ownsStation } from '../lib/text-owner';
 import type { FileAttachment } from '../types';
 import {
   boundDraftQuotes,
@@ -6,10 +7,12 @@ import {
 } from '../utils/answer-quotes';
 import { isRecord } from '../utils/isRecord';
 import {
-  CHAT_DRAFT_MAX_CHARS,
-  MAX_DRAFTS,
+  chatDraftsStore,
+  readAllDrafts,
   readDraftState,
   restoreDraftText,
+  type StoredDraft,
+  writeAllDrafts,
   writeDraftState,
 } from './chat-drafts-store';
 
@@ -25,6 +28,8 @@ export interface PortableDraft {
   attachments: FileAttachment[];
   droppedImageNames: string[];
   unreadableImageNames: string[];
+  /** Stored before drafts had a name: only the Station's owner sees these. */
+  fromBefore?: true;
 }
 
 export function isTextOnlyPrompt(draft: PortableDraft): boolean {
@@ -64,7 +69,7 @@ function readPortable(value: unknown): PortableDraft[] {
       })
     : [];
   // New prompts are prepended. Keep that order even if the clock moved back.
-  return portable.slice(0, MAX_DRAFTS).map((draft) => ({
+  return portable.map((draft) => ({
     ...draft,
     // Elements too, not just the array: a restored attachment is read
     // as `type.startsWith(...)` and handed to the composer, so one entry
@@ -79,17 +84,73 @@ function readPortable(value: unknown): PortableDraft[] {
   }));
 }
 
+export function insertedAt(
+  drafts: readonly PortableDraft[],
+  position: number,
+  draft: PortableDraft,
+) {
+  return [...drafts.slice(0, position), draft, ...drafts.slice(position)];
+}
+
 function restorePrompts(saved: PortableDraft[]) {
   return saved.map((draft) => ({ ...draft, ...restoreDraftText(draft) }));
 }
 
-let prompts = restorePrompts(readPortable(readDraftState()?.portable));
+const BEFORE = 'before:';
+
+/** What was stored without a name, for the person whose Station it is. */
+function readUnnamed(): PortableDraft[] {
+  if (!ownsStation(chatDraftsStore.person())) return [];
+  const all = readAllDrafts();
+  if (!all) return [];
+  const texts = (group: 'sessions' | 'activitySessions') =>
+    Object.entries<StoredDraft>(all[group]).map(([key, draft]) => ({
+      id: `${BEFORE}${group}:${key}`,
+      name: draft.text.trim().slice(0, 48) || 'Untitled draft',
+      text: draft.text,
+      quotes: draft.quotes as DraftQuote[] | undefined,
+      createdAt: draft.updatedAt,
+      attachments: [],
+      droppedImageNames: [],
+      unreadableImageNames: [],
+    }));
+  return [
+    ...readPortable(all.portable),
+    ...texts('sessions'),
+    ...texts('activitySessions'),
+  ].map((draft) => ({ ...draft, fromBefore: true as const }));
+}
+
+function removeUnnamed(id: string) {
+  const all = readAllDrafts();
+  if (!all) throw new Error('Draft storage unavailable');
+  const without = (group: 'sessions' | 'activitySessions') =>
+    Object.fromEntries(
+      Object.entries(all[group]).filter(
+        ([key]) => id !== `${BEFORE}${group}:${key}`,
+      ),
+    );
+  const written = writeAllDrafts({
+    ...all,
+    sessions: without('sessions'),
+    activitySessions: without('activitySessions'),
+    portable: readPortable(all.portable).filter((draft) => draft.id !== id),
+  });
+  if (written !== 'kept') throw new Error('Draft storage unavailable');
+}
+
+const readSaved = () => [
+  ...readPortable(readDraftState()?.portable),
+  ...readUnnamed(),
+];
+let prompts = restorePrompts(readSaved());
 const listeners = new Set<() => void>();
 
-function publish(saved: PortableDraft[]) {
+function publish(saved = readSaved()) {
   prompts = restorePrompts(saved);
   listeners.forEach((listener) => listener());
 }
+chatDraftsStore.onPerson(() => publish());
 
 function savePortable(
   change: (drafts: PortableDraft[]) => PortableDraft[],
@@ -97,9 +158,9 @@ function savePortable(
   const latest = readDraftState();
   if (!latest) throw new Error('Draft storage unavailable');
   const portable = change(readPortable(latest.portable));
-  if (!writeDraftState({ ...latest, portable }))
+  if (writeDraftState({ ...latest, portable }) !== 'kept')
     throw new Error('Draft storage unavailable');
-  publish(portable);
+  publish();
 }
 
 export type DraftAttachmentEncoder = (
@@ -115,8 +176,7 @@ export const portableDraftsStore = {
     return prompts;
   },
   refresh(): void {
-    const latest = readDraftState();
-    if (latest) publish(readPortable(latest.portable));
+    if (readDraftState()) publish();
   },
   async stash(
     name: string,
@@ -133,7 +193,7 @@ export const portableDraftsStore = {
     let draft: PortableDraft = {
       id,
       name: name.trim() || text.trim().slice(0, 48) || 'Untitled draft',
-      text: text.slice(0, CHAT_DRAFT_MAX_CHARS),
+      text,
       createdAt,
       // Composer attachments already contain their bytes. Store the complete
       // prompt in one write so a quota failure cannot evict an older prompt.
@@ -152,7 +212,7 @@ export const portableDraftsStore = {
         .map((item) => item.name),
       unreadableImageNames: [],
     };
-    savePortable((saved) => [draft, ...saved].slice(0, MAX_DRAFTS));
+    savePortable((saved) => [draft, ...saved]);
     if (!encode) return draft;
     // When image work is needed, the words must survive an interrupted encode.
     for (const attachment of kept) {
@@ -174,7 +234,34 @@ export const portableDraftsStore = {
     }
     return draft;
   },
+  /** Makes room, so a text that had none is stored now. */
+  remove(id: string): void {
+    if (prompts.find((draft) => draft.id === id)?.fromBefore) {
+      removeUnnamed(id);
+      chatDraftsStore.unnamedChanged();
+      publish();
+    } else savePortable((saved) => saved.filter((draft) => draft.id !== id));
+    chatDraftsStore.tryAgainWithoutRoom();
+  },
+  /** Undoes `remove`, at the place it had. */
+  putBack(
+    { fromBefore: _unnamed, ...draft }: PortableDraft,
+    position: number,
+  ): void {
+    savePortable((saved) => insertedAt(saved, position, draft));
+  },
   clear(): void {
     savePortable(() => []);
+  },
+  /** Rewrites every saved draft, on this page even if storage refuses. */
+  rewrite(change: (drafts: PortableDraft[]) => PortableDraft[]): void {
+    const latest = readDraftState();
+    if (!latest) {
+      publish(change(prompts));
+      return;
+    }
+    const portable = change(readPortable(latest.portable));
+    writeDraftState({ ...latest, portable });
+    publish([...portable, ...change(readUnnamed())]);
   },
 };

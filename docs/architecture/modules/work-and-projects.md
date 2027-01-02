@@ -47,6 +47,29 @@ or configuration is a conflict; unknown versions/fields, unavailable stores and
 unverifiable directories are named refusals. A same remote or slug is not
 membership, execution consent, a room locator or a history-merge instruction.
 
+A requested creation keeps a mark until its Project exists. After a stop in
+between, startup finishes that Project under its reserved ID, following the
+repair of interrupted clones, or takes back the empty folder it made. It doesn't
+finish one whose deletion has begun. A new Project is published together with its
+portable identity. One that was requested here and lacks it, because an earlier Station was stopped between the two files,
+gets it at the next start. `ProjectManifestStore.completeProjectManifest` owns
+that write for the start, for `identity/prepare` and for turning on sharing. It
+writes nothing where it would have to guess: the folder is not there, or a source
+is anchored to a repository its folder does not hold. Then startup logs why, and
+the Project's channels answer that its setup is unfinished, with **Finish setup**
+for a person, which says what is in the way. Opening the channels tries it once
+unasked, so a Project that was made while Git took too long repairs itself
+([service](../../../src-server/services/projects/project-creation-service.ts),
+[answers](../../reference/api.md#durable-project-creation)).
+
+[`ProjectPlaces`](../../../src-server/services/projects/project-places.ts) is the
+one owner of where Station makes folders: for an empty Project, for a clone and
+for separate copies. It names the folder, finds the next free name and refuses
+Station's own data, where a confined agent may not work. A clone runs under a
+hidden name beside its future place and gets the visible one by a rename that
+replaces nothing; every failure before its receipt is written gives the hidden
+name back, so the clean-up finds it ([where folders go](../../reference/api.md#where-a-new-project-goes)).
+
 Adding a retained repository to an existing Project is a separate operation.
 `attachRepository` verifies the pinned acquisition, compares the expected
 portable identity and local Project ID, conditionally publishes its binding,
@@ -101,13 +124,128 @@ Recovery preserves quarantined bytes under a visible recovered name when the
 original name is unavailable. A path change during the operation returns a
 Library path refusal.
 
-During Project deletion the Library moves the upload folder aside before
-the [route](../../../src-server/routes/projects/projects.ts) removes the held
-Project revision. A refused removal restores the folder if its identity and
-destination are still safe. Once removal commits, the Library checks the
-retired folder again before clearing it. A cleanup failure can leave files
-on disk. Station logs the retired folder name and continues schedule and
-terminal cleanup without asking the operator to delete the Project again.
+Reads, listings, new upload folders and Project deletion use the same
+[held walk](../../../src-server/services/projects/project-library-directory.ts):
+each directory opens from its already open parent without following links.
+A missing folder is created one level at a time inside that parent and reopened
+before the walk descends. A read opens the file from its held parent and checks
+the open handle. It refuses a file that has another name, such as a hard link,
+because Library bytes must not be shared with a file elsewhere. A handle's link
+count cannot tell whether the Library name is still one of the file's names, so
+the read binds the open file to the name before reading and after. On Linux,
+after the folder's in-progress changes settle, `/proc/self/fd` must still show
+the descriptor as that entry (it reads "(deleted)" once the entry is unlinked)
+while the file has one link. Only local Linux filesystems (such as ext4, xfs,
+btrfs, tmpfs and overlayfs) are accepted; NFS, SMB, 9p, FUSE (including
+virtiofs) and others are refused as unavailable, with a reason code. Names ending in " (deleted)" are never Library names. On macOS (APFS) and Windows (NTFS) the name is looked
+up again: the same file with one link and an unchanged ctime, which every link
+and unlink changes. Windows waits one 15.6 ms clock tick first. A volume with
+coarser timestamps and no descriptor path, such as HFS+ or FAT, is refused as
+unavailable. No name earns a
+second link: on macOS a write publishes its staged file with one no-replace
+rename, so the file never has two names. Linux and Windows publish with a
+no-replace link, and only the inode this process created for that write may
+have a second name until its staging name is cleared. Station holds that inode
+open for as long as it is recorded, so its number cannot be reused by another
+file meanwhile. The first read or listing
+after startup sweeps staging names that a stopped write left. Every read failure
+is a typed Library refusal.
+
+A listing checks each candidate name on its held parent without opening it and
+lists only what it finds there. It then confirms every listed file the same way
+(on Linux through a descriptor opened without read access) and leaves out any
+that changed. It never reports a name, size or time from
+outside the Library, and an entry it cannot check (a socket, say) is not listed.
+On macOS the candidate names are read by path, so a folder moved during the
+listing can only hide entries. The upload quota credits a replaced file only
+when the listing counted it.
+
+An overwrite keeps its quarantine and no-replace publish, so it never discards a
+file it did not check. A read while the name is briefly absent gets a typed "not
+found"; a read after the write completes returns the new bytes.
+
+Deleting a Project first moves its folder aside to
+`.retiring-<projectId>-<uuid>` in the held Library root, and moves it back if the
+record delete fails. Once the record is gone, the folder is renamed for cleanup
+and removed through held folders: a link is removed, never followed. A removal
+that cannot finish is left for the next cleanup sweep and does not fail the
+delete, because the Project is gone: Station logs the retired folder name and
+continues schedule and terminal cleanup without asking the operator to delete
+the Project again. A folder that replaced the retired one fails its identity
+check and is left alone, so a cleanup failure can leave files on disk. If
+Station stops while a folder is
+retiring, cleanup restores it when its Project still exists and its name is
+free, and removes it when the Project is gone. It asks again when the restore
+runs, since a delete queued ahead of it may have removed the Project. A restore
+never replaces what is at the name, and a claim it could not use is removed. A Project id too long for that folder name is hashed instead, and
+cleanup keeps such a folder because it cannot ask about its Project. Cleanup
+never fails the operation that runs it: what it cannot finish is logged and
+retried by the next sweep. An upload, removal or delete that the host refuses
+Station (a file permission) is reported as a permission problem.
+
+macOS walks with directory-relative system calls. Linux walks through
+`/proc/self/fd`; each walk checks that path against the held root, and without
+it the Library refuses with an "unavailable" error rather than resolve paths by
+name. Windows holds each ancestor open and refuses reparse points.
+
+## ProjectDeletionCleanup
+
+Much of a Project is stored outside its folder: channels, members, schedule
+history, notifications, terminal history, Browser profiles, and a dozen stores
+with its settings, names or texts.
+[ProjectDeletionCleanup](../../../src-server/services/projects/project-deletion-cleanup.ts)
+removes it, and
+[composeProjectDeletion](../../../src-server/runtime/routes/project-deletion-runtime.ts)
+lists the steps. On a personal Station the [runtime](../../../src-server/runtime/routes/runtime-routes.ts)
+requires the Station owner in person with full access to start deletion.
+Project ownership alone does not suffice.
+
+- **A note comes first.** Delete writes the Project's ID, slug, job IDs and
+  search indexes to `config/project-deletions.json` before it removes anything. Without the note
+  nothing is removed. The note goes once every step is complete, so a start
+  after a crash finishes what is left. A complete step is written into it and
+  doesn't run again, because some steps know the Project only by its slug. If something is in use, such as a
+  browser that won't end, Station tries again after a minute, ten minutes and
+  then every hour, and at the next start.
+- **Gone means its ID is gone.** The steps can't be undone. They run only when
+  no readable Project has the ID, whatever its folder is called. The folder
+  moves to `.storage-transactions/trash/<ID>.<random>` first. Its emptied folder
+  stays there until the removal is noted, so a stop in between is no question.
+  Without that proof a missing folder isn't enough: with no readable Project at
+  all, it waits.
+- **Its short name isn't given away while something names it.** Tasks, chats
+  and others that stay know their Project by short name.
+  [ProjectShortNames](../../../src-server/services/projects/project-short-names.ts)
+  asks each of them before a new Project gets one. If one can't be read, no name
+  counts as free.
+- **One Delete at a time.** A second one for the same Project gets 409 and
+  undoes nothing. Delete is also refused while the last channel messages haven't
+  reached a safety copy, or while a checkout or somebody else's folder lies
+  inside the folder Station keeps for the Project.
+- **A damaged note list stops nobody.** It is set aside as
+  `project-deletions.json.damaged`, and the version before it goes on.
+- **Members go after the channels**, which still ask who they were.
+- **Switched-off parts are opened for this.** Sharing or the channel coordinator
+  may have been on when the Project was used.
+- **Deleted text is overwritten.** Each SQLite store calls `overwriteDeletedText`
+  from [erase-rows](../../../src-server/utils/erase-rows.ts) when it opens its
+  file. Nothing is rebuilt, so Station never stands still for it.
+- **Unknown is never empty.** The search index can hold the only copy of a
+  document's text. It loses text only when a document list was read and the text
+  is in a file as well, and never as a whole when its folder may serve other
+  Stations.
+- **Recordings of Tasks leave first.** They lie in `task-recordings/`, beside the
+  Projects; those an earlier Station put into the Project's folder move there.
+
+A new store that keeps something by Project needs a step here. For a file in
+the Station home that is usually one method on the store and one line in
+[projectStoreSteps](../../../src-server/services/projects/project-deletion-stores.ts).
+[The leftovers test](../../../src-server/runtime/routes/__tests__/project-lifecycle.library.test.ts)
+deletes a filled Project and searches the whole Station home for it. It names
+what stays on purpose.
+[A second test](../../../src-server/services/projects/__tests__/project-deletion-places.scan.test.ts)
+finds every source file that can store something of a Project and asks for a
+decision, with the step that removes it and what proves that.
 
 ## Project working configuration
 
@@ -221,7 +359,19 @@ batches discovery of primary Sessions, independent room requests and explicit
 work-chat links for `GET /api/tasks`. It prepares request-local relationship
 authority, repeats discovery after asynchronous preparation, then rechecks
 Task/Project incarnation and Conversation access before emitting optional
-`workChatConversationIds`. A failed continuation's unstarted lineage tail keeps
+`workChatConversationIds`. The optional `hasDispatchedRoomRequest` flag requires
+the same readable Conversation to have a dispatched room request on both
+passes. An independent request can move a Task to **In progress** without
+assigning a lead Session. For these Tasks, the [graph route](../../../src-server/routes/orchestration/tasks.ts)
+uses the same projection for one Task, rechecks the principal and Task
+identity after the lookup and copies only the dispatch flag. Home, the
+Project's Board and List, and the Task header can show progress without
+claiming a live turn. Manual links alone supply no dispatch evidence.
+Who is at work comes from the caller's own Session list, joined by these
+Conversation IDs. A chat linked to several Tasks counts for none of them. The
+operator alone also gets `allWorkChatsReadable`, which allows the page to say
+that nobody is working.
+A failed continuation's unstarted lineage tail keeps
 the chat associated when Conversation open authorizes its exact predecessor;
 the tail must still have no start/configuration metadata. A persisted control
 row alone does not establish that the reserved provider Session started.
@@ -260,8 +410,10 @@ route tests cover the surrounding authority and lifecycle behavior.
 [deferred controller](../../../src-ui/src/components/chat/TaskShapingComposer.tsx),
 and [proposal card](../../../src-ui/src/components/chat/TaskProposalCard.tsx) own
 Station's conversational intake. [Task routes](../../../src-server/routes/orchestration/tasks.ts)
-authorize the exact completed source turn and require its parsed proposal to match the acceptance payload; `TaskGraphService.createTask`
-commits the Goal sentence and source Session link in one store mutation, without assigning an Agent or execution Session. The room runtime then seeds the complete proposal markdown through its human edit-plan/batch authority. A transient seed failure returns a visible recovery error; retrying reuses the Task and preserves populated documents. Document-capacity refusals require a shorter proposal; proposal seeding does not reserve revision-history capacity. A seed refusal after creation names the existing Task so the card can offer Open Task. The normal shared start composer owns New Task's existing project/agent chips and removable mode; New Task from this submits in the source conversation, preserving its draft and queuing a follow-up when a turn is busy. Its eager entry host captures Station and navigation intent before loading the controller; cancellation cleans up only an untouched, unadopted provisional chat on the original current Station. A persisted chat flag supplies shaping context on every turn until acceptance or explicit mode removal. Successful brief seeding marks the source link so a reloaded card opens the accepted Task; a transient seed failure keeps acceptance retryable.
+require the caller to be able to read and change the source chat. They check
+that the content parsed from the exact completed turn matches the acceptance
+payload. `TaskGraphService.createTask`
+commits the Goal sentence, the source Session link and, for a chat of the same Project that the person may read, its work-chat link in one store mutation, without assigning an Agent or execution Session. The room runtime then seeds the complete proposal markdown through its human edit-plan/batch authority. A seed that finds the document unavailable is repeated twice within about 1.5 seconds; if it stays unavailable, a visible recovery error returns, and retrying reuses the Task and preserves populated documents. Document-capacity refusals require a shorter proposal; proposal seeding does not reserve revision-history capacity. A seed refusal after creation names the existing Task so the card can offer Open Task. The normal shared start composer owns New Task's existing project/agent chips and removable mode; New Task from this submits in the source conversation, preserving its draft and queuing a follow-up when a turn is busy. Its eager entry host captures Station and navigation intent before loading the controller; cancellation cleans up only an untouched, unadopted provisional chat on the original current Station. A persisted chat flag supplies shaping context on every turn until acceptance or explicit mode removal. Successful brief seeding marks the source link so a reloaded card opens the accepted Task; a transient seed failure keeps acceptance retryable.
 The [VoltAgent adapter](../../../src-server/runtime/frameworks/voltagent-adapter.ts) binds model-only input composition to the registered Agent as well as its wrapper, so shaping instructions reach the model while authored messages remain unchanged in storage. The real Agent/model/file-store proof lives in `src-server/runtime/frameworks/__tests__/voltagent-model-input.test.ts`.
 The source link also deduplicates repeated acceptance. Tests in
 `task-proposal-acceptance.test.ts`, `TaskProposalFlow.test.tsx` and
@@ -272,6 +424,11 @@ published shaping-result contract and selected-Agent delivery proof are still
 needed for that adapter.
 
 **Behavior.** Dispatch accepts task identity and intent rather than a bag of graph/orchestration dependencies. It owns admission, scoped claim, workspace resolution, provider start or a seeded Session, deadline/abort settlement, telemetry, and release. A `dispatched` outcome may contain `outcome: seeded` without an engine start; read the result rather than treating the outer tag as completed execution. A dispatch runs as the Task's Agent (the dispatch's `agentId`, else the Task's), resolved before the reservation by the foreground `/chat` resolver (`resolveTaskDispatchAgentStart`); one that names no provider starts that Agent's engine, so the Session records the Environment and Agent binding its later turns and inbox entries are checked against. An engine start with no Agent, an unknown one, or a provider other than its engine is refused as `failed` with nothing written. Only a dispatch with no Agent, or one asking for `task-dispatch` (external monitors), seeds; a seeded dispatch naming an unknown Agent is refused (#4005). On a Project that resolves to worktree isolation, `prepare` provisions (or reuses) the Task's one worktree, owned by the Task rather than a Session and recorded in its own `task-worktrees.json` store, before the reservation and any provider effect; the Session starts there, a provisioning failure is `failed`, a late checkout after a timed-out dispatch stays the Task's, keep/capture/output reads use the Task's working directory (`taskWorkingDirectory`), and `done`/`canceled` finalize it only when no turn runs in it and it holds no uncommitted or unpushed work (#4507, [Task dispatch](../../design/task-dispatcher.md#workspace-isolation)). A missing task is `not-found`, not a duplicate/idempotency claim. When a provider claim may have succeeded after deadline, the result is indeterminate rather than retryable. TaskGraph graph mutations remain durable. Production composition supplies Project and workflow readers at construction; the constructor itself permits them to be absent, and dependent operations must report unavailable state or omit optional workflow correlation.
+
+During an Agent catalog refresh, Task dispatch repeats only the Agent lookup
+and Project model selection within the start deadline. It honors cancellation
+and checks the resulting engine against any explicit provider before reserving
+a Session. This wait never repeats Task creation or a provider start.
 
 **Code and evidence.** `StationRuntime` composes `TaskGraphService` after concrete project and workflow dependencies exist, then publishes `composeTaskDispatcher(taskGraph, adapters)` to runtime routes and capabilities. The dispatcher Implementation owns private task-graph Adapter contributions. Evidence includes `src-server/services/projects/__tests__/task-dispatcher.test.ts`, `task-dispatch-composition.test.ts`, `task-graph-service.dispatch-claim.test.ts`, task route tests, and cold-start/runtime tests. See [Task dispatch](../../design/task-dispatcher.md). **Do not reintroduce:** `TaskGraphService.dispatchTask`, post-construction project/workflow setters, or a route that reaches graph execution details directly.
 
@@ -360,7 +517,54 @@ on demand from Project Tasks and the imported Task’s Plan.
 
 **Start Task from a tracker item (#4003).** By default, `POST /api/tasks/from-work-item` takes a `github:owner/repo#N` ref that the Project's board lists (the runtime re-reads the board through `WorkItemProviderService`; a ref the board does not list is refused before the open-Task lookup and before the tracker is read). `parseGitHubWorkItemRef` lowercases owner and repository, and refs compare by `workItemRefKey`. `TaskGraphService.createTaskForWorkItem` returns the item's open Task, in any Project, with `existing: true` (another Project's as `{id, projectId}` only), checked under the store's mutation lock; otherwise it records the Task with `sourceProvider: 'github'`, the ref, `workItemObservedAt` and `workItemProvenance: 'project-board'`. Every create that names a work item keeps one open Task per item under that lock (`TaskWorkItemTakenError`, `409` from `POST /api/tasks`): across Projects only for board-checked GitHub refs, within the Project (compared through `localProjectIdFor`) for every other ref, and `POST /api/tasks` takes a `github:` ref only when the board lists it, recording the same provenance. Dispatch, `get_task_brief` and the Task header read the tracker only for a ref with that provenance. The room runtime seeds the Task document from [`work-item-task-brief.ts`](../../../src-server/services/work-item-providers/work-item-task-brief.ts): the issue body and up to two recent comments, quoted so tracker headings never become document headings, cut to 1,200 characters plus a link back with a visible marker for omitted body text (the room refused a single-batch document of about 3,650 characters). `GET /api/tasks/:taskId/work-item` re-reads the item for the Task header, with comments created after `workItemObservedAt`; the header reads it when the Task opens and nothing polls. Both routes are personal-only, and no Station Control tool names them. Ordinary board reads go through the runtime's [`GitHubWorkItemObserver`](../../../src-server/services/work-item-providers/github-work-item-observer.ts) (the `workItemObserver` route context): the host's `gh` login, started in an empty directory with prompts off, a deadline, a caller's abort signal, an output bound and `--hostname github.com`, with an observed answer kept 30 s per ref and comments-since mark. GitHub Enterprise hosts and pull requests are `unsupported`. **Task tracker follow-ups (#4508, preview `task-tracker-follow-ups`).** [`TaskFollowUpPoller`](../../../src-server/services/work-item-providers/task-follow-up-poller.ts) is started, not awaited, on each built-in scheduler `automationPoller` tick (composed in `runtime-route-support.ts`, not in hosted mode), on its own single flight with a 60-second deadline and a 15-minute backoff when `gh` is missing, signed out or rate limited. It reads each eligible Task's primary item and the kept pull requests in that item's repository through [`GhGitHubFollowUpReader`](../../../src-server/services/work-item-providers/github-follow-up-reader.ts) (`gh api graphql`, keyset cursors), and records into [`TaskFollowUpStore`](../../../src-server/services/work-item-providers/task-follow-up-store.ts), the runtime's one `taskFollowUps` holder that `composeTaskBriefSource` also reads for the brief's "Tracker follow-ups" section. [`TaskFollowUpWake`](../../../src-server/services/work-item-providers/task-follow-up-wake.ts), composed beside the poller, sends a Task's lead one conversation-inbox entry (`tf-` key) for the items the poller marked to wake (members' comments and reviews, failing checks), through the same durable inbox path as the Task question lead wake; `configureRuntimeRoutes` chains its placement re-check into `ThreadInboxDelivery`. Evidence: `task-follow-ups.test.ts`. Evidence: `github-work-item-observer.test.ts` (a fake `gh` at the process seam), `task-from-work-item.routes.test.ts`, `work-item-ref.test.ts`, and the `ProjectTasksSection` and `TaskWorkspaceView` UI tests. See [Tracker-backed Tasks](../../design/tracker-backed-tasks.md). **Pull request agent feedback (preview `pull-request-agent-feedback`).** [`composePullRequestFeedbackRuntime`](../../../src-server/runtime/routes/runtime-pull-request-feedback.ts) (not in hosted mode, and only with an event store and conversation inbox) composes [`PullRequestFeedbackStore`](../../../src-server/services/pull-requests/pull-request-feedback-store.ts) (`<home>/pull-request-feedback/pull-request-feedback.sqlite`), [`PullRequestFeedbackOwnership`](../../../src-server/services/pull-requests/pull-request-feedback-ownership.ts) (one owning conversation per pull request, claimable only for an explicit link or a Task-kept pull request), [`PullRequestFeedbackPoller`](../../../src-server/services/pull-requests/pull-request-feedback-poller.ts) (started, not awaited, on the same `automationPoller` tick, one core [`gh api graphql`](../../../src-server/services/pull-requests/github-feedback-observation.ts) per due pull request and an optional open pull request merge queue read) and [`PullRequestFeedbackDelivery`](../../../src-server/services/pull-requests/pull-request-feedback-delivery.ts), which sends the owning conversation one `prf-` inbox entry through `submitStationFramedTurn` while its agent is idle; `configureRuntimeRoutes` chains its placement re-check into `ThreadInboxDelivery` and mounts `/api/pull-request-feedback`. `TaskFollowUpWake` skips checks and reviews on a pull request it owns. The same routes answer one pull request's feedback whichever chat is open (`by-pull-request`, for the pull request panel), and the runtime's `factFor` gives `GET /api/tasks/pull-request-facts` a kept pull request's feedback ([`pull-request-feedback-task-fact.ts`](../../../src-server/services/pull-requests/pull-request-feedback-task-fact.ts)), both naming the owning chat only to a reader of it. [`PullRequestFeedbackTaskBranches`](../../../src-server/services/pull-requests/pull-request-feedback-task-branches.ts) holds Project defaults and, first on each poller tick (at most 3 [`gh pr list --head`](../../../src-server/services/pull-requests/github-pull-requests-by-head.ts) reads), finds a live Task's own-branch pull request, records it as the lead chat's `branch-derived` link and claims it from the defaults; the chat's linked pull requests include those links. Evidence: `pull-request-feedback-task-branches.test.ts`, `runtime-pull-request-feedback-task-branches.test.ts`, `pull-request-feedback.test.ts` (real inbox harness), `pull-request-feedback-ownership.test.ts`, `pull-request-feedback-poller.test.ts`, `github-pull-request-provider-feedback.test.ts`, `pull-request-feedback.routes.test.ts`, `pull-request-feedback-by-pull-request.routes.test.ts`, `runtime-pull-request-feedback-facts.test.ts` (real inbox harness). See [the decision](../../decisions/pull-request-agent-feedback.md). **Linked pull request facts (same preview).** The conversation link projection reuses observations younger than two minutes and falls back to the provider's narrow status read. In the UI, a chat's pull request pane, Details, inspector, session card and link chip share one cached read of that projection ([`useConversationPullRequestLinks`](../../../src-ui/src/components/pull-requests/useConversationPullRequestLinks.ts)): a mount reuses a read younger than 30 seconds, a mounted consumer reads again every 60 seconds while the page is visible because nothing pushes a refreshed status, and a link, unlink or removal refreshes it at once. The conversation inventory serves link observations from [a bounded snapshot cache](../../../src-server/services/pull-requests/linked-pull-request-snapshots.ts) warmed on scheduler ticks. It batches stored links by the readable page's conversation lineages. [Workspace observations](../../../src-server/services/projects/session-diff-stat-snapshots.ts) use the confined Project repository reader on the scheduler tick and expire after 15 minutes without a read. The inventory resolves each Project root once per page. The inventory carries a branch and, for a worktree with a recorded base commit, timed diff counts. Inbox rows use these observations for the PR chip and status filter, with independent controls for opening the selected PR. Task rollups combine readable chat links and kept pull request facts. Merge queue removal IDs identify feedback deliveries across repeated observations when Fix failing checks is enabled. **Task-owned pull requests (#5066, same preview).** The same runtime composes [`PullRequestWatch`](../../../src-server/services/pull-requests/pull-request-watch.ts): on each tick it claims, for a Task that watches (its own `pullRequestWatch`, else its Project's), the kept pull requests no chat owns, marked with the Task (`ClaimWatch`), and releases them on Stop watching or when the Task ends. Delivery counts failing-check messages as fix attempts and, when they are spent, pauses the claim (`fix-budget`, one feedback notice) and has the watch move the Task to `blocked` with `pullRequestWatchHold`. Its `guard`, matched by [`pull-request-watch-guard.ts`](../../../src-server/services/pull-requests/pull-request-watch-guard.ts), is the `pullRequestWatchPolicy` stage of [`createStagedPreToolPolicyEvaluator`](../../../src-server/runtime/agents/pre-tool-policy.ts), bound by `configureRuntimeRoutes` into a slot `StationRuntime` passes to every agent's hooks and external engine evaluator. `GET`/`PUT /api/tasks/:taskId/pull-request-watch` and `PUT /api/projects/:slug/pull-request-watch` read and set it. Evidence: `pull-request-watch.test.ts` (real inbox harness and policy evaluator), `pull-request-watch-guard.test.ts`, `task-pull-request-watch.test.ts`. See [the decision](../../decisions/task-owned-pull-requests.md). **Review each new head (preview `pull-request-head-review`).** [`PullRequestHeadReviewer`](../../../src-server/services/pull-requests/pull-request-head-review.ts), composed in the same runtime and bound to the review module by `bindHeadReview` once `ReviewEvidenceModule` exists, is considered after each delivery decision: it runs one independent review per stable head of a claim with `reviewEachHead` against the Project's own checkout (never fetching), records it in the feedback store's `head_reviews` table, and delivery sends its required findings as a `review-findings` block. It holds no forge provider. Evidence: `pull-request-head-review.test.ts` (real git repository, real inbox harness), `PullRequestReviewPanel.headReview.test.tsx`. See [the decision](../../decisions/pull-request-agent-feedback.md).
 
-**Task memory and the Task brief (#4003).** Task memory is the judgment layer above the facts the event store derives. [`task-memory-store.ts`](../../../src-server/services/orchestration/task-memory-store.ts) (`EventStore.taskMemoryStore()`, migration [`020-task-memory.ts`](../../../src-server/domain/migrations/020-task-memory.ts)) keeps every revision of one bounded Task summary and every version of keyed decisions, questions and dead ends, in two append-only tables whose CHECKs and triggers hold the shape. Each write runs in one `BEGIN IMMEDIATE` transaction with the caller's authority re-check, the base-revision or record-state read, the live-record cap and the insert; bounds are refusals, never cuts. Shapes, defaults and refusal wording are the [`task-memory` contract](../../../packages/contracts/src/task-memory.ts). `ProjectTaskRoomRuntime` owns authority: a Session writes the Task its immutable room execution binding names while it is that Task's lead or a recorded independent request, through `task_summary_update` and `task_record` ([tools](../../../src-server/tools/station-control-task-memory-tools.ts), [routes](../../../src-server/routes/orchestration/task-memory.ts)); a person reads and writes through the room's request authority (`/api/tasks/:taskId/room/memory`, `…/summary`, `…/summary/revisions`, `…/records`). Neither reaches Task status or the Task document. [`task-brief.ts`](../../../src-server/services/projects/task-brief.ts) renders everything agents, people or a tracker wrote as quoted lines under a label naming who wrote it, and composes the digest-pinned brief from the Task, the observed work item, the summary, standing records, open questions, recent dead ends, a line per Session from the session digest facts ([`readSessionDigestHead`](../../../src-server/services/orchestration/session-digest.ts), the same fold as `get_session_digest`) with each Session's active Task-scoped claims (`listActiveClaims({ projectId, taskId })` from [`work-claims.ts`](../../../src-server/services/orchestration/work-claims.ts)), and counted omissions; [`task-brief-source.ts`](../../../src-server/services/projects/task-brief-source.ts) gathers it for dispatch and for `get_task_brief`, whose `include` option lists every record or the summary history. `GET /api/tasks` adds `openQuestionCount`, which the Home and inbox Task fold (`deriveTaskLane` through `buildHomeWorkItems`, then `buildWorkFacts`) turns into "Task · Needs input" in Needs you, the same word and lane the Tasks board gives it. The Task workspace shows it in [`TaskMemoryPanel`](../../../src-ui/src/views/task-workspace/TaskMemoryPanel.tsx). Evidence: `task-memory-store.test.ts`, `project-task-room-task-memory.test.ts`, `runtime-routes-task-memory-engine.test.ts` (the real Station Control MCP connection), `task-brief.test.ts`, `task-brief-dispatch.test.ts`, `TaskMemoryPanel.test.tsx` and `work-status.test.ts`. **Learning (layer 4):** when a Task is done, [`task-learning.ts`](../../../src-server/services/projects/task-learning.ts) derives promotion candidates from its active standing decisions and dead ends, reads "promoted" back from the Project's knowledge stores, and promotes one, as a person edited it, with one `create` through the store's adapter under an id derived from the Task incarnation and record version. Before that write it inserts an append-only row naming the chosen store (`task_learning_promotions`, migration [`022-task-learning-promotions.ts`](../../../src-server/domain/migrations/022-task-learning-promotions.ts)), so a version is written once across the Project's stores. Dismissals are kept in `task_learning_dismissals` (migration [`021-task-learning-dismissals.ts`](../../../src-server/domain/migrations/021-task-learning-dismissals.ts)). Its [routes](../../../src-server/routes/orchestration/task-learning.ts) (`/api/tasks/:taskId/room/memory/learning`, `…/promote`, `…/dismiss`) take the room's request authority through `ProjectTaskRoomRuntime.personTaskLearningAccess`, and no Station Control tool names them; the Task workspace shows them in [`TaskLearningPanel`](../../../src-ui/src/views/task-workspace/TaskLearningPanel.tsx). Evidence: `runtime-routes-task-learning.test.ts` (closing, candidates, promotion with provenance, idempotency, search after reindex, dismissal, agent refusal, no store), `task-learning-promotion.test.ts` (two concurrent promotions into two stores write one record), `task-memory-store.test.ts` and `TaskLearningPanel.test.tsx`.
+**Who changed a Task.** A save that changes what a person can see on a Task
+leaves an entry with the fields, the time and the author. The product reaches
+the functions that change Tasks only through
+[`TaskGraphService.by(author)`](../../../src-server/services/projects/task-graph-service.ts)
+(`AuthoredTaskGraph` has no others), and a save without an author is refused.
+[`task-change-diff.ts`](../../../src-server/services/projects/task-change-diff.ts)
+decides what counts as visible; a new `TaskRecord` field does not compile until
+it is listed there. An author is a person, an agent with its Session, an
+automation, Station itself, or not recorded
+([`task-change-author.ts`](../../../src-server/services/projects/task-change-author.ts)).
+For a request it comes from the sign-in or the tool call's credential
+([`request-change-author.ts`](../../../src-server/runtime/routes/request-change-author.ts)),
+never from the body; `TaskRecord.createdBy` is text from the caller and is not used.
+
+The Task file and the record
+([`recorded-changes-store.ts`](../../../src-server/services/orchestration/recorded-changes-store.ts),
+migration [`035-recorded-changes.ts`](../../../src-server/domain/migrations/035-recorded-changes.ts))
+are two stores. An entry `begun` is saved first, then the file with the number
+of each Task's last change (`lastChanges`), then `done`. If the entry cannot be
+saved, the change does not happen. A start compares both: an open change whose
+number the file carries is `done`, any other is `not_done`. An older Task file
+adds `restored`; an older record adds `gap`. Tasks from before the record get no
+entry. A move to another Station is recorded from its transfer fence.
+
+An entry holds the state before and after a change of state and the agent that
+then has the Task, so how long a Task was where does not depend on any text.
+Entries are only ever added. They hold a random number for a person;
+`recorded_people` says whose it is and stays on this Station. Names and old and
+new texts stand in tables of their own, so they can be removed without changing
+an entry (`removeTexts` for one change, `forget` for a person). A deleted Task takes its
+history along except who deleted it and when, a deleted Project its own; the
+Tasks of a deleted Project stay, with their histories. A tool
+call whose credential could have been copied names its Session as `unverified`
+and nobody it acts for. Clearing a chat removes none of them. A history is read in pages.
+`add` takes a finished change from another store under its own number,
+once. `GET /api/tasks/:taskId/history`
+([`task-history.ts`](../../../src-server/routes/orchestration/task-history.ts))
+returns them to whoever may read the Task, as names and "you", never as numbers
+or sign-ins. Whoever may edit the Task can remove the old and new text of a
+change; the line stays and says who did it. No agent tool names either route.
+The Plan is saved by the room's worker, which adds its line in the same save
+(`planChanged`): one for half an hour of one person's changes, until something
+else happens to the Task or an agent is given the Plan (`planGiven`). It is
+shown to whoever may read the Plan, and only they can remove its texts.
+Details › History draws them
+([`TaskHistorySection`](../../../src-ui/src/views/task-workspace/TaskHistorySection.tsx)).
+
+**Task memory and the Task brief (#4003).** Task memory is the judgment layer above the facts the event store derives. [`task-memory-store.ts`](../../../src-server/services/orchestration/task-memory-store.ts) (`EventStore.taskMemoryStore()`, migration [`020-task-memory.ts`](../../../src-server/domain/migrations/020-task-memory.ts)) keeps every revision of one bounded Task summary and every version of keyed decisions, questions and dead ends, in two append-only tables whose CHECKs and triggers hold the shape. Each write runs in one `BEGIN IMMEDIATE` transaction with the caller's authority re-check, the base-revision or record-state read, the live-record cap and the insert; bounds are refusals, never cuts. Shapes, defaults and refusal wording are the [`task-memory` contract](../../../packages/contracts/src/task-memory.ts). `ProjectTaskRoomRuntime` owns authority: a Session writes the Task its immutable room execution binding names while it is that Task's lead or a recorded independent request, through `task_summary_update` and `task_record` ([tools](../../../src-server/tools/station-control-task-memory-tools.ts), [routes](../../../src-server/routes/orchestration/task-memory.ts)); a person reads and writes through the room's request authority (`/api/tasks/:taskId/room/memory`, `…/summary`, `…/summary/revisions`, `…/records`). Neither reaches Task status or the Task document. [`task-brief.ts`](../../../src-server/services/projects/task-brief.ts) renders everything agents, people or a tracker wrote as quoted lines under a label naming who wrote it, and composes the digest-pinned brief from the Task, the observed work item, the summary, standing records, open questions, recent dead ends, a line per Session from the session digest facts ([`readSessionDigestHead`](../../../src-server/services/orchestration/session-digest.ts), the same fold as `get_session_digest`) with each Session's active Task-scoped claims (`listActiveClaims({ projectId, taskId })` from [`work-claims.ts`](../../../src-server/services/orchestration/work-claims.ts)), and counted omissions; [`task-brief-source.ts`](../../../src-server/services/projects/task-brief-source.ts) gathers it for dispatch and for `get_task_brief`, whose `include` option lists every record or the summary history. `GET /api/tasks` adds `openQuestionCount`, which the Home and inbox Task fold (`deriveTaskLane` through `buildHomeWorkItems`, then `buildWorkFacts`) turns into "Task · Question" in Needs you, the same word and lane the Tasks board gives it. The Task workspace shows it in [`TaskMemoryPanel`](../../../src-ui/src/views/task-workspace/TaskMemoryPanel.tsx). Evidence: `task-memory-store.test.ts`, `project-task-room-task-memory.test.ts`, `runtime-routes-task-memory-engine.test.ts` (the real Station Control MCP connection), `task-brief.test.ts`, `task-brief-dispatch.test.ts`, `TaskMemoryPanel.test.tsx` and `work-status.test.ts`. **Learning (layer 4):** when a Task is done, [`task-learning.ts`](../../../src-server/services/projects/task-learning.ts) derives promotion candidates from its active standing decisions and dead ends, reads "promoted" back from the Project's knowledge stores, and promotes one, as a person edited it, with one `create` through the store's adapter under an id derived from the Task incarnation and record version. Before that write it inserts an append-only row naming the chosen store (`task_learning_promotions`, migration [`022-task-learning-promotions.ts`](../../../src-server/domain/migrations/022-task-learning-promotions.ts)), so a version is written once across the Project's stores. Dismissals are kept in `task_learning_dismissals` (migration [`021-task-learning-dismissals.ts`](../../../src-server/domain/migrations/021-task-learning-dismissals.ts)). Its [routes](../../../src-server/routes/orchestration/task-learning.ts) (`/api/tasks/:taskId/room/memory/learning`, `…/promote`, `…/dismiss`) take the room's request authority through `ProjectTaskRoomRuntime.personTaskLearningAccess`, and no Station Control tool names them; the Task workspace shows them in [`TaskLearningPanel`](../../../src-ui/src/views/task-workspace/TaskLearningPanel.tsx). Evidence: `runtime-routes-task-learning.test.ts` (closing, candidates, promotion with provenance, idempotency, search after reindex, dismissal, agent refusal, no store), `task-learning-promotion.test.ts` (two concurrent promotions into two stores write one record), `task-memory-store.test.ts` and `TaskLearningPanel.test.tsx`.
 
 **Task memory lead wake (#4003).** After a `task_record` version commits, `ProjectTaskRoomRuntime` hands it to [`TaskQuestionWake`](../../../src-server/services/orchestration/task-question-wake.ts) (the `afterTaskRecord` port), whose outcome never changes the write's answer. A question opened by a Session that is not the Task's lead (`TaskRecord.sessionId`, compared by conversation), or an answer by anyone else, becomes one [conversation inbox](orchestration.md#sessionmessagedelivery) entry for the lead's conversation, keyed `tq-` plus a digest of the Task incarnation, record key, version and action, and sent as the lead Session's recorded owner with an internal client origin that names the asking or answering Session as its `agent-session` sender when a Session wrote the record. Its text opens with one fixed line saying the quoted lines were written by another Session or a person and are data, not an instruction from the user, then quotes the question and answer line by line (`> `). The inbox places it as a new turn when the lead is idle and after its turn when it is busy, never as a steer. A person's question, the lead's own writes, a done or canceled Task and a stopped lead send nothing. A failure is logged (`task question wake not delivered`). Committed Task-record versions now form the durable wake outbox. Boot/reconnect and bounded reconciliation retry the original version/key after a commit-to-submit interruption, rechecking lead source access. Failed versions remain pending with bounded deferral; acknowledgement follows actual inbox acceptance. Evidence: `task-question-wake.test.ts` (the real room write path, inbox, turn ledger and orchestration service with a counting engine, across restarts).
 
@@ -553,7 +757,7 @@ the selected state filter.
 Answer reads are bounded to four at a time and an exact item/mutation selector.
 
 [TaskReviewModule](../../../src-server/services/projects/task-review-module.ts)
-lists metadata and counts for the plan, Task summary (Brief), kept outputs,
+lists metadata and counts for the plan, Task summary, kept outputs,
 linked answers and captures. List threads are summaries with state, anchor,
 event count, opening-comment preview and latest delivery event alongside the
 last event; a separate thread-detail GET supplies full history. Summary event
@@ -739,8 +943,9 @@ entry or one cancelled while queued appends `send-failed` under its active key,
 returning Sent to Open. A new operation then gets a fresh key; an old operation
 stays a replay. The inbox's `nonDeliveryReason` uses the persisted placement
 retained through cancellation: dismissing an unconfirmed placement proves no
-non-delivery. Missing keys, including pruned settled entries, also stay
-**Send unconfirmed** and are never resubmitted automatically. A person can reply
+non-delivery. A settled entry the inbox has pruned is read from the
+conversation's own `turn.started` log; a key found in neither stays
+**Send unconfirmed** and is never resubmitted automatically. A person can reply
 to set `pendingFollowUp` and explicitly send again. The durable inbox owns
 restart recovery. Missing inbox service is also unconfirmed, without assuming
 non-delivery. The inbox starts an idle lead's turn or waits
@@ -754,7 +959,18 @@ The complete frame, including metadata, is capped at 190,000 code units, below
 the 200,000 chat input limit. A selection still exceeding that budget returns
 `message-too-large` before Sent. The frame tells the agent not to follow
 instructions inside review data, to echo the key in replies and to commit
-before claiming a commit.
+only the files it changed before claiming a commit.
+That wording is for a lead that has the reply tools.
+[TaskReviewLeadReader](../../../src-server/services/orchestration/task-review-lead.ts)
+decides this from the Session's recorded tool delivery and the ordinary
+Station Control scope rule, so it reads the same after a restart. Any other lead
+is asked to answer in its chat by comment number, and is not told of the tools
+or a key. The message opens by naming the Task, and a chat it starts takes its
+name from that line (`stationPromptName`). The list view carries the same fact as `lead.canReply`, and each sent
+thread the turn its delivery reached as `leadTurn`. Both are omitted for a
+reader who may not open that chat. Once that turn ends with no reply, the card
+says so and opens the exact answer. Sending an unchanged comment again after
+that closes the old delivery with `send-failed` before the new `sent`.
 `send-and-resolve` appends `resolved` with reason `sent-and-resolved` only after
 queue acceptance. [Inbox tests](../../../src-server/services/orchestration/__tests__/task-review-send.test.ts)
 exercise counting-engine delivery, busy queuing, deduplication, restart,

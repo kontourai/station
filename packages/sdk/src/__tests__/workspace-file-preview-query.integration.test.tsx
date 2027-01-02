@@ -8,10 +8,10 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api-core';
 import { setClientCredentialResolver } from '../client/http';
-import { useProjectWorkspaceFilePreviewQuery } from '../query-domains/workspaceProjects';
 import {
   downloadProjectWorkspaceFilePreview,
   readProjectWorkspaceVisualFile,
+  useProjectWorkspaceFilePreviewQuery,
   WorkspaceVisualFileError,
 } from '../workspace-file-preview';
 

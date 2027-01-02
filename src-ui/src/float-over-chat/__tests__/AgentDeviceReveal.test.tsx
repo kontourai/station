@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+
 import type { DeviceAgentReveal } from '@kontourai/station-contracts/mobile-device';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 const scope = vi.hoisted(() => ({
   apiBase: 'http://station.test',
@@ -111,6 +113,7 @@ test('an agent reveal floats the host-qualified session without opening a pane',
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Workspace float />
         </RegionModelProvider>
       </NavigationProvider>
@@ -157,6 +160,7 @@ test('with the developer loop preview off an agent reveal opens the pane', async
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Workspace float />
         </RegionModelProvider>
       </NavigationProvider>
@@ -221,6 +225,7 @@ test.each([
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Workspace float />
           </RegionModelProvider>
         </NavigationProvider>
@@ -272,6 +277,7 @@ test('an Agent request survives initial polling failure, opens the real pane onc
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Workspace />
         </RegionModelProvider>
       </NavigationProvider>

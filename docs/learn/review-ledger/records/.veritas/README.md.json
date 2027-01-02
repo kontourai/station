@@ -22,8 +22,6 @@
 
     ".github/workflows/full-regression.yml",
 
-    ".github/workflows/merge-queue-regression.yml",
-
     ".github/workflows/windows-pr-verification.yml",
 
     ".veritas/GOVERNANCE.md",

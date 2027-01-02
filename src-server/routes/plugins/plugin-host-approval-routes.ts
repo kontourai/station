@@ -63,6 +63,7 @@ import {
   type PluginRuntimeArtifact,
 } from '../../services/plugins/plugin-runtime-artifact.js';
 import { consentTransactionOps } from '../../telemetry/metrics.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 const CONSENT_TARGET_KIND = 'plugin-trusted-permissions';
 
@@ -240,6 +241,14 @@ export function registerPluginHostApprovalRoutes(
     });
   };
 
+  // Opening a trusted-permission approval is plugin configuration, so it is
+  // the operator's (authority model E-5), refused before the plugin is read:
+  // a hidden plugin and an absent one answer another caller alike.
+  app.on(
+    'POST',
+    '/host-approvals',
+    stationPluginOperatorOnly('request a trusted plugin permission'),
+  );
   app.post('/host-approvals', async (c) => {
     const channel = deps.consentChannel;
     if (!channel) {

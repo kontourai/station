@@ -1,0 +1,13 @@
+{
+  "revision": "53dd95bd5bbab6cfbfb8e3d4bd2bc00595b80ede",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the desktop app entry against the update rows, the built-in server line and the upgrade command reference. The app updates its built-in Station with itself. station upgrade acts on installer and source installs. The app-only preview's separate local server keeps its own text below.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Links to the settings guide. The added desktop update entry changes no Task channel setting.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Links to the settings guide. The added desktop update entry changes no Agent or usage setting.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Links to the settings guide. The added desktop update entry adds no preview and changes no preview switch.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

@@ -3,6 +3,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { environmentId } from '@kontourai/station-contracts/execution-target';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
@@ -33,6 +34,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { EnvironmentPicker } from '../components/EnvironmentPicker';
 import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
@@ -390,6 +392,29 @@ beforeEach(() => {
   sdkMocks.checkoutFreshnessError = null;
   sdkMocks.checkoutFreshnessQuery.mockClear();
   sdkMocks.checkoutFreshnessRefetch.mockClear();
+});
+
+test('Runs on preserves an ambiguous SSH default without offering either folder', () => {
+  sdkMocks.environments = ['one', 'two'].map((id) => ({
+    profile: { id, name: id, environmentId: 'env-media' },
+  }));
+  const onChange = vi.fn();
+  render(
+    <EnvironmentPicker
+      id="project-default-environment"
+      label="Runs on"
+      value={{ kind: 'saved', id: environmentId('env-media') }}
+      onChange={onChange}
+    />,
+  );
+  const select = screen.getByLabelText('Runs on') as HTMLSelectElement;
+  expect(select.value).toBe('env-media');
+  expect(select.options).toHaveLength(2);
+  expect(screen.getByRole('status').textContent).toContain('Multiple SSH');
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.change(select, { target: { value: 'current' } });
+  expect(onChange).toHaveBeenCalledWith({ kind: 'current' });
+  sdkMocks.environments = [];
 });
 
 describe('stale checkout warning', () => {
@@ -943,7 +968,8 @@ describe('Kept worktrees in Workspace', () => {
       folderState: 'present',
       canDiscard: true,
       discardPending: false,
-      cleanupPreservedReason: 'submodules',
+      cleanupPreservedReason: 'unsaved-work',
+      cleanupUnsaved: { files: 2, commits: 1 },
     };
     let kept = [row];
     let folderRemovedByPerson = false;
@@ -1047,7 +1073,9 @@ describe('Kept worktrees in Workspace', () => {
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
     expect(screen.getByText('Working')).toBeTruthy();
-    expect(screen.getByText('Kept for submodules')).toBeTruthy();
+    expect(
+      screen.getByText('2 files and 1 commit aren’t saved anywhere else'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
       chat: 'kept-chat',
@@ -1084,19 +1112,18 @@ describe('Kept worktrees in Workspace', () => {
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
-    expect(screen.queryByText('Kept for submodules')).toBeNull();
+    expect(screen.queryByText(/saved anywhere else/)).toBeNull();
     await within(dialog).findByText(removalError);
     await within(dialog).findByText(leftBehind);
     expect(within(dialog).getByText(row.path)).toBeTruthy();
-    expect(confirm).toHaveProperty('disabled', true);
-    expect(document.activeElement).toBe(
-      within(dialog).getByRole('button', { name: 'Cancel' }),
-    );
-    fireEvent.click(confirm);
+    // Nothing can be discarded now, so only Close is left, and has the focus.
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(confirm.isConnected).toBe(false);
+    expect(document.activeElement).toBe(close);
     expect(discards).toHaveLength(1);
 
     folderRemovedByPerson = true;
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(close);
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Discard worktree of Plan the release',
@@ -1154,6 +1181,31 @@ describe('Kept worktrees in Workspace', () => {
       ).toBeNull();
     },
   );
+
+  test('shows nothing at all, also while asking, for a Project without kept worktrees', async () => {
+    let answer = () => {};
+    const asked = vi.fn(async () => {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return Response.json({
+        success: true,
+        data: {
+          kept: [],
+          unrecorded: [],
+          repositories: [],
+          inventoryLimited: false,
+        },
+      });
+    });
+    vi.stubGlobal('fetch', asked);
+    renderProjectSettings('thread-execution', true);
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    const words = () => screen.queryByText(/kept worktrees|loading worktrees/i);
+    expect(words()).toBeNull();
+    await act(async () => answer());
+    expect(words()).toBeNull();
+  });
 
   test('lists a hidden worktree refresh warning and restores it for a different failure', async () => {
     sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });

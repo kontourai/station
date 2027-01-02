@@ -25,10 +25,11 @@ import {
 import {
   createToolLibraryRoutes,
   type ToolLibraryActor,
+  type ToolLibraryRouteDeps,
 } from '../tool-library.js';
 
 const temp = trackTempDirs();
-function setup() {
+function setup(attachSource?: ToolLibraryRouteDeps['attachSource']) {
   const home = temp('shared-tools-');
   const service = new ToolLibraryService(home);
   let role: 'operator' | 'admin' | 'viewer' = 'admin';
@@ -88,6 +89,7 @@ function setup() {
   const app = createToolLibraryRoutes({
     service,
     actor,
+    attachSource,
     withinProject: async (_c, _actor, fn) => fn(),
     sources: async () => [structuredClone(source)],
     install,
@@ -133,7 +135,77 @@ function setup() {
 async function data(response: Response) {
   return (await readJson(response)).data;
 }
+describe('what people read of the tool library', () => {
+  // Somebody other than the operator reads where a source comes from by its
+  // kind and the names shown, never an id, a version, a folder or an address
+  // on the owner's computer; and somebody with no role in any Project reads
+  // no sources at all.
+  test('people read no registry id, folder or address; somebody without a role reads no sources', async () => {
+    const h = setup();
+    h.source.origin = {
+      kind: 'manual',
+      registryId: 'team',
+      registryName: 'Team catalog',
+      itemId: 'reports-1',
+      version: '1.2.3',
+      location: '/Users/owner/tools/reports',
+    };
+    const catalog = async (query = '') =>
+      data(await h.request(`/catalog${query}`, undefined, 'GET')) as Promise<{
+        sources: Array<{ id: string; origin?: Record<string, unknown> }>;
+      }>;
+
+    h.setRole('operator');
+    expect((await catalog()).sources[0]?.origin).toMatchObject({
+      registryId: 'team',
+      location: '/Users/owner/tools/reports',
+    });
+
+    h.setRole('admin');
+    const member = await catalog('?project=design');
+    expect(member.sources[0]?.origin).toEqual({
+      kind: 'manual',
+      registryName: 'Team catalog',
+    });
+    expect(JSON.stringify(member)).not.toContain('/Users/owner');
+
+    // The request rows a member reads carry no registry id either.
+    const proposed = await h.propose();
+    expect(proposed.status, await proposed.clone().text()).toBeLessThan(300);
+    const rows = (await data(
+      await h.request('/requests?project=design', undefined, 'GET'),
+    )) as Array<Record<string, unknown>>;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).not.toHaveProperty('registryId');
+
+    // No role in any Project, no Project chosen: nothing.
+    expect((await catalog()).sources).toEqual([]);
+  });
+});
+
 describe('Project tool acquisition and authoring', () => {
+  test('rejects a stale caller before attaching any tools', async () => {
+    const attachSource = vi.fn();
+    const { app } = setup(attachSource);
+    const result = await app.request('/attachments', {
+      method: 'POST',
+      body: JSON.stringify({
+        expectedActor: 'former',
+        source: {
+          id: 'reports',
+          instanceId: 'd13fec3c-ab04-467f-b558-2c3adb0bc299',
+        },
+        agents: [{ slug: 'helper' }],
+      }),
+    });
+    expect(result.status).toBe(409);
+    expect(await readJson(result)).toMatchObject({
+      code: 'tool_library_conflict',
+      persisted: false,
+    });
+    expect(attachSource).not.toHaveBeenCalled();
+  });
+
   test('admin requests are durable, scoped and deduplicated; they never install code', async () => {
     const h = setup();
     const first = await data(await h.propose());
@@ -592,9 +664,14 @@ test.each([
           getMCPToolCatalog: () => [],
         },
         connectionService: {
-          listRuntimeConnections: async () => [
-            { id: engine, type: engine, enabled: true },
-          ],
+          listRuntimeConnections: async (options?: {
+            includePrerequisites?: boolean;
+          }) => {
+            // Which engines there are needs no check of any of them: this
+            // list is read every few seconds.
+            expect(options?.includePrerequisites).toBe(false);
+            return [{ id: engine, type: engine, enabled: true }];
+          },
         },
         agentService: {
           listAgents: async () =>
@@ -639,6 +716,10 @@ test.each([
           },
         }),
       });
+    expect((await runtime.engines?.())?.map((row) => row.id)).toEqual([
+      'station',
+      engine,
+    ]);
     const response = await save();
     expect(response.status, await response.clone().text()).toBe(
       engine === 'acp' || transport === 'stdio' ? 409 : 200,

@@ -200,7 +200,8 @@ not affect it, and daily rollups answer the same with either switch. The
 [attribution test](../../src-server/services/orchestration/__tests__/connection-usage-attribution.test.ts)
 covers the four switch combinations through the route, and
 [UsageViews.test.tsx](../../src-ui/src/components/usage-stats/UsageViews.test.tsx)
-covers saved Agent tabs kept while hidden. Keep the switch separate in the
+covers the fallback to **By day** and verifies that preset tabs leave old
+saved views untouched. Keep the switch separate in the
 API and combined with Usage views in the interface. Promote both once Usage
 views qualifies, after a live off, on and off check on an isolated Station.
 
@@ -643,8 +644,10 @@ chat, because each wake can spend credits. That needs the owner's choice.
 
 ## Task collaboration stays in preview
 
-The December 19 review found no defect. The preview has no server gate. It
-controls audience review before sharing, member names, Agent profiles and team
+The December 19 review found no defect. Since #6397 the server reads the
+preview before a new Agent maintainer, offer, suspension or saved team.
+Accepting, declining, withdrawing and resuming ignore it, and a held Agent
+stays held with it off. In the interface it controls audience review before sharing, member names, Agent profiles and team
 invitations in the interface. With it off, a member's name shows as Teammate
 and the invitation choice disappears. An invitation already open closes when
 the switch goes off. The sharing dialog then shares with one **Share Task**
@@ -761,7 +764,7 @@ comparison. Use the current records linked above when scheduling reviews.
 | `project-sharing-setting` | 15 | Qualify | Live operator read and update were refused off. On, the control exposed disabled sharing, rejected an unoffered origin and kept sharing disabled after restart. | Verify supervised apply and rollback, environment overrides and member refusal before removing the extra switch. |
 | `project-supervision` | 15 | Setting | Supervision requires Coordinator chat and can queue paid turns for Task checkpoints. | Keep a separate opt-in under Coordinator chat and verify wake limits and replay deduplication. |
 | `stale-project-checkout` | 15 | Qualify | Live Git comparison returned typed 404 off, 200 at 51 commits behind on and after restart, then 404 off. Local refs stayed unchanged. | Review #6258’s December 12 upstream pinning and warning changes, then verify shared-member refusal and older clients. |
-| `task-collaboration` | 15 | Hold | The switch now includes audience review, member identities, Agent profiles and invitations. | Verify two-device sharing, loss of membership and private Task visibility with the preview off. |
+| `task-collaboration` | 15 | Hold | The switch now includes audience review, member identities, Agent profiles, maintainers, suspension and invitations. | Verify two-device sharing, an Agent handover, loss of membership and private Task visibility with the preview off. |
 | `task-answer-handoff` | 20 | Qualify | The optional inclusion control changes the brief future agents receive and retains prior selections. | Check size limits, selective inclusion and persistence with the control off. |
 | `automation-steps` | 22 | Hold | Stepped rules spend tokens and stop waiting runs when disabled. | Exercise a paused question across restart, budget exhaustion and disablement. |
 | `continue-unattended-after-restart` | 22 | Setting | Restart continuation can initiate paid Task and delegated turns without a person present. | Verify a single replay under capacity pressure, excluding completed work and private chats. |

@@ -22,6 +22,7 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { PageGroupList } from '../PageGroup';
 import { PageRow } from '../PageRow';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import '../../views/page-layout.css';
 
@@ -71,24 +72,22 @@ export function StationHistoryChooser({
   };
   return (
     <>
-      <div className="conversation-history__scope">
-        <Field label="Station" htmlFor={field}>
-          <Select
-            id={field}
-            value={activeConnection.id}
-            onChange={(event) => choose(event.target.value)}
-          >
-            <option value={activeConnection.id}>
-              {activeConnection.name} (current)
+      <Field label="Station" htmlFor={field}>
+        <Select
+          id={field}
+          value={activeConnection.id}
+          onChange={(event) => choose(event.target.value)}
+        >
+          <option value={activeConnection.id}>
+            {activeConnection.name} (current)
+          </option>
+          {others.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {profile.name} · {profile.url}
             </option>
-            {others.map((profile) => (
-              <option key={profile.id} value={profile.id}>
-                {profile.name} · {profile.url}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
+          ))}
+        </Select>
+      </Field>
       {target && (
         <Dialog
           title={target.name}
@@ -173,6 +172,7 @@ function RecentChats({
   const [opening, setOpening] = useState(false);
   const [draft, setDraft] = useState(false);
   const inventory = useConversationInventoryQuery({
+    source: 'runtime',
     readTarget: connection.readTarget,
     gcTime: 0,
     retry: false,
@@ -294,8 +294,13 @@ function RecentChats({
             />
           ))}
         </PageGroupList>
-      ) : (
+      ) : inventory.partial || inventory.hasMore ? null : (
         <Empty label={`You have no recent chats on ${profile.name}`} />
+      )}
+      {inventory.partial && (
+        <StatusChip role="status" tone="caution">
+          Partial chat history
+        </StatusChip>
       )}
       {inventory.hasMore && (
         <Button

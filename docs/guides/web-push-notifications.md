@@ -124,9 +124,10 @@ requires separate evidence.
 
 `WebPushChannel.accepts` uses
 [the category classifier](../../packages/shared/src/notification-priority.ts).
-Current categories include approval requests, job failures/misses, unhealthy
-scheduler notices, turn completion/stop/failure, pairing requests, pull request
-agent feedback that paused or waits on a stopped agent, and the Agent
+Current categories include approval requests, job failures, missed or
+interrupted jobs, unhealthy scheduler notices, turn completion/stop/failure,
+pairing requests, pull request agent feedback that paused or waits on a
+stopped agent, and the Agent
 attention/failed/done/info categories. Lifecycle `needs_input` and
 `review_pending` projections are not themselves notification delivery events;
 a separate approval notification can represent related work.
@@ -163,15 +164,20 @@ property, not a guarantee of every browser's SSE/toast experience.
 
 ### Focus, preferences, and escalation
 
-Focus applies within the same principal; unbound owner-device identities are
-grouped, while tailnet-bound people remain distinct. A device whose credential
-was minted with home-possession (the desktop app's local grant, the local
-browser UI's bootstrap), or one of the owner's own devices holding
+Focus applies within the same principal; the operator's devices are grouped,
+while devices bound to another person remain that person's. A device awaiting
+ownership confirmation acts as itself. It receives none of the operator's
+notices and its focus does not quiet the operator's other devices. Otherwise
+a device with no person binding is the operator's
+([principals](../design/principals.md#principals-and-project-roles-authority-model-v2-2026-12-20)),
+including a home-possession credential (the desktop app's local grant, the
+local browser UI's bootstrap) and a device with
 [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
-reads as the operator for both its focus reports and
-delivery, so its focus quiets the operator's other surfaces. Nothing yet ties a
-tailnet identity to the operator, so the owner's own tailnet-bound phone stays
-a separate person here. A focused document must
+so it reads as the operator for both its focus reports and delivery, and its
+focus quiets the operator's other surfaces. A notice addressed to the owner
+reaches only the operator's devices, never a device bound to another person.
+A device bound to a person stays that person. A phone bound to a Tailscale
+login the operator recorded as theirs becomes the operator's. A focused document must
 also have its own live event stream. Another tab's stream cannot vouch for it.
 Stream leases expire after 90 seconds without successful keepalive writes; focus
 reports have a 120-second lease. The client renews a focused report every 60
@@ -203,22 +209,29 @@ answers 400, and the client then reports without it
 one in-memory recheck of the current record, audience, registrations, focus and
 preferences—not a delivery guarantee or general retry queue. Quiet hours, mute,
 minimum urgency, silent interrupt, current focus, read/dismiss state or expiry
-can still suppress it. Restart loses timers, and eviction beyond the router's
+can still suppress it. For the person who snoozed a chat, the router skips
+pushes for routine updates and completed turns. It also skips a pending
+escalation if they snoozed the chat after the request or failure arrived.
+A new request or failure during the snooze can still alert them.
+Restart loses timers, and eviction beyond the router's
 500 tracked records cancels the oldest pending escalation. Channel `retry`
 outcomes currently have no general retry scheduler consuming them.
 
 Turn-completion records carry an envelope (system source, the session's
-readers, a session target). A client marks one read only when the person
-attends to its chat: on screen in a focused window with input in the last two
-minutes, or the record opened (from the inbox, or by opening its Web Push or
-desktop alert, whose link names the record). A focused window nobody is
-touching does not read it, so an unread failure still escalates. Accepted
-gap: input made just before walking away still counts for two minutes, so a
-failure landing in that window is read. A native Android or iOS alert tap
-opens the session but does not name the record, so it does not read it. Reading cancels a pending
-escalation and retracts alerts already sent for it. Read state is per record,
-not per person: when several people can read a session, the first to read a
-record cancels its escalation for all of them.
+readers, a session target). A client marks a record read when its chat is
+visible in a focused window and the person has interacted with that window
+in the last two minutes. Input just before walking away still counts for
+those two minutes.
+
+Opening the record from the Inbox, Web Push or a desktop alert also marks
+it read. On Android and iOS, opening a session alert with a valid
+`notificationId` passes the ID to the same reader as `openedNotification`.
+Without a valid ID, the chat can still open, but the tap alone cannot mark
+the record read. If the read fails, escalation can continue.
+
+Reading cancels pending escalation and retracts alerts already sent for
+that record. When several people can read a session, the first person to
+read the record cancels its escalation for all of them.
 
 The focus check also has a transport limit: successful writes do not prove a
 half-open socket is being read. A closed tab stops reporting focus, bounding its

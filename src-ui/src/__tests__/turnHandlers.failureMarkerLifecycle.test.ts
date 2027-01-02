@@ -96,15 +96,33 @@ describe('failure marker lifecycle', () => {
     expect(current[0]?.turnId).toBe('turn-2');
   });
 
-  test('an attributed failure keeps its own turn id over the open one', () => {
-    activeChatsStore.updateChat(THREAD_ID, { openTurnId: 'turn-open' });
-    handleRuntimeErrorEvent({
-      threadId: THREAD_ID,
-      method: 'runtime.error',
-      turnId: 'turn-named',
-      message: 'a turn-scoped failure',
-    } as never);
+  test('an attributed failure is never the open turn’s', () => {
+    const fail = () =>
+      handleRuntimeErrorEvent({
+        threadId: THREAD_ID,
+        method: 'runtime.error',
+        turnId: 'turn-named',
+        message: 'a turn-scoped failure',
+      } as never);
 
+    // The transcript names the failed turn; a card would sit under this one.
+    activeChatsStore.updateChat(THREAD_ID, {
+      openTurnId: 'turn-open',
+      orchestrationTurnOpen: true,
+    });
+    fail();
+    expect(markers()).toHaveLength(0);
+    expect(activeChatsStore.getSnapshot()[THREAD_ID]).toMatchObject({
+      openTurnId: 'turn-open',
+      orchestrationTurnOpen: true,
+    });
+    expect(activeChatsStore.getSnapshot()[THREAD_ID]?.error).toBeUndefined();
+
+    activeChatsStore.updateChat(THREAD_ID, {
+      openTurnId: undefined,
+      orchestrationTurnOpen: false,
+    });
+    fail();
     expect(markers()[0]?.turnId).toBe('turn-named');
   });
 

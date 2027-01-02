@@ -1,0 +1,15 @@
+{
+  "revision": "7e1e5526cf55605c74d1fe112278574214c8b5b9",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Scoped review, not a full reread. The cited job-graph test changed one stored expectation: a merge group now runs the source scans. This page does not describe the merge queue's jobs.","inputs":[".veritas/README.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The cited job-graph test changed one stored expectation: a merge group now runs the source scans. Its source scans paragraph already says the queue requires them.","inputs":["docs/guides/code-quality.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Scoped review, not a full reread. The cited job-graph test changed one stored expectation: a merge group now runs the source scans. This page does not list the queue's jobs.","inputs":["docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The cited job-graph test changed one stored expectation: a merge group now runs the source scans. Its merge-group and merge integration passages already include the source scans.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Scoped review, not a full reread. The cited job-graph test changed one stored expectation: a merge group now runs the source scans. This page covers the browser smoke, which did not change.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]}
+  ]
+}

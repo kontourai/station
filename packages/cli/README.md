@@ -69,8 +69,12 @@ to it. Use `setup existing` for an endpoint you choose.
 The CLI registers a device request and waits. An operator approves it **on the
 host** (`station environment access approve <request-id>` there, with the
 existing Station home selected; for a loopback address the printed command
-also carries `--api-base=<address>`). The operator enters the six digits
-shown by the waiting CLI. On approval, the CLI stores the issued bearer credential in the operating-system keyring and
+also carries `--api-base=<address>`). If Station asks whose verified
+Tailscale sign-in this is, type `mine` only for your own or `theirs` for
+someone else's. The choice applies to all devices under that sign-in. In a
+script, use `--my-device` or `--bind-person` for that choice. The operator
+enters the six digits shown by the waiting CLI. On approval, the CLI stores
+the issued bearer credential in the operating-system keyring and
 saves only its reference with the Station entry. That Station becomes the
 default only after pairing succeeds. On macOS the Keychain is reached through
 `/usr/bin/security`, so one **Always Allow** survives upgrades. A Keychain wait
@@ -103,12 +107,16 @@ then selects the conventional `kontour` Station:
 
 With the **Station in other apps** preview enabled, open **Station → Devices
 with access → Use Station in another app (MCP)** on each Station.
-Choose a separate name for each app, run the generated read-only pairing
-command on the MCP client computer, approve the matching number and copy the
-stdio configuration. Use HTTPS for remote Stations. Combine profiles with
+Choose a separate name for each app. On desktop, choose **Pair this app**
+when available. The bundled server updates with Station on the next MCP
+reconnect. For CLI setup, run the generated read-only pairing command on the
+MCP client computer. Approve the matching number and copy the stdio
+configuration. Use HTTPS for remote Stations. Combine profiles with
 `--include=<name>:read-only` to search several Stations from one connection.
-The app runs `station mcp-clients serve --station=<name>` and the CLI
-reads the device credential from the OS keyring. See the
+With CLI setup the app runs `station mcp-clients serve --station=<name>`. The CLI
+reads the device credential from the OS keyring. Start with `list_chats`, then
+use a returned `chatId` with `read_chat` or `get_chat_lineage` to inspect
+work across Sessions. See the
 [local conversation server guide](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#local-conversation-server)
 for optional control and revocation.
 
@@ -246,16 +254,18 @@ The published CLI drives Stations that are already running — see `station stat
 
 **Selected local operations are available in the published CLI.** `open`,
 `doctor`, `environment show`, `environment credential show`, `environment offer`,
-`environment access list|approve|deny|devices|scope|revoke|remove`, `environment operator passkeys`, and `service status|start|stop` support
+`environment access list|approve|deny|devices|scope|revoke|remove`, `environment operator passkeys`, `environment people`, and `service status|start|stop` support
 an existing local installation. Local authorization validates the selected
 owner-only home and the loopback listener; it does not create a missing home.
 Bare host-approval commands prefer the live listener in the selected local home
 before project or saved-default Stations; explicit targets keep their precedence.
-`environment offer` creates a single-use invitation with Standard access. Choose
-ordinary Device-use permissions; protected management and consent permissions
-require a separate operator promotion after pairing. Choose
-`--scope` to change that access, `--require-approval` to review the recipient first,
-or `--browser-url=<web-origin>` to print a link for the web UI.
+Invoke `environment offer` for a single-use invitation with Standard access.
+Type `mine` (`--my-device`) to approve your own device in advance or `theirs`
+(`--bind-person`) to wait for approval. An account or a Tailscale sign-in
+Station doesn't recognize as yours still needs review. Use `--require-approval`
+to skip the question and always review the request. Choose `--scope` to change
+ordinary Device permissions or `--browser-url=<web-origin>` to print a web link.
+Protected management and consent permissions need separate promotion after pairing.
 For a saved paired Station, `environment access devices|scope|revoke|remove`
 use its paired credential and work remotely when the operator explicitly grants
 `access:devices`. This is separate from using full access. Only the operator can

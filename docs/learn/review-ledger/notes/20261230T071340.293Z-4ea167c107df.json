@@ -1,0 +1,19 @@
+{
+  "revision": "8ab9b6fa44b360eba02ef92371b04ad0cb4bf0ac",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter Work guide and walkthrough against the Inbox change. Scoping the remembered Project selection leaves opening a Starter Work Session and inspecting the exact approval request unchanged. The inspection dialog, decision controls and assets shown in the inspect-request PNG and recording are unchanged.","inputs":["src-ui/src/pages/inbox/InboxPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the Starter Work guide and walkthrough against the Inbox change. Scoping the remembered Project selection leaves opening a Starter Work Session and inspecting the exact approval request unchanged. The inspection dialog, decision controls and assets shown in the inspect-request PNG and recording are unchanged.","inputs":["src-ui/src/pages/inbox/InboxPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the Starter Work guide and walkthrough against the Inbox change. Scoping the remembered Project selection leaves opening a Starter Work Session and inspecting the exact approval request unchanged. The inspection dialog, decision controls and assets shown in the inspect-request PNG and recording are unchanged.","inputs":["src-ui/src/pages/inbox/InboxPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Starter Work guide and walkthrough against the Inbox change. Scoping the remembered Project selection leaves opening a Starter Work Session and inspecting the exact approval request unchanged. The inspection dialog, decision controls and assets shown in the inspect-request PNG and recording are unchanged.","inputs":["src-ui/src/pages/inbox/InboxPage.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked placement guidance against the compact and inspector rows. The named Station comes from the work item, the elapsed time stays aligned and Stop remains independent and available only for a wired action. No change to navigation or stop authority. Active peer receipts in the inspector now repeat the panel’s explanation when no Stop is available.","inputs":["src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked placement guidance against the compact and inspector rows. The named Station comes from the work item, the elapsed time stays aligned and Stop remains independent and available only for a wired action. No change to navigation or stop authority.","inputs":["src-ui/src/workspace-panes/agents/ChildWorkRow.css"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the desktop build guide against the sidebar control. Byte progress now describes the active Station download even when an app update is offered. No change to installation, restart or update selection.","inputs":["src-ui/src/components/updates/UpdatesControl.tsx"]}
+  ]
+}

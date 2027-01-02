@@ -4,17 +4,18 @@
  * request. Paths it does not decide yet are listed in
  * docs/design/project-membership.md ("Not yet covered by the gate").
  *
- * A member caller is a request acting for a deployment account: one that
- * carries a current account session (on a credential that is not
- * account-bound — account-bound Devices never reach these paths, see
- * `account-bound-device-gate.ts`), or a station-control tool call whose
- * session is owned by an account (#2377 slice B). The runtime composition
+ * A member caller is a request acting for any person but the operator
+ * (authority model v2, RD-7; `account-member-caller.ts`): a current account
+ * session (on a credential that is not account-bound — account-bound Devices
+ * never reach these paths, see `account-bound-device-gate.ts`), a
+ * station-control tool call whose session a person owns (#2377 slice B), or
+ * another person however they arrived, such as a Tailscale identity or a
+ * device bound to them. The runtime composition
  * decides that (`caller`) from the resolved `PrincipalRef.id` and that
  * principal's current Project membership; this gate only applies it. A
  * request that resolves to no principal (a caller-less station-control call)
- * is `none` and admitted to no Agent. The operator's own requests, and
- * personal-device and peer requests that keep the operator's rules today,
- * pass through untouched.
+ * is `none` and admitted to no Agent. The operator's own requests pass
+ * through untouched; a remote Station is no caller (RD-10).
  *
  * For a member caller the gate answers these surfaces itself and never hands
  * the request to their handlers:
@@ -100,6 +101,14 @@ export interface AgentAudienceGateDeps {
   caller(c: GateContext): Promise<AgentAudienceCaller>;
   /** The persisted Agent set, read for each decision. */
   listAgents(): Promise<readonly AgentAudienceRecord[]>;
+  /** #6397: why this Agent takes no work now, whoever asks. */
+  holdReason(slug: string): string | undefined;
+  /**
+   * Whether the Station gate before this one admitted the call as another
+   * Station's (its own record on the request, `stationGateAdmittedDelegation`),
+   * never anything the request says about itself. Absent: never.
+   */
+  isConnectedStation?(request: Request): boolean;
 }
 
 const MEMBER_AGENT_TURNS_UNAVAILABLE =
@@ -187,10 +196,10 @@ const COMMANDS_PATH = '/api/orchestration/commands';
 
 type Surface =
   | { kind: 'list' }
-  | { kind: 'approval-answer'; command: boolean }
+  | { kind: 'approval-answer'; command: boolean; direct?: true }
   | { kind: 'catalog-mutation' }
   | { kind: 'detail'; slug: string }
-  | { kind: 'addressed'; slug: string; mutation: boolean }
+  | { kind: 'addressed'; slug: string; mutation: boolean; turn: boolean }
   | { kind: 'turn-with-target' }
   | { kind: 'turn-continue' };
 
@@ -202,13 +211,39 @@ function decodeSlug(raw: string): string | undefined {
   }
 }
 
+/**
+ * Whether this gate answers a member's request on this address itself (the
+ * member catalogue and detail views, the uniform not-found, and the member
+ * refusals for turns, catalogue writes and approval answers). The person
+ * gate lets these through so this gate's answers stand.
+ */
+export function isAgentAudienceSurface(method: string, path: string): boolean {
+  return classify(method, path) !== undefined;
+}
+
+/**
+ * The Agent surfaces that change what Station's Agents are: creating,
+ * editing or deleting one, its tools and workflows, the tools it may use,
+ * and materializing an engine. The Station owner's alone.
+ */
+export function isAgentManagementSurface(
+  method: string,
+  path: string,
+): boolean {
+  const surface = classify(method, path);
+  return (
+    surface?.kind === 'catalog-mutation' ||
+    (surface?.kind === 'addressed' && surface.mutation)
+  );
+}
+
 function classify(method: string, rawPath: string): Surface | undefined {
   const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
   const read = method === 'GET' || method === 'HEAD';
   if (
     APPROVAL_ANSWERS.some(([m, pattern]) => m === method && pattern.test(path))
   )
-    return { kind: 'approval-answer', command: false };
+    return { kind: 'approval-answer', command: false, direct: true };
   if (
     read &&
     /^\/api\/orchestration\/sessions\/[^/]+\/(?:input-requests|requests)\/[^/]+$/.test(
@@ -237,11 +272,8 @@ function classify(method: string, rawPath: string): Surface | undefined {
     // gets the same not-found as any other slug.
     const slug = decodeSlug(addressed[1]!) ?? '';
     if (read && addressed[2] === undefined) return { kind: 'detail', slug };
-    return {
-      kind: 'addressed',
-      slug,
-      mutation: !read && !addressedTurn(method, addressed[2] ?? ''),
-    };
+    const turn = !read && addressedTurn(method, addressed[2] ?? '');
+    return { kind: 'addressed', slug, mutation: !read && !turn, turn };
   }
   if (method !== 'POST') return undefined;
   if (TURN_WITH_TARGET.has(path)) return { kind: 'turn-with-target' };
@@ -372,11 +404,34 @@ export function installAgentAudienceGate(
       await next();
       return undefined;
     }
+    // Another Station's call was decided by the Station gate before this
+    // one, which lets through only the calls Stations really make
+    // (`station-connection-calls.ts`); their routes decide as before. A call
+    // that gate did not admit is decided here, as for anybody.
+    if (deps.isConnectedStation?.(c.req.raw) === true) {
+      await next();
+      return undefined;
+    }
     const caller = await deps.caller(c);
     if (
       caller.kind === 'operator' ||
-      (surface.kind === 'approval-answer' && caller.kind !== 'member')
+      // The direct answer to an approval is decided by its route
+      // (`ApprovalRegistry`): whoever may read its chat and owns it or holds
+      // the Project's `approve`; anyone else is answered as for one that does
+      // not exist. A member's respond command, and a member's read of a
+      // chat's input or approval requests, keep the member refusal.
+      (surface.kind === 'approval-answer' &&
+        (caller.kind !== 'member' || surface.direct === true))
     ) {
+      // A direct turn never crosses the orchestration's turn admission.
+      if (surface.kind === 'addressed' && surface.turn) {
+        const reason = deps.holdReason(surface.slug);
+        if (reason)
+          return Response.json(
+            { success: false, code: 'agent_held', error: reason },
+            { status: 409, headers: NO_STORE },
+          );
+      }
       await next();
       return undefined;
     }

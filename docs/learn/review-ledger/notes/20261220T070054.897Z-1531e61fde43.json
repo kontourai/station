@@ -1,0 +1,7 @@
+{
+  "revision": "60cb544a405179d746511d299d50e6ae575504ae",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Agent journeys against the shared model disclosure and the default Station chat fixture. Provider refusal is synthetic. The loopback model and live account paths have separate evidence.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

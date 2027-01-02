@@ -474,4 +474,31 @@ describe('AnswerShareStore', () => {
     const reopened = new AnswerShareStore({ homeDir: harness.homeDir });
     expect(reopened.resolveByToken(token)?.label).toBe('For the client');
   });
+
+  it('ends the shares of a deleted chat’s answers, drops their labels and leaves the others', async () => {
+    const harness = store();
+    const going = await harness.store.mint({
+      sessionId: 'thread-1',
+      turnId: 'turn-1',
+      label: 'The harbour invoice',
+    });
+    const staying = await harness.store.mint({
+      sessionId: 'thread-2',
+      turnId: 'turn-1',
+      label: 'Kept',
+    });
+    await harness.store.forget(['thread-1']);
+    expect(harness.raw()).not.toContain('harbour');
+    // A tombstone: its holder still hears that it was withdrawn.
+    const ended = harness.store.resolveByToken(going.token);
+    expect(ended?.revokedAt).toBeTruthy();
+    await harness.store.forget(['thread-1']);
+    expect(harness.store.resolveByToken(going.token)?.revokedAt).toBe(
+      ended?.revokedAt,
+    );
+    expect(harness.store.resolveByToken(staying.token)).toMatchObject({
+      label: 'Kept',
+      revokedAt: null,
+    });
+  });
 });

@@ -1,3 +1,4 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import {
   CHILD_WORK_SUMMARY_MAX_CHARS,
   type ChildWorkItem,
@@ -5,25 +6,38 @@ import {
   childWorkDisplayStatus,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   useInterruptDelegatedTaskMutation,
   useOrchestrationSessionActivityQuery,
   useStopProviderTaskMutation,
 } from '@kontourai/station-sdk';
-import { type CSSProperties, useMemo, useState } from 'react';
-import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import { ChildWorkActivity } from '../../components/chat/ChildWorkActivity';
 import { ChildWorkIdentity } from '../../components/chat/ChildWorkIdentity';
-import { DelegatedWorkCard } from '../../components/chat/DelegatedWorkCard';
 import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../../components/conversation/ConversationStopControl';
+import { BrandIcon } from '../../components/icons/BrandIcon';
 import {
+  AgentGlyph,
   ArrowDownGlyph,
   ArrowRightGlyph,
+  BrainGlyph,
+  EngineGlyph,
+  InfoGlyph,
+  LinkGlyph,
+  MessageGlyph,
   TerminalGlyph,
-  WarningGlyph,
 } from '../../components/icons/Glyph';
+import { ModelIcon } from '../../components/icons/ModelIcon';
+import {
+  pairedStationName,
+  StationRunLabel,
+} from '../../components/StationRunLabel';
+import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
 import type { StationConnection } from '../../connections/station-connection';
+import { useModelName } from '../../contexts/ModelNameContext';
+import { useLongPress } from '../../hooks/useLongPress';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
   childWorkKindLabel,
@@ -34,7 +48,7 @@ import {
   formatChildWorkElapsed,
   latestChildTool,
 } from '../../utils/child-work-display';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
+import { absoluteTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import type {
   ChildWorkProvenance,
@@ -102,23 +116,31 @@ export function ChildWorkRow({
   onOpenSession,
   onOpenChild,
   agent,
+  delegateModel,
   stationName,
   station,
-  inChatPanel,
+  branch,
+  surface,
+  outcome,
+  footer,
 }: {
   /** The chat's Station when the list is that chat's sheet (see the pane). */
   station?: StationConnection;
   row: ChildWorkRowModel;
   stationName?: string;
   agent?: SessionIconAgent;
-  inChatPanel?: boolean;
+  delegateModel?: { id: string; configured: boolean };
+  branch?: string;
+  surface?: 'agents' | 'inspector';
+  outcome?: ReactNode;
+  footer?: ReactNode;
   now: number;
   showProvenance: boolean;
   onOpenSession: (threadId: string) => void;
   onOpenChild?: (item: ChildWorkItem, title: string) => void;
 }) {
+  const modelName = useModelName();
   const target = useOptionalConversationConnection();
-  const chatWorkspace = useChatWorkspacePreview().enabled;
   const owningStationName = target?.station?.binding.stationName ?? stationName;
   const [expanded, setExpanded] = useState(false);
   const { item } = row;
@@ -139,6 +161,17 @@ export function ChildWorkRow({
   const stopRequested =
     (stopMutation.isPending || stopMutation.isSuccess) && !noActiveTask;
 
+  const workKind = childWorkKindOf(item);
+  const isAgent = workKind === 'agent';
+  const agentLine = surface && isAgent;
+  const start = useMemo(
+    () => agentLine && absoluteTime(row.startedAtMs ?? 0),
+    [agentLine, row.startedAtMs],
+  );
+  const end = useMemo(
+    () => agentLine && !running && absoluteTime(row.endedAtMs ?? 0),
+    [agentLine, running, row.endedAtMs],
+  );
   const elapsedMs =
     row.startedAtMs === undefined
       ? undefined
@@ -148,13 +181,8 @@ export function ChildWorkRow({
           ? row.endedAtMs - row.startedAtMs
           : undefined;
   const isDelegate = item.producer === 'station-delegate';
-  const workKind = childWorkKindOf(item);
-  const isAgent = workKind === 'agent';
-  const kind = isAgent
-    ? (childWorkKindLabel(item) ?? (isDelegate ? 'Delegate' : 'Subagent'))
-    : workKind === 'monitor'
-      ? 'Background monitor'
-      : 'Background command';
+  const agentName =
+    isAgent && !isDelegate ? childWorkKindLabel(item, row.title) : undefined;
   // #3163: an engine subagent's OWN model, or the plain fact that its engine
   // did not report one. Never the parent's. A delegate is a session of its
   // own, whose model that session shows.
@@ -190,11 +218,20 @@ export function ChildWorkRow({
       ? `Open on ${station.stationName} to ${action}`
       : undefined;
   const openable =
-    (isDelegate || Boolean(sessionHandle || transcript)) && !unavailable;
+    (isDelegate ||
+      Boolean(sessionHandle || transcript || item.controls?.steer)) &&
+    !unavailable;
   const open = () => {
     if (onOpenChild) onOpenChild(item, row.title);
     else onOpenSession(sessionHandle?.threadId ?? item.childId);
   };
+  const timingGesture = useLongPress({
+    onLongPress: (button) => {
+      button.focus({ preventScroll: true });
+      setExpanded(true);
+    },
+    onClick: open,
+  });
   const stopControl = row.stop && (
     <ConversationStopControl
       intent={isDelegate ? { kind: 'task', name: row.title } : { kind: 'turn' }}
@@ -209,50 +246,219 @@ export function ChildWorkRow({
       disabled={unavailable}
     />
   );
-  const delegateActivity = running && isDelegate && (
-    <DelegateActivity threadId={item.childId} progress={item.progress} />
+  const stopAction = stopControl && (
+    <span className="child-work-row__stop">{stopControl}</span>
   );
+  const machine =
+    row.peerReceipt || row.remote?.kind === 'peer'
+      ? pairedStationName(row.remote?.name)
+      : row.remote?.kind === 'ssh'
+        ? row.remote.name || 'Another Station'
+        : undefined;
+  const peerStopHint =
+    row.peerReceipt && !row.stop && !unavailable
+      ? 'Can’t stop here'
+      : undefined;
+  // The activity query reads this host. A peer receipt or a foreign chat
+  // cannot identify a local session, even if the thread IDs happen to match.
+  const activity =
+    running &&
+    (isDelegate && !row.peerReceipt && !unavailable ? (
+      <DelegateActivity threadId={item.childId} progress={item.progress} />
+    ) : (
+      <ChildWorkActivity
+        tool={isDelegate ? undefined : item.latestTool}
+        progress={item.progress}
+      />
+    ));
   const stopHint = noActiveTask && (
     <span className="child-work-row__hint" role="status">
       Nothing to stop yet — try again.
     </span>
   );
-  if (chatWorkspace && inChatPanel) {
-    return (
-      <li>
-        <DelegatedWorkCard
-          item={item}
-          provider={row.provider}
-          stationName={owningStationName}
-          title={row.title}
-          agent={agent}
-          runningActivity={delegateActivity || undefined}
-          observedElapsedMs={elapsedMs}
-          onOpen={open}
-          openUnavailable={!openable}
-          actions={stopControl}
-        />
-        {stopHint}
-      </li>
-    );
-  }
   // A finished delegate whose reply stopped at the output limit keeps its own
   // styling hook: it is not a finished child.
   const status = childWorkCutOff(item)
     ? 'cut-off'
     : childWorkDisplayStatus(item);
-  // What ran it, in the words the composer uses: the model, then the kind.
-  // A command or monitor has no model; its kind says it is not an agent.
-  const identity = [
-    model === null
-      ? 'Model not reported'
-      : model
-        ? modelIdentityLabel(model.id)
-        : undefined,
-    isDelegate ? undefined : kind,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  if (agentLine) {
+    const engineId = parseEngineId(row.provider);
+    const engine = engineId
+      ? (engineDisplayLabel(engineId) ?? 'Custom engine')
+      : undefined;
+    const kind = row.peerReceipt
+      ? 'Delegated task'
+      : isDelegate
+        ? 'Delegated chat'
+        : 'Sub-agent';
+    const state = row.attention ?? childWorkStatusLabel(item);
+    const modelId = isDelegate ? delegateModel?.id : model?.id;
+    const label = modelId && modelName(modelId);
+    const modelLabel = delegateModel?.configured
+      ? `Configured · ${label}`
+      : label;
+    const delegateName = agent?.name !== engine && agent?.name;
+    const noStop = running && !row.stop && !unavailable;
+    const timing = [
+      start && `Started ${start}`,
+      end && `Ended ${end}`,
+      end &&
+        start &&
+        elapsedMs !== undefined &&
+        elapsedMs >= 0 &&
+        `Ran for ${formatChildWorkElapsed(elapsedMs)}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const time =
+      end && row.endedAtMs !== undefined
+        ? `Ended ${relativeTime(row.endedAtMs, now, 'explicit')}`
+        : running && start && elapsedMs !== undefined && elapsedMs >= 0
+          ? formatChildWorkElapsed(elapsedMs)
+          : undefined;
+    const detail = [delegateName, engine, agentName, modelLabel, branch]
+      .filter(Boolean)
+      .join(' · ');
+    return (
+      <li
+        className="agent-line"
+        data-nested={row.level > 0}
+        data-status={status}
+        data-waiting={!!row.attention}
+        style={
+          row.level
+            ? ({ '--agent-depth': Math.min(row.level, 4) } as CSSProperties)
+            : undefined
+        }
+      >
+        <button
+          className="agent-line__open"
+          aria-description={timing || undefined}
+          type="button"
+          disabled={!openable}
+          title={
+            unavailableHint('view this work') ??
+            [row.title, kind, state, detail, timing].filter(Boolean).join(' · ')
+          }
+          {...(timing ? timingGesture : { onClick: open })}
+          onBlur={() => setExpanded(false)}
+        >
+          {openable && (
+            <>
+              <span className="sr-only">Open</span>{' '}
+            </>
+          )}
+          <span
+            className="agent-line__glyph"
+            data-delegated={isDelegate}
+            aria-hidden="true"
+          >
+            {isDelegate ? <MessageGlyph /> : <AgentGlyph />}
+          </span>
+          <span className="agent-line__body">
+            <span className="agent-line__heading">
+              <strong>{row.title}</strong>{' '}
+              <span className="agent-line__timing">
+                {status === 'running' && !row.attention && (
+                  <LiveStatusGlyph kind="working" animate={false} />
+                )}
+                {time && <span className="agent-line__elapsed">{time}</span>}
+              </span>
+            </span>{' '}
+            <span className="agent-line__meta">
+              <span className="agent-line__state">
+                {status === 'failed' && (
+                  <LiveStatusGlyph kind="failed" animate={false} />
+                )}
+                {state}
+              </span>
+              <span className="agent-line__kind">{kind}</span>
+              {noStop &&
+                (row.stopEndsParentTurn ? (
+                  <span className="agent-line__linked">
+                    <LinkGlyph />
+                    Linked
+                  </span>
+                ) : (
+                  <span>{peerStopHint ?? 'No separate Stop'}</span>
+                ))}
+              {delegateName && (
+                <span className="agent-line__name">{delegateName}</span>
+              )}
+              {(engine || agentName || modelLabel || branch || machine) && (
+                <span className="agent-line__route">
+                  {engine && (
+                    <span className="agent-line__engine">
+                      <BrandIcon
+                        engineId={engineId}
+                        name={engine}
+                        size={16}
+                        fallback={<EngineGlyph />}
+                      />
+                      {engine}
+                    </span>
+                  )}
+                  {agentName && (
+                    <span className="agent-line__name">{agentName}</span>
+                  )}
+                  {modelId && modelLabel && (
+                    <span className="agent-line__model">
+                      <ModelIcon
+                        adjacentEngineId={engineId}
+                        model={{ id: modelId, name: modelLabel }}
+                        size={16}
+                        fallback={<BrainGlyph />}
+                      />
+                      {modelLabel}
+                    </span>
+                  )}
+                  {branch && <span className="agent-line__name">{branch}</span>}
+                  {machine && <StationRunLabel label={machine} />}
+                </span>
+              )}
+            </span>{' '}
+            {expanded && timing && (
+              <span className="agent-line__details">{timing}</span>
+            )}
+            {surface === 'inspector' && activity}
+            {outcome}
+            {!isDelegate && summary && (
+              <span className="agents-pane__result">{summary}</span>
+            )}
+            {unavailable && (
+              <span>
+                {unavailableHint(
+                  running && row.stop ? 'stop this work' : 'view this work',
+                )}
+              </span>
+            )}
+            {!openable && !unavailable && <span>Transcript unavailable</span>}
+          </span>
+          {!stopControl && (
+            <span className="agent-line__action">
+              {openable && <ArrowRightGlyph />}
+            </span>
+          )}
+        </button>
+        {stopControl}
+        {stopHint}
+        {footer}
+      </li>
+    );
+  }
+  const kind = isAgent
+    ? (agentName ?? 'Subagent')
+    : workKind === 'monitor'
+      ? 'Background monitor'
+      : 'Background command';
+  const identity = isDelegate
+    ? undefined
+    : [
+        kind,
+        model === null ? 'Model not reported' : model && modelName(model.id),
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
   return (
     <li
@@ -301,13 +507,12 @@ export function ChildWorkRow({
               {identity}
             </span>
           )}
-          {running && isDelegate ? (
-            delegateActivity
-          ) : running ? (
-            <ChildWorkActivity
-              tool={item.latestTool}
-              progress={item.progress}
-            />
+          {machine && <StationRunLabel label={machine} />}
+          {peerStopHint && (
+            <span className="child-work-row__meta">{peerStopHint}</span>
+          )}
+          {running ? (
+            activity
           ) : summary || usage.length > 0 ? (
             <span className="child-work-row__summary-preview">
               {summary ?? usage.join(' · ')}
@@ -321,10 +526,10 @@ export function ChildWorkRow({
           )}
         </span>
         <span className="child-work-row__status" data-status={status}>
-          {/* Finished, but the reply stopped short: the warning mark beside the word. */}
+          {/* Finished, but the reply stopped short: a neutral mark beside the word. */}
           {status === 'cut-off' ? (
             <span className="child-work-row__status-label">
-              <WarningGlyph />
+              <InfoGlyph />
               {childWorkStatusLabel(item)}
             </span>
           ) : (
@@ -340,9 +545,7 @@ export function ChildWorkRow({
           </span>
         )}
       </button>
-      {stopControl && (
-        <span className="child-work-row__stop">{stopControl}</span>
-      )}
+      {stopAction}
       {stopHint}
       {expanded && !openable && (
         <div className="child-work-row__detail">

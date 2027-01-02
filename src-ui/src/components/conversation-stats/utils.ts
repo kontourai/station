@@ -1,4 +1,4 @@
-import type { ConversationStatsSnapshot, ModelStats } from './types';
+import type { ConversationStatsSnapshot } from './types';
 
 // Meter rungs are theme tokens (#2140). The literals this returned were the
 // dark values, painted through `style={}` where the theme cannot follow; on
@@ -42,12 +42,6 @@ export function getContextBreakdownEntries(
   ].filter(
     (entry): entry is { label: string; value: number } => entry !== null,
   );
-}
-
-export function getModelStatsEntries(
-  modelStats?: Record<string, ModelStats>,
-): Array<[string, ModelStats]> {
-  return Object.entries(modelStats ?? {});
 }
 
 export function formatAverageTokens(

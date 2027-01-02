@@ -74,11 +74,13 @@ export function buildAgentList({
   const station = stationAgent
     ? {
         agent: stationAgent,
-        status: readinessKnown
-          ? stationReady
-            ? ({ label: 'Ready', tone: 'positive' } as const)
-            : ({ label: 'Needs attention', tone: 'caution' } as const)
-          : undefined,
+        status: !readinessKnown
+          ? undefined
+          : stationAgent.readiness
+            ? agentReadinessState(stationAgent, 'list')
+            : stationReady
+              ? ({ label: 'Ready', tone: 'positive' } as const)
+              : ({ label: 'Needs attention', tone: 'caution' } as const),
       }
     : undefined;
   const readyMade = buildEngineRows({

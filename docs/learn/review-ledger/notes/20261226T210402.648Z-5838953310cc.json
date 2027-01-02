@@ -1,0 +1,7 @@
+{
+  "revision": "79f36883898ed37f65d994f72f3521df6613e7ef",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"WorkspaceSection.tsx only imports the sentence about jj from another file; what the page says about how chats use the folder is unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/WorkspaceSection.tsx"]}
+  ]
+}

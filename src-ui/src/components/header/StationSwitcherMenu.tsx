@@ -5,6 +5,7 @@ import {
   type SavedConnection,
 } from '@kontourai/station-connect';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { isLoopbackOrUnspecifiedUrl } from '@kontourai/station-contracts/station-routes';
 import {
   type KeyboardEvent,
   useEffect,
@@ -18,11 +19,14 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
+import { useOnline } from '../../hooks/useOnline';
+import { useSavedCopies } from '../../hooks/useSavedCopies';
 import { useStationProbes } from '../../hooks/useStationProbes';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
 import { type FleetRequest, MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
+import { openOfflineReader } from '../../lib/offlineReader';
 import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
@@ -43,6 +47,15 @@ import {
 } from '../../views/station/station-sections';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { InlineLink } from '../InlineLink';
+import {
+  CopyGlyph,
+  DocumentGlyph,
+  MonitorGlyph,
+  PhoneGlyph,
+  RefreshGlyph,
+  SettingsGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
 import { useStationConditions } from '../notifications/StationConditions';
 import { openStationDetails } from '../notifications/stationDetailsEvents';
@@ -190,6 +203,14 @@ function StationMenuSurface({
   const active = connections.find(
     (connection) => connection.id === activeConnectionId,
   );
+  // Without a network nobody can know how another Station is; one on this
+  // computer needs none. The Station's own state always goes first: this only
+  // gives the reason once it can't be reached.
+  const online = useOnline();
+  const outOfReach = (connection: SavedConnection | undefined) =>
+    !online && !isLoopbackOrUnspecifiedUrl(connection?.url ?? '');
+  const noNetwork = activeStatus === 'error' && outOfReach(active);
+  const savedCopies = useSavedCopies(activeStatus === 'error');
   // The Station in use is the header; the list is the others to switch to.
   const others = useMemo(
     () =>
@@ -220,13 +241,19 @@ function StationMenuSurface({
     return () => window.removeEventListener('resize', onClose);
   }, [onClose]);
   // Runs after the anchored menu enters focus: Retry
-  // while the Station in use has failed, since it leads the menu; else the
+  // while the Station in use has failed; the menu itself without a network,
+  // where neither Retry nor another Station can help; else the
   // filter when there is one, else the previous Station, so the switcher
   // shortcut followed by Enter flips back. A touch screen gets the row, not
   // the filter, so opening the switcher does not raise the keyboard.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on opening.
   useEffect(() => {
     if (retryRef.current) {
       retryRef.current.focus();
+      return;
+    }
+    if (noNetwork) {
+      menuRef.current?.focus();
       return;
     }
     const coarse = window.matchMedia?.('(pointer: coarse)').matches === true;
@@ -293,8 +320,8 @@ function StationMenuSurface({
       connection,
       now,
       switching: switchingId === connection.id,
-      probeable: isProbeable(connection),
-      probe: probeFor(connection),
+      probeable: isProbeable(connection) && !outOfReach(connection),
+      probe: outOfReach(connection) ? undefined : probeFor(connection),
     });
 
   const activeName =
@@ -302,17 +329,19 @@ function StationMenuSurface({
   const how = reachPhrase(active);
   // A phone that is itself a device says its access; when it cannot connect
   // the line still leads with that, the one thing the header must say.
-  const stateLine = deviceAccessLine
-    ? activeStatus === 'connected'
-      ? deviceAccessLine
-      : `${activeStatusLabel} · ${deviceAccessLine}`
-    : [
-        activeStatusLabel,
-        how,
-        activeCheckedAt !== null && `checked ${ago(activeCheckedAt, now)}`,
-      ]
-        .filter(Boolean)
-        .join(' · ');
+  const stateLine = noNetwork
+    ? `${activeStatusLabel} · this device has no network`
+    : deviceAccessLine
+      ? activeStatus === 'connected'
+        ? deviceAccessLine
+        : `${activeStatusLabel} · ${deviceAccessLine}`
+      : [
+          activeStatusLabel,
+          how,
+          activeCheckedAt !== null && `checked ${ago(activeCheckedAt, now)}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
   const copyDiagnostics = async () => {
     const copied = await copyToClipboard(
       JSON.stringify(
@@ -357,7 +386,22 @@ function StationMenuSurface({
         <span className="station-switcher__state">{stateLine}</span>
       </div>
       <HeaderUsageStatus onNavigate={onClose} />
-      {activeStatus === 'error' && onRetry && (
+      {savedCopies && (
+        <button
+          type="button"
+          className="menu-row station-switcher__copies"
+          onClick={() => {
+            onClose();
+            openOfflineReader();
+          }}
+        >
+          <span className="menu-row__glyph" aria-hidden="true">
+            <DocumentGlyph />
+          </span>
+          Read saved copies
+        </button>
+      )}
+      {activeStatus === 'error' && !noNetwork && onRetry && (
         <>
           <button
             ref={retryRef}
@@ -365,6 +409,9 @@ function StationMenuSurface({
             className="menu-row station-switcher__retry"
             onClick={onRetry}
           >
+            <span className="menu-row__glyph" aria-hidden="true">
+              <RefreshGlyph />
+            </span>
             Retry
           </button>
           {activeReason && (
@@ -373,6 +420,9 @@ function StationMenuSurface({
               className="menu-row"
               onClick={() => void copyDiagnostics()}
             >
+              <span className="menu-row__glyph" aria-hidden="true">
+                <CopyGlyph />
+              </span>
               Copy diagnostics
             </button>
           )}
@@ -387,6 +437,11 @@ function StationMenuSurface({
             openStationDetails();
           }}
         >
+          <span
+            className={`app-toolbar__conn-notice${activeStatus === 'error' ? ' app-toolbar__conn-notice--danger' : ''}`}
+          >
+            <WarningGlyph />
+          </span>
           {conditions.length === 1
             ? 'Review 1 Station notice'
             : `Review ${conditions.length} Station notices`}
@@ -418,13 +473,20 @@ function StationMenuSurface({
               // answers.
               const unavailable = notReady(connection);
               const probed = probeFor(connection)?.reachability;
-              const { word, pending } = switchRowWord(rowStatus(connection));
+              const unknown =
+                outOfReach(connection) &&
+                !needsAccess(connection) &&
+                switchingId !== connection.id;
+              const row = switchRowWord(rowStatus(connection));
+              const word = unknown ? '' : row.word;
+              const pending = row.pending;
               // A fresh probe outranks a saved network failure it may have
               // outlived, but not a refusal: an anonymous handshake
               // answering says nothing about whether this device is still
               // accepted.
-              const status: ConnectionIndicatorState =
-                needsAccess(connection) || probed === 'unconfirmed'
+              const status: ConnectionIndicatorState = unknown
+                ? 'idle'
+                : needsAccess(connection) || probed === 'unconfirmed'
                   ? 'needs-credential'
                   : probed === 'online'
                     ? 'connected'
@@ -444,7 +506,7 @@ function StationMenuSurface({
                   type="button"
                   role="menuitem"
                   data-station-row=""
-                  aria-label={`${name}, ${word}`}
+                  aria-label={`${name}, ${word || 'can’t be checked without a network'}`}
                   // A switch under way keeps its row focusable: native
                   // disabling would move focus out and dismiss the menu.
                   aria-disabled={switchingId !== null || undefined}
@@ -490,6 +552,9 @@ function StationMenuSurface({
                 onConnectDevice();
               }}
             >
+              <span className="menu-row__glyph" aria-hidden="true">
+                <PhoneGlyph />
+              </span>
               {PAIRING_LABELS.connectDevice}
             </button>
           )}
@@ -503,6 +568,9 @@ function StationMenuSurface({
                 openFleet();
               }}
             >
+              <span className="menu-row__glyph" aria-hidden="true">
+                <MonitorGlyph />
+              </span>
               Manage fleet
             </button>
           )}
@@ -515,6 +583,9 @@ function StationMenuSurface({
               onManage();
             }}
           >
+            <span className="menu-row__glyph" aria-hidden="true">
+              <SettingsGlyph />
+            </span>
             Manage Station
           </button>
         </div>

@@ -33,7 +33,6 @@ import {
 } from '../../../../src-shared/authored-artifact-limits.js';
 import { projectViewPreferencesSchema } from '../../../domain/file-storage-schemas.js';
 import { isSafePathSegment } from '../../../knowledge-index/path-safety.js';
-import { personalBoardDefinitionSchema } from './personal-board.js';
 
 /** Mirrors `SkillSourceContext` in `@kontourai/station-contracts/catalog`. */
 const skillSourceContextSchema = z.object({
@@ -118,7 +117,11 @@ export const localSkillCreateSchema = z.object({
 
 export const localSkillUpdateSchema = localSkillCreateSchema
   .partial()
-  .refine((obj) => Object.keys(obj).length > 0, {
+  .extend({
+    /** The `revision` the editor was shown; a save over a newer one is refused. */
+    expectedRevision: z.string().max(128).optional(),
+  })
+  .refine((obj) => Object.keys(obj).some((key) => key !== 'expectedRevision'), {
     message: 'At least one field is required',
   });
 
@@ -229,9 +232,13 @@ export const projectCreateSchema = z
   .object({
     name: z.string().min(1),
     slug: z.string().optional(),
+    /** `slug` was only made from the name: another one will do. */
+    slugFromName: z.boolean().optional(),
     icon: projectIconSchema,
     iconDisabled: z.boolean().optional(),
     workingDirectory: z.string().optional(),
+    /** Without a folder of its own: where Station makes one. */
+    parentDirectory: z.string().min(1).max(4096).optional(),
     repositoryAcquisitionId: z.string().uuid().optional(),
     creationRequestId: z.string().uuid().optional(),
     personalLayouts: z
@@ -272,6 +279,9 @@ export const projectCreateSchema = z
     taskProviderId: z.string().max(128).nullable().optional(),
     taskEffort: z.enum(PROJECT_EFFORTS).nullable().optional(),
     defaultEnvironment: projectEnvironmentRefSchema.optional(),
+    // `true` is the absent stored value: Station copies the chats other tools
+    // have in the Project's folder unless this is `false`.
+    copyEngineChats: z.boolean().optional(),
     toolDefaults: z
       .object({
         mcpServers: z
@@ -392,13 +402,11 @@ const layoutComponentRefSchema = z.union([
 const layoutConfigSchema = z.record(z.unknown()).superRefine((config, ctx) => {
   for (const field of ['dashboard', 'dashboardProposal']) {
     if (config[field] === undefined) continue;
-    const result = personalBoardDefinitionSchema.safeParse(config[field]);
-    if (!result.success)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [field],
-        message: result.error.issues[0]?.message ?? 'Invalid Board definition',
-      });
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [field],
+      message: 'Saved dashboards and proposals are read-only.',
+    });
   }
   const tabs = config.tabs;
   if (tabs === undefined) return;
@@ -538,6 +546,14 @@ export const workflowUpdateSchema = z.object({
 // Agents
 export const agentCreateSchema = z
   .object({
+    skills: z.array(z.string().min(1)).optional(),
+    skillBindings: z
+      .object({
+        mode: z.enum(['inherit', 'selected']),
+        sources: z.record(z.string().regex(/^[a-f0-9]{64}$/)),
+      })
+      .strict()
+      .optional(),
     name: z.string().min(1).max(100),
     slug: z
       .string()

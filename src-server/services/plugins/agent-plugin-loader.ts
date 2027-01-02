@@ -111,6 +111,7 @@ interface LoadedAgentPlugin {
   dataRoot: string;
   manifest: AgentPluginManifestV1;
   stationExtension?: StationAgentPluginExtensionV1;
+  reviewDeclared?: true;
   /** Contained Station namespace directory; semantics remain namespace-owned. */
   stationExtensionRoot?: string;
   skills: LoadedAgentPluginSkill[];
@@ -523,6 +524,12 @@ export class AgentPluginLoader {
     const parsed = this.parseManifest(root, rawManifest, reports);
     if (!parsed) return { ok: false, reports };
     const { manifest, stationExtension } = parsed;
+    // The parser drops invalid extensions. A malformed or newer review must
+    // still withhold its Skills from the ordinary Agent catalog.
+    const namespace =
+      isRecord(rawManifest) && isRecord(rawManifest.extensions)
+        ? rawManifest.extensions[STATION_AGENT_PLUGIN_EXTENSION_ID]
+        : undefined;
     const stationExtensionRoot = this.discoverStationExtensionDirectory(
       root,
       reports,
@@ -648,6 +655,9 @@ export class AgentPluginLoader {
         root,
         dataRoot,
         manifest,
+        ...(isRecord(namespace) && Object.hasOwn(namespace, 'review')
+          ? { reviewDeclared: true as const }
+          : {}),
         ...(stationExtension ? { stationExtension } : {}),
         ...(stationExtensionRoot ? { stationExtensionRoot } : {}),
         skills,
@@ -1052,11 +1062,14 @@ export class AgentPluginLoader {
               }
             : {}),
           label: `agent-plugin:${directoryName}` as const,
+          ...(plugin?.manifest.author?.name
+            ? { pluginAuthor: plugin.manifest.author.name }
+            : {}),
           ...(plugin?.manifest.version
             ? { version: plugin.manifest.version }
             : {}),
           origin: 'plugin' as const,
-          ...(plugin ? {} : { excludeOnly: true }),
+          ...(!plugin || plugin.reviewDeclared ? { excludeOnly: true } : {}),
           immediateOnly: true,
           validateAgentSkills: true,
           containmentRoot: root,

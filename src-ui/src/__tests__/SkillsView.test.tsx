@@ -352,6 +352,159 @@ describe('SkillsView', () => {
     expect(navigateMock).toHaveBeenCalledWith('/skills/new', undefined);
   });
 
+  describe('a skill saved elsewhere while it is being edited', () => {
+    const opened = {
+      name: 'release-notes',
+      description: 'Write release notes.',
+      body: 'List what changed.',
+      category: 'writing',
+      revision: 'first',
+    };
+
+    function openEditor() {
+      selectionState.selectedId = opened.name;
+      localSkillsMock = [{ ...opened, origin: 'user', writable: true }];
+      editableSkillMock = opened;
+      const view = renderEditor();
+      const saveElsewhere = (changes: Record<string, unknown>) => {
+        editableSkillMock = {
+          ...editableSkillMock,
+          ...changes,
+          revision: 'second',
+        };
+        view.rerender(<SkillsView />);
+      };
+      return { ...view, saveElsewhere };
+    }
+    const field = (label: string) =>
+      screen.getByLabelText(label, {
+        selector: 'input, textarea',
+      }) as HTMLInputElement;
+    const type = (label: string, value: string) =>
+      fireEvent.change(field(label), { target: { value } });
+
+    test('keeps what was typed and takes the rest', async () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'List what changed, and thank people.');
+      saveElsewhere({ description: 'Write short release notes.' });
+
+      expect(field('Body').value).toBe('List what changed, and thank people.');
+      expect(field('Description').value).toBe('Write short release notes.');
+      expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(updateLocalSkillMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: 'List what changed, and thank people.',
+            description: 'Write short release notes.',
+            expectedRevision: 'second',
+          }),
+        ),
+      );
+    });
+
+    test('says so, and saves over the other version only once it was shown', async () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'Mine.');
+      saveElsewhere({ body: 'Theirs.' });
+
+      expect(field('Body').value).toBe('Mine.');
+      expect(
+        screen
+          .getByText(/This skill was changed elsewhere/)
+          .getAttribute('role'),
+      ).toBe('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(updateLocalSkillMock).not.toHaveBeenCalled();
+      const compare = screen.getByRole('alertdialog', {
+        name: 'Replace the newer skill?',
+      });
+      expect(within(compare).getByText('Mine.')).toBeTruthy();
+      expect(within(compare).getByText('Theirs.')).toBeTruthy();
+
+      fireEvent.click(
+        within(compare).getByRole('button', { name: 'Replace with mine' }),
+      );
+      expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+      await waitFor(() =>
+        expect(updateLocalSkillMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            body: 'Mine.',
+            expectedRevision: 'second',
+          }),
+        ),
+      );
+    });
+
+    test('going back saves nothing and keeps the text', () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'Mine.');
+      saveElsewhere({ body: 'Theirs.' });
+      fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(updateLocalSkillMock).not.toHaveBeenCalled();
+      expect(field('Body').value).toBe('Mine.');
+      expect(screen.getByRole('button', { name: 'Compare' })).toBeTruthy();
+    });
+
+    test('the other version replaces only what differs', () => {
+      const { saveElsewhere } = openEditor();
+      type('Body', 'Mine.');
+      type('Description', 'My description.');
+      saveElsewhere({ body: 'Theirs.' });
+      fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use the newer one' }),
+      );
+      expect(field('Body').value).toBe('Theirs.');
+      expect(field('Description').value).toBe('My description.');
+      expect(screen.getByText('unsaved')).toBeTruthy();
+    });
+
+    test('a save Station refuses as out of date keeps the text and reads the new version', async () => {
+      openEditor();
+      type('Body', 'Mine.');
+      updateLocalSkillMock.mockRejectedValueOnce(
+        Object.assign(new Error('Nothing was saved.'), {
+          status: 409,
+          code: 'skill-changed',
+        }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(refetchDetailMock).toHaveBeenCalledOnce());
+      expect(showToastMock).toHaveBeenCalledWith(
+        'This skill was changed elsewhere. Your text is kept.',
+      );
+      expect(field('Body').value).toBe('Mine.');
+    });
+
+    test("this form's own save coming back is not someone else's", async () => {
+      const { saveElsewhere } = openEditor();
+      type('Tags', 'notes,release');
+      let finish = () => {};
+      updateLocalSkillMock.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateLocalSkillMock).toHaveBeenCalledOnce());
+      saveElsewhere({ tags: ['notes', 'release'] });
+      finish();
+      await waitFor(() =>
+        expect(showToastMock).toHaveBeenCalledWith('Skill saved', {
+          tone: 'success',
+        }),
+      );
+      expect(screen.queryByText(/changed elsewhere/)).toBeNull();
+      expect(screen.queryByText('unsaved')).toBeNull();
+    });
+  });
+
   test('starts with a skill overview and guards returning from unsaved authoring', () => {
     selectionState.selectedId = 'plan-work';
     localSkillsMock = [
@@ -463,7 +616,7 @@ describe('SkillsView', () => {
     expect(about.getByText('Every agent')).toBeTruthy();
     expect(
       about.getByRole('link', { name: 'Station' }).getAttribute('href'),
-    ).toBe('/agents/station?tab=skills');
+    ).toBe('/agents/station/skills');
     expect(about.getByText('Added').nextElementSibling?.textContent).toMatch(
       /14/,
     );
@@ -544,7 +697,7 @@ describe('SkillsView', () => {
     expect(chips).toEqual([
       'This workspace',
       'This machine',
-      'Built in',
+      'Package',
       'Source unrecorded',
     ]);
     const headers = Array.from(
@@ -553,7 +706,7 @@ describe('SkillsView', () => {
     expect(headers).toEqual([
       'This workspace',
       'This machine',
-      'Built in',
+      'Package',
       'Source unrecorded',
     ]);
     // The rows themselves moved with their bands — the built-in row that was
@@ -588,6 +741,34 @@ describe('SkillsView', () => {
 
     expect(screen.queryByText('Workspace-authored skill')).toBeNull();
     expect(screen.getAllByText('This machine').length).toBeGreaterThan(0);
+  });
+
+  test('a portable Skill identifies its package, declared author and removal impact', () => {
+    selectionState.selectedId = 'research';
+    localSkillsMock = [
+      {
+        name: 'research',
+        origin: 'plugin',
+        source: 'agent-plugin:field-notes',
+        installedPluginName: 'field-notes',
+        pluginAuthor: 'North Studio',
+        version: '1.2.3',
+        installed: true,
+        writable: false,
+      },
+    ];
+    editableSkillMock = { name: 'research', body: 'Check sources.' };
+    renderEditor();
+    expect(screen.getByText('field-notes')).toBeTruthy();
+    expect(
+      screen.getByText('North Studio').parentElement?.textContent,
+    ).toContain('Listed author');
+    expect(screen.getByText('1.2.3').parentElement?.textContent).toContain(
+      'Version',
+    );
+    expect(
+      screen.getByText(/Removing the app removes its skills/),
+    ).toBeTruthy();
   });
 
   // A skill added from a catalogue names where it came from in the
@@ -679,6 +860,11 @@ describe('SkillsView', () => {
         { name: 'Remove', danger: true },
       ]);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      expect(uninstallSkillMock).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(uninstallSkillMock).not.toHaveBeenCalled();
+      chooseOverflow('More skill actions', 'Remove');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
       expect(uninstallSkillMock).toHaveBeenCalledWith(
         'release-check',
         expect.anything(),
@@ -697,7 +883,10 @@ describe('SkillsView', () => {
       URL.revokeObjectURL = realRevoke;
     });
 
-    test('turns a skill into a command and writes both switches', async () => {
+    test.each([
+      ['one press makes it a command for every agent', false],
+      ['the second switch keeps it to the agents that have the skill', true],
+    ])('%s', async (_what, limited) => {
       selectSkill(
         { name: 'release-check', source: 'local' },
         { name: 'release-check', source: 'local', body: 'Ship {{ticket}}' },
@@ -707,15 +896,16 @@ describe('SkillsView', () => {
       fireEvent.click(
         screen.getByRole('switch', { name: 'Runnable as a slash command' }),
       );
-      fireEvent.click(
-        screen.getByRole('switch', { name: 'Offer to every agent' }),
-      );
+      if (limited)
+        fireEvent.click(
+          screen.getByRole('switch', { name: 'Offer to every agent' }),
+        );
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(updateLocalSkillMock).toHaveBeenCalled());
       expect(updateLocalSkillMock.mock.calls[0][0].command).toEqual({
         enabled: true,
-        global: true,
+        global: !limited,
       });
     });
 
@@ -769,6 +959,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'A command word is lowercase letters, digits and dashes.',
+          { tone: 'error' },
         ),
       );
       expect(fetchMock).toHaveBeenCalledWith(
@@ -1156,6 +1347,7 @@ describe('SkillsView', () => {
       ).not.toContain(sourcePath);
       expect(showToastMock).toHaveBeenCalledWith(
         'The changes could not be saved.',
+        { tone: 'error' },
       );
       expect(screen.getByDisplayValue('My unsaved edit')).toBeTruthy();
     });
@@ -1181,6 +1373,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'The changes could not be saved.',
+          { tone: 'error' },
         ),
       );
       expect(JSON.stringify(showToastMock.mock.calls)).not.toContain(

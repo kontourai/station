@@ -50,7 +50,7 @@ vi.mock('@kontourai/station-sdk/client/session-engine-mode', () => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useSkillsQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
-  useProviderCommandsQuery: () => ({ data: [] }),
+  useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
   useRunSkill: () => ({ mutateAsync: vi.fn() }),
   useSkillDetailReader: () => vi.fn(),
   agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],
@@ -152,6 +152,7 @@ function renderChatInput(options: {
   runtimeConnection?: typeof opencodeConnection | null;
   bindingStatus?: ReturnType<typeof resolveBindingStatus>;
   availableModels?: SelectableModel[];
+  modelsUnchecked?: boolean;
 }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -169,6 +170,7 @@ function renderChatInput(options: {
         availableModels: options.availableModels ?? [bigPickle],
         bindingStatus: options.bindingStatus,
         runtimeConnection: options.runtimeConnection,
+        modelsUnchecked: options.modelsUnchecked,
       }),
     { wrapper },
   );
@@ -184,6 +186,107 @@ describe('useChatInput engine capability model gate', () => {
     activeChatsStore.removeChat(SESSION_ID);
     localStorage.clear();
     vi.clearAllMocks();
+  });
+
+  describe('the line about the chosen model', () => {
+    const chosen = (patch: Record<string, unknown>) => {
+      mockAgent = opencodeAgent;
+      activeChatsStore.initChat(SESSION_ID, {
+        agentSlug: 'opencode',
+        agentName: 'OpenCode',
+        title: 'Notice',
+      });
+      activeChatsStore.updateChat(SESSION_ID, patch);
+    };
+
+    test('says the choice is kept only when a failed list does not name it', () => {
+      chosen({ requestedModel: 'claude-opus-5-6' });
+      const notice = (modelsUnchecked: boolean, models = [bigPickle]) =>
+        renderChatInput({
+          runtimeConnection: opencodeConnection,
+          modelsUnchecked,
+          availableModels: models,
+        }).result.current.modelNotice;
+      expect(notice(true)).toBe(
+        'Couldn’t check the model list. Your choice is kept.',
+      );
+      expect(notice(false)).toBeUndefined();
+      expect(
+        notice(true, [{ ...bigPickle, id: 'claude-opus-5-6' }]),
+      ).toBeUndefined();
+      // Nothing chosen: there is no choice to keep.
+      chosen({ requestedModel: null });
+      expect(notice(true)).toBeUndefined();
+    });
+
+    test.each([
+      ['gpt-5', 'gpt-5'],
+      ['gpt-5.1', 'gpt-5-1'],
+      ['claude-opus-5', 'opus-5'],
+      ['claude-opus-5-5', 'claude-opus-5.5'],
+    ])('stays quiet when %s is still running as %s', (droppedModel, model) => {
+      chosen({ requestedModel: null, droppedModel, model });
+      expect(renderChatInput({}).result.current.modelNotice).toBeUndefined();
+    });
+
+    test('names the providers when the same model moves between them', () => {
+      chosen({
+        requestedModel: null,
+        droppedModel: 'west/gpt-5',
+        model: 'east/gpt-5',
+      });
+      const route = (providerId: string) => ({
+        id: `${providerId}/gpt-5`,
+        name: 'GPT 5',
+        catalogRoute: { providerId, modelId: 'gpt-5', displayName: 'GPT 5' },
+      });
+      const { result } = renderChatInput({
+        availableModels: [
+          { ...route('west'), available: false },
+          route('east'),
+        ],
+      });
+      expect(result.current.modelNotice).toBe(
+        'GPT 5 is no longer offered by west. Using GPT 5 from east.',
+      );
+    });
+
+    test('names the model that the new default resolves to', () => {
+      chosen({ requestedModel: null, droppedModel: 'gpt-5', model: 'default' });
+      const { result } = renderChatInput({
+        availableModels: [
+          { id: 'default', name: 'Default', resolvedModel: 'claude-opus-5' },
+          { id: 'claude-opus-5', name: 'Opus 5' },
+        ],
+      });
+      expect(result.current.modelNotice).toBe(
+        'GPT 5 is no longer offered. Using Opus 5.',
+      );
+    });
+
+    test('keeps the fallback notice when no model was reported', () => {
+      chosen({ requestedModel: null, droppedModel: 'gpt-5' });
+      expect(renderChatInput({}).result.current.modelNotice).toBe(
+        'GPT 5 is no longer offered. Using the default model.',
+      );
+    });
+
+    test('names a model that is gone and its replacement until the next pick', () => {
+      chosen({
+        requestedModel: null,
+        droppedModel: 'claude-opus-5',
+        model: 'claude-sonnet-5-6',
+      });
+      const { result, rerender } = renderChatInput({
+        runtimeConnection: opencodeConnection,
+      });
+      expect(result.current.modelNotice).toBe(
+        'Claude Opus 5 is no longer offered. Using Claude Sonnet 5.6.',
+      );
+      act(() => result.current.handleModelSelect(bigPickle));
+      rerender();
+      expect(result.current.modelNotice).toBeUndefined();
+    });
   });
 
   function renderModeChange(started = true) {

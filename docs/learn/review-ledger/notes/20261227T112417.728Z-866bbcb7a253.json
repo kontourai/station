@@ -1,0 +1,13 @@
+{
+  "revision": "e9f38960ec97720642fc13ab33538b3cb0007607",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"What is not sent has a row of its own instead of standing in the list of what is; the same facts, as the citing pages state them.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"What is not sent has a row of its own instead of standing in the list of what is; the same facts, as the citing pages state them.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"What is not sent has a row of its own instead of standing in the list of what is; the same facts, as the citing pages state them.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The two receiver addresses no longer repeat a Details line beside the row's own origin dialog; the page's rule about summaries is unchanged.","inputs":["src-ui/src/views/settings/SettingDescription.tsx"]}
+  ]
+}

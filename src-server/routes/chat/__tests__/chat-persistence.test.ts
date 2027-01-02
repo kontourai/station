@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { ConversationNumberInUseError } from '../../../adapters/file/memory-adapter-conversations.js';
 import {
   createChatConversationId,
   createChatTraceId,
@@ -27,6 +28,7 @@ describe('chat persistence helpers', () => {
     });
 
     expect(conversationStorage.createConversation).toHaveBeenCalledWith({
+      mayGoOn: expect.any(Function),
       id: 'conv-1',
       resourceId: 'agent-a',
       userId: 'user-1',
@@ -34,6 +36,31 @@ describe('chat persistence helpers', () => {
       metadata: { titleSource: 'prompt' },
     });
   });
+
+  test.each([
+    ['user-1', 'resolves'],
+    ['somebody-else', 'rejects'],
+  ])(
+    'when %s was quicker with the same new number, it %s',
+    async (quicker, outcome) => {
+      const taken = new ConversationNumberInUseError();
+      const ensured = ensureChatConversation({
+        conversationStorage: {
+          getConversation: vi
+            .fn()
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({ userId: quicker }),
+          createConversation: vi.fn().mockRejectedValue(taken),
+        },
+        conversationId: 'conv-1',
+        userId: 'user-1',
+        slug: 'agent-a',
+        input: 'A short title',
+      });
+      if (outcome === 'resolves') await ensured;
+      else await expect(ensured).rejects.toBe(taken);
+    },
+  );
 
   test('uses a neutral label only when the first turn has no text', async () => {
     const conversationStorage = {
@@ -109,6 +136,7 @@ describe('chat persistence helpers', () => {
     });
 
     expect(conversationStorage.createConversation).toHaveBeenCalledWith({
+      mayGoOn: expect.any(Function),
       id: 'conv-child',
       resourceId: 'agent-a',
       userId: 'user-1',

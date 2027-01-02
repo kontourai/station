@@ -1,0 +1,11 @@
+{
+  "revision": "1ac0402a69b3cea75b358e06541c9244d9ef02dd",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Rechecked the Project lifecycle and schedule claim rules after merging the deletion change. heldProjectIds can use the catalog snapshot already read for this list or claim. The ten-second stop deadline, revision guard and deletion cleanup order are unchanged. A missing Project keeps its jobs unclaimed across restart.","inputs":["docs/architecture/modules/background-services.md","src-server/services/projects/project-lifecycle-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the merged Project lifecycle hold through DELETE /api/projects/:slug and scheduler reads. The injected catalog does not change revision checks, the 409 response or cleanup by job ID. A leftover job is held with projectHold unavailable and no nextRun.","inputs":["docs/reference/api.md","src-server/services/projects/project-lifecycle-service.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed When against AutomationFacts and ScheduleReadBack, which takes up to three cron dates. Reviewed the history strip and five-row preview against AutomationRunsSection and the separate file-output and monitor table in JobDetail. Rechecked removal after Project deletion against the reopened scheduler ledger and injected missing-Project lookup.","inputs":["docs/user/automations.md"]}
+  ]
+}

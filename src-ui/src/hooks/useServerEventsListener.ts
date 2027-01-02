@@ -3,7 +3,10 @@
  * Dispatches server-pushed events to React Query invalidations and callbacks.
  */
 
-import { TURN_COMPLETION_NOTIFICATION_SOURCE } from '@kontourai/station-contracts/notification';
+import {
+  type NotificationEnvelopeV1,
+  TURN_COMPLETION_NOTIFICATION_SOURCE,
+} from '@kontourai/station-contracts/notification';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   applyACPStatusEvent,
@@ -17,18 +20,39 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
-import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceContext';
+import {
+  useAuthorityPersistence,
+  useClientBootstrapReadiness,
+} from '../contexts/AuthorityPersistenceContext';
+import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { reloadStation } from '../lib/reload-station';
+import { isChatSnoozed } from '../utils/snoozed-chats';
 import { GENERAL_EVENTS_RESUMED_EVENT } from './orchestration/resumeCursor';
 import { subscribeSharedOrchestrationStream } from './orchestration/sharedStreamListeners';
 
 type EventHandler = (data: Record<string, unknown>) => void;
 
-function reloadPluginRegistry(): void {
+/**
+ * Rebuilds the plugin registry. `onlyIfAdmissionChanged` (after a reconnect, authority
+ * model E-7) rebuilds it only if a plugin changed while the stream was down,
+ * so a turn-off missed then still unloads the plugin. A window that never
+ * listed a plugin has nothing to unload, and looks for a first one.
+ */
+function refreshPluginRegistry(
+  onlyIfAdmissionChanged?: boolean,
+  changed: readonly string[] | null = null,
+  switched = false,
+): void {
   void import('../core/PluginRegistry')
-    .then(({ pluginRegistry }) => pluginRegistry.reload())
+    .then(async ({ pluginRegistry }) => {
+      if (!onlyIfAdmissionChanged)
+        await pluginRegistry.reload(changed, switched);
+      else if (pluginRegistry.turnOff) await pluginRegistry.turnOff.reconcile();
+      else pluginRegistry.readAgainQuietly();
+    })
     .catch(() => {});
 }
 
@@ -74,22 +98,42 @@ export function handleNotificationDeliveredToast(
   if (!isCurrent()) return;
   const metadata = data.metadata as Record<string, unknown> | undefined;
   if (!metadata?.envelope) {
-    presentDelivery(data, metadata, isCurrent);
+    if (!isSnoozedNews(data)) presentDelivery(data, metadata, isCurrent);
     return;
   }
   // Load the envelope reader only on delivery. Never interrupt when we
   // cannot verify the envelope's silence policy.
   void import('@kontourai/station-shared/notification-envelope').then(
     ({ readNotificationEnvelope }) => {
-      if (
-        !isCurrent() ||
-        readNotificationEnvelope({ metadata })?.interrupt === 'silent'
-      )
+      if (!isCurrent()) return;
+      const envelope = readNotificationEnvelope({ metadata });
+      if (envelope?.interrupt === 'silent' || isSnoozedNews(data, envelope))
         return;
       presentDelivery(data, metadata, isCurrent);
     },
     () => {},
   );
+}
+
+/** An answer or a notice from a chat the person has snoozed. */
+function isSnoozedNews(
+  data: Record<string, unknown>,
+  envelope?: NotificationEnvelopeV1,
+): boolean {
+  const asks = envelope
+    ? envelope.urgency === 'attention' || envelope.urgency === 'failed'
+    : data.category !== 'turn-completed';
+  if (asks) return false;
+  const agent = envelope?.source.kind === 'agent' ? envelope.source : undefined;
+  const named = (data.metadata as Record<string, unknown> | undefined)
+    ?.sessionId;
+  const sessionId = typeof named === 'string' ? named : agent?.sessionId;
+  if (!sessionId) return false;
+  return isChatSnoozed([
+    agent?.conversationId,
+    activeChatsStore.getChatForExecutionSession(sessionId)?.conversationId,
+    sessionId,
+  ]);
 }
 
 function presentDelivery(
@@ -105,6 +149,7 @@ function presentDelivery(
           playDeliveredNotificationSound(
             category,
             deviceSettingsStore.get('featureSettings').notificationSounds,
+            typeof data.id === 'string' ? data.id : undefined,
           );
       })
       .catch(() => {
@@ -131,7 +176,8 @@ function presentDelivery(
       undefined,
       NOTIFICATION_TOAST_DISPLAY_MS,
       undefined,
-      metadata,
+      // Tells it from an answer to the person's own action (`planToasts`).
+      metadata ?? {},
       outcome === 'failed'
         ? 'error'
         : outcome === 'needs-input' ||
@@ -213,7 +259,7 @@ const DATA_HANDLERS: Record<
         {
           label: 'Refresh',
           variant: 'primary',
-          onClick: () => window.location.reload(),
+          onClick: reloadStation,
         },
       ],
     );
@@ -244,6 +290,11 @@ function refreshEngineReadiness(queryClient: QueryClient): void {
   }
 }
 
+function invalidatePluginFrames(qc: any): void {
+  qc.invalidateQueries({ queryKey: ['projects'] });
+  qc.invalidateQueries({ queryKey: ['plugins'] });
+}
+
 const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   [SERVER_EVENTS.AGENTS_CHANGED]: refreshEngineReadiness,
   [SERVER_EVENTS.ACP_STATUS]: (qc) => {
@@ -260,6 +311,8 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   },
   [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: (qc) => {
     qc.invalidateQueries({ queryKey: ['connections'] });
+    // It says which engine waits for a sign-in, under the start boxes.
+    qc.invalidateQueries({ queryKey: ['model-picker-catalog'] });
     qc.invalidateQueries({ queryKey: ['agents'] });
   },
   [SERVER_EVENTS.SYSTEM_STATUS_CHANGED]: (qc) =>
@@ -294,10 +347,11 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   // invalidating the `plugins` query alone left an open frame bridging with
   // a permission the panel had just reported as removed, until some
   // unrelated reload happened to refresh the registry.
-  [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: (qc) => {
-    qc.invalidateQueries({ queryKey: ['projects'] });
-    qc.invalidateQueries({ queryKey: ['plugins'] });
-  },
+  [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: invalidatePluginFrames,
+  // E-7: Turn off must stop code that is already running, not only new
+  // fetches. The registry rebuild (below) unloads it; the list query is
+  // re-read so surfaces show it as off.
+  [SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED]: invalidatePluginFrames,
   [SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE]: (qc) => {
     qc.invalidateQueries({ queryKey: ['plugin-updates'] });
   },
@@ -326,21 +380,58 @@ const PLUGIN_REGISTRY_RELOAD_EVENTS: ReadonlySet<string> = new Set([
   SERVER_EVENTS.PLUGINS_REMOVED,
   SERVER_EVENTS.PLUGINS_UPDATED,
   SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
+  SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
 ]);
 
 export function invalidateQueriesForServerEvent(
   event: string,
   queryClient: { invalidateQueries: (options: any) => unknown },
+  data?: string,
 ) {
   EVENT_HANDLERS[event]?.(queryClient);
-  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) reloadPluginRegistry();
+  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event))
+    refreshPluginRegistry(
+      false,
+      changedPlugins(data),
+      event === SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
+    );
+}
+
+/** The app a plugin event is about, or null when the event does not say. */
+function changedPlugins(data?: string): readonly string[] | null {
+  try {
+    const name = data && JSON.parse(data)?.name;
+    return typeof name === 'string' && name ? [name] : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * General events are not replayed, so a stream that re-opens after a failure
- * may have missed any of them. This makes every invalidation in
- * `EVENT_HANDLERS` once, plus the server update state the stream otherwise
- * writes directly: the queries those events keep current, and no others. A
+ * Every key a `DATA_CHANGED` event can name: the server's table is
+ * `getInvalidationKeysForRequest` (`runtime-http.ts`), and a test fails when a
+ * key of it is missing here.
+ */
+const DATA_CHANGED_KEYS = [
+  'agents',
+  'config',
+  'feature-previews',
+  'integrations',
+  'knowledge',
+  'projects',
+  'providers',
+  'registry',
+  'scheduler-jobs',
+  'skills',
+  'tasks',
+];
+
+/**
+ * General events are not replayed, so a stream that re-opens after a failure,
+ * or in a tab that was hidden, may have missed any of them. This makes every
+ * invalidation in `EVENT_HANDLERS` and `DATA_CHANGED_KEYS` once, plus the
+ * server update state the stream otherwise writes directly: the queries those
+ * events keep current, and no others. A
  * blanket `invalidateQueries()` here would refetch every mounted query on each
  * reconnect, which is what overloads a slow Station (see
  * `useInvalidateCachesOnConnectionSwitch.ts`).
@@ -350,9 +441,12 @@ export function invalidateQueriesForServerEvent(
  * a reconnect that follows an outage lands beside the health recovery's own
  * refetches (`useQueryCacheReconnectSync`).
  *
- * Not replayed: toasts, navigation and the plugin registry reload. The
- * registry rebuild disposes every loaded plugin, which is too much to do on
- * each reconnect without knowing a plugin event was missed.
+ * Not replayed: toasts, navigation and the unconditional plugin registry
+ * reload. It starts every plugin again that the Station lists without a mark
+ * of its files, which is too much to do on each reconnect without knowing a
+ * plugin event was missed; instead the registry compares admission
+ * (`PluginTurnOff.reconcile`) and reloads only when it changed, so a turn-off
+ * missed while disconnected still unloads the plugin.
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -364,9 +458,12 @@ export function invalidateQueriesForMissedServerEvents(
     ) => queryClient.invalidateQueries(filters, { cancelRefetch: false }),
   };
   for (const handler of Object.values(EVENT_HANDLERS)) handler(keepInFlight);
+  for (const key of DATA_CHANGED_KEYS)
+    keepInFlight.invalidateQueries({ queryKey: [key] });
   keepInFlight.invalidateQueries({
     queryKey: serverUpdateStateQueryKey(apiBase),
   });
+  refreshPluginRegistry(true);
 }
 
 export function useServerEventsListener(
@@ -390,6 +487,7 @@ export function useServerEventsListener(
   );
   const queryClient = useQueryClient();
   const bootstrap = useClientBootstrapReadiness();
+  const { askAgain } = useAuthorityPersistence();
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -418,6 +516,7 @@ export function useServerEventsListener(
         if (!subscriptionAuthority?.isCurrent()) return;
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
+          askAgain?.();
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
           return;
         }
@@ -473,7 +572,7 @@ export function useServerEventsListener(
           }
         }
         if (event !== SERVER_EVENTS.ACP_STATUS && EVENT_HANDLERS[event]) {
-          invalidateQueriesForServerEvent(event, queryClient);
+          invalidateQueriesForServerEvent(event, queryClient, message.data);
           // Also run data handler if one exists for this event
           if (DATA_HANDLERS[event]) {
             try {
@@ -517,6 +616,7 @@ export function useServerEventsListener(
     authorityKey,
     queryClient,
     subscriptionAuthority,
+    askAgain,
     bootstrap.status,
   ]);
 }

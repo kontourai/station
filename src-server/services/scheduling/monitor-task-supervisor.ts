@@ -23,6 +23,10 @@ type MonitorSession = {
   /** Set once a limit stopped the turn, so later events do not stop it again. */
   stopped?: boolean;
   initialTurnId?: string;
+  /** Pre-existing turns on a persistent thread excluded from this run's budget. */
+  ignoreTurnIds?: ReadonlySet<string>;
+  /** In a chat that was there before, only what follows the run's own turn. */
+  ownTurnOnly?: boolean;
   /** Latest canonical terminal event for this Task's observed turns. */
   terminalAt?: number;
   terminalTurnId?: string;
@@ -35,7 +39,7 @@ type MonitorSession = {
 
 type TaskBudget = Pick<
   MonitorSession,
-  'sessionId' | 'initialTurnId' | 'deadlineAt' | 'limits'
+  'sessionId' | 'initialTurnId' | 'deadlineAt' | 'limits' | 'ownTurnOnly'
 >;
 
 /** Why the supervisor interrupted a turn. */
@@ -56,13 +60,15 @@ type MonitorTaskTurnSupervisorOptions = {
    */
   personWait?: { ceilingMs: number };
 };
-const PERSON_WAIT_METHODS = new Set<CanonicalRuntimeEvent['method']>([
-  'request.opened',
-  'request.resolved',
-  'turn.completed',
-  'turn.aborted',
-  'session.exited',
-]);
+/** What `foldPersonWait` reads. */
+export const PERSON_WAIT_METHODS: ReadonlySet<CanonicalRuntimeEvent['method']> =
+  new Set<CanonicalRuntimeEvent['method']>([
+    'request.opened',
+    'request.resolved',
+    'turn.completed',
+    'turn.aborted',
+    'session.exited',
+  ]);
 
 /**
  * Owns the narrow execution envelope for an externally-triggered Task.  It
@@ -94,6 +100,8 @@ export class MonitorTaskTurnSupervisor {
     limits: { maxTurns: number; maxTokens: number };
     signal: AbortSignal;
     initialTurnId?: string;
+    ignoreTurnIds?: ReadonlySet<string>;
+    ownTurnOnly?: boolean;
     onInitialTurnStarted: MonitorSession['onInitialTurnStarted'];
   }): void {
     const current = this.sessions.get(input.sessionId);
@@ -142,9 +150,26 @@ export class MonitorTaskTurnSupervisor {
    * pauses for it and supervises the Session; otherwise undefined.
    */
   personWait(sessionId: string, now = Date.now()): PersonWait | undefined {
-    if (!this.options.personWait || !this.sessions.has(sessionId))
-      return undefined;
-    return foldPersonWait(this.options.listEvents(sessionId), now);
+    const session = this.sessions.get(sessionId);
+    if (!this.options.personWait || !session) return undefined;
+    return foldPersonWait(this.runEvents(session), now);
+  }
+
+  /** A chat's own earlier waits are not the run's. */
+  private runEvents(
+    session: Pick<
+      MonitorSession,
+      'sessionId' | 'initialTurnId' | 'ownTurnOnly'
+    >,
+  ): readonly CanonicalRuntimeEvent[] {
+    const events = this.options.listEvents(session.sessionId);
+    if (!session.ownTurnOnly) return events;
+    const first = events.findIndex(
+      (event) =>
+        event.method === 'turn.started' &&
+        event.turnId === session.initialTurnId,
+    );
+    return first < 0 ? [] : events.slice(first);
   }
 
   /**
@@ -193,13 +218,21 @@ export class MonitorTaskTurnSupervisor {
   receipt(
     trigger: AttachedMonitorTrigger,
   ): { turns: number; tokens: number; runtimeMs: number } | undefined {
-    const session = trigger.task.sessionId
+    const observed = trigger.task.sessionId
       ? this.sessions.get(trigger.task.sessionId)
       : undefined;
-    if (!session?.initialTurnId) return undefined;
-    const usage = this.usage(session);
+    // A later trigger may be observed in the same Session.
+    const live =
+      observed?.triggerId === trigger.triggerId ? observed : undefined;
+    const events = live
+      ? this.taskEvents(live)
+      : this.releasedTaskEvents(trigger);
+    const session = live ?? {
+      initialTurnId: trigger.task.turnId,
+      ...this.lastTerminal(events),
+    };
+    const usage = this.usage(events);
     if (!usage || session.terminalAt === undefined) return undefined;
-    const events = this.taskEvents(session);
     const latestTurnId = [...events]
       .reverse()
       .find((event) => event.method === 'turn.started')?.turnId;
@@ -217,6 +250,56 @@ export class MonitorTaskTurnSupervisor {
       tokens: usage.tokens,
       runtimeMs: Math.max(0, session.terminalAt - startedAt),
     };
+  }
+
+  /**
+   * The stored events of a Task whose observer is gone, read without arming
+   * it again. Only the turn the ledger retained identifies the Task, and a
+   * turn started after settlement belongs to whoever continued the Session.
+   * Empty unless every remaining turn ended and reported usage.
+   */
+  private releasedTaskEvents(
+    trigger: AttachedMonitorTrigger,
+  ): CanonicalRuntimeEvent[] {
+    const { sessionId, turnId } = trigger.task;
+    if (!sessionId || !turnId || !trigger.settledAt) return [];
+    const settledAt = Date.parse(trigger.settledAt);
+    if (!Number.isFinite(settledAt)) return [];
+    const events = this.taskEvents(
+      { sessionId, initialTurnId: turnId },
+      this.options
+        .listEvents(sessionId)
+        .filter(
+          (event) =>
+            event.method !== 'turn.started' ||
+            !(Date.parse(event.createdAt) > settledAt),
+        ),
+    );
+    const complete = [...new Set(events.map((event) => event.turnId))].every(
+      (id) => {
+        const turn = events.filter((event) => event.turnId === id);
+        return this.lastTerminal(turn) && this.usage(turn);
+      },
+    );
+    return complete ? events : [];
+  }
+
+  private lastTerminal(
+    events: readonly CanonicalRuntimeEvent[],
+  ): Pick<MonitorSession, 'terminalAt' | 'terminalTurnId'> | undefined {
+    const event = [...events]
+      .reverse()
+      .find(
+        ({ method, createdAt }) =>
+          (method === 'turn.completed' || method === 'turn.aborted') &&
+          Number.isFinite(Date.parse(createdAt)),
+      );
+    return (
+      event && {
+        terminalAt: Date.parse(event.createdAt),
+        terminalTurnId: event.turnId,
+      }
+    );
   }
 
   enforce(triggers: readonly AttachedMonitorTrigger[]): MonitorTerminal[] {
@@ -277,11 +360,11 @@ export class MonitorTaskTurnSupervisor {
 
   /** A waiting step has no armed Session. Its working clock stopped when the wait opened. */
   budgetReached(session: TaskBudget, at: number): boolean {
-    const events = this.options.listEvents(session.sessionId);
+    const events = this.runEvents(session);
     const wait = this.options.personWait
       ? foldPersonWait(events, at)
       : undefined;
-    const usage = foldUsageEvents(this.taskEvents(session, events));
+    const usage = foldUsageEvents(this.taskEvents(session, [...events]));
     return (
       (wait?.waitingSince === undefined &&
         at >= session.deadlineAt + (wait?.waitedMs ?? 0)) ||
@@ -302,6 +385,7 @@ export class MonitorTaskTurnSupervisor {
     // turn has started, a later one still counts toward the task's budgets
     // (every start after the initial one does).
     if (isProviderTriggeredTurn(event)) return;
+    if (session.ignoreTurnIds?.has(event.turnId)) return;
     session.initialTurnId = event.turnId;
     session.onInitialTurnStarted({
       taskId: session.taskId,
@@ -329,7 +413,7 @@ export class MonitorTaskTurnSupervisor {
   ): void {
     const session = this.sessions.get(event.threadId);
     if (!session?.initialTurnId) return;
-    const usage = this.usage(session);
+    const usage = this.usage(this.taskEvents(session));
     if (usage && usage.tokens >= session.limits.maxTokens) this.stop(session);
   }
 
@@ -354,8 +438,7 @@ export class MonitorTaskTurnSupervisor {
     }
   }
 
-  private usage(session: MonitorSession) {
-    const events = this.taskEvents(session);
+  private usage(events: CanonicalRuntimeEvent[]) {
     // No reporter: this supervisor has no logger seam, and its own guard
     // below already refuses a non-finite total. A refused figure is read as
     // absent here and reported by the transcript read of the same thread,
@@ -367,7 +450,7 @@ export class MonitorTaskTurnSupervisor {
   }
 
   private taskEvents(
-    session: TaskBudget,
+    session: Pick<MonitorSession, 'sessionId' | 'initialTurnId'>,
     events = this.options.listEvents(session.sessionId),
   ): CanonicalRuntimeEvent[] {
     if (!session.initialTurnId) return [];

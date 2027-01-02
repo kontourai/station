@@ -25,7 +25,7 @@ Counts and quoted text under each area's "What is wrong today" were observed on 
 
 ### Getting around
 
-- A quiet sidebar: New chat, Home, Automations, Projects, Apps, then Customize and Settings.
+- A quiet sidebar: New chat, Home, Chats, Automations, Projects, Apps, then Customize and Settings.
 - **Customize** is a page with six items in three plain groups: Agents and Skills; Engines and Providers; Tools and Knowledge. A dot on its row shows when something inside needs you, and any item can be pinned to the sidebar.
 - The header's Station chip opens one **Station** page for devices with access, people and other Stations.
 - After [connecting to Station](../user/getting-started.md), the first visit starts on Home without a wizard, tour or "Finish setup" card.
@@ -55,7 +55,7 @@ Counts and quoted text under each area's "What is wrong today" were observed on 
 
 - An app is something you add that has its own screen and can use Station's core: chats, agents, tasks, knowledge and files.
 - Apps live in the sidebar, with Discover, Library and Updates. The same app can be added to a project as a view.
-- Today's boards remain as one built-in kind of app, made with chat from six fixed section kinds.
+- A person can use a result in chat and optionally save a private view. The [Personal Boards decision](../decisions/personal-boards.md) retires the separate dashboard editor at cutover.
 - "Plugin" stays only as the packaging and developer word.
 
 ### Automations, inbox and settings
@@ -95,8 +95,8 @@ Counts and quoted text under each area's "What is wrong today" were observed on 
 | READY on engines | Signed in · Installed, sign-in not checked · Needs sign-in · Not installed | READY only means the program was found, plus a sign-in check where one exists. |
 | Connect through | Runs through: provider · account | Names what is being chosen. |
 | Plugins · Registry · Extensions · Kits | Apps (Discover · Library · Updates) | One word for things you add that have a screen. Plugin stays as the developer word. |
-| Apps (sidebar section listing Boards) | Apps (sidebar section listing apps) | The section now holds what its name says. A board is one built-in kind of app. |
-| Layout · Workspace view · Starter layout | View | An app's screen inside a project. Pane stays for a piece inside a view. |
+| Apps (sidebar section listing Boards) | Apps (sidebar section listing apps) | Open installed screens here. Keep saved views identifiable as personal work. |
+| Layout · Workspace view · Starter layout | View | A private arrangement or a screen inside a Project. Pane stays for a piece inside a view. |
 | Coding (layout) | Chats (view) | It is where a project's chats live. |
 | Provider (Git host in New Project) | Clone from GitHub · GitLab · URL | Provider now means a model provider. |
 | Integration · MCP server · tool server | Tool server | "Integration" meant three different things. |

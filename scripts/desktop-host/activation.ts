@@ -16,13 +16,13 @@ import {
   readAcceptedRelease,
   recordAcceptedRelease,
 } from '../../packages/shared/src/prebuilt-archive.js';
+import { runWhileItProgresses } from '../../packages/shared/src/station-home-progress.js';
 import {
   clearStationHomeRestoreMarker,
   markStationHomeRestoreFailed,
   readStationHomeRestoreMarker,
   writeStationHomeRestoreMarker,
 } from '../../packages/shared/src/station-home-restore-record.js';
-import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import { inspectInstalled } from './installer.js';
 
 type Options = Parameters<typeof inspectInstalled>[0];
@@ -63,9 +63,13 @@ function readTrial(root: string, home: string): Trial | undefined {
 
 // Use the previous verified release's own store registry and maintenance
 // lease. The desktop must never guess which files belong to a newer home.
-function updateHome(root: string, t: Trial, action: 'backup' | 'restore') {
+async function updateHome(
+  root: string,
+  t: Trial,
+  action: 'backup' | 'restore',
+) {
   const dir = join(root, 'active', 'station');
-  const result = execFileSyncBounded(
+  const result = await runWhileItProgresses(
     join(
       dir,
       'runtime',
@@ -79,13 +83,7 @@ function updateHome(root: string, t: Trial, action: 'backup' | 'restore') {
       `--backup-dir=${backup(root, t)}`,
       `--base=${t.home}`,
     ],
-    {
-      cwd: dir,
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: 30 * 60_000,
-      maxBuffer: 65536,
-    },
+    { cwd: dir, quietMs: 30 * 60_000 },
   );
   const report = JSON.parse(result);
   if (
@@ -154,7 +152,7 @@ async function begin(options: Options, home: string, offer: string) {
     phase: 'prepared',
   };
   removeTree(join(root, 'previous'));
-  updateHome(root, t, 'backup');
+  await updateHome(root, t, 'backup');
   writeJsonDurably(journal(root), t);
   writeStationHomeRestoreMarker(home, markerFor(root, t));
   move(root, 'active', 'previous');
@@ -176,7 +174,7 @@ async function rollback(options: Options, t: Trial) {
   }
   if (t.phase === 'trial' && marker) {
     try {
-      updateHome(root, t, 'restore');
+      await updateHome(root, t, 'restore');
     } catch (error) {
       markStationHomeRestoreFailed(
         t.home,

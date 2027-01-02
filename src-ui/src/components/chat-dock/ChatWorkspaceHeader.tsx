@@ -10,11 +10,18 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { reportPanelChat } from '../../regions/panel-marks';
+import { usePanelRows } from '../../regions/panel-rows';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
-import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import {
+  ActionOverflowMenu,
+  type OverflowAction,
+  type OverflowMenuHandle,
+} from '../ActionOverflowMenu';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
@@ -29,7 +36,9 @@ import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { ChatsBackMark } from './ChatsBackMark';
+import { ChatsMark } from './ChatsMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
+import { closedChatsLabel } from './ClosedChatsSummary';
 import {
   actionsForSurface,
   buildChatActions,
@@ -42,14 +51,20 @@ import {
   dockChromeActions,
   dockSizeLabel,
 } from './dockChromeActions';
-import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
+import { chatsBehind, chatsMark, inboxToggleLabel } from './inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
+import {
+  type ChatCommandIdentity,
+  usePublishThisChatCommands,
+} from './thisChatCommands';
 import './ChatWorkspaceHeader.css';
 
 interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
+  /** Nothing is in it yet, so beside the list its name says nothing. */
+  untitled?: boolean;
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
@@ -69,10 +84,12 @@ interface ChatWorkspaceHeaderProps {
     /** Chats that are working, the one on screen included. */
     working: number;
     /**
-     * The chat on screen is one of `working`. A phone's Back mark speaks for
-     * the chats behind it, so it leaves that one out.
+     * The chat on screen is one of `working`. The button speaks for the chats
+     * behind it, so it leaves that one out.
      */
     workingHere?: boolean;
+    /** Chats behind the one on screen that need the person. */
+    othersNeedYou?: number;
     unread: number;
     trigger: RefObject<HTMLButtonElement | null>;
     onToggle: () => void;
@@ -93,7 +110,11 @@ interface ChatWorkspaceHeaderProps {
   onNewChat?: () => void;
   chatActions?: ChatActionsInput;
   actions: readonly ChatWorkspaceAction[];
+  paletteOnly?: readonly ChatWorkspaceAction[];
+  commandIdentity?: ChatCommandIdentity;
   notice?: ReactNode;
+  /** This chat waits for the person; its tab says so in a panel's row. */
+  needsYou?: boolean;
 }
 
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
@@ -109,6 +130,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       ]
     : props.actions;
   const slots = useRegionChromeSlots();
+  const panelRows = usePanelRows();
   const detailsShortcut = useShortcutDisplay('dock.details');
   const header = useRef<HTMLDivElement>(null);
   useFoldSplit(props.paletteAnchor);
@@ -120,7 +142,11 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   useLayoutEffect(() => absorb?.(), [absorb]);
   useLayoutEffect(() => {
     if (slots && !slots.leading && !fullscreen && !isMobile) return;
-    const element = header.current;
+    // In a panel's row this toolbar is only as wide as its own buttons, so the
+    // row is what says how much room there is.
+    const element =
+      (slots?.panel && header.current?.closest('.panel-header')) ||
+      header.current;
     if (!element) return;
     const measure = () => {
       const { paddingLeft, paddingRight } = getComputedStyle(element);
@@ -138,7 +164,11 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   }, [slots, fullscreen, isMobile]);
 
   const docked = !fullscreen && !isMobile;
-  const canMaximize = (docked || isMobile) && chrome.canMaximize;
+  const panel = docked ? slots?.panel : undefined;
+  // A full-screen placement (a layout's centre, the Chats page) is not a
+  // dock: there is nothing to size, on a phone as on a computer. In a panel
+  // the panel's own row has the size control.
+  const canMaximize = !panel && !fullscreen && chrome.canMaximize;
   const compactChanges = !isMobile && width <= 560;
   const changeLabel = changes
     ? `${changes.count} ${changes.count === 1 ? 'file' : 'files'}`
@@ -175,16 +205,33 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
     ...actions.map((action) =>
       action.group === 'show' ? { ...action, toggle: true } : action,
     ),
-    ...(
-      slots?.regionMenu?.actions.filter((action) =>
-        action.key.startsWith('add-'),
-      ) ?? []
+    ...(panel
+      ? panelRows
+      : (slots?.regionMenu?.actions.filter(({ key }) =>
+          key.startsWith('add-'),
+        ) ?? [])
     ).map((action) => ({
       ...action,
       group: 'dock',
-      glyph: <NewChatGlyph />,
+      glyph: panel ? undefined : <NewChatGlyph />,
     })),
   ];
+  // A panel's row holds what is open and its own controls; these two leave
+  // this chat, so they are the menu's there.
+  if (panel) {
+    if (props.codingLayout)
+      listed.push({
+        key: 'open-in-coding',
+        group: 'show',
+        ...props.codingLayout,
+      });
+    if (props.onNewChat && !listed.some(({ key }) => key === 'new-chat'))
+      listed.push({
+        key: 'new-chat',
+        label: 'New chat',
+        onSelect: props.onNewChat,
+      });
+  }
   const rows = chatMenuRows(
     listed.map((row) => {
       const Glyph = chatMenuGlyph(row.key);
@@ -195,6 +242,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   return {
     header,
     slots,
+    panel,
     docked,
     showMaximize: canMaximize,
     compactChanges,
@@ -207,17 +255,35 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const coarse = useCoarsePointer();
   const { isMobile, chrome, inbox } = props;
+  // A phone host's own leading control (the Coding view's tool picker), as
+  // the dock's mobile header draws it: the same place on every chat screen.
+  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   // A subagent on screen covers this chat. The bar names it as the parent's
   // child, with the way back, and drops the parent's own status and changes:
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
-  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const childTrail = isMobile ? null : trail;
   const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
   const details = childTrail || compactInboxOpen ? undefined : props.details;
-  const model = useChatHeaderModel({ ...props, changes, details });
+  const model = useChatHeaderModel({
+    ...props,
+    changes,
+    details,
+    codingLayout: childTrail ? undefined : props.codingLayout,
+  });
+  usePublishThisChatCommands(
+    details && !childTrail && !compactInboxOpen
+      ? props.commandIdentity
+      : undefined,
+    model.rows,
+    props.paletteOnly,
+  );
+  const listWorking = Math.max(
+    0,
+    (inbox?.working ?? 0) - (inbox?.workingHere ? 1 : 0),
+  );
   const inboxLabel =
     inbox &&
     (compactInboxOpen
@@ -227,17 +293,39 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         : inboxToggleLabel(
             inbox.open,
             inbox.needsYou,
-            inbox.working,
+            listWorking,
             inbox.unread,
           ));
   // A phone's Back to Chats says what the chats behind it are doing as its
   // description and one mark; the wider bar's toggle names them.
   const chatsStatusId = useId();
+  // A hidden panel's row: its tabs, how many chats work, and New chat.
+  const folded = model.panel !== undefined && !chrome.isDockOpen;
+  const othersNeedYou = folded && (inbox?.needsYou ?? 0) > 0;
+  // The tab is plain Chat until there is a chat, or a list, to name.
+  const named = compactInboxOpen
+    ? !folded
+    : !childTrail && (props.showing ?? 'chat') === 'chat';
+  const title = compactInboxOpen ? 'Chats' : props.title;
+  const tabTitle = named ? title : null;
   const behind =
     isMobile && inbox
-      ? chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread)
+      ? chatsBehind({
+          needsYou: inbox.othersNeedYou ?? 0,
+          working: inbox.working,
+          frontWorking: Boolean(inbox.workingHere),
+          unread: inbox.unread,
+        })
       : undefined;
-  const title = compactInboxOpen ? 'Chats' : props.title;
+  // “Chats” stands in the bar while the dock's list is open beside the chat.
+  const besideList = !isMobile && Boolean(inbox?.column && inbox.open);
+  const namesNothing = besideList && Boolean(props.untitled) && !childTrail;
+  const more = useRef<OverflowMenuHandle>(null);
+  const titleGesture = useContextMenuGesture({
+    enabled: !isMobile && !compactInboxOpen,
+    touchHold: false,
+    onOpen: (_, point) => more.current?.open(point) ?? false,
+  });
   // Which of New chat, the size control and the menu, and in what order.
   const bar = dockChromeActions({
     dock: props.fullscreen || chrome.isDockOpen ? 'open' : 'collapsed',
@@ -248,11 +336,29 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     menuHasRows: model.rows.length > 0,
     inboxBeside: props.inboxBeside || Boolean(inbox?.column && inbox.open),
   });
+  const foldedMark = folded && inbox ? chatsMark(inbox) : undefined;
+  const foldedLabel = foldedMark && inbox ? closedChatsLabel(inbox) : undefined;
+  const menu = bar.order.includes('menu') && !folded;
+  const region = model.panel ? chrome.effectiveDockSlotPlacement : null;
+  const needsYou = othersNeedYou || Boolean(props.needsYou);
+  // The button says how many work where the hidden panel has no bar.
+  const working = folded ? (inbox?.working ?? 0) : 0;
+  // For its tab, and for its panel's button. Covered by another tab it can no
+  // longer speak, so it takes its words along.
+  useLayoutEffect(() => {
+    if (region)
+      reportPanelChat({ region, title: tabTitle, menu, needsYou, working });
+  }, [menu, needsYou, region, tabTitle, working]);
+  useLayoutEffect(
+    () => (region ? () => reportPanelChat(null) : undefined),
+    [region],
+  );
   // Drawn in `bar.order`, which is also their order in the document.
   const controls = {
     menu: (
       <ActionOverflowMenu
         key="menu"
+        handleRef={more}
         label="More"
         actions={model.rows}
         presentation={isMobile ? 'sheet' : 'menu'}
@@ -262,7 +368,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         triggerClassName="chat-workspace-header__more"
       />
     ),
-    newChat: props.onNewChat && (
+    newChat: props.onNewChat && (!model.panel || folded) && (
       <button
         key="newChat"
         type="button"
@@ -288,6 +394,37 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </button>
     ),
   };
+  const phoneSays = behind?.label;
+  const chatsToggle = inbox && (
+    <button
+      ref={inbox.trigger}
+      type="button"
+      className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}${inbox.column && inbox.open ? ' chat-list-heading' : ''}`}
+      aria-label={inboxLabel}
+      aria-describedby={phoneSays ? chatsStatusId : undefined}
+      title={phoneSays ? `${inboxLabel}, ${phoneSays}` : inboxLabel}
+      aria-expanded={inbox.open}
+      data-reveal-chat=""
+      data-working-chat-origin=""
+      onClick={inbox.onToggle}
+    >
+      {isMobile ? (
+        <ChatsBackMark
+          mark={behind?.mark}
+          status={phoneSays}
+          statusId={chatsStatusId}
+        />
+      ) : (
+        <>
+          {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+          {inbox.column && inbox.open && 'Chats'}
+          {!inbox.open && (
+            <ChatsMark mark={chatsMark({ ...inbox, working: listWorking })} />
+          )}
+        </>
+      )}
+    </button>
+  );
   const meta = (isMobile || props.showMeta) && props.meta;
   const header = (
     <div
@@ -295,6 +432,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       className="chat-workspace-header"
       data-mobile={isMobile || undefined}
       data-touch={isMobile || coarse || undefined}
+      data-panel={model.panel ? '' : undefined}
       data-surface="chat-header"
       data-testid={isMobile ? 'chat-dock-mobile-header' : undefined}
       onPointerDown={(event) => {
@@ -312,40 +450,20 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       data-dock-drag-surface=""
     >
       {isMobile && !compactInboxOpen && hostLeading}
-      {inbox && (
-        <button
-          ref={inbox.trigger}
-          type="button"
-          className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}`}
-          aria-label={inboxLabel}
-          aria-describedby={behind?.label ? chatsStatusId : undefined}
-          title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
-          aria-expanded={inbox.open}
-          data-unread={
-            !isMobile && !inbox.open && inbox.unread > 0 ? '' : undefined
-          }
-          data-reveal-chat=""
-          data-working-chat-origin=""
-          onClick={inbox.onToggle}
+      {/* The Chats page always has its list, so there its name is no button. */}
+      {props.inboxBeside && !inbox && (
+        <span className="chat-list-heading">Chats</span>
+      )}
+      {!model.panel && chatsToggle}
+      {folded && inbox && (
+        <span
+          className="working-mark"
+          {...(foldedLabel
+            ? { role: 'img', 'aria-label': foldedLabel, title: foldedLabel }
+            : { 'aria-hidden': true })}
         >
-          {behind ? (
-            <ChatsBackMark
-              working={behind.working}
-              unread={inbox.unread}
-              status={behind.label}
-              statusId={chatsStatusId}
-            />
-          ) : (
-            <>
-              {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-              {!inbox.open && inbox.working > 0 && (
-                <span className="chat-dock__inbox-working" aria-hidden="true">
-                  {inbox.working}
-                </span>
-              )}
-            </>
-          )}
-        </button>
+          <ChatsMark mark={foldedMark} />
+        </span>
       )}
       {props.parentChat && !compactInboxOpen && (
         <div className="chat-workspace-header__leading">
@@ -354,13 +472,18 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       )}
       <div
         className="chat-workspace-header__title-zone"
+        data-beside-list={(besideList && !namesNothing) || undefined}
         ref={props.paletteAnchor}
       >
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
-        ) : (
+        ) : model.panel ? (
+          !folded && !compactInboxOpen && props.flowStatus
+        ) : namesNothing ? null : (
           <div className="chat-workspace-header__title">
-            <span title={title}>{title}</span>
+            <span title={title} {...titleGesture}>
+              {title}
+            </span>
             {!compactInboxOpen && props.flowStatus}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
@@ -380,6 +503,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
       <div className="chat-workspace-header__actions">
         {props.codingLayout &&
+          !model.panel &&
           !isMobile &&
           !compactInboxOpen &&
           !childTrail && (
@@ -394,7 +518,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               <CodeGlyph />
             </button>
           )}
-        {changes && !model.changesFolded && (
+        {changes && !folded && !model.changesFolded && (
           <button
             type="button"
             className="chat-workspace-header__changes"
@@ -409,8 +533,10 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             </span>
           </button>
         )}
-        {bar.order.map((control) => controls[control])}
-        {model.docked && (
+        {bar.order.map((control) =>
+          folded && control === 'menu' ? null : controls[control],
+        )}
+        {model.docked && !model.panel && (
           <button
             type="button"
             className="chat-workspace-header__dock-toggle"
@@ -430,13 +556,15 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       </div>
     </div>
   );
+  // The row belongs to the panel; the chat fills the places it has there.
+  const inRow = (place: HTMLElement | null | undefined, content: ReactNode) =>
+    place && createPortal(content, place);
   const inlineHeader =
-    model.docked && model.slots
-      ? model.slots.leading && createPortal(header, model.slots.leading)
-      : header;
+    model.docked && model.slots ? inRow(model.slots.leading, header) : header;
   return (
     <>
       {inlineHeader}
+      {model.panel && !folded && inRow(model.slots?.start, chatsToggle)}
       {props.notice}
     </>
   );

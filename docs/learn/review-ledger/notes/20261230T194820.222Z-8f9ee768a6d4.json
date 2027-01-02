@@ -1,0 +1,17 @@
+{
+  "revision": "6a4037b5d0cd8a173a04bb50118323cccc5553cd",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Traced the live and recorded readers through ChatMessageList. Each reader can reuse its child cards while text or reasoning streams into the same session. Card placement and background counts still use the loaded events and messages. This leaves the documented form sender, composer controls, preview settings and Station authority unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the live and recorded readers through ChatMessageList. Each reader can reuse its child cards while text or reasoning streams into the same session. Card placement and background counts still use the loaded events and messages. This leaves the documented form sender, composer controls, preview settings and Station authority unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the live and recorded readers through ChatMessageList. Each reader can reuse its child cards while text or reasoning streams into the same session. Card placement and background counts still use the loaded events and messages. This leaves the documented form sender, composer controls, preview settings and Station authority unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the live and recorded readers through ChatMessageList. Each reader can reuse its child cards while text or reasoning streams into the same session. Card placement and background counts still use the loaded events and messages. This leaves the documented form sender, composer controls, preview settings and Station authority unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the placement rules for tool anchors, standalone cards and text offsets. A matching event prefix keeps existing spawns in place. Child updates, tool events, session exits and history changes replay the complete loaded window, including prose received since the previous spawn.","inputs":["src-ui/src/components/chat/transcriptChildProjection.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the projection cases alongside the mounted card fixtures. They cover late tool anchors, corrected history, session changes, exit and text offsets at a later spawn. The mounted benchmark separately checked the visible card count and continued reply text through 30 updates with a simulated event source.","inputs":["src-ui/src/__tests__/ChatMessageList.subagentCards.test.tsx"]}
+  ]
+}

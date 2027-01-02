@@ -1,0 +1,27 @@
+{
+  "revision": "24f35ed61e853492a4a84d29a1f1ccd450436d82",
+
+  "notes": [
+    {"path":"docs/strategy/constitution.md","note":"Replaced with the text prepared for the owner's approval, word for word. It states direction and rules only; current behavior is in the README's status section. Checked its links and the usage-reporting rule against the usage reference.","inputs":["docs/strategy/constitution.md"]},
+
+    {"path":"README.md","note":"Added a short status list on working with agents. Checked against the Project brief, Task brief, Task lessons, the coordinator chat and Shared Task agents previews; today only agents of whoever runs the Station can be asked.","inputs":["README.md","docs/strategy/constitution.md"]},
+
+    {"path":"CONTEXT.md","note":"Links to the constitution for product direction and quotes no numbered rule; the replacement text does not change what this page says.","inputs":["CONTEXT.md","docs/strategy/constitution.md"]},
+
+    {"path":"docs/design/README.md","note":"Generated index gained the channel agents proposal.","inputs":["docs/design/README.md"]},
+
+    {"path":"docs/design/channel-agents.md","note":"New proposal. Its steps follow the constitution's rules on who directs an agent and on whose authority it works; it claims nothing about current behavior.","inputs":["docs/design/channel-agents.md","docs/strategy/constitution.md"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Repointed one citation from an old non-negotiable to the first question for every feature. The invariant itself is unchanged.","inputs":["docs/design/conversation-state.md"]},
+
+    {"path":"docs/design/identity.md","note":"Replaced two quotes from the old constitution with the matching sentences of rules 2 and 6. The local-first requirement is unchanged.","inputs":["docs/design/identity.md"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Replaced a citation by number and line with rule 2 and the first question for every feature. The consequence it supports is unchanged.","inputs":["docs/design/portable-project-identity.md"]},
+
+    {"path":"docs/strategy/README.md","note":"Describes the new page and its approval rule, and maps every old belief and non-negotiable to its new place, read side by side.","inputs":["docs/strategy/README.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The public contracts rule is now rule 8; the npm dependency decision is unchanged.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/strategy/vision/ai-ui-bridge.md","note":"The standards principle is now rule 8; the MCP Apps decision is unchanged.","inputs":["docs/strategy/vision/ai-ui-bridge.md"]}
+  ]
+}

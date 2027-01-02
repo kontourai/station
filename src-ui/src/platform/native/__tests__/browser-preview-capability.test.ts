@@ -23,8 +23,7 @@ describe('local browser preview host capability', () => {
     expect(adapter.capability('local-browser-preview')).toEqual({
       id: 'local-browser-preview',
       state: 'unsupported',
-      reason:
-        'Local browser previews require a reviewed native desktop host capability.',
+      reason: 'Only the Station app can do this.',
     });
     return expect(
       adapter.openLocalBrowserPreview('http://localhost:5173/'),
@@ -78,7 +77,7 @@ describe('local browser preview host capability', () => {
     ).resolves.toMatchObject({
       status: 'unsupported',
       command: 'open-workspace-pane-pop-out',
-      reason: 'Pane pop-out requires a supported native desktop host.',
+      reason: 'Only the Station app can do this.',
     });
   });
 

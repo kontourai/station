@@ -1,4 +1,4 @@
-import { automationRunPromptName } from '@kontourai/station-contracts/conversation-title';
+import { stationPromptName } from '@kontourai/station-contracts/conversation-title';
 /**
  * The title a conversation derives from what its user first wrote, until
  * something renames it. Every place that derives one (the session query
@@ -159,8 +159,8 @@ function boundedTitle(text: string): string {
 export function derivedConversationTitle(
   text: string | undefined,
 ): string | undefined {
-  // An Automation run's framed prompt is titled by the automation it names.
-  text = automationRunPromptName(text) ?? text;
+  // A message Station framed is titled by the automation or Task it names.
+  text = stationPromptName(text) ?? text;
   // Leading whitespace is skipped (linear) before the cut so it does not spend
   // the budget.
   const plain = text

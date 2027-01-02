@@ -17,6 +17,7 @@ import {
   pluginLifecycleUnapplied,
   readPluginLifecycleResponse,
 } from '../../../packages/contracts/src/plugin.ts';
+import { isolatedRunnerEnv } from '../../../scripts/lib/e2e-host-engines.mjs';
 
 /**
  * Marks requests a SUITE issues through api() so a console budget can tell
@@ -41,7 +42,9 @@ export function runStation(root, args, { timeoutMs, env }) {
         : ['./station', args];
     const child = spawn(command, launch, {
       cwd: root,
-      env: { ...(env ?? process.env), STATION_INVOKED_CWD: root },
+      // Explicit environments are constructed by the fixture (including
+      // portable receiver's synthetic Muse shim) or an authorized journey.
+      env: { ...(env ?? isolatedRunnerEnv()), STATION_INVOKED_CWD: root },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -76,7 +79,11 @@ export function runStation(root, args, { timeoutMs, env }) {
  */
 export function runProvenance(root) {
   const git = (args) =>
-    execFileSync('git', args, { cwd: root, windowsHide: true })
+    execFileSync('git', args, {
+      cwd: root,
+      env: isolatedRunnerEnv(),
+      windowsHide: true,
+    })
       .toString()
       .trim();
   return {
@@ -135,6 +142,37 @@ export async function api(page, method, path, body) {
     { method, path, body, marker: SUITE_REQUEST_HEADER },
   );
   return result;
+}
+
+/**
+ * Previews that are on in the version Station will release, so a suite checks
+ * the pages people will get. `/chats` exists only with `chat-workspace` on.
+ * Remove an id when its preview ends; one Station no longer offers is skipped.
+ */
+const RELEASE_PREVIEWS = Object.freeze(['chat-workspace']);
+
+/** Switches the offered ones of `ids` on and returns those it switched. */
+export async function enablePreviews(call, ids = RELEASE_PREVIEWS) {
+  const listed = await call('GET', '/api/feature-previews');
+  const previews = listed.payload?.data;
+  if (listed.status !== 200 || !Array.isArray(previews))
+    throw new Error(
+      `feature previews could not be read: HTTP ${listed.status}`,
+    );
+  const switched = [];
+  for (const id of ids) {
+    const preview = previews.find((entry) => entry.id === id);
+    if (!preview || preview.transitional || preview.enabled) continue;
+    const { status, payload } = await call(
+      'PUT',
+      `/api/feature-previews/${id}`,
+      { enabled: true },
+    );
+    if (status !== 200 || payload?.success !== true)
+      throw new Error(`preview ${id} could not be switched on: HTTP ${status}`);
+    switched.push(id);
+  }
+  return switched;
 }
 
 /**

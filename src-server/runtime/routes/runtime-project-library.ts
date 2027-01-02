@@ -22,6 +22,8 @@ export function composeProjectLibraryDeps(input: {
   ): { title: string; createdAt: string; projectId: string } | null;
   isInternalRequest(request: Request): boolean;
   projectById(projectId: string): ProjectLibraryProject | undefined;
+  /** v2: whether a session owner is the operator's. */
+  isOperatorOwnerId?: (principalId: string) => boolean;
   authorize(
     request: Request,
     slug: string,
@@ -29,7 +31,11 @@ export function composeProjectLibraryDeps(input: {
 }) {
   if (input.hosted) return undefined;
   const deps: ProjectLibraryDeps = {
-    uploads: new ProjectLibraryUploads({ homeDir: input.homeDir }),
+    uploads: new ProjectLibraryUploads({
+      homeDir: input.homeDir,
+      // Cleanup restores an interrupted delete's folder while its Project exists.
+      projectExists: (projectId) => input.projectById(projectId) !== undefined,
+    }),
     ...(input.outputs ? { outputs: input.outputs } : {}),
     readTask: input.readTask,
   };
@@ -47,6 +53,9 @@ export function composeProjectLibraryDeps(input: {
       ...deps,
       isInternalRequest: input.isInternalRequest,
       projectById: input.projectById,
+      ...(input.isOperatorOwnerId
+        ? { isOperatorOwnerId: input.isOperatorOwnerId }
+        : {}),
     },
   };
 }

@@ -45,7 +45,8 @@
  *    unavailable/unverified status, never guessed identity: stored shelves
  *    stay on disk verbatim but are NEVER hydrated or shown without a live
  *    observation — a flag cannot quarantine a blob once mounted children
- *    can read it. These paths run on a FRESH ephemeral client of their own
+ *    can read it. A refusal (401) is the exception: that Station's shelves
+ *    are removed (`forgetStation`). These paths run on a FRESH ephemeral client of their own
  *    (never the observation bootstrap client), so first-pairing repair
  *    stays usable with nothing persisted and nothing restored.
  *
@@ -111,6 +112,7 @@ import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observ
 import {
   type ApiRequestScope,
   DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
+  isAccountRefusal,
   StationHttpError,
   StationRequestAuthorityError,
 } from '@kontourai/station-sdk/client';
@@ -128,11 +130,11 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { OfflineSessionIndex } from '../components/OfflineSessionIndex';
 import {
   isPluginCommandEffectCookieAuthEligible,
   notifyPluginCommandEffectAuthoritySwitch,
@@ -146,23 +148,29 @@ import {
   useConnectionSwitchScope,
   useInvalidateCachesOnConnectionSwitch,
 } from '../hooks/useInvalidateCachesOnConnectionSwitch';
+import { useStationReachable } from '../hooks/useOwnFailure';
+import { deviceWaitsForOwner } from '../hooks/useStationPolicyReadOnly';
+import { confirmPerson } from '../lib/accessDoubt';
 import {
   authorityPersistenceKey,
   buildAuthorityNamespace,
 } from '../lib/authorityNamespace';
+import { clearAfterRefusal, keepSavedData } from '../lib/clearAfterRefusal';
 import { resolveLocalUiSession } from '../lib/local-ui-bootstrap';
 import {
   clearOfflineReading,
-  discardForeignOfflineReading,
-} from '../lib/offlineReading';
+  discardOfflineReadingUnless,
+} from '../lib/offlineReadingShelf';
 import {
   stationMutationDefaults,
   stationQueryDefaults,
 } from '../lib/queryDefaults';
 import {
+  allowStationQueries,
   applyPersistedQueryGcTimeDefaults,
   buildPersistOptions,
 } from '../lib/queryPersistence';
+import { textOwner } from '../lib/text-owner';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { useHostRequestAuthorityScope } from './ApiBaseContext';
 import {
@@ -173,6 +181,7 @@ import {
 } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { useBrowserAccessRequired } from './BrowserSessionContext';
+import { chatDraftsStore } from './chat-drafts-store';
 
 export interface AuthorityObservationRequest {
   apiBase: string;
@@ -211,10 +220,15 @@ function defaultFetchAuthorityObservation(
 
 /**
  * A 401 from the observation read: the credential is not authorized. Read
- * from the refusal's status (#2708), never from its sentence.
+ * from the refusal's status (#2708), never from its sentence. An ended account
+ * session is not that: this browser is still approved, and may sign in again.
  */
 function isUnauthorizedObservationFailure(error: unknown): boolean {
-  return error instanceof StationHttpError && error.status === 401;
+  return (
+    error instanceof StationHttpError &&
+    error.status === 401 &&
+    !isAccountRefusal(error)
+  );
 }
 
 interface ActiveAuthorityClient {
@@ -230,11 +244,18 @@ interface ActiveAuthorityClient {
 function failedObservationPersistence(
   unauthorized: boolean,
   reobserve: () => void,
+  askAgain: () => void,
+  lastConfirmed?: AuthorityObservation,
 ): AuthorityPersistenceContextValue {
-  const failed = { namespace: null, observation: null, refused: unauthorized };
+  const failed = {
+    namespace: null,
+    observation: null,
+    refused: unauthorized,
+    lastConfirmed,
+  };
   return unauthorized
     ? { ...failed, status: 'unavailable' }
-    : { ...failed, status: 'unverified', reobserve };
+    : { ...failed, status: 'unverified', reobserve, askAgain };
 }
 
 export function createAuthorityClient(): QueryClient {
@@ -287,10 +308,15 @@ export function AuthorityQueryProvider({
    */
   observationTimeoutMs?: number;
 }): ReactNode {
-  const readObservation =
-    fetchObservation ?? defaultFetchAuthorityObservation(observationTimeoutMs);
+  const readObservation = useMemo(
+    () =>
+      fetchObservation ??
+      defaultFetchAuthorityObservation(observationTimeoutMs),
+    [fetchObservation, observationTimeoutMs],
+  );
+  const connections = useConnections();
   const { apiBase, activeConnection, credentialAuthorityGeneration } =
-    useConnections();
+    connections;
   const requestScope = useHostRequestAuthorityScope();
   const profile = usePlatformProfile();
 
@@ -378,7 +404,10 @@ export function AuthorityQueryProvider({
     // the previous shelf from cache.
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
+    // Returning to a waiting phone after confirmation changes the principal,
+    // so Projects load under the new namespace with the same credential.
+    refetchOnWindowFocus: (query) =>
+      deviceWaitsForOwner(query.state.data ?? null),
     // A reconnect without a switch keeps key and namespace (module header).
     // Re-reading a VERIFIED observation on the browser's `online` event would
     // unverify it for the length of the fetch and replace the whole protected
@@ -420,13 +449,83 @@ export function AuthorityQueryProvider({
     observationQuery.fetchStatus === 'idle'
       ? (observationQuery.data as AuthorityObservation)
       : null;
+  // A bootstrap refetch unmounts the verified tree for its duration. Probe
+  // separately while waiting, then let bootstrap verify a changed answer.
+  const waiting = deviceWaitsForOwner(liveObservation);
+  const reachable = useStationReachable();
+  useEffect(() => {
+    if (!waiting || !reachable || !boundScope || !liveObservation) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void import('./waitingDeviceProbe').then(
+      ({ startWaitingDeviceProbe }) =>
+        startWaitingDeviceProbe(
+          apiBase,
+          boundScope,
+          buildAuthorityNamespace(liveObservation),
+          readObservation,
+          reobserve,
+          signal,
+        ),
+      // Home stays on the waiting notice. Focus and reconnect still recheck.
+      () => {},
+    );
+    return () => controller.abort();
+  }, [
+    waiting,
+    reachable,
+    boundScope,
+    liveObservation,
+    readObservation,
+    apiBase,
+    reobserve,
+  ]);
   const verifiedNamespace = liveObservation
     ? buildAuthorityNamespace(liveObservation)
     : null;
+  // One question at a time, and none that outlives its Station or this page.
+  const askingRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!boundScope) return;
+    return () => {
+      askingRef.current?.abort();
+      askingRef.current = null;
+    };
+  }, [boundScope]);
+  const askAgain = useCallback(() => {
+    if (!boundScope || askingRef.current) return;
+    const asking = new AbortController();
+    askingRef.current = asking;
+    void import('./waitingDeviceProbe')
+      .then(({ askAgainWhoIsHere }) =>
+        askAgainWhoIsHere(
+          apiBase,
+          boundScope,
+          verifiedNamespace,
+          readObservation,
+          reobserve,
+          asking.signal,
+        ),
+      )
+      .catch(() => {})
+      .finally(() => {
+        if (askingRef.current === asking) askingRef.current = null;
+      });
+  }, [apiBase, boundScope, verifiedNamespace, readObservation, reobserve]);
   useEffect(() => {
     if (verifiedNamespace)
-      void discardForeignOfflineReading(verifiedNamespace).catch(() => {});
+      void discardOfflineReadingUnless(
+        (namespace) => namespace === verifiedNamespace,
+      ).catch(() => {});
   }, [verifiedNamespace]);
+  const personHere = liveObservation?.principal.id;
+  useLayoutEffect(
+    () =>
+      connectionId && personHere
+        ? confirmPerson(connectionId, personHere)
+        : undefined,
+    [connectionId, personHere],
+  );
   const previousReadingScope = useRef<string | undefined>(undefined);
   const readingScope = boundScope?.authorityKey;
   useEffect(() => {
@@ -446,6 +545,36 @@ export function AuthorityQueryProvider({
     observationFailed &&
     (rejectedBrowser ||
       isUnauthorizedObservationFailure(observationQuery.error));
+
+  // Who and which Station each connection last proved to be. A page opened after
+  // a refusal never proved one, and uses the identity saved with the connection.
+  const provenRef = useRef<Record<string, AuthorityObservation>>({});
+  const firstRef = useRef<Record<string, AuthorityObservation>>({});
+  if (connectionId && liveObservation)
+    firstRef.current[connectionId] ??= liveObservation;
+  const firstConfirmed = connectionId
+    ? firstRef.current[connectionId]
+    : undefined;
+  // The connection's record changes with every probe; the refusal does not.
+  const savedRef = useRef(connections);
+  savedRef.current = connections;
+  useEffect(() => {
+    if (!connectionId) return;
+    if (liveObservation) {
+      provenRef.current[connectionId] = liveObservation;
+      allowStationQueries(liveObservation.environmentId, true);
+      keepSavedData(apiBase, liveObservation.environmentId);
+    }
+    // It asks the address which Station refused, because another one may answer
+    // there now, and that must not erase what this one saved.
+    if (!unauthorized) return;
+    return clearAfterRefusal({
+      apiBase,
+      proven: provenRef.current[connectionId]?.environmentId,
+      saved: savedRef.current.connections,
+      brokerRoute: savedRef.current.activeConnection?.brokerRoute,
+    });
+  }, [connectionId, liveObservation, unauthorized, apiBase]);
 
   // One live client per verified namespace. Retirement happens the moment
   // this namespace stops being verified (switch starts, credential lapses) —
@@ -697,9 +826,25 @@ export function AuthorityQueryProvider({
       status: 'verified',
       namespace: verifiedNamespace ?? null,
       observation: liveObservation,
+      reobserve: waiting ? reobserve : undefined,
+      askAgain: waiting ? askAgain : undefined,
+      firstConfirmed,
     }),
-    [verifiedNamespace, liveObservation],
+    [
+      verifiedNamespace,
+      liveObservation,
+      firstConfirmed,
+      waiting,
+      reobserve,
+      askAgain,
+    ],
   );
+  // Unsent texts are the person's: shown and stored once the page knows them.
+  const writer =
+    verifiedNamespace && active?.namespace === verifiedNamespace
+      ? textOwner(liveObservation)
+      : undefined;
+  useLayoutEffect(() => chatDraftsStore.setPerson(writer), [writer]);
   const bootSettled =
     bootCapability !== null &&
     bootCapability.scope === boundScope &&
@@ -759,7 +904,6 @@ export function AuthorityQueryProvider({
           persistOptions={persistOptions}
         >
           <AuthoritySwitchInvalidator />
-          <OfflineSessionIndex requestScope={requestScope ?? undefined} />
           <ClientBootstrapContext.Provider value={clientBootstrap}>
             <SessionReadModelProvider>{children}</SessionReadModelProvider>
           </ClientBootstrapContext.Provider>
@@ -774,11 +918,17 @@ export function AuthorityQueryProvider({
   // for the next verified activation; this tree runs on a fresh ephemeral
   // client (old server, offline, and 401 all land here — a 401 additionally
   // reports 'unavailable' so repair surfaces know the credential itself was
-  // refused). Either way the repair/onboarding surfaces stay mounted.
+  // refused, and is the one case that also removes the refusing Station's
+  // shelves). Either way the repair/onboarding surfaces stay mounted.
   if (observationFailed) {
     return (
       <AuthorityPersistenceContext.Provider
-        value={failedObservationPersistence(unauthorized, reobserve)}
+        value={failedObservationPersistence(
+          unauthorized,
+          reobserve,
+          askAgain,
+          connectionId ? provenRef.current[connectionId] : undefined,
+        )}
       >
         <EphemeralTree key={ephemeralKey}>
           <AuthoritySwitchInvalidator />

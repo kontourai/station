@@ -61,10 +61,8 @@ async function popoverFixture(
           workspace={{projectName: 'station', directory: '/Users/dev/src/station', action: {label: 'Open in Coding', onSelect() {}}}}
           gitStatus={{isRepo: true, branch: 'fix/session-surfaces', changes: ['a.ts', 'b.ts', 'c.ts'], staged: 0, unstaged: 3, untracked: 0, ahead: 2, behind: 0, lastCommit: null}}
           onOpenChanges={() => {}}
-          status={{text: 'Working · 2m', tone: 'active'}}
           backgroundTasksRunning={2}
           onOpenBackgroundTasks={() => {}}
-          pendingMessages={1}
           conversationId="fixture-chat"
           worktreeFacts={worktreeFacts}
           inventory={{onOpen() {}}}
@@ -181,9 +179,9 @@ test.each(['no-worktree', 'older-host'] as const)(
     try {
       await expect.poll(worktreeReads).toBe(1);
       await openAt(page, 60);
-      await page.getByRole('button', { name: 'Close chat context' }).click();
+      await page.getByRole('button', { name: 'Close details' }).click();
       await page
-        .getByRole('dialog', { name: 'This chat' })
+        .getByRole('dialog', { name: 'Details' })
         .waitFor({ state: 'hidden' });
       await openAt(page, 60);
       expect(

@@ -327,22 +327,14 @@ const agentsContext = readRequiredSource(
 if (hasRawFetchCall(agentsContext)) {
   errors.push('AgentsContext must not issue raw fetch() calls.');
 }
-for (const requiredHook of [
-  'useAgentsQuery',
-  // Either create-mutation variant satisfies the intent (the shared SDK
-  // hook, never raw fetch): the Detailed variant is the same mutation
-  // preserving the create envelope's warnings (station#3027 Enable).
-  ['useCreateAgentDetailedMutation', 'useCreateAgentMutation'],
-  'useUpdateAgentMutation',
-  'useDeleteAgentMutation',
-]) {
-  const candidates = Array.isArray(requiredHook)
-    ? requiredHook
-    : [requiredHook];
-  if (!candidates.some((hook) => agentsContext.includes(hook))) {
-    errors.push(`AgentsContext must use ${candidates.join(' or ')}.`);
-  }
+if (!agentsContext.includes('useAgentsQuery')) {
+  errors.push('AgentsContext must use useAgentsQuery.');
 }
+// Startup loads AgentsContext, so it only reads. The Agent editor owns every
+// write, checked with the other write owners below.
+const agentEditor = readRequiredSource(
+  '../src-ui/src/views/agent-editor/useAgentsViewModel.ts',
+);
 
 const authContext = readRequiredSource(
   '../src-ui/src/contexts/AuthContext.tsx',
@@ -1355,8 +1347,8 @@ errors.push(
 const codingLayoutFileTree = readRequiredSource(
   '../src-ui/src/components/coding-layout/FileTreePanel.tsx',
 );
-if (!codingLayoutFileTree.includes('useCodingFilesQuery')) {
-  errors.push('FileTreePanel must use useCodingFilesQuery.');
+if (!codingLayoutFileTree.includes('useCodingFolderQuery')) {
+  errors.push('FileTreePanel must use useCodingFolderQuery.');
 }
 
 const codingLayoutDiff = readRequiredSource(
@@ -1410,6 +1402,17 @@ const browserPushRegistration = readRequiredSource(
   '../src-ui/src/hooks/web-push-browser-registration.ts',
 );
 for (const [label, source, owner, helpers] of [
+  [
+    'Agent editor',
+    agentEditor,
+    '@kontourai/station-sdk',
+    [
+      // The Detailed variant keeps the create envelope's warnings (#3027).
+      'useCreateAgentDetailedMutation',
+      'useUpdateAgentMutation',
+      'useDeleteAgentMutation',
+    ],
+  ],
   [
     'usePushNotifications',
     pushNotifications,
@@ -1954,33 +1957,37 @@ for (const requiredHelper of ['useProviderCommandsQuery']) {
   }
 }
 
-const sessionManagementViewModel = readRequiredSource(
-  '../src-ui/src/hooks/useSessionManagementViewModel.ts',
+const savedFileChatsHook = readRequiredSource(
+  '../src-ui/src/components/chat-dock/useSavedFileChats.ts',
 );
-if (hasRawFetchCall(sessionManagementViewModel)) {
-  errors.push(
-    'useSessionManagementViewModel must not issue raw fetch() calls.',
-  );
+if (hasRawFetchCall(savedFileChatsHook)) {
+  errors.push('useSavedFileChats must not issue raw fetch() calls.');
 }
-if (!sessionManagementViewModel.includes('useConversationInventoryQuery')) {
+if (!savedFileChatsHook.includes('useConversationInventoryQuery')) {
   errors.push(
-    'useSessionManagementViewModel must use shared conversation query factories.',
+    'useSavedFileChats must use shared conversation query factories.',
   );
 }
 
-const sessionManagementMenu = readRequiredSource(
-  '../src-ui/src/hooks/useSessionManagementMenu.ts',
-);
-if (hasRawFetchCall(sessionManagementMenu)) {
-  errors.push('useSessionManagementMenu must not issue raw fetch() calls.');
+const chatRowDialogs = [
+  'ChatRowDialogs',
+  'ChatRenameDialog',
+  'ChatDeleteConfirm',
+]
+  .map((name) =>
+    readRequiredSource(`../src-ui/src/components/chat-dock/${name}.tsx`),
+  )
+  .join('\n');
+if (hasRawFetchCall(chatRowDialogs)) {
+  errors.push('ChatRowDialogs must not issue raw fetch() calls.');
 }
 for (const requiredHelper of [
   'useRenameConversationMutation',
   'useDeleteConversationMutation',
 ]) {
-  if (!sessionManagementMenu.includes(requiredHelper)) {
+  if (!chatRowDialogs.includes(requiredHelper)) {
     errors.push(
-      `useSessionManagementMenu must use shared conversation helper ${requiredHelper}.`,
+      `ChatRowDialogs must use shared conversation helper ${requiredHelper}.`,
     );
   }
 }

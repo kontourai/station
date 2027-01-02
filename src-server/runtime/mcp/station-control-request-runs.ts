@@ -18,6 +18,12 @@
 export interface StationControlRequestRunRecord {
   /** The principal Station resolved for the authenticated request. */
   readonly principalId: string;
+  /**
+   * Owner decision RD-1: the request came from a paired device without
+   * owner standing (or a job such a device created), so the run's tools act
+   * for its principal without the operator's elevated agent powers.
+   */
+  readonly narrowed?: true;
 }
 
 const RUN_PREFIX = 'station-request-run:';

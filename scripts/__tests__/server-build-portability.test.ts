@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { hostname, tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -49,6 +49,8 @@ import {
   waitForSuiteSettlement,
 } from '../lib/owned-process.mjs';
 import { STATION_SERVER_EXTERNALS } from '../lib/server-build-config.mjs';
+import { stageWindowsRuntimeInstaller } from '../lib/windows-runtime-installer.mjs';
+import { mergeJsonPatch } from '../tauri-context.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const temporaryRoots: string[] = [];
@@ -163,7 +165,12 @@ async function runDesktopFixtureCommand(
   signal: AbortSignal,
   label: string,
   args: string[],
-  options: { cwd: string; env?: NodeJS.ProcessEnv; timeout: number },
+  options: {
+    cwd: string;
+    env?: NodeJS.ProcessEnv;
+    timeout: number;
+    expectedStatus?: number;
+  },
 ) {
   await yieldToEventLoop(undefined, { signal });
   const startedAt = performance.now();
@@ -235,7 +242,7 @@ async function runDesktopFixtureCommand(
     signal.aborted ||
     !settled ||
     !outcome ||
-    outcome.status !== 0 ||
+    outcome.status !== (options.expectedStatus ?? 0) ||
     outcome.error ||
     output.truncated ||
     output.invalidUtf8
@@ -357,17 +364,8 @@ async function prepareDesktopResourceFixture(
   expect(DESKTOP_SERVER_RUNTIME_BUDGET.maxFiles).toBeLessThan(65_535);
   const staged = stagedRuntimeFiles(release);
   expect(staged.filter((path) => NON_RUNTIME_ARTIFACT.test(path))).toEqual([]);
-  // The prune is an allow-everything-else deny-list, so what it must NOT take
-  // needs its own assertion: flow-agents ships its canonical skills AS
-  // `SKILL.md`, and `resolveCanonicalSkillSources` drops a source whose
-  // SKILL.md is absent — fail-open and unlogged, so losing these removes the
-  // flow-agents-contributed skills from the packaged app while dev runs stay
-  // correct. An earlier revision of this prune did exactly that.
-  //
-  // This pins the files' presence in the staged tree, which is where the
-  // regression happened; it does not drive the packaged server to list
-  // skills end to end, so resolution itself remains covered only by that
-  // service's own unit tests.
+  // Markdown is runtime data. Staging must preserve the package payload
+  // independently of which Skills a Station operator chooses to enroll.
   expect(
     staged.filter((path) => path.endsWith(`${sep}SKILL.md`)).length,
   ).toBeGreaterThan(0);
@@ -397,6 +395,37 @@ async function prepareDesktopResourceFixture(
   expect(existsSync(join(serverOutput, 'attached-session-path-child.js'))).toBe(
     true,
   );
+  // Start the shipped entry from an unrelated client directory. An unpaired
+  // profile must be refused by the real binding code before any keyring read.
+  phase('desktop MCP probe');
+  const otherRoot = join(root, 'other-client-root');
+  mkdirSync(join(otherRoot, 'config'), { recursive: true });
+  writeFileSync(join(otherRoot, 'config', 'profiles.json'), 'invalid store');
+  const mcp = await runDesktopFixtureCommand(
+    root,
+    signal,
+    'desktop MCP probe',
+    [
+      join(serverOutput, 'station-mcp.js'),
+      'serve',
+      'http://127.0.0.1:47820',
+      join(root, 'MCP profiles'),
+      '--station=unpaired',
+      '--access=read-only',
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        STATION_ROOT: otherRoot,
+        STATION_HOME: join(root, 'mcp-home'),
+      },
+      expectedStatus: 1,
+      timeout: 30_000,
+    },
+  );
+  expect(mcp.stdout).toBe('');
+  expect(mcp.stderr).toContain('Pair a separate device first.');
   phase('checkpoint worker probe');
   const checkpointProbe = await runDesktopFixtureCommand(
     root,
@@ -1189,6 +1218,11 @@ describe('server build package portability', () => {
     );
     expect(runningCheck).toBeGreaterThanOrEqual(0);
     expect(runningCheck).toBeLessThan(firstDestructive);
+    // Station's server outlives the app, and Windows refuses to replace the
+    // program it runs in. The wait for it must also come first.
+    const serverWait = hooks.search(/^ {2}!insertmacro StationWaitForServer$/m);
+    expect(serverWait).toBeGreaterThan(runningCheck);
+    expect(serverWait).toBeLessThan(firstDestructive);
     for (const target of Object.values(windowsConfig.bundle.resources)) {
       expect(hooks).toMatch(
         new RegExp(`^ {2}RMDir \\/r "\\$INSTDIR\\\\${target}"$`, 'm'),
@@ -1844,15 +1878,16 @@ describe('server build package portability', () => {
       windowsWixResourceRoot: resourceRoot,
     });
     expect(
-      finalizeWindowsDesktopResourcePaths({ projectRoot }).maxInstallRootLength,
+      finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot: 'D:' })
+        .maxInstallRootLength,
     ).toBe(70);
     expect(
       readFileSync(join(resourceRoot, 'installer-path-budget.nsh'), 'utf8'),
     ).toBe('!define STATION_WINDOWS_MAX_INSTALL_ROOT 70\n');
     writeFileSync(join(schemas, 'x'.repeat(206)), 'too deep');
-    expect(() => finalizeWindowsDesktopResourcePaths({ projectRoot })).toThrow(
-      /Windows installer path exceeds/,
-    );
+    expect(() =>
+      finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot: 'D:' }),
+    ).toThrow(/Windows installer path exceeds/);
     expect(existsSync(join(resourceRoot, 'installer-path-budget.nsh'))).toBe(
       false,
     );
@@ -1885,27 +1920,198 @@ describe('server build package portability', () => {
       config.bundle.resources['../dist-desktop-runtime/node_modules'],
     ).toBeNull();
 
-    const deepTarget = [
-      'node_modules',
-      packageName,
-      'node_modules',
-      packageName,
-    ].join('/');
+    const deepTarget = ['node_modules', packageName, 'node_modules'].join('/');
     const [aliasSource] =
       Object.entries(config.bundle.resources).find(
         ([, target]) => target === deepTarget,
       ) ?? [];
-    expect(aliasSource).toMatch(/wix-resources\/package-0001$/);
+    expect(aliasSource).toMatch(/wix-resources\/modules-0001$/);
     expect(
-      readFileSync(join(wixRoot, 'package-0001', 'runtime.js'), 'utf8'),
+      readFileSync(
+        join(wixRoot, 'modules-0001', packageName, 'runtime.js'),
+        'utf8',
+      ),
     ).toBe('export default true;');
 
     // This is the failing pre-fix shape: WiX receives the whole nested source
     // path. The generated map instead gives it a single shallow alias.
-    const legacyWixSource = `${outputRoot}/${deepTarget}/runtime.js`;
-    const shallowWixSource = `E:/station/src-desktop/${aliasSource}/runtime.js`;
+    const legacyWixSource = `${outputRoot}/${deepTarget}/${packageName}/runtime.js`;
+    const shallowWixSource = `E:/station/src-desktop/${aliasSource}/${packageName}/runtime.js`;
     expect(legacyWixSource.length).toBeGreaterThan(260);
-    expect(shallowWixSource.length).toBeLessThanOrEqual(260);
+    expect(shallowWixSource.length).toBeLessThanOrEqual(259);
+  });
+
+  it('refuses a bundler source path of 260 characters, with the package name counted', () => {
+    const root = makeTempDir('station-desktop-wix-source-');
+    const projectRoot = join(root, 'project');
+    const name = `@station-fixture/${'long-package-name-'.repeat(3)}runtime`;
+    const packageRoot = join(projectRoot, 'node_modules', name);
+    mkdirSync(packageRoot, { recursive: true });
+    writeFileSync(
+      join(packageRoot, 'package.json'),
+      JSON.stringify({ name, version: '1.0.0' }),
+    );
+    const configRoot = join(projectRoot, 'src-desktop');
+    mkdirSync(configRoot);
+    writeFileSync(
+      join(configRoot, 'tauri.windows.conf.json'),
+      JSON.stringify({ bundle: { resources: {} } }),
+    );
+    // GitHub's checkout, and the path as Tauri writes it for WiX.
+    const bundlerRoot = 'D:\\a\\station\\station\\src-desktop';
+    const prefix = `${bundlerRoot}\\..\\${WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR}\\modules-0000\\${name}\\`;
+    const stage = (length: number) => {
+      const file = 'x'.repeat(length - prefix.length);
+      writeFileSync(join(packageRoot, file), 'payload');
+      stageDesktopServerRuntime({
+        projectRoot,
+        outputRoot: join(projectRoot, 'dist-desktop-runtime'),
+        packages: [name],
+        platform: 'win32',
+        windowsWixResourceRoot: join(
+          projectRoot,
+          WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR,
+        ),
+      });
+      return finalizeWindowsDesktopResourcePaths({ projectRoot, bundlerRoot });
+    };
+    expect(stage(259).maxSourceLength).toBe(259);
+    expect(() => stage(260)).toThrow(
+      /source path has 260 characters, more than 259/,
+    );
+  });
+
+  it('lists each node_modules directory once, installs every file and keeps the Tauri overrides short', async () => {
+    const root = makeTempDir('station-desktop-wix-list-');
+    const projectRoot = join(root, 'project');
+    const packages: string[] = [];
+    const addPackage = (
+      path: string,
+      name: string,
+      version: string,
+      dependencies: Record<string, string> = {},
+    ) => {
+      const directory = join(projectRoot, 'node_modules', path);
+      mkdirSync(join(directory, 'lib'), { recursive: true });
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({ name, version, dependencies }),
+      );
+      writeFileSync(join(directory, 'lib', 'main.js'), `${name}@${version}`);
+    };
+    // As many packages as Station's runtime has at the top level.
+    for (let index = 0; index < 430; index += 1) {
+      const name = `${index % 3 === 0 ? '@station-fixture/' : ''}runtime-package-${index}`;
+      packages.push(name);
+      addPackage(name, name, '1.0.0');
+    }
+    addPackage('@station-fixture/owner', '@station-fixture/owner', '1.0.0', {
+      'runtime-package-1': '2.0.0',
+      '@station-fixture/runtime-package-3': '2.0.0',
+    });
+    for (const name of [
+      'runtime-package-1',
+      '@station-fixture/runtime-package-3',
+    ])
+      addPackage(`@station-fixture/owner/node_modules/${name}`, name, '2.0.0');
+    packages.push('@station-fixture/owner');
+    const outputRoot = join(projectRoot, 'dist-desktop-runtime');
+    const wixRoot = join(projectRoot, WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR);
+    const configRoot = join(projectRoot, 'src-desktop');
+    mkdirSync(configRoot);
+    stageDesktopServerRuntime({
+      projectRoot,
+      outputRoot,
+      packages,
+      platform: 'win32',
+      arch: 'x64',
+      windowsWixResourceRoot: wixRoot,
+    });
+    const configPath = join(wixRoot, WINDOWS_DESKTOP_RUNTIME_TAURI_CONFIG);
+    const overlay = JSON.parse(readFileSync(configPath, 'utf8'));
+    const listed = Object.entries(
+      overlay.bundle.resources as Record<string, string | null>,
+    ).filter((entry): entry is [string, string] => entry[1] !== null);
+    expect(listed.map(([, target]) => target).sort()).toEqual([
+      'node_modules',
+      'node_modules/@station-fixture/owner/node_modules',
+    ]);
+
+    // The installer receives each runtime file exactly once, with its bytes.
+    const filesBelow = (directory: string) =>
+      readdirSync(directory, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+    const installed = listed
+      .flatMap(([source, target]) => {
+        const alias = resolve(configRoot, source);
+        return filesBelow(alias).map((file) => [
+          join(target, relative(alias, file)),
+          readFileSync(file, 'utf8'),
+        ]);
+      })
+      .sort();
+    const runtime = filesBelow(join(outputRoot, 'node_modules'))
+      .map((file) => [relative(outputRoot, file), readFileSync(file, 'utf8')])
+      .sort();
+    expect(runtime).toHaveLength((packages.length + 2) * 2);
+    expect(installed).toEqual(runtime);
+
+    // Nightly lists the deep directory again. The staged list comes last and
+    // still removes it. The Tauri CLI keeps the nulls in what it hands on.
+    const nightly = JSON.parse(
+      readFileSync(
+        new URL('../../src-desktop/tauri.nightly.conf.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const handedOn = {
+      ...nightly,
+      build: { ...nightly.build, ...overlay.build },
+      bundle: {
+        ...nightly.bundle,
+        resources: { ...nightly.bundle.resources, ...overlay.bundle.resources },
+      },
+    };
+    const platform = JSON.parse(
+      readFileSync(
+        new URL('../../src-desktop/tauri.windows.conf.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const merged = mergeJsonPatch(platform, handedOn);
+    expect(merged.bundle.resources).toEqual({
+      '../dist-desktop-runtime/dist-server': 'dist-server',
+      '../dist-desktop-runtime/examples': 'examples',
+      '../schemas': 'schemas',
+      ...Object.fromEntries(listed),
+    });
+    expect(merged.build.beforeBuildCommand).toBe('');
+    expect(merged.bundle.windows).toEqual(platform.bundle.windows);
+    const limit = readFileSync(
+      new URL('../../src-desktop/build.rs', import.meta.url),
+      'utf8',
+    ).match(/LONGEST_WINDOWS_TAURI_CONFIG: usize = ([\d_]+);/)?.[1];
+    expect(JSON.stringify(handedOn).length).toBeLessThan(
+      Number(limit?.replaceAll('_', '')) / 2,
+    );
+
+    // The Nightly NSIS block takes the same directories out of the list.
+    await stageWindowsRuntimeInstaller(projectRoot, outputRoot, wixRoot);
+    const header = readFileSync(
+      join(wixRoot, 'installer-path-budget.nsh'),
+      'utf8',
+    );
+    for (const [source, target] of listed)
+      expect(header).toContain(
+        [
+          `  SetOutPath "$INSTDIR\\${target.replaceAll('/', '\\')}"`,
+          `  File /r "${resolve(configRoot, source)}\\*"`,
+        ].join('\n'),
+      );
+    expect(
+      JSON.parse(readFileSync(configPath, 'utf8')).bundle.resources,
+    ).toEqual({ '../dist-desktop-runtime/node_modules': null });
   });
 
   async function buildProbe(release: string) {
@@ -2201,6 +2407,13 @@ describe('bundled registry distribution', () => {
     mkdirSync(join(root, 'examples/registry/integrations/tool'), {
       recursive: true,
     });
+    mkdirSync(join(root, 'examples/registry/reviews/sample'), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(root, 'examples/registry/reviews/sample/plugin.json'),
+      '{"name":"sample"}',
+    );
     mkdirSync(join(root, 'examples/rounds/skills/rounds'), { recursive: true });
     writeFileSync(
       join(root, 'examples/registry/default.json'),
@@ -2274,6 +2487,12 @@ describe('bundled registry distribution', () => {
     expect(
       readFileSync(join(outputRoot, 'examples/registry/kontour.json'), 'utf8'),
     ).toBe(readFileSync(join(root, 'examples/registry/kontour.json'), 'utf8'));
+    expect(
+      readFileSync(
+        join(outputRoot, 'examples/registry/reviews/sample/plugin.json'),
+        'utf8',
+      ),
+    ).toBe('{"name":"sample"}');
     expect(existsSync(join(outputRoot, 'examples/external'))).toBe(false);
     expect(
       existsSync(join(outputRoot, 'examples/rounds/private-untracked.txt')),

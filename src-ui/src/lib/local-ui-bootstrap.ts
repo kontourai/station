@@ -1,10 +1,11 @@
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-contracts/environment-security';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS,
   localUiSessionIdentityDeadlineMs,
 } from './local-ui-session-retry';
-import { isStationUiProxyUnavailableResponse } from './station-ui-proxy';
+import { readStationUiProxyUnavailable } from './station-ui-proxy';
 
 const FRAGMENT_KEY = 'station-ui-bootstrap';
 const capturedTokens = new Set<string>();
@@ -28,13 +29,31 @@ type LocalUiIdentityTargetSource = () => LocalUiIdentityTarget | undefined;
 
 export type LocalUiAccessNotice =
   | string
+  | Response
   | { kind: 'removed' }
   | { kind: 'launcher-refused'; status: number };
 
 type LocalUiSessionResolution =
   | { kind: 'authenticated' }
-  | { kind: 'host-unavailable' }
-  | { kind: 'access-required'; notice?: LocalUiAccessNotice };
+  /** `starting`: the Station has not answered anybody since it was started. */
+  | { kind: 'host-unavailable'; starting?: true; failedStarts?: string }
+  | {
+      kind: 'access-required';
+      notice?: LocalUiAccessNotice;
+      /** The Station said it does not know this browser, not merely no. */
+      refused?: true;
+    };
+
+function hostUnavailable(
+  state: Exclude<
+    Awaited<ReturnType<typeof readStationUiProxyUnavailable>>,
+    false
+  >,
+): Extract<LocalUiSessionResolution, { kind: 'host-unavailable' }> {
+  return state === 'away'
+    ? { kind: 'host-unavailable' }
+    : { kind: 'host-unavailable', ...state };
+}
 
 /**
  * Which attempt of `LOCAL_UI_SESSION_ATTEMPT_LIMIT` is in flight, as a
@@ -114,9 +133,8 @@ async function exchangeLauncherToken(
         body: JSON.stringify({ token }),
       },
     );
-    if (await isStationUiProxyUnavailableResponse(response)) {
-      return { kind: 'host-unavailable' };
-    }
+    const unavailable = await readStationUiProxyUnavailable(response);
+    if (unavailable) return hostUnavailable(unavailable);
     return response.ok
       ? { kind: 'authenticated' }
       : {
@@ -128,6 +146,14 @@ async function exchangeLauncherToken(
     // whether the host would accept this link (#1654).
     return { kind: 'host-unavailable' };
   }
+}
+
+/** The Station was too busy to check a sign-in. It refused nobody. */
+async function couldNotCheckSignIn(response: Response): Promise<boolean> {
+  return (
+    response.status === 503 &&
+    (await response.clone().text()).includes('"authentication_unavailable"')
+  );
 }
 
 /**
@@ -186,16 +212,46 @@ async function readLocalUiIdentity(
             signal: controller.signal,
           },
     );
-    if (await isStationUiProxyUnavailableResponse(response)) {
+    const unavailable = await readStationUiProxyUnavailable(response);
+    if (unavailable) {
       // The Station-owned UI proxy answered, but its sibling host could not.
       // That says nothing about whether this browser's existing HttpOnly
       // session is valid, so preserve the access context rather than
       // demoting the browser to first-run pairing.
+      return hostUnavailable(unavailable);
+    }
+    if (await couldNotCheckSignIn(response)) {
       return { kind: 'host-unavailable' };
     }
-    return response.ok
-      ? { kind: 'authenticated' }
-      : { kind: 'access-required' };
+    if (response.ok) return { kind: 'authenticated' };
+    if (
+      !target &&
+      response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+    ) {
+      // The browser is still approved. If Station says signing out helps,
+      // let the connect screen offer it without clearing this browser's data.
+      if (response.status === 401 || response.status === 403) {
+        const body = await response
+          .clone()
+          .json()
+          .catch((error) => {
+            if (error instanceof SyntaxError) return undefined;
+            throw error;
+          });
+        if (
+          body?.details?.accountSignOutHelps === true ||
+          body?.details?.connectedForSomeoneElse === true
+        )
+          return { kind: 'access-required', notice: response };
+      }
+      // Otherwise the covered workspace leads back to sign-in.
+      return { kind: 'authenticated' };
+    }
+    return {
+      kind: 'access-required',
+      notice: response,
+      ...(response.status === 401 ? { refused: true as const } : {}),
+    };
   } catch {
     // #1654: a thrown fetch used to share one outcome — and one message — with a
     // REFUSED launcher token, so being offline, or having no route to the host,
@@ -245,6 +301,8 @@ export function resolveLocalUiSession(
           identityTarget?.(),
         );
         if (resolution.kind !== 'host-unavailable') return resolution;
+        // Nothing to hurry: the gate says so and asks again until it answers.
+        if (resolution.starting) return resolution;
         // Superseded: answer whatever the last real observation was and stop.
         if (generation !== resolutionGeneration) return resolution;
         const retryIn = LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS[retry];
@@ -289,6 +347,7 @@ export function endLocalUiSession(): LocalUiSessionResolution {
   const ended = {
     kind: 'access-required',
     notice: { kind: 'removed' },
+    refused: true,
   } as const;
   resolutionGeneration += 1;
   sessionResolution = Promise.resolve(ended);

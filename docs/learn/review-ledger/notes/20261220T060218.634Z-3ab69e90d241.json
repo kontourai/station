@@ -1,0 +1,35 @@
+{
+  "revision": "592f3e74d7cab7f72d6018b8c2b553bb566f8ea1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler module entry, the background services Project predicate and its claim and forecast callers. BuiltinScheduler and the ledger still own execution, and the new Project hold is a read projection. The existing module boundary and links still apply.","inputs":["docs/architecture/module-map.md","packages/contracts/src/scheduler.ts","src-server/services/__tests__/scheduler.test.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed scheduler failure recovery and the automatic fan-out ceiling. The Project check is shared by list reads and admission, with the same claim limits and ledger storage. No concurrency or reset behavior changed.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the Project schedule read against the design’s separate GitHub observation and held automation-chat rules. projectHold reports a Project scheduling constraint only. The contract adds no way to grant actions, release chats or change intake budgets.","inputs":["docs/design/automations.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the linked API against the shared Task channel proposal. The additional scheduler GET response field describes why a Project job waits. It grants no Task channel access and starts no Task.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Rechecked the API delta against the terminal ticket and WebSocket description. Only Project schedule read fields and forecast semantics changed here, leaving the terminal session protocol untouched.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked Automation, Automation target and Check-back against the scheduler contract. The hold reports current Project admission on a listed job and does not add a target, change the meaning of a check-back or introduce another kind of trigger.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the API and contract routing for consumers. Built-in Project schedules may now include a read-only hold, with no new endpoint or mandatory request field. Existing integration setup, authority and client guidance still apply.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced the Starter Work references to Automations and the disabled starter example. The new hold is calculated only on jobs with a Project ID, does not seed jobs and does not change how Starter Work is created.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked GET /scheduler/jobs through the authorized scheduler list, built-in listViews and projectWeek. A held job preserves enabled and omits nextRun. The requested week contains an empty occurrence list even for cron schedules. Checked an active forecast as a control.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked scheduler logging keys, unattended approvals and repair storage against the changed built-in provider. The list reports the existing Project hold without a new setting, logger field, auto-approval or persistence format.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional projectHold reasons in SchedulerJob against the built-in provider and status consumers. No hold field is required in create or update. Confirmed the paused Project and disabled preview through scheduler fixtures.","inputs":["docs/reference/contracts.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the compatibility scheduler excerpt against the owning contract. Added projectId and the optional read-only hold reasons to the example. The shared re-export and scheduler log formats are unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the scheduled-jobs MCP topic against the read projection. The topic continues to route to the exact scheduler API. The hold changes neither paused creation nor the meaning of an execution receipt.","inputs":["docs/reference/station-docs.md","packages/contracts/src/scheduler.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Traced the Project hold to the list, weekly forecast, detail read-back and menu. Checked that Run now is disabled and an unavailable Project still permits exact-ID deletion. Verified active cache refresh on reconnect and boot change. The server and rendered tests use fixtures, with no external Task creation.","inputs":["docs/user/automations.md","src-server/services/scheduling/__tests__/project-schedules.test.ts","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the additive field in the scheduler subpath against the contract ownership, purity and compatibility rules. It is a data-only optional field. Runtime decisions stay in the server and display text stays in the UI.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

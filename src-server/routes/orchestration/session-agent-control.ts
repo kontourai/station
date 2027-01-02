@@ -80,6 +80,10 @@ import {
   type SessionTurnWaitPorts,
 } from '../../services/orchestration/session-turn-wait.js';
 import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+} from '../../services/orchestration/somebody-elses-part.js';
+import {
   stationControlRefusal,
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
@@ -234,6 +238,8 @@ export interface SessionAgentControlDeps {
   orchestrationService: Pick<
     OrchestrationService,
     | 'canUserReadSession'
+    | 'canUserMutateSession'
+    | 'ownerWritesInSomebodyElses'
     | 'currentConversationSessionId'
     | 'dispatchWithReceipt'
     | 'hasActiveTurn'
@@ -590,6 +596,18 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
     };
   };
 
+  const changeRefused = (c: Context, threadId: string, userId: string) =>
+    deps.orchestrationService.ownerWritesInSomebodyElses(threadId, userId)
+      ? c.json(
+          {
+            success: false,
+            code: SOMEBODY_ELSES_PART_CODE,
+            error: SOMEBODY_ELSES_PART_COPY,
+          },
+          403,
+        )
+      : notFound(c);
+
   /** Scope, then read authority: the two refusals before any effect. */
   const authorizeTarget = (
     c: Context,
@@ -625,6 +643,22 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       // A held chat's own Agent sends work only within its chat and delegates.
       if (deps.automationChatHold?.sendsOutside(caller, target.conversationId))
         return automationChatHeldSendRefusal(c);
+      // Sending to a Session changes it: the change rule decides, with the
+      // standing of the turn that asks, before a watch or the request key is
+      // stored. Reading the Session is not enough.
+      if (
+        !deps.orchestrationService.canUserMutateSession(
+          target.threadId,
+          resolveDispatchActor(deps, c).userId,
+          tenantExecutionContextForRequest(c.req.raw),
+          caller.principal?.narrowed === true,
+        )
+      )
+        return changeRefused(
+          c,
+          target.threadId,
+          resolveDispatchActor(deps, c).userId,
+        );
 
       const id = {
         callerSessionId: caller.sessionId,
@@ -916,6 +950,17 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
         return notFound(c);
       const actor = resolveDispatchActor(deps, c);
       if (!actor.ownerAttribution) return notFound(c);
+      // Watching a pull request changes the chat it reports into: the
+      // change rule decides, with the standing of the turn that asks.
+      if (
+        !deps.orchestrationService.canUserMutateSession(
+          target.threadId,
+          actor.userId,
+          tenantExecutionContextForRequest(c.req.raw),
+          caller.principal?.narrowed === true,
+        )
+      )
+        return changeRefused(c, target.threadId, actor.userId);
       const watch = await deps.watchPullRequest?.(
         target.conversationId,
         scope.id,
@@ -1241,12 +1286,14 @@ async function answerWait(
         : {}),
       ...state,
       ...(waitingOnPerson ? { waitingOnPerson } : {}),
-      // Its turn id and the sequence that closed it; the event id stays in.
+      // Its turn id, the sequence that closed it and what did; the event id
+      // stays in.
       ...(interruptedTurn
         ? {
             interruptedTurn: {
               turnId: interruptedTurn.turnId,
               sequence: interruptedTurn.sequence,
+              ...(interruptedTurn.work ? { work: interruptedTurn.work } : {}),
             },
           }
         : {}),

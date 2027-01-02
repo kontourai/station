@@ -16,14 +16,17 @@ afterEach(() => {
 test('the preview fixture waits the full server delay and returns a repeated refusal', async () => {
   vi.useFakeTimers();
   const second = reply(429);
+  const onWindowReset = vi.fn();
   const write = vi
     .fn()
     .mockResolvedValueOnce(reply(429, '2'))
     .mockResolvedValue(second);
-  const result = writePreviewFixture(write);
+  const result = writePreviewFixture(write, { onWindowReset });
   await vi.advanceTimersByTimeAsync(1999);
   expect(write).toHaveBeenCalledTimes(1);
+  expect(onWindowReset).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
+  expect(onWindowReset).toHaveBeenCalledTimes(1);
   expect(write).toHaveBeenCalledTimes(2);
   await expect(result).resolves.toBe(second);
 });

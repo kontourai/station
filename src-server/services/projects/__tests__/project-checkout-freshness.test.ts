@@ -149,6 +149,18 @@ describe('project checkout freshness', () => {
     });
   });
 
+  test('the Project warning uses 50 commits and three days without any Station settings', async () => {
+    const { checkout, land } = fixture();
+    land(1);
+    git(checkout, ['fetch', '-q']);
+    const result = await createProjectCheckoutFreshnessReader().read(checkout);
+    expect(result).toMatchObject({
+      status: 'not-stale',
+      behind: 1,
+      thresholds: { commits: 50, days: 3 },
+    });
+  });
+
   test('one commit below the threshold is not stale', async () => {
     const { checkout, land } = fixture();
     land(2);

@@ -157,12 +157,24 @@ export function pullSignal(pull: WorkPull, now: number): WorkSignal {
     };
   return attention('No active watch');
 }
+/** An open follow-up whose time has come: the one rule for "due". */
+export function isFollowUpDue(
+  version: FollowUpVersion | undefined,
+  now: number,
+): boolean {
+  return Boolean(
+    version &&
+      !version.complete &&
+      version.due &&
+      Date.parse(version.due) <= now,
+  );
+}
 export function workSignal(item: WorkItem, now: number): WorkSignal {
   const open = item.commitments.flatMap((c) => {
-    const v = c.history.at(-1);
+    const v = c.history[c.history.length - 1];
     return v && !v.complete ? [v] : [];
   });
-  if (open.some((c) => c.due && Date.parse(c.due) <= now))
+  if (open.some((c) => isFollowUpDue(c, now)))
     return { state: 'attention', reason: 'Follow-up due', urgent: true };
   if (item.missingSource && open.length)
     return { state: 'attention', reason: 'Source unavailable' };
@@ -218,4 +230,78 @@ export function workSignal(item: WorkItem, now: number): WorkSignal {
     state: 'working',
     reason: item.task.status === 'ready' ? 'Ready to start' : 'Task open',
   };
+}
+
+/** A page of observed Tasks. No field constitutes permission to start work. */
+export interface ProjectWorkFacts {
+  audience: 'private' | 'room';
+  projectId: string;
+  projectSlug: string;
+  revision: string;
+  observedAt: string;
+  /** Coverage of the named audience's Task inventory only. */
+  coverage: 'complete' | 'page';
+  nextCursor?: string;
+  tasks: ProjectWorkTask[];
+  /** Active Session claims. Null when this audience cannot inspect them. */
+  claims:
+    | Pick<
+        import('./work-claims.js').WorkClaimView,
+        'claimId' | 'sessionId' | 'taskId' | 'renewedAt' | 'expiresAt'
+      >[]
+    | null;
+  /** Coordinator slots only, never compute or budget availability. */
+  coordinatorSlots: number | null;
+  /** Task hierarchy and PR watches do not assert Task dependencies. */
+  taskDependencies: 'unknown';
+}
+
+export interface ProjectWorkTask extends TaskIdentity {
+  title: string;
+  status: TaskStatus;
+  updatedAt?: string;
+  endedAt?: string;
+  shareId?: string;
+  /** Recorded at the Task's transition to blocked. Never a live forge check. */
+  blocker?:
+    | {
+        kind: 'repair';
+        reason: import('./isolated-repair.js').IsolatedRepairStop['reason'];
+        at: string;
+      }
+    | {
+        kind: 'pull-request-checks';
+        at: string;
+        /** Unique, non-derived match to the Task's recorded watch label. */
+        pullRequest?: PullRequestLinkIdentity;
+      };
+  /** Relative GET of the authoritative Task or its shared publication. */
+  evidence: string;
+  /** Last recorded supervision decision. Missing or stale is unknown. */
+  supervision?: Pick<
+    import('./project-supervision.js').ProjectSupervisionIntent,
+    'generation' | 'state' | 'hold' | 'attention'
+  > & {
+    observation?: Pick<
+      import('./project-supervision.js').ProjectSupervisionObservation,
+      | 'observedAt'
+      | 'wait'
+      | 'checkpointRevision'
+      | 'uncertainEffect'
+      | 'nextEligibleAt'
+    >;
+  };
+  /** Locally observed links only. No linked snapshot means unknown PR state. */
+  pulls?: Array<
+    PullRequestLinkIdentity & {
+      origin: WorkPull['origin'];
+      observedAt?: string;
+      head?: string;
+      availability: 'unknown' | 'stale' | 'observed';
+      state?: string;
+      checks?: LinkedPullRequestSnapshot['checks'];
+      /** Explicit PR waits from readable chats in this Project. */
+      waits: WorkPull['waits'] | null;
+    }
+  >;
 }

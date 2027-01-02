@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Traced the first read through getAccountPreferences, explicit SDK timeout and active query reset. Focused cases exercise offline reads, cancellation and recovery. Preference writes still wait for connectivity.","inputs":["docs/design/settings-architecture.md","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx"]}
+  ]
+}

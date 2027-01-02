@@ -83,9 +83,14 @@ export const CHILD_WORK_GROUP_STATUS_LABEL: Record<
  */
 export function childWorkKindLabel(
   item: Pick<ChildWorkItem, 'kindLabel'>,
+  displayedTitle?: string,
 ): string | undefined {
   const label = item.kindLabel?.trim();
-  if (!label || /^(?:local|remote|in_process)_[a-z_]+$/.test(label))
+  if (
+    !label ||
+    label === displayedTitle ||
+    /^(?:local|remote|in_process)_[a-z_]+$/.test(label)
+  )
     return undefined;
   return label;
 }

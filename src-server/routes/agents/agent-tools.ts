@@ -390,6 +390,7 @@ export function createAgentToolRoutes(
       id: string;
       type: string;
       connected: boolean;
+      connecting?: true;
       error?: string;
       metadata?: any;
     }> = [];
@@ -420,6 +421,7 @@ export function createAgentToolRoutes(
           id,
           type: metadata?.type || 'mcp',
           connected: status?.connected === true,
+          ...(status?.connecting ? { connecting: true as const } : {}),
           error: status?.error,
           metadata: metadata
             ? {

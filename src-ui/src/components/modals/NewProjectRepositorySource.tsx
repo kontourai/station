@@ -1,16 +1,39 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { RepositoryAcquisition } from '@kontourai/station-contracts/project';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { isLocalCloneSource } from '@kontourai/station-contracts/project-identity';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useGitMissing } from '../../hooks/useGitMissing';
 import { useRepositoryAcquisition } from '../../hooks/useRepositoryAcquisition';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
+import { GitMissingNotice } from './GitMissingNotice';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
+
+/** The address without its scheme and user, as Station compares it. */
+const isOnThisStation = (address: string) =>
+  isLocalCloneSource(
+    address.trim().replace(/^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?/i, ''),
+  );
 
 interface Props {
   expanded?: boolean;
+  /**
+   * The repository becomes part of the Project, which names it by an address
+   * that works on other Stations too. A path is refused before anything is
+   * copied.
+   */
+  remoteOnly?: boolean;
   onUseCheckout: (path: string, name: string, acquisitionId: string) => void;
   onBusyChange: (busy: boolean) => void;
 }
@@ -35,6 +58,7 @@ function RepositorySourceControls({
   onBusyChange,
   stationName,
   expanded,
+  remoteOnly,
 }: Props & {
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   stationName: string;
@@ -65,6 +89,7 @@ function RepositorySourceControls({
     begin: beginAcquisition,
     cancel,
     clear,
+    failedRecord,
     operation,
     record: currentRecord,
     requestId,
@@ -77,6 +102,8 @@ function RepositorySourceControls({
     storageError,
   } = useRepositoryAcquisition({ scope, onRestoreSource: restoreSource });
   const record: RepositoryAcquisition | undefined = currentRecord;
+  const needsGitHubSignIn =
+    Boolean(sourceFailure) && failedRecord?.cause === 'github-sign-in';
   const search = new URLSearchParams({ sourceUrl: sourceUrl.trim() });
   if (sourceRef.trim()) search.set('sourceRef', sourceRef.trim());
   if (subdirectory.trim()) search.set('subdirectory', subdirectory.trim());
@@ -100,13 +127,31 @@ function RepositorySourceControls({
   }, [sourceFailure, requestId]);
 
   function begin() {
+    if (remoteOnly && isOnThisStation(sourceUrl)) {
+      setSourceFailure(
+        `That address only works on ${stationName}. Use one others can reach too, such as https://github.com/owner/repository.git.`,
+      );
+      return;
+    }
     beginAcquisition({ sourceUrl, sourceRef, subdirectory });
   }
-  const controls = (
+  const gitMissing = useGitMissing(scope.apiBase, true);
+  const inFrame = (content: ReactNode) =>
+    expanded ? (
+      <div className="project-sources__form">{content}</div>
+    ) : (
+      <details className="new-project-modal__options">
+        <summary>Start from a Git repository</summary>
+        {content}
+      </details>
+    );
+  if (gitMissing && !requestId)
+    return inFrame(<GitMissingNotice stationName={stationName} />);
+  return inFrame(
     <>
       <p className="editor-hint">
-        Create a working copy via {stationName} using that Station's Git
-        credentials.
+        Station copies the repository to {stationName} and signs in with the Git
+        account set up there.
       </p>
       {!requestId ? (
         <>
@@ -119,7 +164,7 @@ function RepositorySourceControls({
           />
           <div className="editor-field" ref={sourceFieldRef}>
             <label className="editor-label" htmlFor={sourceId}>
-              Repository URL
+              Address of the repository
             </label>
             <input
               className="editor-input"
@@ -131,13 +176,26 @@ function RepositorySourceControls({
               }}
               placeholder="https://github.com/owner/repository.git"
               autoComplete="off"
-              aria-invalid={sourceFailure ? true : undefined}
+              aria-invalid={
+                sourceFailure && !needsGitHubSignIn ? true : undefined
+              }
               aria-describedby={sourceFailure ? sourceFailureId : undefined}
             />
-            {sourceFailure && (
+            {sourceFailure && !needsGitHubSignIn && (
               <p className="editor-error" id={sourceFailureId} role="alert">
                 {sourceFailure}
               </p>
+            )}
+            {needsGitHubSignIn && (
+              <div id={sourceFailureId}>
+                <GitHubSignInCard
+                  authority={scope}
+                  stationName={stationName}
+                  title="This repository needs a GitHub sign-in"
+                  forRefusedCopy
+                  onSignedIn={begin}
+                />
+              </div>
             )}
           </div>
           <div className="editor-field">
@@ -157,7 +215,7 @@ function RepositorySourceControls({
           </div>
           <div className="editor-field">
             <label className="editor-label" htmlFor={subdirectoryId}>
-              Repository subdirectory (optional)
+              Only one folder of it (optional)
             </label>
             <input
               className="editor-input"
@@ -171,9 +229,8 @@ function RepositorySourceControls({
             />
           </div>
           <p className="editor-hint">
-            Use HTTPS or SSH without credentials in the URL. An absolute path to
-            a local Git mirror is also supported. This step requires the Station
-            operator.
+            Use an HTTPS or SSH address without a password in it.
+            {!remoteOnly && ` A path to a copy on ${stationName} works too.`}
           </p>
           <Button
             type="button"
@@ -188,31 +245,25 @@ function RepositorySourceControls({
                 void reusable.refetch();
             }}
           >
-            Find existing checkouts
+            Look for a copy that's already here
           </Button>
           {reuseSearch?.toString() === search.toString() &&
             !reusable.isFetching &&
             !reusable.isError &&
             reusable.data && (
-              <section aria-label="Existing checkout choices">
+              <section aria-label="Copies that are already here">
                 <p className="editor-hint">
-                  Previously acquired copies. Reuse checks the pinned commit,
-                  origin and unchanged files; it does not update from the remote
-                  or overwrite edits.
+                  Station checks that a copy is unchanged before using it. It
+                  fetches nothing newer and overwrites nothing.
                 </p>
-                {!reusable.data.length && (
-                  <p>
-                    No matching retained checkout. Acquire a new copy or choose
-                    an existing folder.
-                  </p>
-                )}
+                {!reusable.data.length && <p>No copy here yet.</p>}
                 {reusable.data.map((candidate) => (
                   <div key={candidate.request.requestId}>
                     <p>
                       Commit {candidate.resolvedCommit?.slice(0, 12)} ·{' '}
                       {candidate.request.sourceRef ??
-                        'remote default when acquired'}{' '}
-                      · {candidate.request.subdirectory ?? 'repository root'}
+                        'default branch at that time'}{' '}
+                      · {candidate.request.subdirectory ?? 'whole repository'}
                     </p>
                     <Button
                       type="button"
@@ -237,7 +288,7 @@ function RepositorySourceControls({
             disabled={!sourceUrl.trim() || acquire.isPending || reuse.isPending}
             onClick={begin}
           >
-            Acquire repository
+            Add repository
           </Button>
         </>
       ) : (
@@ -250,12 +301,12 @@ function RepositorySourceControls({
             </p>
           )}
           {acquire.isPending && record?.phase !== 'cancelled' && (
-            <p role="status">Acquiring and verifying repository…</p>
+            <p role="status">Copying the repository…</p>
           )}
           {record?.phase === 'ready' && (
             <>
               <p role="status">
-                Working copy acquired at commit{' '}
+                The copy is ready, at commit{' '}
                 {record.resolvedCommit?.slice(0, 12)}.
               </p>
               <Button
@@ -274,25 +325,23 @@ function RepositorySourceControls({
                   );
                 }}
               >
-                Use this checkout
+                Use this copy
               </Button>
             </>
           )}
           {record?.phase === 'cancelled' && (
             <p role="status">
-              Acquisition cancelled. Existing files are preserved. An in-flight
-              Git command may finish, but this operation cannot be used to
-              create a Project.
+              Canceled. Files that were already here stay as they are. Git may
+              still finish what it was doing, but this copy can't be used.
             </p>
           )}
           {record?.phase === 'acquiring' && !acquire.isPending && (
             <p role="status">
-              Acquisition was started. Check its result before retrying; an
-              explicit retry preserves the earlier attempt.
+              Station is copying. See how it went before you try again.
             </p>
           )}
           <ActionRow
-            overflowLabel="More acquisition actions"
+            overflowLabel="More actions for this copy"
             primary={
               <Button
                 type="button"
@@ -300,7 +349,7 @@ function RepositorySourceControls({
                 disabled={acquire.isPending || operation.isFetching}
                 onClick={() => void operation.refetch()}
               >
-                Check operation
+                See how it went
               </Button>
             }
             overflow={[
@@ -310,7 +359,7 @@ function RepositorySourceControls({
                 ? [
                     {
                       key: 'retry',
-                      label: 'Retry acquisition',
+                      label: 'Try again',
                       disabled: acquire.isPending,
                       onSelect: () =>
                         acquire.mutate({
@@ -324,7 +373,7 @@ function RepositorySourceControls({
                 ? [
                     {
                       key: 'cancel',
-                      label: 'Cancel acquisition',
+                      label: 'Cancel copying',
                       disabled: cancel.isPending,
                       onSelect: () => cancel.mutate(),
                     },
@@ -332,7 +381,7 @@ function RepositorySourceControls({
                 : []),
               {
                 key: 'clear',
-                label: 'Choose another source',
+                label: 'Choose another repository',
                 disabled: acquire.isPending && record?.phase !== 'cancelled',
                 onSelect: clear,
               },
@@ -356,14 +405,6 @@ function RepositorySourceControls({
             {userFacingErrorMessage(acquire.error ?? operation.error)}
           </p>
         )}
-    </>
-  );
-  return expanded ? (
-    <div className="project-sources__form">{controls}</div>
-  ) : (
-    <details className="new-project-modal__options">
-      <summary>Start from a Git repository</summary>
-      {controls}
-    </details>
+    </>,
   );
 }

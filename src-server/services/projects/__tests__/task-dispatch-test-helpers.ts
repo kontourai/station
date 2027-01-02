@@ -11,6 +11,7 @@ import type {
   EngineId,
   ProviderSessionStartInput,
 } from '@kontourai/station-contracts/provider';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { agentExecutionBindingMetadata } from '../../execution-target/execution-target-resolver.js';
 import { composeTaskDispatcher } from '../task-dispatch-composition.js';
 import type {
@@ -115,9 +116,16 @@ export function composeTestTaskDispatcher(
   service: TaskGraphService,
   provider: EngineId = 'codex',
 ): TaskDispatcher {
-  return composeTaskDispatcher(service, {
+  const dispatcher = composeTaskDispatcher(service, {
     resolveAgentStart: fixtureAgentStartResolver(provider),
   });
+  return {
+    dispatch: (taskId, intent) =>
+      dispatcher.dispatch(taskId, {
+        ...intent,
+        author: intent.author ?? TEST_AUTHOR,
+      }),
+  };
 }
 
 /** Legacy assertion convenience lives in tests, never on TaskGraphService. */

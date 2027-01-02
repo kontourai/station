@@ -1,0 +1,7 @@
+{
+  "revision": "01616910f3cf502690f77da7de79e32d474226e0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the scoped capture, volatile chrome, screenshot project and error-surface claims. This change only updates one telemetry destination text assertion; a scoped --screens run of six telemetry captures worked as documented.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]}
+  ]
+}

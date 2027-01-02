@@ -1,0 +1,29 @@
+{
+  "revision": "a3492d5eaf9cad05bc52ba3e38ef5579e7c6239e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Rewrote the two passages on dismissing a draft someone asked for, checked against ChatDock and the browser tests.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Its Escape line is about the command palette, and it does not describe dismissing New chat.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Added what happens to the dock to the paragraph on closing a draft you opened, checked against the browser tests.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the New chat dismissal fix: off phones, Escape or Back folds a dock that New chat unfolded, unless the person folded and reopened it since. Starting a chat, a dock that was already open, and phones are unchanged. Searched this page for New chat, drafts, Escape and folding the dock: nothing it says depends on this.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "revision": "c9930d036526028800a1bf8d79141f2037d9d163",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"What it says about a message whose Station is away was read against the page's words and the queue.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/message-bubble/MessageDeliveryNote.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Describes the wait while Agents are read again and its code, checked against the code and its tests. The rest is unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Describes the wait while Agents are read again and its code, checked against the code and its tests. The rest is unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"A message whose Station is away keeps waiting instead of ending as not sent, and a part of the page that can't be loaded is named. Send keys, queueing, steering and what a refusal restores are as this page describes them.","inputs":["src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture.md","note":"A message waits up to 25 seconds while Station reads its Agents again, before anything is reserved or sent, and stops waiting when its sender goes away. Everything after the target is resolved is unchanged.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A message waits up to 25 seconds while Station reads its Agents again, before anything is reserved or sent, and stops waiting when its sender goes away. Everything after the target is resolved is unchanged.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"A message waits up to 25 seconds while Station reads its Agents again, before anything is reserved or sent, and stops waiting when its sender goes away. Everything after the target is resolved is unchanged.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"A message waits up to 25 seconds while Station reads its Agents again, before anything is reserved or sent, and stops waiting when its sender goes away. Everything after the target is resolved is unchanged.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A message waits up to 25 seconds while Station reads its Agents again, before anything is reserved or sent, and stops waiting when its sender goes away. Everything after the target is resolved is unchanged.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"packages/monument/README.md","note":"A message waits up to 25 seconds while Station reads its Agents again, before anything is reserved or sent, and stops waiting when its sender goes away. Everything after the target is resolved is unchanged.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The refusal while Agents are being read again now carries the code agents_refreshing. How a target, its engine, model and workspace are resolved, and every other refusal, is unchanged.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A part that can't be loaded is asked for again, or the person is told to reload. When the queue sends is unchanged.","inputs":["src-ui/src/hooks/useOutboundQueueFlush.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"A part that can't be loaded is asked for again, or the person is told to reload. When the queue sends is unchanged.","inputs":["src-ui/src/hooks/useOutboundQueueFlush.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The note under a waiting message no longer ends a send the queue still makes. Rows, order, keys and what is never sent twice are unchanged.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The note under a waiting message no longer ends a send the queue still makes. Rows, order, keys and what is never sent twice are unchanged.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"The note under a waiting message no longer ends a send the queue still makes. Rows, order, keys and what is never sent twice are unchanged.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The note under a waiting message no longer ends a send the queue still makes. Rows, order, keys and what is never sent twice are unchanged.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Six more cases for a message that waits for the Agents. The cases this page relies on are unchanged.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Six more cases for a message that waits for the Agents. The cases this page relies on are unchanged.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Six more cases for a message that waits for the Agents. The cases this page relies on are unchanged.","inputs":["src-server/services/execution-target/__tests__/execution-target-execution.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The parts a send needs are named when one is missing. Taking the words, drafts, quotes, files and commands are unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Whether a person pressed Check or the page looks by itself is passed on. Sending, stopping and retrying are unchanged.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Whether a person pressed Check or the page looks by itself is passed on. Sending, stopping and retrying are unchanged.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Whether a person pressed Check or the page looks by itself is passed on. Sending, stopping and retrying are unchanged.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Whether a person pressed Check or the page looks by itself is passed on. Sending, stopping and retrying are unchanged.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"One more known code, agents_refreshing, as busy. The other codes and their kinds are unchanged.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One more known code, agents_refreshing, as busy. The other codes and their kinds are unchanged.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"One more known code, agents_refreshing, as busy. The other codes and their kinds are unchanged.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Three more cases for a message sent while Station is away for an update. The others are unchanged.","inputs":["tests/message-delivery-recovery.spec.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"One more exported code, AGENTS_REFRESHING_CODE. The target and its preconditions are unchanged.","inputs":["packages/contracts/src/execution-target.ts"]},
+
+    {"path":"docs/glossary.md","note":"One more row in the table of failure codes, agents_refreshing, read against the map in provider-failure.ts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One more row in the table of failure codes, agents_refreshing, read against the map in provider-failure.ts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"One more row in the table of failure codes, agents_refreshing, read against the map in provider-failure.ts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/commands.md","note":"Follows the message that waits while Station is away. What this page describes is still covered.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The description of the delivery recovery journey names its new cases. The lists of suites are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The description of the delivery recovery journey names its new cases. The lists of suites are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The description of the delivery recovery journey names its new cases. The lists of suites are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The description of the delivery recovery journey names its new cases. The lists of suites are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The description of the delivery recovery journey names its new cases. The lists of suites are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/contracts.md","note":"One more known refusal, agents_refreshing, with its own sentence. The other sentences are unchanged.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The note's own look is told apart from a pressed Check. What it shows is unchanged.","inputs":["src-ui/src/components/chat/message-bubble/MessageDeliveryNote.tsx"]}
+  ]
+}

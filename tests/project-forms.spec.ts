@@ -652,7 +652,7 @@ test.describe('Project forms', () => {
       .locator('.new-project-modal__intent', { hasText: 'Clone from Git' })
       .click();
     await page
-      .getByLabel('Repository URL')
+      .getByLabel('Address of the repository')
       .fill('https://git.example.com/acme/notes-api.git');
     await page
       .getByRole('button', { name: 'Create project', exact: true })
@@ -670,7 +670,7 @@ test.describe('Project forms', () => {
     await expect(
       page.getByRole('button', { name: 'Try again', exact: true }),
     ).toHaveCount(1);
-    await expect(page.getByLabel('Repository URL')).toHaveAttribute(
+    await expect(page.getByLabel('Address of the repository')).toHaveAttribute(
       'aria-describedby',
       /.+/,
     );
@@ -737,6 +737,150 @@ test.describe('Project forms', () => {
     await expect(page).toHaveURL(/\/projects\/tmp$/);
   });
 });
+
+for (const width of [1440, 390]) {
+  test(`a kept worktree and its discard say what is saved nowhere else at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    const longName =
+      'interview-notes-with-the-first-three-customers-december.md';
+    const kept = (
+      conversationId: string,
+      title: string,
+      cleanupPreservedReason: string,
+      cleanupUnsaved?: object,
+    ) => ({
+      conversationId,
+      title,
+      path: `/repo/${conversationId}`,
+      branch: `station/session/${conversationId}`,
+      lastActivityAt: '2026-12-20T09:00:00.000Z',
+      turnRunning: false,
+      folderState: 'present',
+      canDiscard: true,
+      discardPending: false,
+      cleanupPreservedReason,
+      ...(cleanupUnsaved ? { cleanupUnsaved } : {}),
+    });
+    await seedProjectFormRoutes(page);
+    await page.route('**/api/projects/demo/worktrees', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: {
+            kept: [
+              kept('import-parser', 'Write the import parser', 'unsaved-work', {
+                files: 3,
+                commits: 0,
+                ignored: 1,
+                names: ['.env.local'],
+              }),
+              kept('interviews', 'Summarize the interviews', 'unsaved-work', {
+                files: 1,
+                commits: 0,
+                names: [`docs/${longName}`],
+              }),
+              kept('checkout-tests', 'Fix the checkout tests', 'unsaved-work', {
+                files: 2,
+                commits: 0,
+                names: ['tests/checkout.test.ts'],
+              }),
+              kept('merge-main', 'Merge main', 'unfinished-operation'),
+            ],
+            unrecorded: [],
+            repositories: [],
+            inventoryLimited: false,
+          },
+        }),
+      ),
+    );
+    await page.route(
+      '**/api/orchestration/sessions/import-parser/worktree-settlement**',
+      (route) =>
+        route.fulfill(
+          json({
+            success: true,
+            data: {
+              settlement: null,
+              worktree: {
+                path: '/repo/import-parser',
+                branch: 'station/session/import-parser',
+                baseRef: 'main',
+                createdAt: '2026-12-20T08:00:00.000Z',
+              },
+              inspection: {
+                state: 'present',
+                head: 'a'.repeat(40),
+                uncommittedChanges: true,
+                ignoredFiles: 2,
+                commitsNotOnBase: true,
+                baseBranch: 'main',
+                turnRunning: false,
+                branchCheckedOutElsewhere: false,
+                unsaved: {
+                  files: 3,
+                  commits: 1,
+                  ignored: 1,
+                  names: ['.env.local', 'src/import/parser.ts', longName],
+                  buildFolders: ['build', 'dist'],
+                },
+              },
+            },
+          }),
+        ),
+    );
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/projects/demo/edit?section=thread-execution');
+    const list = page.getByRole('region', { name: 'Kept worktrees 4' });
+    await expect(list).toBeVisible({ timeout: 30_000 });
+    for (const sentence of [
+      '.env.local and 2 more files aren’t saved anywhere else',
+      // Cut in the middle: the end of the sentence is what matters.
+      'interview-notes-wit…-december.md isn’t saved anywhere else',
+      '2 files aren’t saved anywhere else',
+      'Kept because a Git merge or rebase isn’t finished',
+    ]) {
+      const shown = list.getByText(sentence, { exact: true });
+      await expect(shown).toBeVisible();
+      expect(
+        await shown.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return (
+            box.left >= 0 &&
+            box.right <= document.documentElement.clientWidth &&
+            element.scrollWidth <= element.clientWidth + 1
+          );
+        }),
+        sentence,
+      ).toBe(true);
+    }
+    await list.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`kept-${width}.png`) });
+
+    await list
+      .getByRole('button', {
+        name: 'Discard worktree of Write the import parser',
+      })
+      .click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(
+      dialog.getByText(
+        '.env.local, 2 more files and 1 commit aren’t saved anywhere else',
+      ),
+    ).toBeVisible();
+    await expect(dialog.getByText('Also deleted: build, dist')).toBeVisible();
+    await expect(dialog.getByText('src/import/parser.ts')).toBeHidden();
+    await page.screenshot({
+      path: testInfo.outputPath(`discard-${width}.png`),
+    });
+    await dialog.getByText('Show the files').click();
+    await expect(dialog.getByText('src/import/parser.ts')).toBeVisible();
+    await expect(dialog.getByText(longName)).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath(`discard-names-${width}.png`),
+    });
+  });
+}
 
 test('kept worktree actions fit the phone viewport and reach the touch target floor', async ({
   page,

@@ -1,0 +1,21 @@
+{
+  "revision": "8116a6ab646fb2ee731b4d84e53d2f4c7c936d4e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Traced the new preview case through the paired connection update, saved Agent detail, Chat and the event window. It exercises a local model transport only. The ordinary provider refusal and 390px first turn remain distinct.","inputs":["tests/agents-new-model-turn.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the model-turn entry against the new outage case and its existing live Station lane. The added case edits instructions before a provider outage and requires explicit Save after recovery. No runner tier or external credentials changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the model-turn entry against the new outage case and its existing live Station lane. The added case edits instructions before a provider outage and requires explicit Save after recovery. No runner tier or external credentials changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the model-turn entry against the new outage case and its existing live Station lane. The added case edits instructions before a provider outage and requires explicit Save after recovery. No runner tier or external credentials changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the model-turn entry against the new outage case and its existing live Station lane. The added case edits instructions before a provider outage and requires explicit Save after recovery. No runner tier or external credentials changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked the model-turn entry against the new outage case and its existing live Station lane. The added case edits instructions before a provider outage and requires explicit Save after recovery. No runner tier or external credentials changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Agents row against the model-turn spec and offered-previews helper. Both device and Station previews are checked in the desktop outage case, with a local model fixture. The phone case keeps ordinary settings.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the operator path in local-speech and Walkthroughs. Providers groups the returned speech tools in a native list. The same preview, connection scope, explicit consent, download request and status checks apply.","inputs":["src-ui/src/views/providers/SpeechServices.tsx"]}
+  ]
+}

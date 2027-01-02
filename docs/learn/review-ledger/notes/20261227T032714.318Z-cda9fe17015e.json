@@ -1,0 +1,17 @@
+{
+  "revision": "1ff753bdcdd69dc4f213780401e910563ad542b8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"accept returns the accepted invitation and the owners' ids to its caller on the server, besides scope and revision. What it checks and records, which the citing pages describe, is unchanged.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"accept returns the accepted invitation and the owners' ids to its caller on the server, besides scope and revision. What it checks and records, which the citing pages describe, is unchanged.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"accept returns the accepted invitation and the owners' ids to its caller on the server, besides scope and revision. What it checks and records, which the citing pages describe, is unchanged.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"accept returns the accepted invitation and the owners' ids to its caller on the server, besides scope and revision. What it checks and records, which the citing pages describe, is unchanged.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"accept returns the accepted invitation and the owners' ids to its caller on the server, besides scope and revision. What it checks and records, which the citing pages describe, is unchanged.","inputs":["src-server/services/projects/project-membership-store.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"accept returns the accepted invitation and the owners' ids to its caller on the server, besides scope and revision. What it checks and records, which the citing pages describe, is unchanged.","inputs":["src-server/services/projects/project-membership-store.ts"]}
+  ]
+}

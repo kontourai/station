@@ -17,6 +17,7 @@ import {
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   type PeerStationReadiness,
+  STATION_CONNECTION_REFUSED_CODE,
   STATION_READINESS_STATUSES,
   stationReadinessIsReady,
   stationReadinessReason,
@@ -39,7 +40,10 @@ import type {
   ResolvedWorkspaceTarget,
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
-import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  environmentId,
+  READ_FOR_START_HEADER,
+} from '@kontourai/station-contracts/execution-target';
 import {
   type AllowedApprovalDecision,
   approvalChoicesOutsideOwnerChat,
@@ -84,13 +88,16 @@ import {
   sessionLifecycleOutcome,
 } from '@kontourai/station-contracts/session-lifecycle';
 import {
+  parseStationMachineFacts,
+  type StationMachineFacts,
+} from '@kontourai/station-contracts/system-status';
+import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import {
   type AgentConnectionView,
   type ConnectionConfig,
-  describeConnectionBlockers,
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
 import {
@@ -160,6 +167,11 @@ import {
   resolveExecutionTarget,
 } from '../services/execution-target/execution-target-resolver.js';
 import {
+  boundStart,
+  startWaitHeaders,
+} from '../services/execution-target/start-deadline.js';
+import { sameOwner } from '../services/identity/operator-owner.js';
+import {
   CreateRequestConflictError,
   isCreateRequestHandle,
   markCreateRequestStarting,
@@ -211,6 +223,7 @@ import {
 } from '../services/orchestration/request-presentation.js';
 import type { StartOwnerAttribution } from '../services/orchestration/session-owner-attribution.js';
 import { SessionStartIndeterminateError } from '../services/orchestration/session-turn-boundary-binding.js';
+import { SomebodyElsesPartError } from '../services/orchestration/somebody-elses-part.js';
 import { snapshotTurnSubmissionFields } from '../services/orchestration/turn-submission-digest.js';
 import {
   type PortableExecutionConsentIdentity,
@@ -228,6 +241,7 @@ import {
   WorktreeUnavailableError,
 } from '../services/projects/worktree-provisioning-service.js';
 import {
+  AMBIGUOUS_SSH_DESTINATION,
   fetchRemoteStation,
   isRemoteStationTarget,
   peerGrantBinding,
@@ -352,11 +366,14 @@ function readTargetAgent(
   return readRelayingLocalRefusal(
     access,
     async () =>
-      (await getAgent(
-        access.apiBase,
-        id,
-        access.requestOptions,
-      )) as ExecutionTargetAgentView,
+      (await getAgent(access.apiBase, id, {
+        ...access.requestOptions,
+        headers: {
+          ...access.requestOptions?.headers,
+          [READ_FOR_START_HEADER]: '1',
+          ...startWaitHeaders(),
+        },
+      })) as ExecutionTargetAgentView,
   );
 }
 
@@ -413,6 +430,7 @@ interface SshEnvironmentView {
     phase: string;
     localUrl?: string;
     action?: string;
+    machine?: unknown;
   };
 }
 
@@ -733,6 +751,11 @@ export interface DelegationTargetOption {
   engineConnectionId?: string;
   engineId?: EngineId;
   engineName?: string;
+  /**
+   * Its engine has not answered yet, so `ready: false` is no refusal: it may
+   * be chosen, and handing work over asks the engine first.
+   */
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
   defaultModel?: string;
   models: ModelOption[];
@@ -761,6 +784,8 @@ export interface DelegationEnvironmentOption {
   ready: boolean;
   connected: boolean;
   unavailableReason?: string;
+  /** Known facts about its computer. An absent fact is unknown. */
+  machine?: StationMachineFacts;
 }
 
 export interface DelegationEnvironments {
@@ -803,6 +828,7 @@ interface DelegationAgentView {
   executionDefault?: boolean;
   engineDefault?: boolean;
   enable?: { engineConnectionId: string };
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
 }
 
@@ -1278,9 +1304,7 @@ async function decideParallelWriterPlacement(
         policy,
         reason,
       });
-    throw Object.assign(new Error(reason), {
-      code: PARALLEL_WRITER_REFUSED_CODE,
-    });
+    throw projectFolderBusy(reason, activeWriters);
   }
   return {
     decision: reserved ?? {
@@ -1292,6 +1316,14 @@ async function decideParallelWriterPlacement(
     },
     activeWriters,
   };
+}
+
+/** `activeWriters` are for the server: which Sessions keep the folder. */
+function projectFolderBusy(reason: string, activeWriters: string[]): Error {
+  return Object.assign(new Error(reason), {
+    code: PARALLEL_WRITER_REFUSED_CODE,
+    activeWriters,
+  });
 }
 
 /** What each writer already in a busy folder records about a new one. */
@@ -2015,7 +2047,20 @@ function answerText(
 export const REMOTE_FOLDER_NOT_GRANTED_MESSAGE =
   "The selected Station did not allow this Station's device to choose a working folder. Name a Project instead (for example --project), or ask that Station's operator to allow this Station's device to run commands (the coding:exec grant). Nothing was started.";
 
-function remoteFolderRefusal(
+/** The other Station lets no connected Station do this. */
+const REMOTE_STATION_REFUSED_MESSAGE =
+  "The selected Station doesn't let another Station do this. Update both Stations, or do it on that Station.";
+const REMOTE_REFUSALS: ReadonlyMap<unknown, string> = new Map([
+  [WORKING_DIRECTORY_NOT_GRANTED_CODE, REMOTE_FOLDER_NOT_GRANTED_MESSAGE],
+  [STATION_CONNECTION_REFUSED_CODE, REMOTE_STATION_REFUSED_MESSAGE],
+  [
+    'receiver_execution_forwarding_refused',
+    "The selected Station doesn't reach a third Station for another one. Connect to it directly.",
+  ],
+]);
+
+/** This Station's own sentence for a refusal it knows; never the peer's text. */
+function remoteRefusal(
   endpoint: StationEndpoint,
   status: number,
   payload: unknown,
@@ -2023,9 +2068,8 @@ function remoteFolderRefusal(
   return endpoint.kind !== 'current' &&
     status === 403 &&
     typeof payload === 'object' &&
-    payload !== null &&
-    Reflect.get(payload, 'code') === WORKING_DIRECTORY_NOT_GRANTED_CODE
-    ? REMOTE_FOLDER_NOT_GRANTED_MESSAGE
+    payload !== null
+    ? REMOTE_REFUSALS.get(Reflect.get(payload, 'code'))
     : undefined;
 }
 
@@ -2221,7 +2265,7 @@ async function readJson<T>(
   }
   if (!response.ok) {
     const message =
-      remoteFolderRefusal(endpoint, response.status, payload) ??
+      remoteRefusal(endpoint, response.status, payload) ??
       answerText(endpoint, payload.error, unavailableMessage, response.status);
     const cause = localRefusalOf(endpoint, payload, message);
     throw new Error(message, cause ? { cause } : undefined);
@@ -2243,6 +2287,9 @@ async function postCanonical<T>(
       headers: {
         'content-type': 'application/json',
         ...(target.requestOptions?.headers ?? {}),
+        ...(path === '/api/orchestration/delegations'
+          ? startWaitHeaders()
+          : {}),
       },
       body: JSON.stringify(body),
     },
@@ -2519,6 +2566,7 @@ async function postDelegationJson(
     headers: {
       'content-type': 'application/json',
       ...(target.requestOptions?.headers ?? {}),
+      ...(path === '/api/orchestration/delegations' ? startWaitHeaders() : {}),
     },
     body: JSON.stringify(body),
   });
@@ -2717,6 +2765,7 @@ async function postForegroundMessage(
       headers: {
         'content-type': 'application/json',
         ...(target.requestOptions?.headers ?? {}),
+        ...startWaitHeaders(),
       },
       body: JSON.stringify(body),
     });
@@ -2769,7 +2818,7 @@ async function postForegroundMessage(
       if (refusal) throw refusal;
     }
     const message =
-      remoteFolderRefusal(target, response.status, payload) ??
+      remoteRefusal(target, response.status, payload) ??
       answerText(target, payload.error, unavailableMessage, response.status);
     // #2708/#2795: only this Station's own answer is relayed to the agent,
     // as a `LocalStationRefusal` cause; `code` below is the route contract.
@@ -3278,7 +3327,14 @@ async function readConnection(
   const response = await readJson<ApiEnvelope<ConnectionConfig>>(
     target,
     `${target.apiBase}/api/connections/${encodeURIComponent(id)}`,
-    target.requestOptions,
+    {
+      ...target.requestOptions,
+      headers: {
+        ...target.requestOptions?.headers,
+        [READ_FOR_START_HEADER]: '1',
+        ...startWaitHeaders(),
+      },
+    },
     `Engine connection '${id}' is unavailable`,
   );
   if (!response.success || !response.data) {
@@ -3298,25 +3354,7 @@ async function readConnection(
   if (connection.kind !== 'agent') {
     throw new Error(`Connection '${id}' is not an engine connection`);
   }
-  if (!connection.enabled || connection.status === 'disabled') {
-    throw new Error(`Engine connection '${id}' is disabled`);
-  }
-  if (
-    connection.status === 'missing_prerequisites' ||
-    connection.status === 'error' ||
-    !connection.capabilities.includes('agent-runtime')
-  ) {
-    const blockers = describeConnectionBlockers(connection);
-    throw new Error(
-      `Engine connection '${id}' is not ready for delegated work (${connection.status})${
-        blockers
-          ? `: ${blockers}`
-          : // No prerequisite is recorded (a failed smoke, say): a fixed next
-            // step, never the connection's own free text.
-            `. Check this connection in Customize → Engines or run \`station connections test ${id}\``
-      }`,
-    );
-  }
+  // Whether it can take work is `assertConnectionReady`'s to say.
   return connection;
 }
 
@@ -3416,7 +3454,7 @@ function targetModelSelection(
  * verified filesystem binding.
  */
 export async function discoverDelegationEnvironments(): Promise<DelegationEnvironments> {
-  const [current, saved, peers] = await Promise.all([
+  const [current, saved, peers, currentMachine] = await Promise.all([
     currentHandshake(),
     readSanitizedJson<ApiEnvelope<SshEnvironmentView[]>>(
       THIS_STATION,
@@ -3432,6 +3470,15 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       trustedRequest(),
       'Paired Stations are unavailable',
     ).catch(() => undefined),
+    // Facts only help choose; without them the listing still answers.
+    readSanitizedJson<ApiEnvelope<unknown>>(
+      THIS_STATION,
+      `${currentControlApiBase()}/api/system/machine`,
+      trustedRequest(),
+      'Machine facts are unavailable',
+    )
+      .then((answer) => machineFacts(answer.data))
+      .catch(() => ({})),
   ]);
   if (!saved.success || !Array.isArray(saved.data)) {
     throw new Error('Saved SSH environments are unavailable');
@@ -3444,6 +3491,7 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       kind: 'current',
       ready: true,
       connected: true,
+      ...currentMachine,
     },
   ];
   const seen = new Set([current.environmentId]);
@@ -3452,6 +3500,21 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
     const id = safeIdentifier(environment.profile.environmentId);
     if (!id || seen.has(id)) continue;
     seen.add(id);
+    if (
+      saved.data.some(
+        (other) => other !== environment && other.profile.environmentId === id,
+      )
+    ) {
+      environments.push({
+        id,
+        name: 'Saved SSH environment',
+        kind: 'ssh',
+        ready: false,
+        connected: false,
+        unavailableReason: AMBIGUOUS_SSH_DESTINATION,
+      });
+      continue;
+    }
     const ready = Boolean(environment.profile.verifiedProjectPath);
     environments.push({
       id,
@@ -3459,6 +3522,7 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       kind: 'ssh',
       ready,
       connected: environment.state.phase === 'connected',
+      ...machineFacts(environment.state.machine),
       ...(!ready
         ? {
             unavailableReason:
@@ -3493,6 +3557,7 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       kind: 'peer',
       ready,
       connected: online,
+      ...machineFacts(peer.machine),
       ...(unavailableReason ? { unavailableReason } : {}),
     });
   }
@@ -3505,6 +3570,13 @@ interface PeerListEntry {
   label?: unknown;
   scope?: unknown;
   readiness?: unknown;
+  machine?: unknown;
+}
+
+/** `machine` with only known facts; omitted when none are known. */
+function machineFacts(value: unknown): { machine?: StationMachineFacts } {
+  const machine = parseStationMachineFacts(value);
+  return machine ? { machine } : {};
 }
 
 function safePeerReadiness(value: unknown): PeerStationReadiness | undefined {
@@ -3639,7 +3711,8 @@ export async function discoverDelegationOptions(
           connection.status === 'ready' &&
           connection.capabilities.includes('agent-runtime')
         : true;
-      const ready = agent.available !== false && connectionReady;
+      const readiness = agent.readiness ?? connection?.readiness;
+      const ready = agent.available !== false && connectionReady && !readiness;
       const resolvedEngineId =
         parseEngineId(agent.engineId) ??
         (!connectionId
@@ -3654,11 +3727,12 @@ export async function discoverDelegationOptions(
           : connectionReady
             ? safeDescription(connection?.name)
             : undefined);
-      const unavailableReason =
-        safeDescription(agent.unavailableReason) ||
-        (connection && !connectionReady
-          ? connectionUnavailableReason(connection)
-          : undefined);
+      const unavailableReason = readiness
+        ? undefined
+        : safeDescription(agent.unavailableReason) ||
+          (connection && !connectionReady
+            ? connectionUnavailableReason(connection)
+            : undefined);
       return [
         {
           id,
@@ -3688,6 +3762,7 @@ export async function discoverDelegationOptions(
           ...(connectionId ? { engineConnectionId: connectionId } : {}),
           ...(resolvedEngineId ? { engineId: resolvedEngineId } : {}),
           ...(engineName ? { engineName } : {}),
+          ...(readiness ? { readiness } : {}),
           ...(!ready && unavailableReason ? { unavailableReason } : {}),
           ...(defaultModel ? { defaultModel } : {}),
           models,
@@ -4120,7 +4195,8 @@ async function loadDelegatedTask(
     metadata?.taskId !== resolvedTaskId ||
     metadata?.environmentId !== target.environmentId ||
     !boundTarget ||
-    (typeof boundUserId === 'string' && boundUserId !== readAuthority.userId)
+    (typeof boundUserId === 'string' &&
+      !sameOwner(boundUserId, readAuthority.userId))
   ) {
     throw new Error(
       'The requested task does not match a delegated-task binding in the selected environment',
@@ -4935,7 +5011,7 @@ async function verifyDelegatedTaskListItem(options: {
     !boundTargetId ||
     (options.target.kind !== 'peer' &&
       typeof boundUserId === 'string' &&
-      boundUserId !== options.readAuthority.userId)
+      !sameOwner(boundUserId, options.readAuthority.userId))
   ) {
     return undefined;
   }
@@ -5299,6 +5375,19 @@ export async function inspectRemoteDelegationAttempt(
   }
 }
 
+/** Whether a delegated task still runs or waits for an answer to go on. */
+export function delegatedWorkGoesOn({
+  status,
+}: Pick<DelegatedTaskSnapshot, 'status'>): boolean {
+  return (
+    status === 'queued' ||
+    status === 'running' ||
+    status === 'stalled' ||
+    status === 'needs_input' ||
+    status === 'blocked'
+  );
+}
+
 /** Poll an already selected saved Station using the same task read and transport bound. */
 export async function observeRemoteDelegatedChild(
   environmentId: string,
@@ -5472,6 +5561,12 @@ function peerPendingRequestOf(
 }
 
 /**
+ * How long one status read of a task on a paired Station may take. Nobody waits
+ * for it, and a shorter one calls a Station behind a slow relay silent.
+ */
+const PEER_TASK_STATUS_TIMEOUT_MS = 5_000;
+
+/**
  * Reconcile compact delegator-side records from the peer's status endpoint.
  * This intentionally reads no peer events or output: Activity learns only the
  * lifecycle the existing delegation channel can prove.
@@ -5493,20 +5588,33 @@ export async function refreshPeerDelegationActivity(
         !isSessionLifecycleStateAtRest(session.lifecycleState ?? 'queued'),
     )
     .slice(-20);
-  await Promise.allSettled(
-    records.map((session) =>
-      observeDelegatedTask(
+  await Promise.all(
+    records.map(async (session) => {
+      const { taskId, environmentId } = session.delegation!;
+      if (!environmentId) return;
+      const askedAt = performance.now();
+      const answered = await observeDelegatedTask(
         {
-          taskId: session.delegation!.taskId,
-          environmentId: session.delegation!.environmentId,
+          taskId,
+          environmentId,
           userId: readAuthority.userId,
           readAuthority,
-          readTimeoutMs: 1_500,
+          readTimeoutMs: PEER_TASK_STATUS_TIMEOUT_MS,
         },
         orchestrationService,
         remote,
-      ),
-    ),
+      ).then(
+        () => true,
+        // What it said last stays, and is marked as that.
+        () => false,
+      );
+      orchestrationService.recordPeerDelegationRead({
+        taskId,
+        environmentId,
+        askedAt,
+        answered,
+      });
+    }),
   );
 }
 
@@ -6197,7 +6305,9 @@ function bindDelegationGrantCurrent(
   return () => read?.()?.id === id;
 }
 
-export async function delegateTask(
+export const delegateTask = boundStart(startDelegatedTask);
+
+async function startDelegatedTask(
   input: DelegateTaskInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
@@ -7105,6 +7215,13 @@ export async function delegateTask(
         parallelWriterDecision = placement.decision;
         activeWriters = placement.activeWriters;
         if (parallelWriterDecision?.policy === 'isolate') {
+          // A Task-room start cannot take its own worktree, so the folder
+          // it needs is busy rather than misconfigured.
+          if (input.taskRoomInvocationAdmission)
+            throw projectFolderBusy(
+              "Another agent is working in this Project's folder. Nothing was sent.",
+              activeWriters,
+            );
           if (attachments)
             throw Object.assign(
               new Error(
@@ -7537,8 +7654,11 @@ export async function delegateTask(
         if (started.status === 'indeterminate') {
           if (input.stagedFiles)
             throw new DelegationFileRefusal('delegation_files_outcome_unknown');
-          throw new Error(
-            `${started.message} Session ${started.session?.threadId ?? sessionId} may already be running; do not retry automatically.`,
+          throw Object.assign(
+            new Error(
+              `${started.message} Session ${started.session?.threadId ?? sessionId} may already be running; do not retry automatically.`,
+            ),
+            { outcome: 'indeterminate' as const },
           );
         }
         retainFiles = false;
@@ -7911,7 +8031,11 @@ function delegatedTargetOrigin(
   return facts.taskBound || facts.delegatedChild ? 'delegation' : 'unknown';
 }
 
-export async function executeExecutionTargetMessage(
+export const executeExecutionTargetMessage = boundStart(
+  startExecutionTargetMessage,
+);
+
+async function startExecutionTargetMessage(
   input: AuthorityBearingForegroundMessageInput,
   orchestrationService?: OrchestrationService,
   admission?: ForegroundInvocationAdmission,
@@ -8227,6 +8351,13 @@ export async function executeExecutionTargetMessage(
             ),
         }
       : {}),
+    ownerWritesInSomebodyElses: (
+      access: EnvironmentAccess,
+      conversationId: string,
+      userId: string,
+    ) =>
+      access.kind === 'current' &&
+      orchestrationService.ownerWritesInSomebodyElses(conversationId, userId),
     canContinueConversation: (
       access: EnvironmentAccess,
       conversationId: string,
@@ -8235,7 +8366,18 @@ export async function executeExecutionTargetMessage(
       access.kind === 'current' &&
       readAuthority.mode === 'personal' &&
       readAuthority.userId === userId &&
-      orchestrationService.canUserReadSession(conversationId, readAuthority),
+      orchestrationService.canUserReadSession(conversationId, readAuthority) &&
+      // Continuing changes the chat: reading it is not enough (RD-7). Asked
+      // without a device's standing: the only chats the operator reads and
+      // does not own are their own account's, never a person's, and the
+      // routes that have the request ask with its standing first.
+      orchestrationService.canUserMutateSession(
+        orchestrationService.currentConversationSessionId(conversationId) ??
+          conversationId,
+        userId,
+        undefined,
+        false,
+      ),
     readSessionBinding: async (
       _access: EnvironmentAccess,
       sessionId: string,
@@ -9114,7 +9256,11 @@ export async function matchFollowUpTargetBinding(
   return undefined;
 }
 
-export async function continueExecutionTargetMessage(
+export const continueExecutionTargetMessage = boundStart(
+  continueWithinDeadline,
+);
+
+async function continueWithinDeadline(
   input: ContinueForegroundMessageInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
@@ -9162,9 +9308,9 @@ export async function continueExecutionTargetMessage(
       `/api/orchestration/chat/${encodeURIComponent(input.conversationId)}/continue`,
       {
         message: input.message,
-        ...(selectedTarget.relayEnvironmentId
-          ? { environment: relayEnvironment(selectedTarget) }
-          : {}),
+        // Always said: another Station continues a chat only when told that it
+        // means one of its own.
+        environment: relayEnvironment(selectedTarget),
         ...(input.attachments ? { attachments: input.attachments } : {}),
         ...(input.ambientContext
           ? { ambientContext: input.ambientContext }
@@ -9184,6 +9330,14 @@ export async function continueExecutionTargetMessage(
       'Station could not continue the Agent conversation',
     );
   }
+  // Before the first part is read: the owner may not be able to read it.
+  if (
+    orchestrationService.ownerWritesInSomebodyElses(
+      input.conversationId,
+      readAuthority.userId,
+    )
+  )
+    throw new SomebodyElsesPartError();
   const rootDetail = await orchestrationService.readSession(
     input.conversationId,
     readAuthority,

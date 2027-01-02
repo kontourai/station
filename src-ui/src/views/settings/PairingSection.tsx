@@ -119,7 +119,8 @@ export function PairingSection() {
         </p>
       )}
       {/* #3557: a person's own tokens, beside the device they act from. It
-          renders nothing unless this device is tied to a person. */}
+          renders nothing unless this device is tied to a person or the
+          owner's own. */}
       <OwnAccessTokensPanel />
     </SettingsSection>
   );

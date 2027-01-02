@@ -15,6 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { PENDING_TURN_INTERRUPT_TTL_MS } from '@kontourai/station-contracts/orchestration';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { delegatedKnowledge } from '../../knowledge/delegated-knowledge.js';
 import { UntrustedContentLedger } from '../../plugins/untrusted-content-policy.js';
 import {
@@ -1049,6 +1050,76 @@ describe('upgrading a home created at f352640350 (#3158)', () => {
   });
 });
 
+test('a helper’s report waits as long as nobody can say who it is for, and is handed over once', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(DELEGATION_RESULT_DELIVERY_SCHEMA);
+    const store = createSqliteDelegationResultStore(db, () => Date.now());
+    let waits = true;
+    const starts: string[] = [];
+    const delivery = new DelegationResultDelivery({
+      store,
+      foldEvents: () => [],
+      headSequence: () => 0,
+      turnEvents: () => [],
+      conversationOf: (threadId) => threadId,
+      currentSessionId: (conversationId) => conversationId,
+      readInputlessTurnDisposition: () => ({ kind: 'inputless' }),
+      coordinatorBusy: () => false,
+      sessionOwnerId: () => 'station:asked',
+      accessWaits: () => waits,
+      start: async ({ clientTurnId, parentConversationId }) => {
+        starts.push(clientTurnId);
+        return {
+          outcome: 'started',
+          conversationId: parentConversationId,
+          sessionId: parentConversationId,
+          turnId: 'parent-turn',
+        };
+      },
+      steer: async () => ({ outcome: 'unsupported-engine' }),
+      subscribe: () => () => {},
+      logger: { warn: vi.fn() },
+      retryDelaysMs: [],
+    });
+    delivery.arm({
+      childConversationId: 'task:helper',
+      taskId: 'task:helper',
+      parentConversationId: 'parent',
+      actor: { userId: 'station:asked', attribution: 'verified-bound' },
+    });
+    const at = Date.now();
+    db.prepare(
+      `INSERT INTO delegation_result_deliveries
+         (child_conversation_id, transition_key, transition, parent_conversation_id,
+          child_session_id, child_turn_id, outcome, delivery_id, text, state,
+          created_at, updated_at)
+       VALUES ('task:helper', 'settled:task:helper:turn-1', 'settled', 'parent',
+               'task:helper', 'turn-1', 'completed', 'dr-helper', 'The report',
+               'pending', ?, ?)`,
+    ).run(at, at);
+    await delivery.reconcile();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(starts).toEqual([]);
+    expect(store.listForChild('task:helper')[0]).toMatchObject({
+      state: 'pending',
+      attempts: 0,
+    });
+
+    waits = false;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(starts).toHaveLength(1);
+    expect(store.listForChild('task:helper')[0]).toMatchObject({
+      state: 'delivered',
+    });
+    delivery.stop();
+  } finally {
+    vi.useRealTimers();
+    db.close();
+  }
+});
+
 describe('EventStore.listTurnEventsByMethods bound (#3158)', () => {
   const stores: EventStore[] = [];
   afterEach(() => {
@@ -1325,13 +1396,16 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
       childConversationId: 'child',
       taskId: 'child',
       parentConversationId: 'parent',
-      actor: { userId: 'human:local:owner', attribution: 'verified-bound' },
+      actor: {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        attribution: 'verified-bound',
+      },
     });
     // The parent's start record names its owner, as a real start writes it;
     // the steer below runs as that owner and passes the service's read check.
     first.append(PARENT_THREAD, 'session.started', {
       sessionId: PARENT_THREAD,
-      metadata: { userId: 'human:local:owner' },
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     });
     first.append(PARENT_THREAD, 'turn.started', { turnId: 'parent-turn-a' });
     const before: string[] = [];
@@ -1982,7 +2056,7 @@ test.each([
             type: 'sendTurn',
             input: { threadId: 'parent', input: text, clientTurnId },
           },
-          { userId: 'owner' },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         );
         return {
           outcome: 'started',
@@ -2033,24 +2107,29 @@ test.each([
             input: {
               threadId,
               provider: 'claude',
-              metadata: { userId: 'owner' },
+              metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
             },
           },
-          { userId: 'owner' },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         );
       await vi.waitFor(() =>
         expect(
           eventStore
             .listEvents('parent')
             .find((row) => row.id === 'session:parent')?.payload,
-        ).toMatchObject({ metadata: { userId: 'owner' } }),
+        ).toMatchObject({ metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID } }),
       );
-      expect(service.sessionRecordedOwnerId('parent')).toBe('owner');
+      expect(service.sessionRecordedOwnerId('parent')).toBe(
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+      );
       ports.store.arm({
         childConversationId: 'child',
         taskId: 'child',
         parentConversationId: 'parent',
-        actor: { userId: 'owner', attribution: 'verified-bound' },
+        actor: {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          attribution: 'verified-bound',
+        },
       });
       let cursor = eventStore.readSessionInventoryHighWater('child');
       if (mode === 'queued' || mode.startsWith('inputless')) {
@@ -2084,7 +2163,7 @@ test.each([
             type: 'sendTurn',
             input: { threadId: 'child', input: 'A', clientTurnId: 'A' },
           },
-          { userId: 'owner' },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         );
         const invocationA = adapter.sent.find(
           (input) => input.input === 'A',
@@ -2107,7 +2186,7 @@ test.each([
             type: 'sendTurn',
             input: { threadId: 'child', input: 'B', clientTurnId: 'B' },
           },
-          { userId: 'owner' },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         );
         await vi.waitFor(() =>
           expect(

@@ -1,0 +1,7 @@
+{
+  "revision": "2fbec91cc45c486f1ed7299650c9a104eb03362a",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Reviewed the Windows command session guarantees against the native release path and Stop controls. COMPLETE keeps the command status, including exit 7. ENDED requires zero active processes. A surviving child, a missing ENDED or a failing guard prevents Stop from claiming success. The output cap and forced shutdown paths are unchanged.","inputs":["docs/design/terminal.md","scripts/windows-owned-guard.cs","src-server/services/terminal/__tests__/command-process.process.test.ts"]}
+  ]
+}

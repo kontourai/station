@@ -1,0 +1,15 @@
+{
+  "revision": "785dab1802613bd4aedcbf2fbccab7742f7a98d7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler module map, SQLite recovery, Automations restart and delivery rules, and Starter run receipts. Integrity checks, required schema writes and imports still run before the optional interrupted-run index. Only contention building that index can defer it to the next open. The reader keeps its original filter and ordering either way, and no run, receipt, replay or continuation rule changes.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the scheduler module map, SQLite recovery, Automations restart and delivery rules, and Starter run receipts. Integrity checks, required schema writes and imports still run before the optional interrupted-run index. Only contention building that index can defer it to the next open. The reader keeps its original filter and ordering either way, and no run, receipt, replay or continuation rule changes.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Checked the scheduler module map, SQLite recovery, Automations restart and delivery rules, and Starter run receipts. Integrity checks, required schema writes and imports still run before the optional interrupted-run index. Only contention building that index can defer it to the next open. The reader keeps its original filter and ordering either way, and no run, receipt, replay or continuation rule changes.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the scheduler module map, SQLite recovery, Automations restart and delivery rules, and Starter run receipts. Integrity checks, required schema writes and imports still run before the optional interrupted-run index. Only contention building that index can defer it to the next open. The reader keeps its original filter and ordering either way, and no run, receipt, replay or continuation rule changes.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked the scheduler module map, SQLite recovery, Automations restart and delivery rules, and Starter run receipts. Integrity checks, required schema writes and imports still run before the optional interrupted-run index. Only contention building that index can defer it to the next open. The reader keeps its original filter and ordering either way, and no run, receipt, replay or continuation rule changes.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]}
+  ]
+}

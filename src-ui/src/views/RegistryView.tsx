@@ -95,7 +95,9 @@ export function RegistryView({
   const {
     startInstall,
     previewMutation,
-    pluginMutation,
+    isRunning,
+    outcomeFor,
+    remove,
     modal: pluginInstallModal,
   } = usePluginCatalogInstall({
     // Read when an install settles, after `actionCallbacks` below exists.
@@ -165,13 +167,13 @@ export function RegistryView({
       ? integrationMutation.variables?.id
       : activeTab === 'layouts'
         ? layoutMutation.variables?.id
-        : pluginMutation.variables?.id;
+        : undefined;
   const mutationPending =
     activeTab === 'integrations'
       ? integrationMutation.isPending
       : activeTab === 'layouts'
         ? layoutMutation.isPending
-        : pluginMutation.isPending;
+        : false;
 
   const runLayoutAction = (
     item: RegistryItem,
@@ -255,13 +257,7 @@ export function RegistryView({
     if (activeTab === 'integrations') {
       integrationMutation.mutate({ id: itemId, action }, callbacks);
     } else {
-      pluginMutation.mutate(
-        {
-          id: isInstalled ? (item.installedPluginName ?? itemId) : itemId,
-          action,
-        },
-        callbacks,
-      );
+      remove(itemId, item.installedPluginName ?? itemId, callbacks.onSuccess);
     }
   };
 
@@ -272,22 +268,28 @@ export function RegistryView({
     <div className="registry-view">
       {installTarget ? (
         <div>
-          <Button
-            variant="primary"
-            disabled={
-              previewMutation.isPending || mutationPending || !selectedItem
-            }
-            onClick={() => {
-              if (selectedItem)
-                runAction(
-                  selectedItem,
-                  getRegistryItemId(selectedItem),
-                  isInstalled(selectedItem, getRegistryItemId(selectedItem)),
-                );
-            }}
-          >
-            Review {selectedItem?.displayName || 'tool'} permissions
-          </Button>
+          <div className="settled-outcome-host">
+            <Button
+              variant="primary"
+              disabled={
+                previewMutation.isPending ||
+                mutationPending ||
+                isRunning(selectedItemId) ||
+                !selectedItem
+              }
+              onClick={() => {
+                if (selectedItem)
+                  runAction(
+                    selectedItem,
+                    getRegistryItemId(selectedItem),
+                    isInstalled(selectedItem, getRegistryItemId(selectedItem)),
+                  );
+              }}
+            >
+              Review {selectedItem?.displayName || 'tool'} permissions
+            </Button>
+            {outcomeFor(selectedItemId)}
+          </div>
           {message && <p role="status">{message}</p>}
         </div>
       ) : toolPicker ? (
@@ -307,6 +309,8 @@ export function RegistryView({
             previewMutation.isPending ? previewMutation.variables : pendingId
           }
           pending={mutationPending || previewMutation.isPending}
+          isRunning={isRunning}
+          outcomeFor={activeTab === 'plugins' ? outcomeFor : undefined}
           onInstall={runAction}
         />
       ) : (
@@ -329,6 +333,7 @@ export function RegistryView({
             selectedItemId,
             selectedInstalled,
             selectedActionPending:
+              isRunning(selectedItemId) ||
               (mutationPending && pendingId === selectedItemId) ||
               (previewMutation.isPending &&
                 previewMutation.variables === selectedItemId),

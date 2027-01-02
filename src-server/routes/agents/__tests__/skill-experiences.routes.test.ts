@@ -29,6 +29,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import type { ProviderAdapterMetadata } from '../../../providers/adapter-shape.js';
@@ -57,6 +58,8 @@ import { createOrchestrationRoutes } from '../../orchestration/orchestration.js'
 import { createSkillRoutes } from '../skills.js';
 
 const makeTempDir = trackTempDirs();
+// The test's user stands for the Station's owner.
+testUsesOwnerIds('experience-owner');
 const scratch: Array<{ home: string; store: EventStore }> = [];
 afterEach(() => {
   for (const { home, store } of scratch.splice(0)) {

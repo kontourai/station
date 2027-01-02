@@ -16,7 +16,7 @@ import {
   engineConnectionId,
   engineId,
 } from '@kontourai/station-contracts/agent-identity';
-import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type {
   ProviderSendTurnInput,
   ProviderSession,
@@ -48,6 +48,7 @@ import {
 } from '../../../runtime/tools/vended-tool-compat.js';
 import { executeExecutionTargetMessage } from '../../../tools/station-control-delegation.js';
 import { getAgentPolicyService } from '../../agents/agent-policy-service.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import type { ForegroundInvocationAdmission } from '../../orchestration/foreground-invocation-admission.js';
@@ -70,6 +71,15 @@ import {
 const pluginId = 'admission-proof';
 const slug = agentId('admission-assistant');
 const projectSlug = 'project-a';
+/**
+ * Who takes a pane action: the person at the Station, resolved as its owner
+ * the way the runtime resolves the owner's own request.
+ */
+const OWNER: PrincipalRef = {
+  id: LOCAL_OPERATOR_PRINCIPAL_ID,
+  kind: 'human',
+  display: 'Operator',
+};
 const spec: AgentSpec = {
   name: 'Captured Assistant',
   prompt: 'The exact authored Agent instructions.',
@@ -340,7 +350,7 @@ describe('Workspace Pane host invocation admission', () => {
       }),
     );
     await grantPermissions(home, pluginId, ['agents.invoke']);
-    const principal = humanPrincipal('test', 'pane-owner', 'Pane owner');
+    const principal = OWNER;
     const actor = {
       principal,
       isCurrent: () => true,
@@ -629,7 +639,7 @@ describe('Workspace Pane host invocation admission', () => {
         );
       },
     });
-    const principal = humanPrincipal('test', 'native-owner', 'Native owner');
+    const principal = OWNER;
     const actor = {
       principal,
       isCurrent: () => true,
@@ -755,7 +765,7 @@ describe('Workspace Pane host invocation admission', () => {
       expect(proof.streamText).toHaveBeenCalledWith(
         expect.stringContaining('Exact registered body.'),
         expect.objectContaining({
-          userId: humanPrincipal('test', 'native-owner', 'Native owner').id,
+          userId: OWNER.id,
         }),
       );
       await revokeAllGrants(home, pluginId);
@@ -846,11 +856,11 @@ describe('Workspace Pane host invocation admission', () => {
           metadata: {
             agentSlug: admission.agentId,
             projectSlug: admission.project.slug,
-            userId: 'owner',
+            userId: OWNER.id,
           },
         },
       },
-      { userId: 'owner' },
+      { userId: OWNER.id },
       { foregroundInvocationAdmission: admission },
     );
     if (started.status !== 'accepted') throw new Error(started.message);
@@ -864,7 +874,7 @@ describe('Workspace Pane host invocation admission', () => {
           clientTurnId: `client-${threadId}`,
         },
       },
-      { userId: 'owner' },
+      { userId: OWNER.id },
       { foregroundInvocationAdmission: admission },
     );
     return { threadId, started, turn };
@@ -1372,7 +1382,11 @@ describe('Workspace Pane host invocation admission', () => {
       dropWorkspaceMarker: false,
       inModel: async () => {
         observed.push(
-          await bash.execute({ mode: 'execute', command: 'pwd -P' }),
+          await bash.execute({
+            mode: 'execute',
+            // Git Bash can report the Windows temp directory as /tmp.
+            command: process.platform === 'win32' ? 'cygpath -aw .' : 'pwd -P',
+          }),
         );
       },
     };
@@ -1617,11 +1631,11 @@ describe('Workspace Pane host invocation admission', () => {
               metadata: {
                 agentSlug: admission.agentId,
                 projectSlug: admission.project.slug,
-                userId: 'owner',
+                userId: OWNER.id,
               },
             },
           },
-          { userId: 'owner' },
+          { userId: OWNER.id },
           { foregroundInvocationAdmission: admission },
         );
         if (outcome.status !== 'accepted') throw new Error(outcome.message);

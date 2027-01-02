@@ -24,7 +24,7 @@ const openPullRequestInRegion = vi.fn(() => ({ ok: true }) as never);
 const openFilePreviewInRegion = vi.fn(() => ({ ok: true }) as never);
 const openNativeExternalLink = vi.fn(async (_url: string) => true);
 let tauri = false;
-let model: object | null = { regions: {}, openSurfaceInRegion: vi.fn() };
+let model: object | null = null;
 
 vi.mock('../../../contexts/useOpenInRegion', () => ({
   openPullRequestInRegion: (...args: unknown[]) =>
@@ -66,6 +66,7 @@ import type { RelatedOpenOutcome } from '../../../contexts/openRelatedFilePrevie
 import { PaneRelationsProvider } from '../../../contexts/PaneRelationsContext';
 import { toastStore } from '../../../contexts/ToastContext';
 import { UnsavedGuardOwnerContext } from '../../../contexts/UnsavedGuardOwnerContext';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../../../regions/region-model';
 import { ChatMarkdownAnchor } from '../ChatMarkdownAnchor';
 import {
   MarkdownLinkContext,
@@ -109,7 +110,10 @@ function click(anchor: HTMLAnchorElement, init: MouseEventInit = {}): boolean {
 beforeEach(() => {
   repositoryContext = undefined;
   tauri = false;
-  model = { regions: {}, openSurfaceInRegion: vi.fn() };
+  model = {
+    regions: DEFAULT_DEVICE_REGION_ARRANGEMENT,
+    openSurfaceInRegion: vi.fn(),
+  };
 });
 
 afterEach(() => {
@@ -144,9 +148,12 @@ describe('a link in a chat message (#2049)', () => {
   test('an absolute file outside the recorded roots cannot navigate away from the conversation', () => {
     tauri = true;
     const anchor = mount(
-      '/home/brian/dev/github/kontourai/station-worktrees/queue-ui-concepts/notes.txt',
+      '/home/casey/dev/github/kontourai/station-worktrees/queue-ui-concepts/notes.txt',
     );
     expect(click(anchor)).toBe(false);
+    expect(
+      screen.getByText('This file is outside the Project folder.'),
+    ).toBeTruthy();
     expect(openNativeExternalLink).not.toHaveBeenCalled();
     expect(openFilePreviewInRegion).not.toHaveBeenCalled();
   });
@@ -227,7 +234,7 @@ describe('a link in a chat message (#2049)', () => {
     expect(openPathInMain).toHaveBeenCalledWith('src/app.ts', undefined);
   });
 
-  test('the conversation’s project, not the dock’s, decides — and a mismatch does not rebind', () => {
+  test('a path without a conversation identity uses its own layout when the dock differs', () => {
     // The dock is showing another Project. A preview minted for THIS
     // conversation would be refused by the region, and one minted for the
     // dock would name a file in a checkout the conversation never mentioned.
@@ -314,6 +321,14 @@ describe('a link in a chat message (#2049)', () => {
     expect(openNativeExternalLink).not.toHaveBeenCalled();
   });
 
+  test('a chat on another computer never opens the local copy', () => {
+    const anchor = mount('trail-notes.md', { ...CONVERSATION, remote: true });
+    expect(click(anchor)).toBe(false);
+    expect(screen.getByText('This file is on another computer.')).toBeTruthy();
+    expect(openFilePreviewInRegion).not.toHaveBeenCalled();
+    expect(openPathInMain).not.toHaveBeenCalled();
+  });
+
   /**
    * Review H3. The branch with nowhere to send a path — no dock that may hold
    * it, no `openPathInMain` — used to `return` without preventing the
@@ -333,6 +348,9 @@ describe('a link in a chat message (#2049)', () => {
       tauri = host;
       const anchor = mount('src/app.ts#L4', nowhere);
       expect(click(anchor), `tauri=${host}`).toBe(false);
+      expect(
+        screen.getByText('This chat has no file preview here.'),
+      ).toBeTruthy();
       cleanup();
     }
     expect(openFilePreviewInRegion).not.toHaveBeenCalled();
@@ -361,6 +379,15 @@ describe('how a recognised link looks', () => {
     expect(anchor.className).toContain('chat-link-chip--pull-request');
     expect(anchor.getAttribute('title')).toBe(url);
     expect(anchor.querySelector('svg')).not.toBeNull();
+  });
+
+  // #4834: GitLab numbers a merge request `!n`, its own cross-project form.
+  test('a raw GitLab merge-request URL reads as owner/repo!number', () => {
+    const url = 'https://gitlab.com/kontourai/station/-/merge_requests/2049';
+    const anchor = mount(url, CONVERSATION, url);
+    expect(anchor.textContent).toBe('kontourai/station!2049');
+    expect(anchor.className).toContain('chat-link-chip--pull-request');
+    expect(anchor.getAttribute('title')).toBe(url);
   });
 
   test('a host that has not earned a forge mark keeps its own URL as the text', () => {
@@ -596,11 +623,9 @@ describe('an explicit path link follows the session’s file scope', () => {
       conversationId: 'conversation-1',
     });
     expect(click(anchor)).toBe(false);
-    await waitFor(() =>
-      expect(toastStore.getSnapshot().map((notice) => notice.message)).toEqual([
-        'Station cannot confirm which Station it is connected to, so the preview was not opened. It opens once Station confirms it.',
-      ]),
-    );
+    expect(
+      await screen.findByText(/Station cannot confirm which Station/),
+    ).toBeTruthy();
     expect(openFilePreviewInRegion).not.toHaveBeenCalled();
     expect(openPathInMain).not.toHaveBeenCalled();
   });
@@ -616,13 +641,13 @@ describe('an explicit path link follows the session’s file scope', () => {
     for (const value of [outside, { ...outside, dockProjectSlug: 'beta' }]) {
       const anchor = mount('src/app.ts#L4', value);
       expect(click(anchor)).toBe(false);
+      expect(
+        screen.getByText(/This chat’s folder can’t be previewed/),
+      ).toBeTruthy();
       cleanup();
     }
     expect(openFilePreviewInRegion).not.toHaveBeenCalled();
     expect(openPathInMain).not.toHaveBeenCalled();
-    const notices = toastStore.getSnapshot();
-    expect(notices).toHaveLength(1);
-    expect(notices[0]?.message).toMatch(/session's own directory/);
     toastStore.clear();
   });
 });
@@ -833,11 +858,9 @@ describe('a path link on a verified Station opens a preview related to the conve
       reason: 'capacity',
     });
     click(mountRelated('src/app.ts', CHECKOUT));
-    await waitFor(() =>
-      expect(toastStore.getSnapshot().map((notice) => notice.message)).toEqual([
-        'Too many related panes are open. Close some, then open this one again.',
-      ]),
-    );
+    expect(
+      await screen.findByText(/Too many related panes are open/),
+    ).toBeTruthy();
     cleanup();
 
     openRelatedFilePreview.mockResolvedValueOnce({
@@ -851,6 +874,7 @@ describe('a path link on a verified Station opens a preview related to the conve
     // Let the refused open's continuation run.
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(openPathInMain).toHaveBeenCalledTimes(1);
-    expect(toastStore.getSnapshot()).toHaveLength(1);
+    expect(screen.queryByText(/Nothing changed/)).toBeNull();
+    expect(toastStore.getSnapshot()).toHaveLength(0);
   });
 });

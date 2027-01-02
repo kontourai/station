@@ -27,7 +27,9 @@ import {
   withKeptPane,
   withoutPaneRelation,
 } from '../regions/pane-relations';
+import { panePlacementState } from '../regions/region-model';
 import { useAuthorityPersistence } from './AuthorityPersistenceContext';
+import type { ChatFileOrigin } from './ChatFileOrigin';
 import { navigationStore } from './navigation-store';
 import { useRegionModelOptional } from './RegionModelContext';
 
@@ -71,6 +73,9 @@ export interface PaneRelationsTransaction {
 }
 
 export interface PaneRelationsValue {
+  /** The last chat link while its pane is in front. Never part of the stored record. */
+  chatFile?: ChatFileOrigin | null;
+  rememberChatFile?: (origin: ChatFileOrigin) => void;
   /**
    * The exact Station new relations are recorded against: the verified
    * authority observation's `environmentId`, or null while it is unknown. The
@@ -172,6 +177,19 @@ export function PaneRelationsProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     modelRef.current = model;
   });
+  const [origin, rememberChatFile] = useState<ChatFileOrigin | null>(null);
+  const chatFile =
+    origin &&
+    model &&
+    origin.stationId === stationId &&
+    panePlacementState(model.regions, origin.surfaceId) === 'showing'
+      ? origin
+      : null;
+  useLayoutEffect(() => {
+    if (!origin || chatFile) return;
+    rememberChatFile(null);
+    if (origin.stationId === stationId) origin.returnFocus();
+  }, [origin, chatFile, stationId]);
   const [stored, setStored] = useState(readStoredRelations);
   const recordRef = useRef(stored.record);
   recordRef.current = stored.record;
@@ -380,6 +398,8 @@ export function PaneRelationsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PaneRelationsValue>(
     () => ({
       stationId,
+      chatFile,
+      rememberChatFile,
       relationOf: (instanceId) => paneRelationOf(record, instanceId),
       keptFor: (target) =>
         stationId === null
@@ -398,6 +418,7 @@ export function PaneRelationsProvider({ children }: { children: ReactNode }) {
       hiddenSurfaces,
     }),
     [
+      chatFile,
       forget,
       hiddenSurfaces,
       keep,

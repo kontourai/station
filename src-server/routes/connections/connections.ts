@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/connection';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { clearCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { maySignInEngines } from '../../security/engine-login-authority.js';
@@ -13,6 +15,7 @@ import {
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
 import { loginTargetSettings } from '../../services/connections/connection-env.js';
+import { ConnectionLists } from '../../services/connections/connection-lists.js';
 import { withConnectionNamespaceLock } from '../../services/connections/connection-namespace-lock.js';
 import {
   ConnectionAlreadyExistsError,
@@ -25,7 +28,12 @@ import {
   EngineProxyConfigurationError,
   EngineProxyFormatError,
 } from '../../services/connections/engine-proxy-routing.js';
+import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
+import {
+  START_REMAINING_HEADER,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
@@ -45,11 +53,19 @@ import {
 } from '../system/configuration-activation.js';
 import { engineLaunchWriteRefusal } from './engine-launch-write.js';
 import {
+  providerForStation,
+  providerToCheck,
   redactConnectionSecrets,
   restoreConnectionSecrets,
 } from './provider-secrets.js';
 
 const CONNECTION_INVENTORY_DEADLINE_MS = 5_000;
+/**
+ * Less than the whole read has, so a connection that does not answer is listed
+ * as not checked, where a person can turn it off, instead of ending the list.
+ * The same goes for an engine that is ready but slow to list its models.
+ */
+const CONNECTION_INVENTORY_CHECK_TIMEOUT_MS = 3_500;
 
 async function readEngineInventory<T extends object>(
   c: Context,
@@ -114,9 +130,14 @@ export function createConnectionRoutes(
      * engine's program is refused as the preview being off.
      */
     engineLaunchPreview?: FeaturePreviewSelector;
+    /** Whether another Station is asking. It is shown less. */
+    isStation?: (c: Context) => boolean;
+    /** What is known of each engine and provider; shared with other readers. */
+    lists?: ConnectionLists;
   } = {},
 ) {
   const app = new Hono();
+  const lists = options.lists ?? new ConnectionLists(connectionService);
   const validateWrite = validate(connectionSchema, {
     refusal: connectionAddressRefusal,
     writeRefusal: true,
@@ -248,9 +269,13 @@ export function createConnectionRoutes(
 
   app.get('/', (c) =>
     readEngineInventory(c, async (signal) => ({
-      data: (await connectionService.listConnections({ signal })).map(
-        redactConnectionSecrets,
-      ),
+      data: (
+        await connectionService.listConnections({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+          discoveryEndsWithChecks: true,
+        })
+      ).map(redactConnectionSecrets),
     })),
   );
 
@@ -259,14 +284,19 @@ export function createConnectionRoutes(
    * between "you have no model connections" and "Station could not read
    * them". A row that throws costs itself and names itself; the rest of the
    * inventory still reaches the picker, the Create gate and status.
+   *
+   * It waits for no provider: one that has not answered says so on its row.
    */
   app.get('/models', async (c) => {
     try {
-      const { connections, failures } =
-        await connectionService.listModelConnectionInventory();
+      const { connections, failures } = await lists.providers.list();
       return c.json({
         success: true,
-        data: connections.map(redactConnectionSecrets),
+        data: connections.map((connection) =>
+          options.isStation?.(c)
+            ? providerForStation(connection)
+            : redactConnectionSecrets(connection),
+        ),
         failures,
       });
     } catch (error: unknown) {
@@ -274,18 +304,22 @@ export function createConnectionRoutes(
     }
   });
 
+  /** The same for the engines, their models and commands included. */
   app.get('/agents', (c) =>
-    readEngineInventory(c, async (signal) => {
-      const { connections, failures } =
-        await connectionService.listRuntimeConnectionInventory({ signal });
-      return { data: connections.map(redactConnectionSecrets), failures };
-    }),
+    readEngineInventory(c, async () => ({
+      data: (await lists.engines.list()).map(redactConnectionSecrets),
+      failures: [],
+    })),
   );
 
   app.get('/agents/catalog', (c) =>
     readEngineInventory(c, async (signal) => ({
       data: (
-        await connectionService.listRuntimeConnectionCatalog({ signal })
+        await connectionService.listRuntimeConnectionCatalog({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+          discoveryEndsWithChecks: true,
+        })
       ).map(redactConnectionSecrets),
     })),
   );
@@ -341,7 +375,15 @@ export function createConnectionRoutes(
 
   app.get('/:id', async (c) => {
     try {
-      const read = await connectionService.readConnection(param(c, 'id'));
+      const id = param(c, 'id');
+      const read =
+        c.req.header(READ_FOR_START_HEADER) !== undefined
+          ? await lists.readForStart(
+              id,
+              c.req.raw.signal,
+              startDeadline(c.req.header(START_REMAINING_HEADER)),
+            )
+          : await connectionService.readConnection(id);
       if (read.status === 'unreadable') {
         // Saved but unreadable is not absent: a 404 would say it is gone
         // while its record is still there.
@@ -353,7 +395,11 @@ export function createConnectionRoutes(
           503,
         );
       }
-      if (read.status === 'absent') {
+      // Another Station asks only for an engine it wants to run work on.
+      if (
+        read.status === 'absent' ||
+        (read.connection.kind === 'model' && options.isStation?.(c))
+      ) {
         return c.json({ success: false, error: 'Connection not found' }, 404);
       }
       return c.json({
@@ -441,14 +487,9 @@ export function createConnectionRoutes(
           async (beginMutation) => {
             // This read shares the configuration queue with the settings update.
             // Inspecting prerequisites here could start an engine being turned off.
-            const inspection = {
-              includePrerequisites: false,
-              includeModelCatalog: false,
-              includeCommands: false,
-            };
             const existing = await connectionService.getConnection(
               id,
-              inspection,
+              NO_ENGINE_CHECKS,
             );
             if (body.kind !== 'model') {
               const launchSettings =
@@ -457,7 +498,7 @@ export function createConnectionRoutes(
                   : hasConfigurableEngineProgram(id)
                     ? (
                         await connectionService.listRuntimeConnectionCatalog(
-                          inspection,
+                          NO_ENGINE_CHECKS,
                         )
                       ).find((candidate) => candidate.id === id)
                     : undefined;
@@ -565,9 +606,10 @@ export function createConnectionRoutes(
    * settings with the create or update route, after a `passed` answer.
    *
    * The check uses only the key in the body. A saved provider's stored key is
-   * never read here (a saved provider is re-checked with its Test route, which
-   * reads its stored address too), and a marker that says a key exists is
-   * dropped, so this route cannot send a saved key anywhere.
+   * never used here (a saved provider is re-checked with its Test route), and a
+   * marker that says a key exists is dropped, so this route cannot send a saved
+   * key anywhere. Of what is saved under the body's id, only the hidden part of
+   * the address is put back, and only when the shown address is unchanged.
    *
    * The address is held to the check's destination policy: link-local and
    * cloud metadata addresses are refused, and a redirect is never followed.
@@ -603,10 +645,10 @@ export function createConnectionRoutes(
             400,
           );
         }
-        const candidate = restoreConnectionSecrets({
-          ...body,
-          id: 'unsaved-check',
-        });
+        const candidate = providerToCheck(
+          body,
+          connectionService.savedProvider(body.id),
+        );
         const data = await connectionService.checkBeforeSave(
           {
             id: candidate.id,
@@ -640,7 +682,12 @@ export function createConnectionRoutes(
 
   app.post('/:id/test', async (c) => {
     try {
-      const data = await connectionService.testConnection(param(c, 'id'));
+      // A person asks to look again: no answer from before.
+      clearCliProbes();
+      const id = param(c, 'id');
+      const data = await lists.whileTesting(id, () =>
+        connectionService.testConnection(id),
+      );
       return c.json({ success: true, data });
     } catch (error: unknown) {
       const message = errorMessage(error);

@@ -4,11 +4,11 @@ import type {
   DailyStats,
   UsageStats,
 } from '@kontourai/station-contracts/usage-stats';
-import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { ActivityTimeline } from '../components/ActivityTimeline';
 import { Button } from '../components/Button';
 import { AchievementsBadge } from '../components/badges/AchievementsBadge';
+import { ChoiceMenu } from '../components/ChoiceMenu';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
 import {
   CalendarGlyph,
@@ -43,7 +43,7 @@ import { navigationStore } from '../contexts/navigation-store';
 import { pluginRegistry } from '../core/PluginRegistry';
 import { useShowEstimatedCosts } from '../lib/cost-formatting';
 import { StationPicker } from './StationPicker';
-import { bounds, defaults, type Layout, LayoutEditor } from './UsageLayout';
+import { bounds, defaults, type Layout, UsageFilters } from './UsageLayout';
 
 function measure(
   day: DailyStats,
@@ -162,22 +162,22 @@ function DailyRecords({
     );
   const peak = rows.reduce((m, row) => Math.max(m, row.value ?? 0), 0);
   if (!rows.length)
-    return range && !layout.hidden.includes('Summary') ? null : (
+    return range ? null : (
       <Empty variant="compact" label="Nothing recorded for these dates" />
     );
   return (
     <section className="profile-card">
-      <div className="account-line">
+      <div className="account-line account-sort">
         <h2>{layout.metric} by UTC day</h2>
-        <Select
-          aria-label="Sort daily records"
+        <ChoiceMenu
+          label="Sort daily records"
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          {['Newest', 'Oldest', 'Highest'].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </Select>
+          options={['Newest', 'Oldest', 'Highest'].map((id) => ({
+            id,
+            label: id,
+          }))}
+          onChange={setSort}
+        />
         <Button
           variant="ghost"
           onClick={() => {
@@ -227,10 +227,11 @@ function DailyRecords({
   );
 }
 
-function Overview({ storageKey }: { storageKey: string }) {
+function Overview() {
   const { usageStats: stats, error, retryUsage, loading } = useAnalytics();
   const { preferences } = useAccountIdentity();
   const [layout, change] = useState(defaults);
+  const [compare, setCompare] = useState(false);
   const range = bounds(layout);
   if (!stats && loading)
     return <SkeletonBlock count={3} label="Loading usage" />;
@@ -248,51 +249,46 @@ function Overview({ storageKey }: { storageKey: string }) {
   );
   return (
     <>
-      <LayoutEditor storageKey={storageKey} layout={layout} change={change} />
+      <UsageFilters layout={layout} change={change} />
       {stats.snapshot?.engineUsage === 'unavailable' && (
         <p role="status">Engine usage unavailable. Totals may be incomplete.</p>
       )}
       {gap && <p>{gap}</p>}
-      {range === false ? (
-        <ErrorState
-          variant="compact"
-          title="Choose an ordered range of up to 366 days."
-        />
-      ) : layout.order.every((w) => layout.hidden.includes(w)) ? (
-        <p>Select a widget in Customize to display activity.</p>
-      ) : (
-        layout.order.map((widget) => {
-          if (layout.hidden.includes(widget)) return null;
-          if (widget === 'Daily records')
-            return <DailyRecords key={widget} stats={stats} layout={layout} />;
-          const period = widget === 'Comparison' ? range?.previous : range;
-          return (
-            <section key={widget} className="profile-card account-summary">
-              <h2>{widget === 'Comparison' ? 'Previous period' : 'Summary'}</h2>
-              {period ? (
-                <>
-                  <small className="account-dates">
-                    <CalendarGlyph /> {period.from} – {period.to} UTC
-                  </small>
-                  {layout.bars && (
-                    <ActivityStrip
-                      stats={stats}
-                      layout={layout}
-                      from={period.from}
-                      to={period.to}
-                    />
-                  )}
-                  <UsagePeriodSection from={period.from} to={period.to} />
-                </>
-              ) : widget === 'Summary' ? (
-                <UsageStatsPanel lifetimeOnly />
-              ) : (
-                <p>Select a bounded period to compare.</p>
+      <section className="profile-card account-summary">
+        <h2>Summary</h2>
+        {range ? (
+          <>
+            <small className="account-dates">
+              <CalendarGlyph /> {range.from} – {range.to} UTC
+            </small>
+            {layout.bars && (
+              <ActivityStrip
+                stats={stats}
+                layout={layout}
+                from={range.from}
+                to={range.to}
+              />
+            )}
+            <UsagePeriodSection from={range.from} to={range.to} />
+            <details onToggle={(event) => setCompare(event.currentTarget.open)}>
+              <summary>Previous period</summary>
+              <small className="account-dates">
+                <CalendarGlyph /> {range.previous.from} – {range.previous.to}{' '}
+                UTC
+              </small>
+              {compare && (
+                <UsagePeriodSection
+                  from={range.previous.from}
+                  to={range.previous.to}
+                />
               )}
-            </section>
-          );
-        })
-      )}
+            </details>
+          </>
+        ) : (
+          <UsageStatsPanel lifetimeOnly />
+        )}
+      </section>
+      <DailyRecords stats={stats} layout={layout} />
       {stats.snapshot && (
         <small>
           Last rebuild ·{' '}
@@ -352,7 +348,6 @@ export function UsageExplorer({
   const current = views.includes(view) ? view : 'Overview';
   const { activeConnection } = useConnections();
   const key = JSON.stringify([
-    'station.usage.views.v1',
     activeConnection?.environmentId ?? activeConnection?.id ?? station,
     user?.alias,
   ]);
@@ -400,7 +395,7 @@ export function UsageExplorer({
           </Button>
         ))}
       </nav>
-      {current === 'Overview' && <Overview key={key} storageKey={key} />}
+      {current === 'Overview' && <Overview key={key} />}
       {current === 'Breakdown' && (
         <>
           <p>All time · independent of the overview period</p>

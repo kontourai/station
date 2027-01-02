@@ -33,6 +33,7 @@ import type {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ClientRequestOptions } from '../client/http';
 import {
   addPluginLayoutApp,
   addPluginPaneApp,
@@ -108,21 +109,31 @@ export function useCreatePersonalLayoutMutation(
   });
 }
 
+/** Rejects when the host's handshake could not be read: that is not a "no". */
+async function answeredHandshake() {
+  const handshake = await readPublicStationCapabilities(await _getApiBase());
+  if (!handshake) throw new Error("Station didn't say which apps it supports.");
+  return handshake;
+}
+
+const askAgainAfterNoAnswer = (error: Error | null) =>
+  error ? 5_000 : undefined;
+
 /**
  * Whether the host can add a plugin pane as the caller's own app
- * (`pluginPaneApps`). `null`: its handshake could not be read. An older host
- * answers the route 404, so a client offers the action only on this flag.
+ * (`pluginPaneApps`). An error means its handshake could not be read, and the
+ * hook keeps asking. An older host answers the route 404.
  */
 export function usePluginPaneAppsCapability(enabled = true) {
   return useApiQuery(
     ['me', 'layouts', 'plugin-pane-apps', 'capability'],
-    async () => {
-      const handshake = await readPublicStationCapabilities(
-        await _getApiBase(),
-      );
-      return handshake ? hasCapability(handshake, 'pluginPaneApps') : null;
+    async () => hasCapability(await answeredHandshake(), 'pluginPaneApps'),
+    {
+      staleTime: 5 * 60_000,
+      retry: false,
+      refetchIntervalForError: askAgainAfterNoAnswer,
+      enabled,
     },
-    { staleTime: 5 * 60_000, retry: false, enabled },
   );
 }
 
@@ -198,18 +209,19 @@ export function useAddPluginPaneAppMutation(
 
 /**
  * Whether the host can add a plugin layout as the caller's own app
- * (`pluginLayoutApps`). `null`: its handshake could not be read.
+ * (`pluginLayoutApps`). An error means its handshake could not be read, and
+ * the hook keeps asking.
  */
 export function usePluginLayoutAppsCapability(enabled = true) {
   return useApiQuery(
     ['me', 'layouts', 'plugin-layout-apps', 'capability'],
-    async () => {
-      const handshake = await readPublicStationCapabilities(
-        await _getApiBase(),
-      );
-      return handshake ? hasCapability(handshake, 'pluginLayoutApps') : null;
+    async () => hasCapability(await answeredHandshake(), 'pluginLayoutApps'),
+    {
+      staleTime: 5 * 60_000,
+      retry: false,
+      refetchIntervalForError: askAgainAfterNoAnswer,
+      enabled,
     },
-    { staleTime: 5 * 60_000, retry: false, enabled },
   );
 }
 
@@ -312,24 +324,42 @@ export function useUpdatePersonalLayoutMutation(
   });
 }
 
+/**
+ * One Board, and how its write is sent: to the Station it was decided on, and
+ * `keepalive` when the page is closing.
+ */
+export type PersonalLayoutWrite = { layoutSlug: string } & Pick<
+  ClientRequestOptions,
+  'requestScope' | 'keepalive'
+>;
+
+/** Takes a Board's slug, or a `PersonalLayoutWrite` to say how it is sent. */
 export function useDeletePersonalLayoutMutation(
-  options?: MutationOptions<void, string>,
+  options?: MutationOptions<void, string | PersonalLayoutWrite>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (layoutSlug: string) => {
-      await deletePersonalLayout(await _getApiBase(), layoutSlug);
+    mutationFn: async (board: string | PersonalLayoutWrite) => {
+      const { layoutSlug, ...request }: PersonalLayoutWrite =
+        typeof board === 'string' ? { layoutSlug: board } : board;
+      await deletePersonalLayout(
+        request.requestScope?.apiBase ?? (await _getApiBase()),
+        layoutSlug,
+        request,
+      );
     },
-    onSuccess: (_data, layoutSlug) => {
+    onSuccess: (_data, variables) => {
+      const layoutSlug =
+        typeof variables === 'string' ? variables : variables.layoutSlug;
       queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
       // The singular entry is REMOVED rather than invalidated: refetching the
       // record of a Board that no longer exists would answer 404 and park an
       // error in the cache for a key nothing should read again.
       queryClient.removeQueries({ queryKey: personalLayoutKey(layoutSlug) });
-      options?.onSuccess?.(undefined, layoutSlug);
+      options?.onSuccess?.(undefined, variables);
     },
-    onError: (error, layoutSlug) => {
-      options?.onError?.(error as Error, layoutSlug);
+    onError: (error, variables) => {
+      options?.onError?.(error as Error, variables);
     },
   });
 }
@@ -337,7 +367,7 @@ export function useDeletePersonalLayoutMutation(
 export function usePromotePersonalLayoutMutation(
   options?: MutationOptions<
     LayoutConfig,
-    { layoutSlug: string; projectSlug: string }
+    PersonalLayoutWrite & { projectSlug: string }
   >,
 ) {
   const queryClient = useQueryClient();
@@ -345,10 +375,14 @@ export function usePromotePersonalLayoutMutation(
     mutationFn: async ({
       layoutSlug,
       projectSlug,
-    }: {
-      layoutSlug: string;
-      projectSlug: string;
-    }) => promotePersonalLayout(await _getApiBase(), layoutSlug, projectSlug),
+      ...request
+    }: PersonalLayoutWrite & { projectSlug: string }) =>
+      promotePersonalLayout(
+        request.requestScope?.apiBase ?? (await _getApiBase()),
+        layoutSlug,
+        projectSlug,
+        request,
+      ),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
       queryClient.removeQueries({

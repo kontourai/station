@@ -1017,6 +1017,7 @@ describe('native release workflow topology', () => {
         'scripts/ecosystem-manifest.mjs',
         'scripts/lib/deploy-ledger-commit.mjs',
         'scripts/lib/desktop-updater-keys.mjs',
+        'scripts/lib/stable-desktop-downloads.mjs',
         'scripts/lib/tauri-updater-manifest.mjs',
         'scripts/native-update-feed.mjs',
         'scripts/portable-release-publication.mjs',
@@ -1455,7 +1456,7 @@ describe('native release workflow topology', () => {
 
   it('builds every desktop target through pinned tauri-action v1 without release mutation', () => {
     expect(release).toContain(
-      'tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f',
+      'tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb',
     );
     expect(release).toContain('macos-15');
     expect(release).toContain('macos-15-intel');
@@ -1834,7 +1835,22 @@ describe('native release workflow topology', () => {
     expect(() =>
       readFileSync(resolve(root, '.github/workflows/update-manifest.yml')),
     ).toThrow();
-    expect(release).toContain('npm run build:native-client');
+    expect(release).not.toContain('npm run build:native-client');
+    for (const name of ['android', 'ios-simulator']) {
+      const commands =
+        workflowJob(release, name)
+          .steps?.map((step) => step.run ?? '')
+          .join('\n') ?? '';
+      const build = `npx tauri ${name === 'android' ? 'android' : 'ios'} build`;
+      expect(commands.split(build)).toHaveLength(2);
+      expect(commands.indexOf('test ! -e dist-ui')).toBeGreaterThan(-1);
+      expect(commands.indexOf('test ! -e dist-ui')).toBeLessThan(
+        commands.indexOf(build),
+      );
+      expect(commands.indexOf('test -s dist-ui/index.html')).toBeGreaterThan(
+        commands.indexOf(build),
+      );
+    }
     expect(release).not.toContain(
       'npm run build:sdk && npm run build:connect && npm run build:desktop:resources',
     );
@@ -2015,7 +2031,7 @@ describe('native release workflow topology', () => {
     );
     expect(android).toContain('id-token: write');
     expect(android).toContain(
-      'google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093',
+      'google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77',
     );
     expect(android).toContain(
       'google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262',

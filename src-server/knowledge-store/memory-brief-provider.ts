@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
+import { sameOwner } from '../services/identity/operator-owner.js';
 import type { MemoryWorkspaceCoordinate } from './memory-file-anchors.js';
 import type { MemoryProject, MemoryReviewService } from './memory-review.js';
 import type { MemoryRootManager } from './memory-root.js';
@@ -117,7 +118,7 @@ export function privateMemoryAccess(
   if (
     scope?.mode !== 'personal' ||
     relayOwner === null ||
-    (relayOwner !== undefined && relayOwner !== scope.userId)
+    (relayOwner !== undefined && !sameOwner(relayOwner, scope.userId))
   )
     return null;
   const assertCurrent = () => {
@@ -196,7 +197,8 @@ export function createMemoryBriefProvider(
     // A direct chat request can supply a conversation ID in its body. Only
     // the relay can identify the actual Session receiving Project context.
     const readProject = () =>
-      session.relayOwner === scope.userId && session.conversationId
+      sameOwner(session.relayOwner ?? undefined, scope.userId) &&
+      session.conversationId
         ? deps.sessionProject?.(scope.userId, session.conversationId)
         : undefined;
     const project = readProject();

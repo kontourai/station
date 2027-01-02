@@ -259,12 +259,19 @@ function installSharedTaskTransport() {
   }));
 }
 
-function renderPage({ overview = false } = {}) {
+function renderPage({
+  overview = false,
+  share,
+}: {
+  overview?: boolean;
+  share?: string;
+} = {}) {
   installSharedTaskTransport();
   navigationStore.navigate(
     overview
       ? `/projects/${project.slug}`
       : `/projects/${project.slug}/layouts/tasks`,
+    { share: share ?? null },
   );
   const values = new Map<string, string>();
   const store = new ConnectionStore({
@@ -469,6 +476,35 @@ test('reads publication, human history and document through the member scope wit
     sharedDetails.calls.filter((call) => call.kind === 'publication'),
   ).toHaveLength(1);
   expect(sdk.operatorHook).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['opens that shared Task', summary.shareId, 'true'],
+  [
+    'opens nothing when it is no longer shared',
+    '00000000-0000-4000-8000-000000000000',
+    'false',
+  ],
+])('a link that names one %s', async (_, share, open) => {
+  sdk.memberView = project;
+  sharedWork.read.mockResolvedValue([summary]);
+  sharedDetails.publication.mockResolvedValue({
+    kind: 'shared',
+    publication: summary,
+  });
+  renderPage({ share });
+  const item = await screen.findByRole('button', {
+    name:
+      open === 'true'
+        ? 'Hide shared item details'
+        : 'Read shared item: Review the shared design',
+  });
+  expect(item.getAttribute('aria-expanded')).toBe(open);
+  expect(
+    screen.queryByRole('region', {
+      name: 'Shared item details for Review the shared design',
+    }) !== null,
+  ).toBe(open === 'true');
 });
 
 test('hides history, document and Project lessons while publication is stale or unshared', async () => {
@@ -722,10 +758,17 @@ test('redacts Station detail errors that could disclose a private Project', asyn
   );
   renderPage();
 
-  expect(await screen.findByText("Couldn't load project")).toBeTruthy();
   expect(
-    screen.getByText('This Project is unavailable or your access has changed.'),
+    await screen.findByText('This Project can’t be opened here'),
   ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'It was deleted, or you don’t have access to it on this device.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Go home' }));
+  expect(window.location.pathname).toBe('/');
   expect(screen.queryByText(/private project exists/)).toBeNull();
   expect(screen.queryByText(project.name)).toBeNull();
   expect(sdk.operatorHook).not.toHaveBeenCalled();

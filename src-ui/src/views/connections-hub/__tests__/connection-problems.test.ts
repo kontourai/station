@@ -43,7 +43,7 @@ describe('the words a problem gets for the labels the slow-check change added', 
     expect(health.label).toBe('Slow to answer');
     expect(health.needsAttention).toBe(true);
     expect(problem?.words).toBe('OpenCode is slow to answer');
-    expect(problem?.fix).toMatchObject({ label: 'Retry check' });
+    expect(problem?.fix).toMatchObject({ label: 'Connect again' });
   });
 
   test('an engine whose check failed says it failed its last check', () => {
@@ -51,6 +51,6 @@ describe('the words a problem gets for the labels the slow-check change added', 
     expect(health.label).toBe('Unavailable');
     expect(health.needsAttention).toBe(true);
     expect(problem?.words).toBe('OpenCode failed its last check');
-    expect(problem?.fix).toMatchObject({ label: 'Retry check' });
+    expect(problem?.fix).toMatchObject({ label: 'Connect again' });
   });
 });

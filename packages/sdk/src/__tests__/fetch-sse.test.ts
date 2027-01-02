@@ -437,6 +437,48 @@ describe('fetchSSE', () => {
     ]);
   });
 
+  it.each([1, 7, 4096])(
+    'preserves mixed line endings and checkpoints across %i-byte chunks',
+    async (size) => {
+      const first = `start${'0123456789'.repeat(250)}🌍`;
+      const bytes = new TextEncoder().encode(
+        `: heartbeat\r\nid: 7\nretry: 250\r\nevent: update\ndata: ${first}\r\ndata: two\r\n\r\n` +
+          'id: 8\ndata: rejected\n\r\nid: 9\r\ndata: last\r\n\n' +
+          'id: 10\n\nid: 11\ndata: incomplete\n',
+      );
+      const body = new ReadableStream({
+        start(controller) {
+          for (let i = 0; i < bytes.length; i += size) {
+            controller.enqueue(bytes.subarray(i, i + size));
+          }
+          controller.close();
+        },
+      });
+      vi.stubGlobal('fetch', async () => new Response(body));
+      const events: unknown[] = [];
+      const stream = fetchSSE('https://station.example.test/events', {
+        reconnect: false,
+        onMessage(message) {
+          events.push(message);
+          return message.id !== '8';
+        },
+        onCheckpoint: ({ id, retry }) => events.push({ id, retry }),
+        onError: (error) => events.push(error),
+      });
+      await stream.completed;
+
+      expect(events).toEqual([
+        { event: 'update', id: '7', data: `${first}\ntwo` },
+        { id: '7', retry: 250 },
+        { event: 'message', id: '8', data: 'rejected' },
+        { event: 'message', id: '9', data: 'last' },
+        { id: '9' },
+        { id: '10' },
+        new Error('SSE stream ended unexpectedly'),
+      ]);
+    },
+  );
+
   it('reconnects with Last-Event-ID and supports deterministic abort', async () => {
     vi.useFakeTimers();
     const fetchMock = vi
@@ -474,6 +516,141 @@ describe('fetchSSE', () => {
 
     stream.close();
     expect(stream.signal.aborted).toBe(true);
+  });
+
+  // A stream the server ends on purpose (its caller is decided afresh on the
+  // next connection) is no failure: somebody watching quietly for an hour
+  // sees no error, misses no event and gets none twice.
+  it('a planned end every five minutes for an hour reconnects quietly from the same position', async () => {
+    vi.useFakeTimers();
+    const FIVE_MINUTES = 5 * 60_000;
+    let next = 1;
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
+      let end: ReturnType<typeof setTimeout> | undefined;
+      let keepalive: ReturnType<typeof setInterval> | undefined;
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            const id = next++;
+            controller.enqueue(
+              new TextEncoder().encode(`id: event-${id}\ndata: ${id}\n\n`),
+            );
+            // The server's keepalive (`event: ping`, every 30 seconds), then
+            // its last frame and the end, after five minutes.
+            keepalive = setInterval(() => {
+              controller.enqueue(
+                new TextEncoder().encode('event: ping\ndata: \n\n'),
+              );
+            }, 30_000);
+            end = setTimeout(() => {
+              clearInterval(keepalive);
+              controller.enqueue(
+                new TextEncoder().encode(
+                  'event: station:reconnect\ndata: {"afterMs":1500}\n\n',
+                ),
+              );
+              controller.close();
+            }, FIVE_MINUTES);
+          },
+          // The client closing the last connection ends it early.
+          cancel() {
+            clearInterval(keepalive);
+            clearTimeout(end);
+          },
+        }),
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const received: string[] = [];
+    const onError = vi.fn();
+    const onTerminal = vi.fn();
+    const onRetry = vi.fn();
+    const onOpen = vi.fn();
+    const stream = fetchSSE('https://station.example.test/events', {
+      authentication: 'required',
+      credential: CREDENTIAL,
+      credentialOrigin: 'https://station.example.test',
+      retryDelayMs: 10,
+      onMessage: (message) => {
+        if (message.event !== 'ping')
+          received.push(`${message.event}:${message.data}`);
+      },
+      onError,
+      onTerminal,
+      onRetry,
+      onOpen,
+    });
+    for (let minute = 0; minute < 60; minute += 1)
+      await vi.advanceTimersByTimeAsync(60_000);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(12));
+    stream.close();
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(onTerminal).not.toHaveBeenCalled();
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledTimes(12);
+    // Every event once, in order; the reconnect frame is the transport's.
+    expect(received).toEqual(
+      Array.from({ length: 12 }, (_, index) => `message:${index + 1}`),
+    );
+    const resumedFrom = fetchMock.mock.calls.map(([, init]) =>
+      new Headers(init?.headers).get('Last-Event-ID'),
+    );
+    expect(resumedFrom).toEqual([
+      null,
+      ...Array.from({ length: 11 }, (_, index) => `event-${index + 1}`),
+    ]);
+  });
+
+  it('waits the delay a planned end asks for, not the retry delay', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        sseResponse(
+          'id: event-1\ndata: one\n\nevent: station:reconnect\ndata: {"afterMs":1500}\n\n',
+        ),
+      )
+      .mockImplementationOnce(
+        async () => new Promise<Response>(() => undefined),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const stream = fetchSSE('https://station.example.test/events', {
+      authentication: 'required',
+      credential: CREDENTIAL,
+      credentialOrigin: 'https://station.example.test',
+      retryDelayMs: 10,
+      onMessage: () => undefined,
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(1_400);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    stream.close();
+  });
+
+  it('an end without the planned frame is still a failure (control)', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(sseResponse('id: event-1\ndata: one\n\n'))
+      .mockImplementationOnce(
+        async () => new Promise<Response>(() => undefined),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const onError = vi.fn();
+    const stream = fetchSSE('https://station.example.test/events', {
+      authentication: 'required',
+      credential: CREDENTIAL,
+      credentialOrigin: 'https://station.example.test',
+      retryDelayMs: 10,
+      onMessage: () => undefined,
+      onError,
+    });
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    stream.close();
   });
 
   it('does not advance Last-Event-ID when the consumer rejects a frame', async () => {
@@ -1137,6 +1314,38 @@ describe('fetchSSE', () => {
       notifyCredentialChanged('https://station.example.test');
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
+      stream.close();
+    });
+
+    it('an ended account session is not terminal, and signing in again reconnects at once', async () => {
+      vi.useFakeTimers();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response('', {
+            status: 401,
+            headers: { 'X-Station-Authentication-Failure': 'account' },
+          }),
+        )
+        .mockImplementationOnce(
+          async () => new Promise<Response>(() => undefined),
+        );
+      vi.stubGlobal('fetch', fetchMock);
+      const onTerminal = vi.fn();
+      const onError = vi.fn();
+      const stream = fetchSSE('https://station.example.test/events', {
+        retryDelayMs: 25_000,
+        onMessage: () => undefined,
+        onTerminal,
+        onError,
+      });
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      notifyCredentialChanged('https://station.example.test');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(onTerminal).not.toHaveBeenCalled();
       stream.close();
     });
 

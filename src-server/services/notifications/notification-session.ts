@@ -32,6 +32,28 @@ export function notificationMetadataSessionId(
   return undefined;
 }
 
+/** Whether a record is about any of these Sessions or chats, by any key. */
+export function notificationNamesAny(
+  notification: Pick<Notification, 'metadata'>,
+  envelope: NotificationEnvelopeV1 | undefined,
+  ids: ReadonlySet<string>,
+): boolean {
+  const metadata = notification.metadata ?? {};
+  const named = [
+    ...METADATA_SESSION_KEYS.map((key) => metadata[key]),
+    envelope?.audience.kind === 'session-readers'
+      ? envelope.audience.sessionId
+      : undefined,
+    envelope?.target?.kind === 'session'
+      ? envelope.target.sessionId
+      : undefined,
+    ...(envelope?.source.kind === 'agent'
+      ? [envelope.source.sessionId, envelope.source.conversationId]
+      : []),
+  ];
+  return named.some((id) => typeof id === 'string' && ids.has(id));
+}
+
 /**
  * The metadata session first (what the in-app gate reads), else the
  * session an envelope names: its session-readers audience, its session

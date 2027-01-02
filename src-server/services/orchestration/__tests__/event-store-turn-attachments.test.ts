@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAttachmentRoutes } from '../../../routes/orchestration/attachments.js';
 import { attachmentBlobRefFor } from '../attachment-blob-store.js';
 import { EventStore } from '../event-store.js';
@@ -226,5 +227,138 @@ describe('EventStore binding of turn.started attachment references (#2483)', () 
       'blobRef',
     );
     expect(store.listAttachmentThreads(ref)).toEqual([]);
+  });
+});
+
+/** Files stay as long as something uses them, and no longer. */
+describe('EventStore files of chats and waiting messages', () => {
+  const DAY_MS = 86_400_000;
+  // Removed after the store below is closed, also when a test fails.
+  const makeTempDir = trackTempDirs();
+  let dir: string;
+  let store: EventStore;
+
+  beforeEach(() => {
+    vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', undefined);
+    vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', undefined);
+    dir = makeTempDir('chat-files-');
+    store = new EventStore(join(dir, 'orchestration.sqlite'));
+  });
+
+  afterEach(() => {
+    store.close();
+    vi.unstubAllEnvs();
+  });
+
+  const pathOf = (ref: string) => {
+    const digest = ref.slice('sha256-'.length);
+    return join(dir, 'attachments', digest.slice(0, 2), digest);
+  };
+  const stored = (ref: string) => existsSync(pathOf(ref));
+  const lastUsed = (ref: string, days: number) => {
+    const when = new Date(Date.now() - days * DAY_MS);
+    utimesSync(pathOf(ref), when, when);
+  };
+  /** A message with a file that waits while the chat's turn runs. */
+  const wait = (conversationId: string, key: string, text: string) => {
+    const bytes = Buffer.from(text);
+    const blobRef = store.storeQueuedAttachmentBlob(bytes)!;
+    const result = store.threadInboxStore().submit({
+      conversationId,
+      clientTurnId: key,
+      payload: {
+        message: 'look at this',
+        attachments: [
+          {
+            kind: 'file',
+            name: 'notes.txt',
+            mimeType: 'text/plain',
+            size: bytes.length,
+            blobRef,
+          },
+        ],
+        actor: { userId: 'alice' },
+      },
+      now: Date.now(),
+    });
+    expect(result.kind).toBe('accepted');
+    return blobRef;
+  };
+  const takeBack = (conversationId: string, key: string) =>
+    expect(
+      store.threadInboxStore().cancel(conversationId, key, Date.now()).kind,
+    ).toBe('cancelled');
+
+  test("a chat's file nobody opened for 200 days stays until the chat is deleted", () => {
+    const ref = attachmentBlobRefFor(pixels);
+    store.appendEvent(uploadTurn('evt-old', 'thread-old', 'alice'));
+    lastUsed(ref, 200);
+    store.close();
+
+    // A new start, and a new file in another chat: when limits are applied.
+    store = new EventStore(join(dir, 'orchestration.sqlite'));
+    store.storeQueuedAttachmentBlob(Buffer.from('a new file'));
+    store.removeUnusedAttachments(Date.now());
+    expect(stored(ref)).toBe(true);
+    expect(store.readAttachmentBlob(ref)).toEqual(pixels);
+
+    store.deleteThread('thread-old');
+    expect(stored(ref)).toBe(false);
+  });
+
+  test('a file two chats share stays until the second is deleted', () => {
+    const ref = attachmentBlobRefFor(pixels);
+    store.appendEvent(uploadTurn('evt-1', 'thread-1', 'alice'));
+    store.appendEvent(uploadTurn('evt-2', 'thread-2', 'alice'));
+    store.deleteThread('thread-1');
+    expect(stored(ref)).toBe(true);
+    store.deleteThread('thread-2');
+    expect(stored(ref)).toBe(false);
+  });
+
+  test('the file of a message taken back goes after a week; that of a waiting one stays', () => {
+    const waiting = wait('chat', 'waiting', 'still needed');
+    const takenBack = wait('chat', 'taken-back', 'not needed');
+    const usedTwice = wait('chat', 'twice', 'the same file');
+    expect(wait('other-chat', 'twice', 'the same file')).toBe(usedTwice);
+    takeBack('chat', 'taken-back');
+    takeBack('chat', 'twice');
+    for (const ref of [waiting, takenBack, usedTwice]) lastUsed(ref, 8);
+
+    store.removeUnusedAttachments(Date.now());
+
+    expect(stored(takenBack)).toBe(false);
+    expect(stored(waiting)).toBe(true);
+    expect(stored(usedTwice)).toBe(true);
+  });
+
+  test('a file just stored is never taken for an unused one, and the check runs once a day', () => {
+    const now = Date.now();
+    const fresh = store.storeQueuedAttachmentBlob(Buffer.from('fresh'))!;
+    store.removeUnusedAttachments(now);
+    expect(stored(fresh)).toBe(true);
+    lastUsed(fresh, 8);
+    store.removeUnusedAttachments(now);
+    expect(stored(fresh)).toBe(true);
+    store.removeUnusedAttachments(now + DAY_MS);
+    expect(stored(fresh)).toBe(false);
+  });
+
+  test('a deleted chat takes the files of its waiting messages along, but not one another chat waits with', () => {
+    store.appendEvent(uploadTurn('evt-a', 'thread-a', 'alice'));
+    const own = wait('thread-a', 'own', 'only here');
+    const shared = wait('thread-a', 'shared', 'here and there');
+    wait('thread-b', 'shared', 'here and there');
+    // The other chat has the picture only in a message that still waits.
+    store.appendEvent(uploadTurn('evt-c', 'thread-c', 'alice'));
+    const picture = wait('thread-b', 'picture', pixels.toString('latin1'));
+    expect(picture).toBe(attachmentBlobRefFor(pixels));
+
+    store.deleteThread('thread-a');
+    store.deleteThread('thread-c');
+
+    expect(stored(own)).toBe(false);
+    expect(stored(shared)).toBe(true);
+    expect(stored(picture)).toBe(true);
   });
 });

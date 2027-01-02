@@ -1,0 +1,7 @@
+{
+  "revision": "d00acdaac2ec06a191c5e0f041531d250d70d540",
+
+  "notes": [
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"Verified against scripts/agent-runtime-import-boundary-gate.mjs: sound escape-decoding consumer prefilter preserves identical Station/agent-runtime import boundary enforcement; prose remains accurate.","inputs":["scripts/agent-runtime-import-boundary-gate.mjs"]}
+  ]
+}

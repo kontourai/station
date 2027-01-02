@@ -256,12 +256,6 @@ const ARGS: Record<string, Record<string, unknown>> = {
   },
 
   propose_appearance: { revision: 'r', name: 'Quiet', css: '' },
-  get_personal_board: { slug: 'daily' },
-  propose_personal_board: {
-    slug: 'daily.v2',
-    revision: null,
-    definition: { version: 1, name: 'Daily', description: '', sections: [] },
-  },
   get_agent: { slug: 'a' },
   create_agent: { name: 'A', slug: 'a' },
   update_agent: { slug: 'a', name: 'A' },
@@ -302,6 +296,13 @@ const ARGS: Record<string, Record<string, unknown>> = {
     name: 'ci',
     repository: 'o/r',
   },
+  watch_pull_request: {
+    repository: 'o/r',
+    pullRequestNumber: 42,
+  },
+  watch_workflow_run: {
+    repository: 'o/r',
+  },
   propose_automation_rule: {
     name: 'ci failures',
     sourceId: 's',
@@ -324,6 +325,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
     repository: { owner: 'o', name: 'r' },
     ref: '1',
   },
+  declare_file: { path: 'out/report.html' },
   task_summary_update: { text: 'Now: tests pass.', baseRevision: 0 },
   task_record: { kind: 'decision', key: 'storage', text: 'Use SQLite.' },
   read_project_note: { id: 'note-1' },
@@ -433,7 +435,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   delete_integration: { id: 'i' },
   install_plugin: { source: '/tmp/p' },
   propose_plugin_install: { source: '/tmp/p', rationale: 'r' },
-  validate_plugin: { source: '/tmp/p' },
+  validate_plugin: { manifest: '{"name":"p","version":"1.0.0"}' },
   update_plugin: { name: 'p' },
   remove_plugin: { name: 'p' },
   get_basis: { scope: 'answer', sessionId: 'session-1', turnId: 'turn-1' },
@@ -510,85 +512,6 @@ describe('the authority table routes are the routes the tools call', () => {
           body: args,
         });
       }
-    } finally {
-      await instance.close();
-    }
-  });
-
-  test('Board dry-run returns the authoring surface and actionable errors without a Board write', async () => {
-    const options = claudeInProcessStationControlOptions(() => resolveRecord);
-    const instance = options.createInProcessStationControl('board-inspection');
-    const { transport, request } = memoryTransport();
-    await instance.connect(transport);
-    try {
-      await request(1, 'initialize', {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: 'engine', version: '1' },
-      });
-      const candidate = {
-        version: 1,
-        name: 'Daily',
-        description: '',
-        sections: [
-          {
-            id: 'work',
-            kind: 'tasks',
-            title: 'Work',
-            width: 'half',
-            limit: 31,
-          },
-        ],
-      };
-      const inspect = (id: number, args: Record<string, unknown>) =>
-        request(id, 'tools/call', {
-          name: 'get_personal_board',
-          arguments: args,
-        });
-      const callsBeforeDryRun = recorded.length;
-      const invalid = await inspect(2, { candidate });
-      expect(JSON.parse(invalid.result.content[0].text)).toMatchObject({
-        success: true,
-        data: {
-          surface: {
-            sectionKinds: {
-              tasks: 'tasks',
-              recentWork: 'recent-work',
-              links: 'links',
-            },
-            widths: ['half', 'full'],
-            itemsPerSection: { min: 1, max: 30 },
-            link: {
-              protocols: ['https:', 'http:'],
-              stationPath: { forbiddenPrefix: '//' },
-            },
-          },
-          candidate: {
-            valid: false,
-            issues: [
-              {
-                path: ['sections', 0, 'limit'],
-                message: expect.stringContaining('30'),
-              },
-            ],
-          },
-        },
-      });
-      candidate.sections[0].limit = 30;
-      const valid = await inspect(3, { candidate });
-      expect(JSON.parse(valid.result.content[0].text)).toMatchObject({
-        data: { candidate: { valid: true, issues: [] } },
-      });
-      expect(recorded).toHaveLength(callsBeforeDryRun);
-      await inspect(4, { slug: 'daily', expectedRevision: HEX64 });
-      expect(recorded.slice(callsBeforeDryRun)).toEqual([
-        {
-          method: 'GET',
-          path: '/api/me/boards/daily',
-          internal: true,
-          query: `?inspect=surface&revision=${HEX64}`,
-        },
-      ]);
     } finally {
       await instance.close();
     }

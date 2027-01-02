@@ -1,0 +1,21 @@
+{
+  "revision": "a4f167ba509c20d1433b8d6830c7e7f94636d576",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked useSectionNavigation and its focus tests. A later press or field link cancels a pending heading reveal. Returning from a field link restores the previous page. The URL keys and catalog targets remain the same.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the shared section navigation, settings link reference and phone Project settings fixture. The heading yields to newer input and long names wrap. The catalog still owns highlighted controls and section IDs.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked section selection and history restoration in useSectionNavigation. The new focus handling leaves the documented rail, setting locations, visibility and storage unchanged.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the shared section focus change against Privacy and sharing. It affects when a heading may take focus, with no change to tier controls, defaults or consent.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/hooks/useSectionNavigation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the date control in InputRequestCard through registration of the native field and validation of the first unanswered field. Answer submission and the actions available to the engine remain unchanged.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/chat/InputRequestCard.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the date control, its styling and its validation fixture. The renderer still uses the supplied request and preserves secret fields, date strings and timestamp values. Guided round and answer identity rules are unchanged.","inputs":["docs/reference/skill-experiences.md","src-ui/src/__tests__/InputRequestCard.test.tsx","src-ui/src/components/chat/InputRequestCard.css","src-ui/src/components/chat/InputRequestCard.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the added Project settings phone case. It exercises a long name in General and returning to the form. It changes no sharing, invitation or authentication prerequisite.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the long Project name navigation case with the existing Project settings fixture. The test keeps the draft while navigating between sections. Existing member and sharing controls and their acceptance steps are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

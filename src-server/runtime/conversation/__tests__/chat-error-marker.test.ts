@@ -12,6 +12,7 @@ describe('isOutwardSafeTurnFailureText', () => {
     'The response stream failed.',
     'Stream aborted by client',
     'The model provider rejected the credentials.',
+    'The model provider stopped answering.',
     'The model provider returned an error (HTTP 500).',
     'The model provider rate-limited the request (HTTP 429).',
     'The model provider refused the request (HTTP 400).',

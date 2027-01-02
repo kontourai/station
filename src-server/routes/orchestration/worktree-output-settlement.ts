@@ -26,6 +26,7 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -34,6 +35,7 @@ import {
   type WorktreeOutputSettlementService,
 } from '../../services/projects/worktree-output-settlement-service.js';
 import {
+  GitOutputTooLargeError,
   WorktreeRemovalError,
   type WorktreeRemovalFailure,
 } from '../../services/projects/worktree-provisioning-service.js';
@@ -196,7 +198,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
   orchestration: Pick<
     OrchestrationService,
     | 'canUserReadSession'
-    | 'canUserMutateSession'
+    | 'canUserEndSession'
     | 'readSession'
     | 'successorConversationId'
   >;
@@ -249,6 +251,33 @@ export function createWorktreeOutputSettlementRoutes(deps: {
     const settlement = settlements.read(owner) ?? null;
     const found = await ownWorktree(owner, authority);
     const metadata = found?.kind === 'session' ? found.metadata : undefined;
+    const branch = c.req.query('changes');
+    if (branch !== undefined) {
+      const refuse = (status: 404 | 413, error: string) =>
+        c.json({ success: false, error }, status, NO_STORE);
+      try {
+        const changes =
+          metadata &&
+          person(c.req.raw) &&
+          (await settlements.readBranchChanges({
+            sessionId: owner,
+            metadata,
+            branch,
+          }));
+        if (changes)
+          return c.json({ success: true, data: changes }, 200, NO_STORE);
+      } catch (error) {
+        if (error instanceof GitOutputTooLargeError)
+          return refuse(
+            413,
+            'These changes are too large to show here. Compare the branch in Git.',
+          );
+      }
+      return refuse(
+        404,
+        'Station can’t compare this branch. It may be gone, or its base branch is.',
+      );
+    }
     const worktree: SessionWorktreeFacts | null = metadata
       ? {
           path: metadata.path,
@@ -257,6 +286,10 @@ export function createWorktreeOutputSettlementRoutes(deps: {
           createdAt: metadata.createdAt,
         }
       : null;
+    const preserved =
+      metadata && settlement?.state !== 'settled'
+        ? settlements.readCleanupPreservation(owner)
+        : undefined;
     // Git is read only when a person asks (it is their decision to make, and
     // the read spawns Git), and only for a worktree still open to a
     // decision: none recorded, or a discard that did not finish.
@@ -279,6 +312,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         data: {
           settlement,
           worktree,
+          ...(preserved ? { preserved } : {}),
           ...(inspection
             ? {
                 inspection: blockedDetail
@@ -299,10 +333,11 @@ export function createWorktreeOutputSettlementRoutes(deps: {
     const authority = deps.authority(c.req.raw);
     const mayMutate = () =>
       [requested, id].every((session) =>
-        deps.orchestration.canUserMutateSession(
+        deps.orchestration.canUserEndSession(
           session,
           authority.userId,
           authority.tenantExecutionContext,
+          isNarrowedDeviceRequest(c.req.raw),
         ),
       );
     if (!deps.current(c.req.raw) || !person(c.req.raw) || !mayMutate())

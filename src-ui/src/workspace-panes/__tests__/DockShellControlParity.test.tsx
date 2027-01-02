@@ -24,7 +24,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { RegionToolbarControls } from '../../components/header/RegionToolbarControls';
 import {
   KeyboardShortcutsProvider,
@@ -38,6 +46,7 @@ import {
 } from '../../contexts/RegionModelContext';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { RegionPaneHost } from '../RegionPaneHost';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -68,6 +77,7 @@ const AMBIENT_DOCK_STORAGE_KEY =
   'station:workspace-pane-host:v2:ambient:chat-dock';
 const DEVICE_SETTINGS_KEY = 'station-device-settings-v1';
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,

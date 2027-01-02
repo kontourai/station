@@ -44,6 +44,8 @@ export type ChatHostImageRefusal =
   | 'shared-folder'
   /** The file has more than one hard link, so it may also live elsewhere. */
   | 'hard-linked'
+  | 'windows-folder'
+  | 'other-owner'
   /** The read failed or the file changed while it was being read. */
   | 'unreadable'
   /** Read and valid, but the chat's attachment storage did not keep it. */
@@ -60,6 +62,8 @@ export const CHAT_HOST_IMAGE_REFUSALS: readonly ChatHostImageRefusal[] = [
   'limit-reached',
   'shared-folder',
   'hard-linked',
+  'windows-folder',
+  'other-owner',
   'unreadable',
   'not-stored',
 ];
@@ -92,7 +96,9 @@ export interface ChatHostImageMap {
 export const CHAT_HOST_IMAGE_MAX_PATH_LENGTH = 1024;
 
 const RASTER_EXTENSION = /\.(?:png|jpe?g|gif|webp)$/i;
-const WINDOWS_ABSOLUTE = /^[A-Za-z]:[\\/]/;
+/** The renderer percent-encodes a backslash. */
+const WINDOWS_ABSOLUTE = /^[A-Za-z]:(?:[\\/]|%5C)/i;
+const MARKDOWN_ESCAPE = /\\([!-/:-@[-`{-~])/g;
 
 function decoded(value: string): string {
   try {
@@ -100,6 +106,41 @@ function decoded(value: string): string {
   } catch {
     return value;
   }
+}
+
+/**
+ * A markdown destination without its escapes. In a Windows drive path a
+ * backslash is a separator, not an escape: `C:\dev\.shots\a.png` keeps every
+ * one, and only a doubled backslash means one.
+ */
+export function unescapeHostImageDestination(raw: string): string {
+  return /^[A-Za-z]:\\/.test(raw)
+    ? raw.replace(/\\\\/g, '\\')
+    : raw.replace(MARKDOWN_ESCAPE, '$1');
+}
+
+/**
+ * The Windows drive path `source` spells where a markdown parser read
+ * `parsed`, which lost the backslashes it took for escapes; or undefined when
+ * `source` spells none that parses to it.
+ */
+export function windowsPathAsWritten(
+  source: string,
+  parsed: string,
+): string | undefined {
+  if (!/^[A-Za-z]:/.test(parsed)) return undefined;
+  for (const { index } of source.matchAll(/[A-Za-z]:\\/g)) {
+    let read = '';
+    let end = index;
+    while (end < source.length && read.length < parsed.length) {
+      const escaped = /^\\[!-/:-@[-`{-~]/.test(source.slice(end, end + 2));
+      read += source[escaped ? end + 1 : end];
+      end += escaped ? 2 : 1;
+    }
+    if (read === parsed)
+      return unescapeHostImageDestination(source.slice(index, end));
+  }
+  return undefined;
 }
 
 /**
@@ -190,6 +231,10 @@ export function chatHostImageRefusalText(
       return 'it is in a folder every user on the host can write to.';
     case 'hard-linked':
       return 'the file has more than one hard link.';
+    case 'windows-folder':
+      return "Station can only check pictures on this computer's own drives, in folders reached without a link.";
+    case 'other-owner':
+      return "it belongs to another Windows account, so Station doesn't show it.";
     case 'unreadable':
       return 'the host could not read the file.';
     case 'not-stored':

@@ -23,7 +23,8 @@
  *
  * The fixture uses a long Station name and 101 pending approvals. The phone
  * chip announces the full name while the bell renders its widest badge (9+)
- * and announces the real count.
+ * and announces the real count. A Station that cannot be reached is said in
+ * words: the page's name gives way to them, and the logo stays.
  * Each case confirms the connection state and the complete control inventory
  * before hit-testing every center and the toolbar's right gutter.
  *
@@ -35,6 +36,7 @@
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import { devices, expect, type Page, test } from '@playwright/test';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 
 /** Pixel 7's own viewport height, held constant so only width varies. */
 const VIEWPORT_HEIGHT = 839;
@@ -175,7 +177,7 @@ async function driveWideToolbar(page: Page): Promise<void> {
       actions: [],
     })),
   };
-  await page.route('**/api/attention', (route) =>
+  await page.route('**/api/attention*', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { success: true, data } })
       : route.fallback(),
@@ -218,6 +220,8 @@ const NEWS_STATES: ReadonlyArray<{
   /** The `app-toolbar__conn--*` modifier this drive must produce, exactly. */
   modifier: string;
   accessibleName: string;
+  /** The words a phone shows for this state; `null` when it shows its dot. */
+  said: string | null;
   drive: (page: Page) => Promise<void>;
 }> = [
   {
@@ -226,6 +230,7 @@ const NEWS_STATES: ReadonlyArray<{
     id: 'connected',
     modifier: 'app-toolbar__conn--connected',
     accessibleName: `${STATION_NAME}, Station menu`,
+    said: null,
     drive: async () => {},
   },
   {
@@ -239,7 +244,8 @@ const NEWS_STATES: ReadonlyArray<{
     // still reading `Connected` 12s later.
     id: 'error (unreachable host)',
     modifier: 'app-toolbar__conn--error',
-    accessibleName: `${STATION_NAME}, Can't connect, Station menu`,
+    accessibleName: `${STATION_NAME}, Offline, Station menu`,
+    said: 'Offline',
     drive: async (page) => {
       await page.route(`**${PUBLIC_STATION_HANDSHAKE_PATH}*`, (route) =>
         route.abort('connectionrefused'),
@@ -249,7 +255,8 @@ const NEWS_STATES: ReadonlyArray<{
   {
     id: 'needs-repair (identity mismatch)',
     modifier: 'app-toolbar__conn--needs-repair',
-    accessibleName: `${STATION_NAME}, Station changed, Station menu`,
+    accessibleName: `${STATION_NAME}, Station changed, needs a look, Station menu`,
+    said: null,
     // The REAL handshake, with only the identity field removed, so every other
     // check in `probeServerConnection` passes on the server's own live answer
     // (schema version, auth scheme, transports, and the compatibility verdict,
@@ -511,8 +518,8 @@ async function measureToolbarControls(page: Page): Promise<ToolbarMeasurement> {
           ?.querySelector<HTMLElement>('.app-toolbar__conn-label')
           ?.getBoundingClientRect().width ?? 0,
       notificationBadgeWidth:
-        toolbar?.querySelector('.count-pill--danger')?.getBoundingClientRect()
-          .width ?? 0,
+        toolbar?.querySelector('.count-pill')?.getBoundingClientRect().width ??
+        0,
       homeLinks: Array.from(
         toolbar?.querySelectorAll<HTMLElement>('[role="link"]') ?? [],
       )
@@ -567,6 +574,7 @@ function renderInventory(measurement: ToolbarMeasurement): string {
 function assertToolbarPreconditions(
   measurement: ToolbarMeasurement,
   expectedModifier: string,
+  said: string | null,
 ): void {
   const context = renderInventory(measurement);
 
@@ -609,11 +617,19 @@ function assertToolbarPreconditions(
 
   // (b) The phone chip retains its touch target after #5862 moved the
   // visible Station name into a tooltip shown on hold.
-  expect(
-    measurement.connectionStateWidth ?? 0,
-    `the ${expectedModifier} chip lays out state text on a phone - the ` +
-      `state lives in the dot and the accessible name\n${context}`,
-  ).toBe(0);
+  if (said === null) {
+    expect(
+      measurement.connectionStateWidth ?? 0,
+      `the ${expectedModifier} chip lays out state text on a phone - the ` +
+        `state lives in the dot and the accessible name\n${context}`,
+    ).toBe(0);
+  } else {
+    expect(measurement.connectionStateText, context).toBe(said);
+    expect(
+      measurement.connectionStateWidth ?? 0,
+      `the ${expectedModifier} chip is colour alone on a phone\n${context}`,
+    ).toBeGreaterThan(20);
+  }
   const chipWidth = measurement.connectionChipWidth ?? Number.POSITIVE_INFINITY;
   expect(
     chipWidth,
@@ -643,13 +659,13 @@ function assertToolbarPreconditions(
       insideLockup || clippedAway,
       `the app name is partly clipped instead of whole or hidden\n${context}`,
     ).toBe(true);
-    // The palette now sits between the lockup and the Station control.
-    const palette = measurement.controls.find(
-      (control) => control.key === 'Search or run a command',
+    // On a phone the Station control comes right after the lockup.
+    const next = measurement.controls.find(
+      (control) => control.key === 'app-toolbar-connection',
     );
-    if (palette) {
+    if (next) {
       const rowGap = measurement.viewportWidth <= 360 ? 2 : 8;
-      const slot = palette.rect.x - rowGap - brand.lockupRect.x;
+      const slot = next.rect.x - rowGap - brand.lockupRect.x;
       const needed = 22 + 10 + brand.rect.width;
       if (slot >= needed) {
         expect(
@@ -684,10 +700,11 @@ function assertToolbarPreconditions(
       measurement.homeLinks,
       `exactly one home link\n${context}`,
     ).toHaveLength(1);
-    expect(
-      measurement.controls.map((control) => control.key),
-      context,
-    ).toContain(`${brand.text} home`);
+    // The logo is there whole, or in the narrowest windows not at all.
+    const keys = measurement.controls.map((control) => control.key);
+    if (brand.lockupRect.width >= 22 || measurement.viewportWidth >= 320)
+      expect(keys, context).toContain(`${brand.text} home`);
+    else expect(keys, context).not.toContain(`${brand.text} home`);
     expect(measurement.brandTabIndex, context).toBeNull();
     expect(measurement.brandAriaHidden, context).toBe('true');
   }
@@ -818,7 +835,7 @@ for (const width of TOOLBAR_WIDTHS) {
             contentType: 'application/json',
           });
           expect(measurement.notificationBadgeWidth).toBeGreaterThan(0);
-          assertToolbarPreconditions(measurement, state.modifier);
+          assertToolbarPreconditions(measurement, state.modifier, state.said);
           assertReachability(measurement);
           if (
             width === 600 &&
@@ -838,3 +855,97 @@ for (const width of TOOLBAR_WIDTHS) {
       }
   });
 }
+
+// The widest state a phone's toolbar has: a Project whose name does not fit,
+// a Station that cannot be reached, and the widest Inbox badge.
+test.describe('A long Project name beside "Offline" on a phone', () => {
+  const project = {
+    slug: 'toolbar-long-name',
+    name: 'Billing platform migration to the new ledger',
+  };
+  const offline = NEWS_STATES.find((state) => state.said === 'Offline')!;
+
+  test.use({ ...PHONE });
+  test.beforeAll(async ({ request }) => {
+    const created = await createAuthenticatedE2ERequest(request).post(
+      '/api/projects',
+      { data: project },
+    );
+    expect(created.status(), await created.text()).toBe(201);
+  });
+  test.afterAll(async ({ request }) => {
+    const removed = await createAuthenticatedE2ERequest(request).delete(
+      `/api/projects/${project.slug}`,
+    );
+    expect(removed.ok(), await removed.text()).toBe(true);
+  });
+
+  for (const width of [390, 360, 320])
+    test(`the name gives way first and every control keeps its place at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await driveWideToolbar(page);
+      await page.goto(`/projects/${project.slug}`);
+      const name = page.locator('.app-toolbar__breadcrumb-link');
+      await expect(name).toHaveText(project.name, { timeout: 15_000 });
+      await expect(
+        page.getByRole('dialog', { name: 'Starting Station', exact: true }),
+      ).toBeHidden();
+      const inbox = page
+        .locator('.app-toolbar')
+        .getByRole('button', { name: INBOX_LABEL, exact: true });
+      await expect(inbox.getByText('9+', { exact: true })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const nameWidth = () =>
+        name.evaluate((element) => element.getBoundingClientRect().width);
+      const calm = await measureToolbarControls(page);
+      const calmName = await nameWidth();
+
+      await offline.drive(page);
+      await page.reload();
+      await expect(
+        page.locator('[data-testid="app-toolbar-connection"]'),
+      ).toHaveClass(new RegExp(`(^|\\s)${offline.modifier}(\\s|$)`), {
+        timeout: 30_000,
+      });
+      await expect(name).toHaveText(project.name);
+      await expect(inbox.getByText('9+', { exact: true })).toBeVisible();
+      const measurement = await measureToolbarControls(page);
+      const context = renderInventory(measurement);
+      expect(measurement.connectionStateText, context).toBe('Offline');
+      assertReachability(measurement);
+
+      const saidName = await nameWidth();
+      expect(saidName, context).toBeLessThanOrEqual(calmName);
+      // Four letters and the dots at least, or no name.
+      expect(saidName === 0 || saidName >= 34, `${saidName}\n${context}`).toBe(
+        true,
+      );
+      for (const key of REQUIRED_CONTROL_KEYS) {
+        const find = (from: ToolbarMeasurement) =>
+          from.controls.find((control) => control.key === key);
+        const control = find(measurement);
+        expect(control, `${key} is missing\n${context}`).toBeDefined();
+        expect(control!.rect.width, context).toBeGreaterThanOrEqual(44);
+        expect(control!.rect.height, context).toBeGreaterThanOrEqual(44);
+        // "Offline" grows to the left, into the name; its right edge stays.
+        const right = (from: ToolbarMeasurement) => {
+          const { x, width: size } = find(from)!.rect;
+          return x + size;
+        };
+        expect(right(measurement), `${key}\n${context}`).toBeCloseTo(
+          right(calm),
+          0,
+        );
+      }
+      const boxes = measurement.controls
+        .map(({ key, rect }) => ({ key, ...rect }))
+        .sort((a, b) => a.x - b.x);
+      for (const [index, box] of boxes.slice(1).entries())
+        expect(
+          box.x,
+          `${box.key} lies over ${boxes[index].key}\n${context}`,
+        ).toBeGreaterThanOrEqual(boxes[index].x + boxes[index].width - 0.5);
+    });
+});

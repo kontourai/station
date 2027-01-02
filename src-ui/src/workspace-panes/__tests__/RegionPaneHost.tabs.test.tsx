@@ -19,12 +19,13 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { RegionToolbarControls } from '../../components/header/RegionToolbarControls';
 import {
@@ -41,6 +42,8 @@ import { registerDevicePanePromotion } from '../../float-over-chat/floatStore';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { useKeptAddress } from '../browser-pane/keptAddress';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
@@ -119,6 +122,7 @@ function installMatchMedia(mobile: boolean) {
   }));
 }
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   shortcutRegistry = null;
@@ -246,7 +250,9 @@ test('a region holding Chat and Agents renders two tabs above the selected pane'
   await renderJoined();
 
   expect(document.querySelectorAll('.chat-dock')).toHaveLength(1);
-  const strip = within(shell()).getByRole('tablist', { name: 'Region panes' });
+  const strip = within(shell()).getByRole('tablist', {
+    name: 'Tabs of this panel',
+  });
   expect(tabs()).toEqual([
     ['Chat', 'false'],
     ['Agents', 'true'],
@@ -320,6 +326,22 @@ test('a tab click writes the selection through the model and it persists across 
     ['Chat', 'true'],
     ['Agents', 'false'],
   ]);
+});
+
+test('an address typed in a Browser stays when its panel moves, and is gone when it is closed', async () => {
+  await renderJoined();
+  const browser = `browser-preview:${'b'.repeat(32)}`;
+  const typed = renderHook(() => useKeptAddress(browser, ['here']));
+  act(() => currentModel().placeSurface(browser, 'right'));
+  act(() => typed.result.current.keep('example.com/ord'));
+  act(() => currentModel().placeSurface(browser, 'bottom'));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect(typed.result.current.kept?.text).toBe('example.com/ord');
+
+  fireEvent.click(await within(shell()).findByLabelText(/^Close Browser/));
+  await waitFor(() => expect(typed.result.current.kept).toBeUndefined());
 });
 
 /**
@@ -661,7 +683,7 @@ test('⌘M maximizes the region while Chat is not the selected tab (D3)', async 
       'collapsed',
     ),
   );
-  fireEvent.click(within(shell()).getByLabelText('Show Agents'));
+  fireEvent.click(within(shell()).getByRole('button', { name: 'Show Agents' }));
   await waitFor(() =>
     expect(shell().classList.contains('is-collapsed')).toBe(false),
   );
@@ -820,8 +842,8 @@ test('the region bar’s placement moves both panes to the chosen region', async
 });
 
 /**
- * D1: a collapsed region is the bar alone — no strip — and the bar still
- * offers the region's controls; expanding brings the strip back.
+ * D1: a collapsed region shows no strip; at the bottom it is one button.
+ * Expanding brings the strip back.
  */
 test('a collapsed region shows no tab strip', async () => {
   await renderJoined();
@@ -832,10 +854,14 @@ test('a collapsed region shows no tab strip', async () => {
     expect(shell().classList.contains('is-collapsed')).toBe(true),
   );
   expect(within(shell()).queryByRole('tablist')).toBeNull();
-  expect(within(shell()).getByLabelText('Show Agents')).toBeTruthy();
-  expect(within(shell()).getByLabelText('Move the dock')).toBeTruthy();
+  // Closed, the dock is one button that says what it opens.
+  expect(
+    within(shell())
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Show Agents']);
 
-  fireEvent.click(within(shell()).getByLabelText('Show Agents'));
+  fireEvent.click(within(shell()).getByRole('button', { name: 'Show Agents' }));
   await waitFor(() =>
     expect(shell().classList.contains('is-collapsed')).toBe(false),
   );

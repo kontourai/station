@@ -1,0 +1,13 @@
+{
+  "revision": "c742380cfc0102aaf0b9f43763f762ffb49b2629",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked inventory drill-down and Station menu captures against the shared photo path. Both apply the requested mode after navigation and check it again before capture. Selection, reduced motion, sample automation seeds and the usage sharing scenes remain unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked inventory drill-down and Station menu captures against the shared photo path. Both apply the requested mode after navigation and check it again before capture. Selection, reduced motion, sample automation seeds and the usage sharing scenes remain unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked inventory drill-down and Station menu captures against the shared photo path. Both apply the requested mode after navigation and check it again before capture. Selection, reduced motion, sample automation seeds and the usage sharing scenes remain unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked inventory drill-down and Station menu captures against the shared photo path. Both apply the requested mode after navigation and check it again before capture. Selection, reduced motion, sample automation seeds and the usage sharing scenes remain unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

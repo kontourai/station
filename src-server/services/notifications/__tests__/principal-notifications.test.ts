@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { NotificationEnvelopeV1 } from '@kontourai/station-contracts/notification';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
@@ -367,4 +373,88 @@ test('the persisted record count accepts 100 and refuses 101 without changing th
     'Notification store is invalid',
   );
   expect(Buffer.compare(readFileSync(path), oversized)).toBe(0);
+});
+
+test('a deleted chat’s notifications go from every feed and from each file’s earlier version', async () => {
+  const f = await fixture();
+  const CHAT = 'claude:1788628457157';
+  const PART = `${CHAT}:session:2`;
+  const words = 'quokka-lighthouse';
+  const about = async (title: string, metadata: Record<string, unknown>) => {
+    await f.service.schedule('review', {
+      category: 'review-request',
+      title,
+      metadata,
+    });
+    await f.service.scheduleEnveloped(
+      'review',
+      { category: 'review-request', title, metadata },
+      {
+        v: 1,
+        source: { kind: 'system', subsystem: 'review' },
+        audience: {
+          kind: 'principal',
+          principalId: alice.id,
+          projectId: f.project.id,
+        },
+        urgency: 'info',
+        interrupt: 'default',
+      },
+    );
+  };
+  await about('Kept', { sessionId: 'claude:other' });
+  await about(`${words} by chat`, { conversationId: CHAT });
+  await about(`${words} by part`, { sessionId: PART });
+  const holding = () =>
+    [
+      'notifications.json',
+      'notifications.json.previous',
+      'principal-notifications.json',
+      'principal-notifications.json.previous',
+    ].filter((name) => {
+      const file = join(f.home, name);
+      return existsSync(file) && readFileSync(file, 'utf8').includes(words);
+    });
+  // The fixture holds the words in all four files.
+  expect(holding()).toHaveLength(4);
+  await f.service.clearForSessions([PART, CHAT]);
+  expect(holding()).toEqual([]);
+  expect((await f.service.list()).map(({ title }) => title)).toEqual(['Kept']);
+  expect(
+    (await f.service.listForPrincipal(alice.id)).map(({ title }) => title),
+  ).toEqual(['Kept']);
+  expect(f.events).toContain(SERVER_EVENTS.NOTIFICATION_CLEARED);
+  // Asked again after a stop, it changes nothing.
+  await f.service.clearForSessions([PART, CHAT]);
+  expect(await f.service.list()).toHaveLength(1);
+});
+
+test("a deleted Project's quotes leave every saved version, and other Projects keep theirs", async () => {
+  const f = await fixture();
+  await f.send(alice.id, 'Mara mentioned you: the lantern glass is cracked');
+  await f.send(bob.id, 'Mara mentioned you: the lantern glass is cracked');
+  // Another Project's entry, as this file would hold it.
+  const file = join(f.home, 'principal-notifications.json');
+  const document = JSON.parse(readFileSync(file, 'utf8'));
+  const other = structuredClone(document[bob.id][0]);
+  other.id = randomUUID();
+  other.title = 'Another Project';
+  other.metadata.envelope.audience.projectId = 'another-project';
+  document[bob.id].push(other);
+  writeFileSync(file, JSON.stringify(document));
+  const quoted = () =>
+    readdirSync(f.home).filter(
+      (name) =>
+        name.startsWith('principal-notifications') &&
+        readFileSync(join(f.home, name), 'utf8').includes('lantern glass'),
+    );
+  expect(quoted()).toContain('principal-notifications.json.previous');
+
+  expect(await f.service.forgetForProject(f.project.id)).toBe(2);
+  expect(quoted()).toEqual([]);
+  expect(await f.service.listForPrincipal(alice.id)).toEqual([]);
+  expect(
+    (await f.service.listForPrincipal(bob.id)).map((item) => item.title),
+  ).toEqual(['Another Project']);
+  expect(await f.service.forgetForProject(f.project.id)).toBe(0);
 });

@@ -26,6 +26,7 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { TaskRecordWrite } from '@kontourai/station-contracts/task-memory';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterShape,
@@ -224,6 +225,9 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       logger: { debug: vi.fn(), warn: vi.fn() },
       // #4005: a dispatched start runs as the Task's Agent.
       resolveSessionAgent: fixtureTaskAgentSessionResolver,
+      // Another person's Session runs only on Station's own engine, and only
+      // for an Agent without such tools.
+      agentReachesComputer: () => false,
     });
     const root = join(tmp, 'graph');
     mkdirSync(root, { recursive: true });
@@ -371,6 +375,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       agentId: FIXTURE_TASK_AGENT,
       ownerUserId: options.ownerUserId ?? 'human:local:operator',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       runtimeConfig: { provider, cwd: tmp },
     });
     expect(outcome).toMatchObject({ kind: 'dispatched' });
@@ -388,6 +393,11 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     async (omitDispatchBrief) => {
       const { task, sessionId } = await dispatch('codex', {
         omitDispatchBrief,
+        workItemRef: 'github:owner/repo#12',
+        observeWorkItem: async () => ({
+          status: 'unavailable',
+          reason: 'offline',
+        }),
         memory: [{ kind: 'question', key: 'rows', text: 'Which row count?' }],
       });
       const owner = 'human:local:operator';
@@ -414,7 +424,12 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       const started = await service.startSessionInternal(
         {
           type: 'start-session',
-          input: { threadId: successor, provider: 'claude', cwd: tmp },
+          input: {
+            threadId: successor,
+            provider: 'claude',
+            cwd: tmp,
+            metadata: { userId: owner },
+          },
         },
         { userId: owner },
         {
@@ -436,6 +451,12 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       });
       const sent = adapters.find((adapter) => adapter.provider === 'claude')!
         .sendTurn.mock.calls[0]![0];
+      expect(sent.input).toContain(
+        'linked item not re-read: unavailable (offline)',
+      );
+      expect(sent.input).not.toMatch(
+        /Tracker guidance|Post to the tracker|gh issue|merged pull request closes/,
+      );
       expect(sent.input).toContain(
         'Question:\n> Which row count?\nAnswer:\n> Use 10,001 rows.',
       );
@@ -562,7 +583,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       expect(first.input).toContain(
         '> How many rows should we test?\nAnswer:\n> Test exactly 10,001 rows.',
       );
-      expect(first.input).toContain('Task document revision: rev-7');
+      expect(first.input).toContain('Plan revision: rev-7');
       // Memory comes from the store; the document is shown as written.
       expect(first.input).toContain(
         `## Task summary (revision 1, by session session-a at `,
@@ -575,7 +596,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
         '- `tracker-reread` (asked by session session-a):\n> Should get_task_brief re-read the tracker?',
       );
       expect(first.input).toContain(
-        '## Task document\nQuoted, written by agents and people on this Task:\n> # Ship the brief\n> Seeded from the issue',
+        '## Plan\nQuoted, written by agents and people on this Task:\n> # Ship the brief\n> Seeded from the issue',
       );
       expect(first.input).toContain('`task_summary_update`');
       expect(first.input).toContain('`task_record`');
@@ -696,7 +717,10 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
   });
 
   test('a fresh Task execution delivers reviewed Project rules, acceptance and lazy evidence with the existing memory brief at the actual engine boundary', async () => {
-    writeFileSync(join(tmp, 'AGENTS.md'), 'Keep intentional edits.');
+    writeFileSync(
+      join(tmp, 'AGENTS.md'),
+      'Keep intentional edits. Private handoff only.',
+    );
     const configuration = new ProjectWorkingConfigurationService(
       tmp,
       async () => ({ projectId: BRIEF_PROJECT_LOCAL_ID, cwd: tmp }),
@@ -734,6 +758,11 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       },
     );
     const { task, sessionId } = await dispatch('station-agent', {
+      workItemRef: 'github:owner/repo#15',
+      observeWorkItem: async () => ({
+        status: 'unavailable',
+        reason: 'offline',
+      }),
       workingConfiguration,
     });
     await service.dispatch({
@@ -750,7 +779,13 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       expect.objectContaining({ id: task.id }),
       'human:local:operator',
     );
-    expect(first.ambientContext).toContain('> Keep intentional edits.');
+    expect(first.ambientContext).toContain(
+      '> Keep intentional edits. Private handoff only.',
+    );
+    expect(first.ambientContext).toContain('github:owner/repo#15');
+    expect(first.ambientContext).not.toMatch(
+      /Tracker guidance|Post to the tracker|gh issue|merged pull request closes/,
+    );
     expect(first.ambientContext).toContain('> Independent review.');
     expect(first.ambientContext).toContain('> docs/work.md');
     expect(first.ambientContext).toContain('Omitted rules: 0');
@@ -783,7 +818,10 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     expect(input).toContain(
       'linked item not re-read: unauthenticated (gh is not signed in)',
     );
-    expect(input).toContain('## Tracker guidance');
+    expect(input).toContain('A link grants no authority.');
+    expect(input).not.toMatch(
+      /Tracker guidance|Post to the tracker|gh issue|merged pull request closes/,
+    );
   });
 
   test("a ref that never went through a board check is not read with the host's tracker login (review F4)", async () => {
@@ -866,6 +904,10 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     const input = adapters.find((a) => a.provider === 'codex')!.sendTurn.mock
       .calls[0]![0].input;
     expect(input).toContain('Title: Widgets jam');
+    expect(input).toContain('separate authorization and confirmation');
+    expect(input).not.toMatch(
+      /Tracker guidance|Post to the tracker|gh issue|merged pull request closes/,
+    );
     expect(input).toContain(
       '> reviewer (2026-10-21T09:10:00Z): Seen again on Tuesday.',
     );
@@ -948,7 +990,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     await graph.updateTaskStatus(first.task.id, 'blocked');
     await graph.updateTaskStatus(first.task.id, 'ready');
     // Another person dispatches the same Task.
-    const second = await dispatch('claude', {
+    const second = await dispatch('station-agent', {
       taskId: first.task.id,
       ownerUserId: 'human:local:carol',
     });
@@ -956,8 +998,8 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
       type: 'sendTurn',
       input: { threadId: second.sessionId, input: 'Go.' },
     });
-    const input = adapters.find((a) => a.provider === 'claude')!.sendTurn.mock
-      .calls[0]![0].input as string;
+    const input = adapters.find((a) => a.provider === 'station-agent')!.sendTurn
+      .mock.calls[0]![0].input as string;
     // The brief is built before the new Session is recorded on the Task, so
     // the only other Session is the first, which carol may not read.
     expect(input).toContain(
@@ -967,13 +1009,13 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
     // The same owner's next dispatch does name it.
     await graph.updateTaskStatus(first.task.id, 'blocked');
     await graph.updateTaskStatus(first.task.id, 'ready');
-    const third = await dispatch('station-agent', { taskId: first.task.id });
+    const third = await dispatch('claude', { taskId: first.task.id });
     await service.dispatch({
       type: 'sendTurn',
       input: { threadId: third.sessionId, input: 'Go.' },
     });
-    const own = adapters.find((a) => a.provider === 'station-agent')!.sendTurn
-      .mock.calls[0]![0].input as string;
+    const own = adapters.find((a) => a.provider === 'claude')!.sendTurn.mock
+      .calls[0]![0].input as string;
     expect(own).toContain(`- ${first.sessionId} (codex)`);
     expect(own).not.toContain(`- ${second.sessionId}`);
   });
@@ -1009,6 +1051,7 @@ describe('Task dispatch delivers the Task brief with the first turn', () => {
         provider: 'codex',
         cwd: tmp,
         metadata: {
+          userId: 'human:local:operator',
           stationTaskBrief: {
             version: 'station.task-brief/v1',
             digest: 'f'.repeat(64),

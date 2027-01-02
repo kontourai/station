@@ -1,6 +1,10 @@
 import type { AgentId, EngineId } from './agent-identity.js';
 import type { AttentionRequestReference } from './attention.js';
-import type { QueuedChatAttachmentDescriptor } from './chat-attachment.js';
+import type {
+  ChatAttachmentKind,
+  QueuedChatAttachmentDescriptor,
+} from './chat-attachment.js';
+import type { ChatStationTools } from './chat-station-tools.js';
 import type { SessionChildWork } from './child-work.js';
 import type { ClientOrigin, ClientOriginSender } from './client-origin.js';
 import type { ConnectionRecoveryProjection } from './connection-recovery.js';
@@ -15,6 +19,7 @@ import type {
 import type {
   ApprovalMode,
   AttachedSessionSourceMetadata,
+  ChatAskedIn,
   EngineApprovalReviewer,
   ModelLaunchPlan,
   ProviderDurabilityProfile,
@@ -32,6 +37,7 @@ import type {
   CanonicalRuntimeEvent,
   TurnObservationLoss,
 } from './runtime-events.js';
+import type { InterruptedWork } from './session-attention.js';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -48,7 +54,7 @@ export type {
 
 /**
  * `sendTurn` command input: the provider turn input plus optional ambient,
- * model-facing context (timezone, geolocation, …). The orchestration service
+ * model-facing context (timezone, attached files, …). The orchestration service
  * composes `ambientContext` into the model-facing `input` at one choke point
  * and never forwards the field to provider adapters; the persisted/rendered
  * user turn stays the typed `input` alone.
@@ -369,7 +375,153 @@ export type OrchestrationCommand =
    * one in flight), content or an attempted send — or if the conversation
    * gains a Session while the discard runs.
    */
-  | { type: 'discardDraft'; threadId: string };
+  | { type: 'discardDraft'; threadId: string }
+  /**
+   * Delete a chat for good: every Session of it, its files, its search
+   * entries, its notifications and its runs of subagents. Only a person asks
+   * for it, for a chat of their own, on the chat's own Station. A chat that is
+   * working, or that something still depends on, is refused with one of
+   * {@link CONVERSATION_DELETION_REFUSALS}; the message names what to do.
+   */
+  | { type: 'deleteConversation'; threadId: string };
+
+/** Why a chat was not deleted. Nothing was removed. */
+export const CONVERSATION_DELETION_REFUSALS = [
+  /** A turn, a subagent or a check-back is running in it. */
+  'chat_working',
+  /** Another device or tab is starting it, or it changed meanwhile. */
+  'chat_busy',
+  /** It leads an open Task. */
+  'chat_leads_task',
+  /** It holds an agent that lives in Orbit. */
+  'chat_in_orbit',
+  /** An automation is running in it, or waiting to. */
+  'chat_automation_running',
+  /** Another Station is still working for it. */
+  'chat_remote_work',
+  /** A chat split from it needs it. */
+  'chat_needed_by_split',
+  /** An older chat kept as a file; it has a delete of its own. */
+  'chat_kept_as_file',
+  /** It is not the caller's to delete. */
+  'chat_not_yours',
+  /** Something Station has to know first cannot be read. */
+  'chat_unreadable',
+] as const;
+export type ConversationDeletionRefusal =
+  (typeof CONVERSATION_DELETION_REFUSALS)[number];
+
+/** What a `deleteConversation` command answers. */
+export interface DeleteConversationResult {
+  threadId: string;
+  /**
+   * `deleted`: gone everywhere Station can reach, or gone before. `finishing`:
+   * its messages are gone; what is left beside them goes on by itself, also
+   * after a restart.
+   */
+  outcome: 'deleted' | 'finishing';
+  /**
+   * What is not completely gone, and what a person can do about it. Only where
+   * waiting alone does not help.
+   */
+  left?: string;
+}
+
+/**
+ * Why an engine's own copy of a chat is not Station's to delete.
+ * `other-messages`: it has messages Station didn't send. `began-outside`: it
+ * is older than Station's chat, or Station continued it. `no-way`: Station
+ * can't delete at this engine. `not-found`: not where the engine keeps its
+ * chats; it may be gone already. `unreadable`: Station couldn't look.
+ */
+export type EngineCopyStays =
+  | 'other-messages'
+  | 'began-outside'
+  | 'no-way'
+  | 'not-found'
+  | 'unreadable';
+
+/**
+ * What a person is told before a chat is deleted, as it stands now. The delete
+ * asks everything again; this promises nothing about a moment later.
+ */
+export interface ConversationDeletionPreview {
+  conversationId: string;
+  /** Why it would stay. Nothing else here matters then. */
+  refusal?: { code: ConversationDeletionRefusal; message: string };
+  /**
+   * The engine's own copy. `deleted`: Station deletes all of it. `stays`: some
+   * or all stays where the engine keeps it. `none`: the engine has none.
+   */
+  engineCopy: 'deleted' | 'stays' | 'none';
+  /** Why it stays, where one reason holds for all that stays. */
+  engineCopyStays?: EngineCopyStays;
+  /**
+   * The engine this chat was copied from. Only Station's copy goes; the
+   * original in that tool is never touched.
+   */
+  copiedFrom?: EngineId;
+  /**
+   * Station still keeps copies of its older data from a failed update, and the
+   * chat can be in them. `in-updates`: this person can see in Updates where
+   * they are. `somewhere`: they cannot. Absent when there are none.
+   */
+  olderDataCopies?: 'in-updates' | 'somewhere';
+  /** Chats that went on in Station from this copied one, by name. They stay. */
+  continuedChats?: string[];
+  /** Its own subagents' chats, which go with it. */
+  subagentChats: number;
+  /** Messages that wait in it and will not be sent. */
+  waitingMessages: number;
+  /** Automations that run in it, by name. They are paused, not deleted. */
+  automations: string[];
+  /** Closed Tasks it led, by name. They stay; answers they link to do not. */
+  closedTasks: string[];
+  /**
+   * The person's own memories that came from it, reviewed or waiting. They
+   * stay. Absent when that is not known, which is not "none".
+   */
+  memories?: number;
+  /** The same for the notes its agent saved in the Project's memory. */
+  projectNotes?: number;
+  /**
+   * Links to its answers that still work. They end with it. Absent when that
+   * is not known, which is not "none".
+   */
+  sharedAnswers?: number;
+  /**
+   * Its own copies of the repository. They stay, with everything in them.
+   * `uncommittedChanges` is absent when Station can't tell. Absent as a whole
+   * when it is not known whether there is one.
+   */
+  separateCopies?: { path: string; uncommittedChanges?: boolean }[];
+  /** Other Stations it handed work to. What was sent there stays there. */
+  otherStations: { station: string; state: 'working' | 'ended' | 'unknown' }[];
+}
+
+/**
+ * The chats Station copied from other tools for one Project, or from folders in
+ * no Project. Every number means whole chats.
+ */
+export interface CopiedChats {
+  /** How many would be deleted now. */
+  deletable: number;
+  /** Stay, because somebody continued them in Station. */
+  continued: number;
+  /** Stay, because other work in Station still needs them. */
+  needed: number;
+  /** Stay, because their folder belongs to several Projects, this one included. */
+  shared: number;
+  /** The deletion that runs, or the last one. */
+  deletion?: {
+    /** `stopped`: copying was turned on again before it was through. */
+    state: 'running' | 'done' | 'stopped';
+    total: number;
+    deleted: number;
+    /** Could not be deleted at the last try. Station tries again by itself. */
+    waiting: number;
+  };
+}
 
 /** What a `setApprovalMode` command recorded, and where it sits in order. */
 export interface SetApprovalModeResult {
@@ -860,6 +1012,26 @@ export const TURN_START_HELD_UNTIL_RESTART_CODE =
 export const TURN_START_BUSY_CODE = 'turn_start_busy' as const;
 
 /**
+ * The Station's owner writes nothing in a chat with a part that is somebody
+ * else's, and approves nothing there. The refusal's message is the sentence
+ * for the person; the same request is refused again.
+ */
+export const SOMEBODY_ELSES_PART_CODE = 'chat-part-somebody-elses' as const;
+
+/** The owner wrote in a chat that may be theirs: whose it is comes first. */
+export const OWNER_ANSWERS_FIRST_CODE = 'owner_answers_first' as const;
+export const OWNER_ANSWERS_FIRST_MESSAGE =
+  "Station doesn't know yet whose chat this is. Answer under Needs you first, then send again.";
+
+/**
+ * Station can't read whose chat this is, so nobody goes on in it. Said to the
+ * Station's owner alone; the refusal's own message also names the file.
+ */
+export const CHAT_OWNER_UNREADABLE_CODE = 'chat-owner-unreadable' as const;
+export const CHAT_OWNER_UNREADABLE_MESSAGE =
+  "Station can't read the file that says whose chat this is. Nothing was deleted. Restore that file from a backup to go on here, or start a new chat.";
+
+/**
  * Exact evidence returned when foreground start effects completed but the
  * accepted command receipt is not known durable. Callers must not retry.
  */
@@ -951,6 +1123,11 @@ export interface OrchestrationDelegationContext {
    * `environmentId`, never by a local `respondToRequest`.
    */
   peerPendingRequest?: OrchestrationPeerPendingRequest;
+  /**
+   * On a delegator-side peer record: the paired Station didn't answer the last
+   * reads of this task, so its state is the last known.
+   */
+  statusUnavailable?: true;
 }
 
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
@@ -1470,9 +1647,9 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * runs under `<stationHome>/runtime/<engine>-workspaces/session/<digest>`,
    * and (#4389) a chat with no Project runs in `<stationHome>/scratch/<id>`.
    * New Windows folders substitute a per-Station root outside private data.
-   * The server decides (`isStationChatFolder`), so clients name the folder
-   * ("Chat workspace") instead of printing a hash path, and never match the
-   * path themselves.
+   * The server decides (`isStationChatFolder`), so clients say
+   * "No project" instead of printing a hash path, and never match the path
+   * themselves.
    */
   cwdManagedWorkspace?: true;
   /**
@@ -1483,6 +1660,20 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * inherited default until the next report.
    */
   appliedApprovalMode?: ApprovalMode;
+  /**
+   * #6067: the Station tools this Session's latest start delivered, or the
+   * one reason it has none, from the resolver's receipt and the engine's
+   * tool-server outcome (`chatStationTools`). Absent when nothing was
+   * recorded: the Station-wide switch was off at the start, the start named
+   * no Agent, or the host predates the field.
+   */
+  stationTools?: ChatStationTools;
+  /**
+   * Where its question was asked, when that was a channel or a Task: the
+   * answer shows there, so lists of chats leave it out. Gone as soon as the
+   * person writes in the chat itself.
+   */
+  askedIn?: ChatAskedIn;
   /** The latest engine-confirmed mode on this execution Session. */
   currentModeId?: string;
   /** Reviewer reported by the engine for this binding. Unknown if omitted or unrecognized. */
@@ -1547,8 +1738,11 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * sequence of the same terminal event, monotonic across every Session. Turn
    * and invocation ids say whether two facts name the same turn, never which
    * is later; this says which is later, so an older summary never restores a
-   * cut-off or reopens a card for a turn that has since finished. Absent where
-   * the host built the summary without it, and on older hosts.
+   * cut-off or reopens a card for a turn that has since finished. A
+   * process-level error that names no turn carries its own sequence here
+   * with no `lastTurnTerminalTurnId`: it is not assigned to a turn, and a
+   * client orders it by this sequence like any other terminal fact. Absent
+   * where the host built the summary without it, and on older hosts.
    */
   lastTurnTerminalSequence?: number;
   /**
@@ -1584,6 +1778,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   conversationActivity?: ConversationTurnActivity;
   /** Durable current execution child for this row's conversation, when read. */
   currentSessionId?: string;
+  /**
+   * The conversation's queued messages wait for a person to pick a model: the
+   * engine no longer offers `model`. Only on the conversation's current
+   * Session. Absent on older hosts.
+   */
+  heldQueue?: { model: string };
   /** Authoritative unresolved request ids when this summary carries a reader. */
   openRequestIds?: string[];
   /** Current requests that suspend progress; absent on older hosts. */
@@ -1602,6 +1802,11 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   lifecycleChangedAt?: string;
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
+  /**
+   * How the latest turn was cut off, while that is the Session's state
+   * (`isRecordedInterruption`). Absent for a reason Station does not know.
+   */
+  interruptedWork?: InterruptedWork;
   pendingReview?: boolean;
   /** Current turn only. A matching committed terminal supersedes the loss. */
   turnObservationLost?: TurnObservationLoss;
@@ -1664,6 +1869,10 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * replaces the durable event transcript.
    */
   displayTitle?: string;
+  /** `'user'` when `displayTitle` is a name a person gave the conversation. */
+  titleSource?: 'user';
+  /** See {@link ConversationListItem.canRename}. Absent means no. */
+  canRename?: boolean;
   delegation?: OrchestrationDelegationContext;
   /**
    * #2456: this session's child work — `children` (what its engine reports
@@ -1947,6 +2156,23 @@ export const CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE =
 export const CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE =
   'conversation_predecessor_engine_live';
 
+/** No message was sent. A new conversation can start from the last answer. */
+export const CONTINUATION_UNCONFIRMED_CODE = 'conversation_start_unconfirmed';
+export const CONTINUATION_UNSTARTED_CODE =
+  'conversation_continuation_unstarted';
+
+export function isBlockedContinuation(code: unknown): boolean {
+  return (
+    code === CONTINUATION_UNCONFIRMED_CODE ||
+    code === CONTINUATION_UNSTARTED_CODE
+  );
+}
+
+export function unconfirmedStartMessage(withMessage: boolean): string {
+  const reason = "Station can't tell if this chat is still starting.";
+  return withMessage ? reason + " Your new message wasn't sent." : reason;
+}
+
 /**
  * Machine codes on a refused Agent/engine handoff beside
  * {@link CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE}. Each names a state of the
@@ -2222,15 +2448,33 @@ export interface ConversationInboxEntry {
   expectedHead?: string;
   /** Whether the authenticated reader is the recorded sender. */
   ownedByCaller?: boolean;
+  /** The sender can explicitly replace this refused follow-up with a new send. */
+  canResend?: boolean;
   state: ConversationInboxEntryState;
   /** 1 for the next to be sent, among entries still waiting; absent once settled. */
   position?: number;
+  /** The model this message asks for, while it waits; absent when it names none. */
+  model?: string;
+  /**
+   * The engine clearly does not offer this model, so Station has not sent the
+   * message. It and everything behind it wait until its sender picks another
+   * model or removes it. Only a message a person queued is held.
+   */
+  heldModel?: string;
+  /**
+   * The provider connection this message runs on, by name, while Station can't
+   * reach it. Nothing was sent. It and everything behind it go by themselves
+   * once the connection answers. Only a message a person queued waits so.
+   */
+  heldConnection?: string;
   message: string;
   /**
    * Files sent with the message, when it carries any (`followUpAttachments`
    * hosts). Descriptors only; the bytes stay on the Station.
    */
   attachments?: QueuedChatAttachmentDescriptor[];
+  /** Kinds known to be refused at send time, when Station could identify them. */
+  unsupportedAttachmentKinds?: ChatAttachmentKind[];
   createdAt: string;
   updatedAt: string;
   /** The turn it started, once `sent`. */
@@ -2238,7 +2482,15 @@ export interface ConversationInboxEntry {
   /** The execution Session it was sent to, once Station picked one. */
   sessionId?: string;
   /**
-   * Why it was `refused` or is `unconfirmed`, one of a closed set:
+   * A queued head can report `engine_starting` while Station waits for its
+   * connected engine or `start_waiting` after a temporary or unrecognized
+   * refusal before sending. After 30 such attempts it reports `start_retry_limit`.
+   * A fresh message blocked by an earlier unresolved start reports
+   * `conversation_start_unconfirmed` and can be continued in a new chat.
+   * A final engine check can report `engine_removed`,
+   * `engine_disabled`, `engine_not_allowed`, `engine-sign-in-required`,
+   * `engine_not_installed`, `engine_update_required` or `engine_start_failed`.
+   * Other reasons it was `refused` or is `unconfirmed`:
    * `not_permitted`, `device_not_permitted`, `may_have_been_sent`,
    * `start_deadline`, `unreadable_entry`, `session_ended`,
    * `execution_engine_changed`, `provider_session_start_failed`,
@@ -2250,11 +2502,14 @@ export interface ConversationInboxEntry {
    * `continuation_workspace_different_project`,
    * `continuation_workspace_worktree_moved`, `attachment_unavailable` (a file
    * held with the message was no longer stored), `attachment_input_unsupported`
-   * (the engine takes no files), or `start_refused` for any
-   * other refusal.
+   * (the engine takes no files), `client_turn_input_conflict`,
+   * `client_turn_input_unsupported`, `inbox_key_conflict`,
+   * `owner_answers_first`, `engine_owner_only`, `access_ended` (who the message
+   * is for), or `start_refused` for another known final refusal or an older
+   * generic refusal.
    */
   reasonCode?: string;
-  /** A fixed message for `reasonCode`; never the raw refusal text. */
+  /** Station wording for `reasonCode`. An engine wait can include its configured name. */
   reason?: string;
 }
 
@@ -2455,6 +2710,10 @@ export interface ConversationReadStateUnavailable {
  */
 export interface ConversationListItem {
   id: string;
+  /** The current execution was read from Station's retention archive. */
+  archived?: boolean;
+  /** The current execution carries Station delegation provenance. */
+  delegated?: boolean;
   pullRequests?: ConversationPullRequestLinkObservation[];
   observedWorkspace?: ObservedSessionWorkspace;
   source: 'runtime' | 'store';
@@ -2466,6 +2725,12 @@ export interface ConversationListItem {
   messageCount: number;
   /** False when the transcript is owned by an external runtime event store. */
   mutable: boolean;
+  /**
+   * Whether the caller can rename this conversation, by the rule its rename
+   * route applies. Separate from `mutable`, which also covers deletion. Absent
+   * from an older Station: treat that as no.
+   */
+  canRename?: boolean;
   /**
    * Durable title provenance. A UI must ask before replacing a human-owned
    * title on a mutable store conversation. A runtime conversation carries

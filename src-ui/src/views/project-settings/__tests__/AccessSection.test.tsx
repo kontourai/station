@@ -18,8 +18,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  accountConflict,
+  otherPersonsDevice,
+  signedInOwnerDevice,
+} from '../../../../../tests/helpers/account-replies';
 import { AccessSection } from '../AccessSection';
 
 const host = vi.hoisted(() => ({
@@ -36,29 +42,6 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('../../../hooks/useUnsavedGuard', () => ({
   useUnsavedGuard: () => ({ DiscardModal: () => null }),
-}));
-vi.mock('../../../components/modals/ConfirmModal', () => ({
-  ConfirmModal: ({
-    isOpen,
-    title,
-    onConfirm,
-    onCancel,
-  }: {
-    isOpen: boolean;
-    title: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }) =>
-    isOpen ? (
-      <div role="dialog" aria-label={title}>
-        <button type="button" onClick={onConfirm}>
-          Confirm change
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel change
-        </button>
-      </div>
-    ) : null,
 }));
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
 const person = humanPrincipal('deployment', 'person', 'Collaborator');
@@ -176,12 +159,145 @@ describe('Project access administration UI through SDK queries and mutations', (
     );
     fireEvent.click(revoke);
     expect(writes).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({
       principalId: person.id,
       status: 'revoked',
       revision: 2,
+    });
+  });
+
+  describe('links that would still let somebody in after a removal', () => {
+    const invitation = (
+      id: string,
+      change: Partial<ProjectAccessAdministrationView['invitations'][number]>,
+    ): ProjectAccessAdministrationView['invitations'][number] => ({
+      id,
+      recipientEmail: null,
+      role: 'viewer',
+      actions: [...PROJECT_MEMBER_ROLES.viewer],
+      invitedBy: owner,
+      status: 'pending',
+      expiresAt: '2026-09-19T12:00:00.000Z',
+      createdAt: '2026-09-12T12:00:00.000Z',
+      ...change,
+    });
+    async function ask(
+      invitations: ProjectAccessAdministrationView['invitations'],
+    ) {
+      const writes: unknown[] = [];
+      vi.mocked(fetch).mockImplementation(async (_url, init) => {
+        if (init?.method === 'POST') {
+          writes.push(JSON.parse(String(init.body)));
+          return reply({ changed: true });
+        }
+        return reply({ ...view(), invitations });
+      });
+      mount();
+      const revoke = await screen.findByRole('button', {
+        name: 'Revoke access',
+      });
+      await waitFor(() =>
+        expect((revoke as HTMLButtonElement).disabled).toBe(false),
+      );
+      fireEvent.click(revoke);
+      return { writes, dialog: screen.getByRole('dialog') };
+    }
+    const open = [
+      invitation('open', {}),
+      invitation('theirs', {
+        recipientEmail: 'friend@example.test',
+        invitedBy: person,
+      }),
+    ];
+    const untouched = [
+      invitation('tom', { recipientEmail: 'tom@example.test' }),
+      invitation('used', { status: 'accepted' }),
+      invitation('old', { status: 'expired' }),
+    ];
+
+    const cancelLinks = 'Cancel these links too';
+    const revokeOnly = {
+      scope: view().scope,
+      principalId: person.id,
+      revision: 2,
+      role: 'viewer',
+      status: 'revoked',
+    };
+
+    test('are named in the question and canceled by default on revoke', async () => {
+      const { writes, dialog } = await ask([...open, ...untouched]);
+      expect(dialog.textContent).toContain(
+        '2 invitation links are still open. Collaborator can’t use them, but others can.',
+      );
+      expect(dialog.textContent).toContain('For whoever has the link');
+      expect(dialog.textContent).toContain('For friend@example.test');
+      expect(dialog.textContent).toContain('Sent by Collaborator');
+      expect(dialog.textContent).toContain(
+        'Works again only with their access',
+      );
+      expect(dialog.textContent).not.toContain('tom@example.test');
+      expect(
+        within(dialog).getByRole('checkbox', {
+          name: cancelLinks,
+          checked: true,
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Revoke access' }),
+      );
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toEqual({ ...revokeOnly, cancelInvitations: true });
+    });
+
+    test('say so when one is left, and when only the removed person sent them', async () => {
+      const first = await ask([open[0]!]);
+      expect(first.dialog.textContent).toContain(
+        '1 invitation link is still open. Collaborator can’t use it, but others can.',
+      );
+      expect(first.dialog.textContent).not.toContain('Works again');
+      cleanup();
+      const second = await ask([open[1]!]);
+      expect(second.dialog.textContent).toContain(
+        '1 invitation link is still open. Nobody can use it until Collaborator has access again.',
+      );
+    });
+
+    test('stay open when the owner only revokes access', async () => {
+      const { writes, dialog } = await ask(open);
+      fireEvent.click(
+        within(dialog).getByRole('checkbox', { name: cancelLinks }),
+      );
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Revoke access' }),
+      );
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toEqual(revokeOnly);
+    });
+
+    test('Keep access sends nothing and reopening starts with cancellation checked', async () => {
+      const { writes, dialog } = await ask(open);
+      fireEvent.click(
+        within(dialog).getByRole('checkbox', { name: cancelLinks }),
+      );
+      await act(async () => {
+        fireEvent.click(
+          within(dialog).getByRole('button', { name: 'Keep access' }),
+        );
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(writes).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Revoke access' }));
+      expect(
+        screen.getByRole('checkbox', { name: cancelLinks, checked: true }),
+      ).toBeTruthy();
+    });
+
+    test('are not asked about when there are none', async () => {
+      const { dialog } = await ask(untouched);
+      expect(dialog.textContent).not.toContain('still open');
+      expect(within(dialog).queryByRole('checkbox')).toBeNull();
     });
   });
 
@@ -223,34 +339,45 @@ describe('Project access administration UI through SDK queries and mutations', (
         return Response.json({ success: true });
       }
       if (init?.method === 'POST' && signedIn)
-        return Response.json(
-          { error: { code: 'account_identity_conflict' } },
-          { status: 403 },
-        );
+        return Response.json(accountConflict.body, {
+          status: accountConflict.status,
+        });
       return reply(view());
     });
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Create link' }));
     expect(
-      await screen.findByText(/This browser is signed in to a Station account/),
+      await screen.findByText('An account is signed in here'),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Sign out of account' }),
+      screen.getByRole('button', { name: 'Sign out on this device' }),
     );
     await waitFor(() => expect(logout).toHaveBeenCalledOnce());
     expect(await screen.findByText('Collaborator')).toBeTruthy();
   });
 
-  test('a conflict on the access read offers account sign-out instead of enabling sharing', async () => {
-    vi.mocked(fetch).mockResolvedValue(
-      Response.json(
-        { error: { code: 'account_identity_conflict' } },
-        { status: 403 },
-      ),
+  test('a device connected for someone else is not offered owner recovery', async () => {
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json(otherPersonsDevice.body, {
+        status: otherPersonsDevice.status,
+      }),
     );
     mount();
     expect(
-      await screen.findByRole('button', { name: 'Sign out of account' }),
+      await screen.findByText('Project access is unavailable'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Sign out on this device' }),
+    ).toBeNull();
+  });
+
+  test('a conflict on the access read offers account sign-out instead of enabling sharing', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json(accountConflict.body, { status: accountConflict.status }),
+    );
+    mount();
+    expect(
+      await screen.findByRole('button', { name: 'Sign out on this device' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
   });
@@ -466,10 +593,9 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     route(
       reply({ enable: 'operator-passkey' }),
       [],
-      Response.json(
-        { error: { code: 'account_identity_conflict' } },
-        { status: 403 },
-      ),
+      Response.json(signedInOwnerDevice.body, {
+        status: signedInOwnerDevice.status,
+      }),
     );
     const close = vi.fn();
     const replace = vi.fn();
@@ -482,7 +608,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
       await screen.findByRole('button', { name: 'Enable sharing' }),
     );
     expect(
-      await screen.findByRole('button', { name: 'Sign out of account' }),
+      await screen.findByRole('button', { name: 'Sign out on this device' }),
     ).toBeTruthy();
     expect(close).toHaveBeenCalledOnce();
     expect(replace).not.toHaveBeenCalled();

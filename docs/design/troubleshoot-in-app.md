@@ -51,7 +51,7 @@ surfaces whose sibling controls are native buttons or banner actions call
 | An engine that never connected ([`NotConnectedEngineDetail`](../../src-ui/src/views/NotConnectedEngineDetail.tsx)) | Troubleshoot | `engine-<failure phase>` |
 | The chat dock's "This agent is unavailable" banner ([`ConversationBody`](../../src-ui/src/components/conversation/ConversationBody.tsx), which `ChatDockBody` renders), for a caller who may start a chat | Troubleshoot | the unavailable-fix kind; the conversation id |
 | The local-Station banner when it is `stopped` or `failed` and offers no Restart (an unresolved owner or a fail-closed home) ([`BundledServiceBanner`](../../src-ui/src/components/BundledServiceBanner.tsx)) | Troubleshoot | `local-station-<phase>` |
-| A failed turn's `[CHAT_ERROR]` marker, not in a replay and only for a caller who may start a chat (`callerAccess.startChat`) ([`ConversationBody`](../../src-ui/src/components/conversation/ConversationBody.tsx) through [`SystemEventMessage`](../../src-ui/src/components/chat/SystemEventMessage.tsx)) | Troubleshoot this | the marker's error code; conversation and turn ids |
+| A failed turn's `[CHAT_ERROR]` marker, not in a replay and only for a caller who may start a chat (`callerAccess.startChat`); not for an engine's expired sign-in, whose card offers Sign in ([`ConversationBody`](../../src-ui/src/components/conversation/ConversationBody.tsx) through [`SystemEventMessage`](../../src-ui/src/components/chat/SystemEventMessage.tsx)) | Troubleshoot this | the marker's error code; conversation and turn ids |
 | A thumbs-down rating ([`MessageRating`](../../src-ui/src/components/chat/message-bubble/MessageRating.tsx)) | This looks like a Station bug | `reply-marked-station-bug`; conversation and turn ids |
 
 Runtime failures reach the UI as `[CHAT_ERROR]` markers, not as a failed
@@ -135,11 +135,14 @@ The request and response types are in
 [`@kontourai/station-contracts/troubleshoot`](../../packages/contracts/src/troubleshoot.ts).
 
 - **Admission.** The `/api/diagnostics` family's POST tier applies
-  (`orchestration:operate`), so a read-only paired device is refused. The
+  (`orchestration:operate`), so a read-only paired device is refused. On a
+  personal Station, a caller limited to Project roles gets 403
+  `station_owner_only` before the handler runs. The
   handler refuses every agent caller, including Station's internal principal,
   with 403.
 - **Caller role.** `owner` when the caller is the operator in person or one of
-  the operator's own paired devices; otherwise `member`. The playbook uses this
+  the operator's own paired devices with owner-device standing; otherwise
+  `member`. The playbook uses this
   to decide who may post an issue from the host.
 - **Surface.** The request's `surface`, else the client-origin header's
   reported surface, else `unknown`. Display-only.

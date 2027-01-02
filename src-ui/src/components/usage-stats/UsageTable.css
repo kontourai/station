@@ -1,0 +1,4 @@
+.usage-table td[colspan] {
+  color: var(--k-text-muted);
+  text-align: start;
+}

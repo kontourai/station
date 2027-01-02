@@ -20,7 +20,7 @@ test('a Chats row menu marks done with Undo, and snoozes and wakes', async ({
     name: 'Chats',
     exact: true,
   });
-  const row = list.getByRole('button', { name: /^Station session\b/i });
+  const row = list.getByRole('button', { name: /^Stored pricing review\b/i });
   const actions = list.getByRole('button', { name: /^Actions for / });
   const openMenu = async () => {
     await row.hover();

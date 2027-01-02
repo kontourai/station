@@ -1,0 +1,11 @@
+{
+  "revision": "1213e4d9d1813bd7a8517d4481b844842ca79efb",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"This page links the Coordinator in #general section of the settings guide. Only the Voice section of that guide changed; the linked section and anchor are intact.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"This page links the Feature previews section of the settings guide. That section and its anchor are unchanged by the added Dictation test paragraph.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The offered preview table in the settings guide is unchanged. The microphone and transcription tests are part of existing Voice settings, not a new preview, so no row is needed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

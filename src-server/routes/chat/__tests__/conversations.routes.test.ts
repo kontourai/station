@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
@@ -24,7 +24,9 @@ import {
 } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { ConversationForkContextError } from '../../../services/orchestration/conversation-fork-context.js';
 import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
+import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { dedicatedConversationOwnersFrom } from '../../../services/scheduling/scheduled-conversation-runs.js';
+import { createConversationIntentSummaryEvidenceCatalog } from '../../../services/session-summary/conversation-intent-summary-source.js';
 import { resolveRuntimeAgent } from '../../agents/runtime-agent-resolver.js';
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
@@ -154,6 +156,8 @@ function prepareForkAdapter(adapter: InstanceType<typeof FileMemoryAdapter>) {
   });
 }
 
+/** `mayStartInProject`, the last of `createConversationRoutes`' parameters. */
+const MAY_START_IN_PROJECT = 31;
 function createForkConversationRoutes(
   ...args: Parameters<typeof createConversationRoutes>
 ) {
@@ -206,6 +210,13 @@ const alphaAuthority = () =>
     { tenantId: tenantId('alpha') },
     hostedRegistry,
   );
+
+/** What a rename makes of the record the mock store holds. */
+async function writtenTo(adapter: ReturnType<typeof createMockAdapter>) {
+  const [id, update] = adapter.updateConversation.mock.calls.at(-1)!;
+  expect(id).toBe('c1');
+  return update(await adapter.getConversation(id));
+}
 
 function createMockAdapter() {
   const convs = [
@@ -481,7 +492,7 @@ describe('Conversation Routes', () => {
     );
   });
 
-  test('persists cataloged Task/turn refs as related evidence, never verification, and rechecks source watermark', async () => {
+  test('rechecks saved Task evidence after link, permission and watermark changes', async () => {
     const adapter = createMockAdapter();
     adapter.getMessages.mockResolvedValue([
       { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'ship it' }] },
@@ -492,31 +503,48 @@ describe('Conversation Routes', () => {
       },
     ]);
     const summaries = new Map<string, any>();
-    const catalog = {
-      observe: vi.fn().mockResolvedValue([
+    const home = makeForkDir('station-summary-');
+    const taskGraph = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+    });
+    await taskGraph.createTask({ projectId: 'demo', title: 'Plan' });
+    await taskGraph.createTask({ projectId: 'demo', title: 'Ship' });
+    const [task, laterTask] = taskGraph.listTasks();
+    const turn = {
+      kind: 'turn',
+      sessionId: 'session-1',
+      turnId: 'turn-1',
+    } as const;
+    await taskGraph.createTaskReference(task.id, {
+      ...turn,
+      sessionId: 'other',
+    });
+    const graphPath = join(home, 'task-graph.json');
+    const unrelated = readFileSync(graphPath);
+    await taskGraph.createTaskReference(task.id, turn);
+    const readAssistantTurn = vi.fn().mockResolvedValue({
+      status: 'found',
+      projectSlug: 'demo',
+    });
+    const catalog = createConversationIntentSummaryEvidenceCatalog({
+      taskGraph,
+      sessionQueries: { readAssistantTurn },
+    });
+    const window = {
+      watermark: 10,
+      events: [
         {
-          kind: 'task-turn',
-          taskId: 'task-1',
-          turnId: 'turn-1',
-          eventId: 'event-1',
-          authorized: true,
+          event: {
+            eventId: 'event-1',
+            threadId: 'session-1',
+            turnId: 'turn-1',
+            method: 'turn.completed',
+          },
         },
-      ]),
+      ],
     };
     const reader = {
-      readConversationEventWindow: vi.fn().mockResolvedValue({
-        watermark: 10,
-        events: [
-          {
-            event: {
-              eventId: 'event-1',
-              threadId: 'session-1',
-              turnId: 'turn-1',
-              method: 'turn.completed',
-            },
-          },
-        ],
-      }),
+      readConversationEventWindow: vi.fn().mockResolvedValue(window),
     };
     vi.mocked(generateSessionSummary).mockResolvedValueOnce({
       version: 2,
@@ -583,7 +611,7 @@ describe('Conversation Routes', () => {
     expect(generated.data.relatedEvidenceRefs).toEqual([
       {
         kind: 'task-turn',
-        taskId: 'task-1',
+        taskId: task.id,
         turnId: 'turn-1',
         eventId: 'event-1',
       },
@@ -595,15 +623,31 @@ describe('Conversation Routes', () => {
         unavailableReason: 'not-captured-by-station',
       },
     ]);
-    expect(catalog.observe).toHaveBeenCalled();
+    const stale = async () => {
+      const response = await app.request('/station/conversations/c1/summary');
+      expect(response.status).toBe(200);
+      return (await json(response)).data.stale;
+    };
+    readAssistantTurn.mockClear();
+    writeFileSync(graphPath, unrelated);
+    expect(await stale()).toBe(true);
+    expect(readAssistantTurn).not.toHaveBeenCalled();
+    await taskGraph.createTaskReference(task.id, turn);
+    expect(await stale()).toBe(false);
+    readAssistantTurn.mockResolvedValueOnce({ status: 'not-found' });
+    expect(await stale()).toBe(true);
     reader.readConversationEventWindow.mockResolvedValueOnce({
+      ...window,
       watermark: 11,
-      events: [],
     });
-    expect(
-      (await json(await app.request('/station/conversations/c1/summary'))).data
-        .stale,
-    ).toBe(true);
+    expect(await stale()).toBe(true);
+
+    // A later Task can gain a reference during an earlier answer lookup.
+    readAssistantTurn.mockImplementationOnce(async () => {
+      await taskGraph.createTaskReference(laterTask.id, turn);
+      return { status: 'found', projectSlug: 'demo' };
+    });
+    expect(await stale()).toBe(true);
   });
 
   test('uses the event window current successor Session for the quiescence gate', async () => {
@@ -957,8 +1001,10 @@ describe('Conversation Routes', () => {
 
   test('POST regenerate-title requires explicit confirmation before replacing a manual title', async () => {
     const adapter = createMockAdapter();
+    // The caller owns it, as every stored conversation has an owner (v2).
     adapter.getConversation.mockResolvedValue({
       id: 'c1',
+      userId: 'agent:default',
       title: 'My hand-picked title',
       metadata: { titleSource: 'user' },
     });
@@ -1019,9 +1065,14 @@ describe('Conversation Routes', () => {
     // First read (snapshot) sees the original title; the re-read sees the
     // user's rename that landed while the model was thinking.
     adapter.getConversation
-      .mockResolvedValueOnce({ id: 'c1', title: 'Original' })
       .mockResolvedValueOnce({
         id: 'c1',
+        userId: 'agent:default',
+        title: 'Original',
+      })
+      .mockResolvedValueOnce({
+        id: 'c1',
+        userId: 'agent:default',
         title: 'My hand-picked title',
         metadata: { titleSource: 'user' },
       });
@@ -1740,6 +1791,76 @@ describe('Conversation Routes', () => {
     expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
   });
 
+  test('v2 (E-29): forking a stored conversation needs its owner or the operator', async () => {
+    const fork = async (caller: string) => {
+      const source = createMockAdapter();
+      source.getMessages.mockResolvedValue(completedForkTranscript());
+      source.getConversation.mockResolvedValue({
+        id: 'c1',
+        userId: 'human:tailscale-serve:owner@example.test',
+        title: 'Owned',
+        metadata: {},
+      });
+      const target = createMockAdapter();
+      const eventStore = {
+        appendConversationFork: vi.fn(),
+        readConversationForkProvenance: vi.fn(() => ({ forkedTo: [] })),
+      };
+      const createTargetConversation = vi.fn(ensureChatConversation);
+      const app = createForkConversationRoutes(
+        new Map([
+          ['default', source],
+          ['codex', target],
+        ]) as any,
+        mockLogger,
+        undefined,
+        undefined,
+        { loadAgent: vi.fn().mockResolvedValue({ slug: 'codex' }) } as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => caller,
+        undefined,
+        undefined,
+        eventStore,
+        () => true,
+        createTargetConversation,
+        { getProject: () => ({ agents: [agentId('codex')] }) },
+        undefined,
+        undefined,
+        {
+          create: vi.fn().mockResolvedValue({ id: 'op', revision: 1 }),
+          update: vi.fn().mockResolvedValue({
+            kind: 'updated',
+            operation: { id: 'op', revision: 2 },
+          }),
+        } as any,
+      );
+      const response = await app.request('/station/conversations/c1/fork', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetAgent: 'codex' }),
+      });
+      return {
+        status: response.status,
+        copied: createTargetConversation.mock.calls.length > 0,
+      };
+    };
+    // A fork copies the transcript: someone else's stored conversation is
+    // absent to them, and nothing is copied.
+    expect(await fork('human:tailscale-serve:bob@example.test')).toEqual({
+      status: 404,
+      copied: false,
+    });
+    // Its owner and the operator fork it as before.
+    for (const caller of [
+      'human:tailscale-serve:owner@example.test',
+      'human:local:operator',
+    ])
+      expect(await fork(caller)).toEqual({ status: 200, copied: true });
+  });
+
   test('fork preserves a source project scope for an eligible target agent', async () => {
     const source = createMockAdapter();
     source.getMessages.mockResolvedValue(completedForkTranscript());
@@ -1984,6 +2105,81 @@ describe('Conversation Routes', () => {
     expect(target.addMessages).toHaveBeenCalledOnce();
   });
 
+  test.each(['goes', 'is in use', 'goes though the summary stays'])(
+    'DELETE /:slug/conversations/:id clears the Knowledge index, which %s',
+    async (index) => {
+      const adapter = createMockAdapter();
+      adapter.deleteConversation.mockImplementation(async () => {
+        adapter.getConversation.mockResolvedValue(null);
+      });
+      const forgetInKnowledge = vi.fn(async (_ids: readonly string[]) => {
+        // The chat is gone by then, so a rebuild can't read it again.
+        expect(adapter.deleteConversation).toHaveBeenCalledWith('c1');
+        if (index === 'is in use') throw new Error('in use');
+      });
+      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      args[9] = () => 'delete-user';
+      const summaryStays = index === 'goes though the summary stays';
+      args[17] = {
+        read: vi.fn(),
+        write: vi.fn(),
+        dismiss: vi.fn(async () => {
+          if (summaryStays) throw new Error('disk full');
+        }),
+      };
+      args[30] = forgetInKnowledge;
+      const app = createConversationRoutes(
+        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
+      );
+      const response = await app.request('/station/conversations/c1', {
+        method: 'DELETE',
+      });
+      expect(await json(response)).toMatchObject({ success: !summaryStays });
+      expect(forgetInKnowledge).toHaveBeenCalledExactlyOnceWith(['c1']);
+    },
+  );
+
+  test.each([
+    'clear-history',
+    'add-system-message',
+    'nothing stored',
+    'a chat that stays',
+    'a deletion that fails',
+  ])(
+    'the Knowledge index forgets a chat only when its words went: %s',
+    async (what) => {
+      const adapter = createMockAdapter();
+      const chat = await adapter.getConversation('c1');
+      adapter.getConversation.mockResolvedValue(
+        what === 'nothing stored' ? null : { ...chat, userId: 'index-user' },
+      );
+      const fails = what === 'a deletion that fails';
+      if (fails)
+        adapter.deleteConversation.mockRejectedValue(new Error('disk full'));
+      const forgetInKnowledge = vi.fn(async () => {});
+      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      args[9] = () => 'index-user';
+      args[17] = { read: vi.fn(), write: vi.fn(), dismiss: vi.fn() };
+      args[30] = forgetInKnowledge;
+      const app = createConversationRoutes(
+        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
+      );
+      const response = await (['clear-history', 'add-system-message'].includes(
+        what,
+      )
+        ? app.request('/station/conversations/c1/context', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: what, content: 'x' }),
+          })
+        : app.request('/station/conversations/c1', { method: 'DELETE' }));
+      expect(await json(response)).toMatchObject({ success: !fails });
+      expect(forgetInKnowledge.mock.calls).toEqual(
+        what === 'clear-history' ? [[['c1']]] : [],
+      );
+    },
+  );
+
   test('DELETE /:slug/conversations/:id deletes its owner-scoped derived summary', async () => {
     const adapter = createMockAdapter();
     const adapters = new Map([['default', adapter]]);
@@ -2086,7 +2282,7 @@ describe('Conversation Routes', () => {
   // archive#1566: a rename always stamps `titleSource: 'user'` into
   // metadata (merged with whatever metadata already existed on the
   // conversation), even though this PATCH body carries no `metadata` field
-  // of its own — see `sanitizePublicConversationUpdate`.
+  // of its own — see `renamedByPerson`.
   test('PATCH /:slug/conversations/:id updates title and stamps titleSource user', async () => {
     const adapter = createMockAdapter();
     const adapters = new Map([['default', adapter]]);
@@ -2099,16 +2295,85 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: { existing: 'value', titleSource: 'user' },
     });
   });
 
-  // archive#1566: a rename's titleSource:'user' stamp must survive
-  // alongside a caller-supplied metadata patch too, not just the
-  // no-metadata-in-body case above.
-  test('PATCH /:slug/conversations/:id stamps titleSource user alongside an explicit metadata update', async () => {
+  test('PATCH /:slug/conversations/:id keeps what a turn that just ended wrote', async () => {
+    const adapter = createMockAdapter();
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]) as any,
+      mockLogger,
+    );
+    const before = await adapter.getConversation('c1');
+    // The turn's statistics land after the route has read the record.
+    const now = {
+      ...before,
+      metadata: { ...before.metadata, stats: { turns: 1 } },
+    };
+    adapter.updateConversation.mockImplementation(
+      async (_id: string, update: any) => ({ ...now, ...update(now) }),
+    );
+    const body = await json(
+      await app.request('/station/conversations/c1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'New Title' }),
+      }),
+    );
+    expect(body.data).toMatchObject({
+      title: 'New Title',
+      metadata: { stats: { turns: 1 }, titleSource: 'user' },
+    });
+  });
+
+  // A chat this caller can't read and that the Agent's file store doesn't
+  // hold either: renaming it answers like a hidden one, and nothing is
+  // written. (The owner renaming a stored chat is the test above.)
+  test('PATCH /:slug/conversations/:id on a chat the store does not hold answers 404, not a failure', async () => {
+    const adapter = createMockAdapter();
+    adapter.getConversation = vi.fn().mockResolvedValue(null);
+    adapter.updateConversation = vi.fn(async (id: string) => {
+      throw new Error(`Conversation ${id} not found`);
+    });
+    const adapters = new Map([['default', adapter]]);
+    const app = createConversationRoutes(
+      adapters as any,
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => 'human:account:somebody-else',
+      undefined,
+      () =>
+        sessionReadAuthorityFromRequest(
+          'human:account:somebody-else',
+          undefined,
+          undefined,
+        ),
+    );
+    const response = await app.request('/station/conversations/not-held', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Renamed' }),
+    });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Conversation not found',
+    });
+    expect(adapter.updateConversation).not.toHaveBeenCalled();
+  });
+
+  // Only the name is a person's to change here: metadata in the body goes no
+  // further, and what the record holds stays.
+  test('PATCH /:slug/conversations/:id takes the title and leaves metadata alone', async () => {
     const adapter = createMockAdapter();
     const adapters = new Map([['default', adapter]]);
     const app = createConversationRoutes(adapters as any, mockLogger);
@@ -2123,113 +2388,157 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
-      metadata: { existing: 'value', color: 'blue', titleSource: 'user' },
+      metadata: { existing: 'value', titleSource: 'user' },
     });
   });
 
-  // archive#1566: a metadata-only PATCH (no title in the body) must NOT
-  // stamp titleSource:'user' — only a real rename should mark the title as
-  // human-owned.
-  test('PATCH /:slug/conversations/:id does not stamp titleSource when only metadata changes (no rename)', async () => {
+  test('PATCH /:slug/conversations/:id without a title is refused and changes nothing', async () => {
     const adapter = createMockAdapter();
-    const adapters = new Map([['default', adapter]]);
-    const app = createConversationRoutes(adapters as any, mockLogger);
-    const body = await json(
-      await app.request('/station/conversations/c1', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ metadata: { color: 'blue' } }),
-      }),
-    );
-    expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
-      metadata: { existing: 'value', color: 'blue' },
-    });
-  });
-
-  test('rejects rename and delete for runtime-owned conversation history', async () => {
-    const adapter = createMockAdapter();
-    const reader = {
-      readSessionMessages: vi.fn().mockReturnValue([]),
-      listConversationHistoryPage: vi.fn().mockResolvedValue({
-        items: [],
-        hasMore: false,
-      }),
-      readSessionConversation: vi.fn().mockResolvedValue({
-        id: 'thread-runtime',
-        agentSlug: 'default',
-        title: 'Runtime title',
-        createdAt: '2026-07-23T00:00:00Z',
-        updatedAt: '2026-07-23T00:01:00Z',
-        messageCount: 2,
-        mutable: false as const,
-      }),
-    };
     const app = createConversationRoutes(
       new Map([['default', adapter]]) as any,
       mockLogger,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      reader,
-      () => 'bound-user',
     );
-
-    const rename = await app.request('/station/conversations/thread-runtime', {
+    const response = await app.request('/station/conversations/c1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Cannot rename' }),
+      body: JSON.stringify({ metadata: { color: 'blue' } }),
     });
-    const remove = await app.request('/station/conversations/thread-runtime', {
-      method: 'DELETE',
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Only the name of this chat can be changed.',
     });
-
-    expect(rename.status).toBe(409);
-    expect(remove.status).toBe(409);
     expect(adapter.updateConversation).not.toHaveBeenCalled();
-    expect(adapter.deleteConversation).not.toHaveBeenCalled();
-    expect(reader.readSessionConversation).toHaveBeenCalledWith(
-      'thread-runtime',
-      expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-    );
   });
 
-  test('PATCH /:slug/conversations/:id preserves existing ACP session metadata when public metadata omits it', async () => {
-    const adapter = createMockAdapter();
-    adapter.getConversation.mockResolvedValue({
-      id: 'c1',
-      userId: 'agent:default',
-      title: 'Test Chat',
-      metadata: {
-        acpSessionId: 'acp-session-original',
-        existing: 'value',
-      },
-    });
-    const adapters = new Map([['default', adapter]]);
-    const app = createConversationRoutes(adapters as any, mockLogger);
-    const body = await json(
-      await app.request('/station/conversations/c1', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          metadata: {
-            color: 'blue',
+  describe('PATCH a conversation an engine runs', () => {
+    const conversation = {
+      id: 'thread-runtime',
+      agentSlug: 'default',
+      title: 'Automatic title',
+      createdAt: '2026-07-23T00:00:00Z',
+      updatedAt: '2026-07-23T00:01:00Z',
+      messageCount: 2,
+      mutable: false as const,
+    };
+    function runtimeApp(
+      renameConversation?: (
+        id: string,
+        name: string | undefined,
+      ) => { title: string } | undefined,
+    ) {
+      const adapter = createMockAdapter();
+      const app = createConversationRoutes(
+        new Map([['default', adapter]]) as any,
+        mockLogger,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          readSessionMessages: vi.fn().mockReturnValue([]),
+          listConversationHistoryPage: vi
+            .fn()
+            .mockResolvedValue({ items: [], hasMore: false }),
+          readSessionConversation: vi.fn().mockResolvedValue(conversation),
+          ...(renameConversation ? { renameConversation } : {}),
+        },
+        () => 'bound-user',
+      );
+      const patch = async (body: unknown) => {
+        const response = await app.request(
+          '/station/conversations/thread-runtime',
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
           },
-        }),
-      }),
-    );
-    expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
-      metadata: {
-        acpSessionId: 'acp-session-original',
-        color: 'blue',
-        existing: 'value',
-      },
+        );
+        return {
+          status: response.status,
+          body: (await response.json()) as any,
+        };
+      };
+      return { adapter, app, patch };
+    }
+
+    test('names it, trimmed, without touching the file store', async () => {
+      const rename = vi.fn((_id: string, name: string | undefined) => ({
+        title: name ?? 'Automatic title',
+      }));
+      const { adapter, patch } = runtimeApp(rename);
+      const response = await patch({ title: '  Friday notes ' });
+      expect(response).toMatchObject({
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            id: 'thread-runtime',
+            title: 'Friday notes',
+            titleSource: 'user',
+          },
+        },
+      });
+      expect(rename).toHaveBeenCalledWith(
+        'thread-runtime',
+        'Friday notes',
+        expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
+        // Not from a device paired with limited access.
+        false,
+      );
+      expect(adapter.updateConversation).not.toHaveBeenCalled();
+    });
+
+    test('an empty name clears it and answers with the automatic title', async () => {
+      const rename = vi.fn(() => ({ title: 'Automatic title' }));
+      const { patch } = runtimeApp(rename);
+      const response = await patch({ title: '   ' });
+      expect(response.body.data.title).toBe('Automatic title');
+      expect(response.body.data.titleSource).toBeUndefined();
+      expect(rename).toHaveBeenCalledWith(
+        'thread-runtime',
+        undefined,
+        expect.anything(),
+        false,
+      );
+    });
+
+    test.each([
+      ['more than one line', 'Friday\nnotes'],
+      ['a name over 80 characters', 'n'.repeat(81)],
+    ])('refuses %s before anything is written', async (_name, title) => {
+      const rename = vi.fn();
+      const { patch } = runtimeApp(rename);
+      const response = await patch({ title });
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/^A chat name /);
+      expect(rename).not.toHaveBeenCalled();
+    });
+
+    test('says so plainly when this person may not rename it', async () => {
+      const { adapter, patch } = runtimeApp(() => undefined);
+      expect(await patch({ title: 'Mine' })).toEqual({
+        status: 403,
+        body: { success: false, error: "This chat can't be renamed here." },
+      });
+      expect(adapter.updateConversation).not.toHaveBeenCalled();
+    });
+
+    test('changes nothing but the name, and is still not deleted here', async () => {
+      const rename = vi.fn();
+      const { adapter, app, patch } = runtimeApp(rename);
+      expect((await patch({ metadata: { a: 1 } })).status).toBe(409);
+      const remove = await app.request(
+        '/station/conversations/thread-runtime',
+        { method: 'DELETE' },
+      );
+      expect(remove.status).toBe(409);
+      expect(rename).not.toHaveBeenCalled();
+      expect(adapter.deleteConversation).not.toHaveBeenCalled();
     });
   });
 
@@ -2260,22 +2569,17 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: {
         acpSessionId: 'acp-session-original',
-        color: 'blue',
         existing: 'value',
         titleSource: 'user',
       },
     });
   });
 
-  // S1 of archive#1302: the metadata merge in `sanitizePublicConversationUpdate`
-  // preserves arbitrary existing fields the client's PATCH body doesn't
-  // mention — pinning this for `projectSlug` specifically (not just the
-  // `acpSessionId` case already covered above) so a title/color rename
-  // never silently drops the conversation's project attribution.
+  // S1 of archive#1302: a rename never drops the conversation's Project.
   test('PATCH /:slug/conversations/:id preserves existing projectSlug metadata when public metadata omits it', async () => {
     const adapter = createMockAdapter();
     adapter.getConversation.mockResolvedValue({
@@ -2302,11 +2606,10 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: {
         projectSlug: 'my-project',
-        color: 'blue',
         existing: 'value',
         titleSource: 'user',
       },
@@ -2346,7 +2649,7 @@ describe('Conversation Routes', () => {
       // archive#1566: a rename still stamps titleSource:'user' even when the
       // metadata payload itself was invalid and stripped — existing valid
       // metadata (here, the real acpSessionId) survives alongside it.
-      expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+      expect(await writtenTo(adapter)).toEqual({
         title: 'New Title',
         metadata: {
           acpSessionId: 'acp-session-original',
@@ -3090,6 +3393,48 @@ describe('Conversation Routes', () => {
     });
   });
 
+  test('v2 (E-29): stats of a stored conversation need its owner or the operator', async () => {
+    const stats = async (caller: string) => {
+      (getConversationStats as any).mockClear();
+      const adapter = createMockAdapter();
+      adapter.getConversation.mockResolvedValue({
+        id: 'owned',
+        userId: 'human:tailscale-serve:owner@example.test',
+        title: 'Owned',
+        metadata: {},
+      });
+      const app = createConversationRoutes(
+        new Map([['default', adapter]]) as any,
+        mockLogger,
+        new Map(),
+        new Map(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => caller,
+      );
+      const response = await app.request('/station/conversations/owned/stats');
+      return {
+        status: response.status,
+        read: (getConversationStats as any).mock.calls.length > 0,
+      };
+    };
+    // Someone else, and another Station: absent, and nothing read.
+    for (const caller of [
+      'human:tailscale-serve:bob@example.test',
+      'station:peer-station',
+    ])
+      expect(await stats(caller)).toEqual({ status: 404, read: false });
+    // Its owner and the operator read it as before.
+    for (const caller of [
+      'human:tailscale-serve:owner@example.test',
+      'human:local:operator',
+    ])
+      expect((await stats(caller)).read).toBe(true);
+  });
+
   test('GET /:slug/conversations/:id/stats threads the session-usage reader through to getConversationStats (station#1299 slice 1)', async () => {
     (getConversationStats as any).mockClear();
     // Pre-existing/unrelated fix-forward (typecheck:server-tests, unrelated
@@ -3394,6 +3739,96 @@ describe('Global Conversation Routes', () => {
         signal: expect.objectContaining({ aborted: true }),
       }),
     );
+  });
+
+  test('GET /?source=store pages every file chat of this person, also for an agent not used yet', async () => {
+    const adapter = new FileMemoryAdapter({
+      projectHomeDir: makeForkDir('station-file-chats-'),
+    });
+    const chats = [
+      ['newest', 'claude-rt', 'owner-alpha'],
+      ['middle', 'writer', 'owner-alpha'],
+      ['oldest', 'writer', 'owner-alpha'],
+      ['theirs', 'writer', 'owner-beta'],
+    ] as const;
+    for (const [id, resourceId, userId] of [...chats].reverse()) {
+      await adapter.createConversation({
+        id,
+        resourceId,
+        userId,
+        title: `${id} chat`,
+        metadata: {},
+      });
+      // A stored date has millisecond steps, and the order is by date.
+      await new Promise((done) => setTimeout(done, 3));
+    }
+    const createMemoryAdapter = vi.fn(() => adapter);
+    const reader = {
+      listConversationHistoryPage: vi.fn(),
+      isRuntimeConversation: (id: string) => id === 'newest' || id === 'middle',
+    };
+    const routes = (authority?: typeof alphaAuthority) =>
+      createGlobalConversationRoutes(
+        // No agent has been used in this process.
+        new Map(),
+        { getConversation: vi.fn() } as any,
+        mockLogger,
+        createMemoryAdapter,
+        reader as any,
+        () => 'owner-alpha',
+        undefined,
+        authority,
+      );
+    const app = routes();
+
+    const first = await json(await app.request('/?source=store&limit=2'));
+    expect(first.data.items.map(({ id }: { id: string }) => id)).toEqual([
+      'newest',
+      'middle',
+    ]);
+    expect(first.data.items[1]).toMatchObject({
+      source: 'store',
+      agentSlug: 'writer',
+      title: 'middle chat',
+      mutable: true,
+    });
+    expect(first.data.hasMore).toBe(true);
+    const second = await json(
+      await app.request(
+        `/?source=store&limit=2&cursor=${first.data.nextCursor}`,
+      ),
+    );
+    expect(second.data).toMatchObject({
+      items: [{ id: 'oldest' }],
+      hasMore: false,
+    });
+    expect(second.data.nextCursor).toBeUndefined();
+    const fileOnly = await json(
+      await app.request('/?source=store&excludeRuntime=true&limit=2'),
+    );
+    expect(fileOnly.data).toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: first.data.nextCursor,
+    });
+    const rest = await json(
+      await app.request(
+        `/?source=store&excludeRuntime=true&limit=2&cursor=${fileOnly.data.nextCursor}`,
+      ),
+    );
+    expect(rest.data).toMatchObject({
+      items: [{ id: 'oldest' }],
+      hasMore: false,
+    });
+    expect(reader.listConversationHistoryPage).not.toHaveBeenCalled();
+
+    expect((await app.request('/?source=store&cursor=nonsense')).status).toBe(
+      400,
+    );
+    // A hosted Station has no file chats to give anyone.
+    expect(
+      (await routes(alphaAuthority).request('/?source=store')).status,
+    ).toBe(404);
   });
 
   test('hosted inventory and lookup skip unbound file records without adapter scans', async () => {
@@ -3726,6 +4161,52 @@ describe('Global Conversation Routes', () => {
       operation: 'inventory_list',
       outcome: 'available',
     });
+  });
+
+  test('personal runtime inventory pages across agents without mixing file cursors', async () => {
+    const adapter = createMockAdapter();
+    const reader = {
+      readSessionConversation: vi.fn(),
+      listConversationHistoryPage: vi.fn().mockResolvedValue({
+        items: [],
+        hasMore: true,
+        nextCursor: 'older',
+      }),
+    };
+    const app = createGlobalConversationRoutes(
+      new Map([['default', adapter]]) as any,
+      { getConversation: vi.fn().mockReturnValue(null) } as any,
+      mockLogger,
+      undefined,
+      reader,
+      () => 'bound-user',
+    );
+    const cursor = Buffer.from(
+      JSON.stringify({
+        threadId: 'x'.repeat(512),
+        updatedAt: '2026-07-20T00:00:00Z',
+      }),
+    ).toString('base64url');
+    const page = await json(
+      await app.request(`/?source=runtime&cursor=${cursor}&limit=2`),
+    );
+    expect(page.data).toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: 'older',
+      fileHistoryAvailable: true,
+    });
+    expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'personal', userId: 'bound-user' }),
+      {
+        limit: 2,
+        cursor,
+        signal: expect.any(AbortSignal),
+        includeExecutionFlags: true,
+      },
+    );
+    expect(adapter.queryConversations).not.toHaveBeenCalled();
+    expect((await app.request('/?cursor=latest')).status).toBe(400);
   });
 
   test('GET / excludes another user file-store conversations at the adapter boundary', async () => {
@@ -4229,6 +4710,24 @@ describe('Global Conversation Routes', () => {
     expect(body.data.agentSlug).toBe('station');
   });
 
+  test('the lookup says that a conversation is kept as a file, wherever the file is', async () => {
+    const adapter = createMockAdapter();
+    const lookup = async (inProject: unknown) => {
+      const app = createGlobalConversationRoutes(
+        new Map([['default', adapter]]) as any,
+        { getConversation: vi.fn().mockReturnValue(inProject) } as any,
+        mockLogger,
+        undefined,
+        emptyHistoryReader(),
+      );
+      return (await json(await app.request('/c1'))).data;
+    };
+    expect(await lookup(null)).toMatchObject({ id: 'c1', source: 'store' });
+    expect(
+      await lookup({ id: 'c1', agentSlug: 'default', projectSlug: 'alpha' }),
+    ).toMatchObject({ id: 'c1', source: 'store', projectSlug: 'alpha' });
+  });
+
   // archive#801: the map key names the adapter that answered, not the owner. An
   // adapter resolves conversations stored under any agent, so the first
   // adapter iterated used to be reported as the agent — relabelling the
@@ -4347,6 +4846,8 @@ describe('Global Conversation Routes', () => {
           title: 'Stale project title',
         })),
       };
+      const observe = vi.fn(() => new Map([['runtime', { branch: 'fix' }]]));
+      const prs = vi.fn(() => new Map());
       const makeApp = (user: string) =>
         createGlobalConversationRoutes(
           new Map([['agent', adapter]]) as any,
@@ -4355,12 +4856,34 @@ describe('Global Conversation Routes', () => {
           undefined,
           reader as any,
           () => user,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          prs,
+          observe,
         );
-      const response = await makeApp(user).request('/runtime');
+      const app = makeApp(user);
+      const plain = await app.request('/runtime');
+      expect(observe).not.toHaveBeenCalled();
+      expect(prs).not.toHaveBeenCalled();
+      const response = await app.request('/runtime?includeWorkspace=true');
       if (user === 'allowed') {
-        expect((await json(response)).data.title).toBe('Generated title');
+        expect((await json(plain)).data.title).toBe('Generated title');
+        expect((await json(response)).data).toMatchObject({
+          title: 'Generated title',
+          observedWorkspace: { branch: 'fix' },
+          canRename: false,
+        });
+        expect(prs).toHaveBeenCalledOnce();
+        expect(observe).toHaveBeenCalledOnce();
       } else {
+        expect(plain.status).toBe(404);
         expect(response.status).toBe(404);
+        expect(prs).not.toHaveBeenCalled();
+        expect(observe).not.toHaveBeenCalled();
       }
     },
   );
@@ -5061,12 +5584,15 @@ describe('Conversation export route (station#1999 S2)', () => {
   );
 
   test.each([
-    [undefined, 404],
-    ['different-project', 404],
-    ['owned-project', 200],
+    [undefined, 404, undefined],
+    ['different-project', 404, undefined],
+    ['owned-project', 200, undefined],
+    // Whoever forks needs a role in that Project themselves.
+    ['owned-project', 404, false],
+    ['owned-project', 200, true],
   ])(
-    'project-owned target requires exact eligible owned scope %s',
-    async (targetProjectSlug, expected) => {
+    'project-owned target requires exact eligible owned scope %s (%s, a role there: %s)',
+    async (targetProjectSlug, expected, role) => {
       const source = createMockAdapter();
       source.getConversation.mockResolvedValue({
         id: 'c1',
@@ -5077,7 +5603,7 @@ describe('Conversation export route (station#1999 S2)', () => {
       const target = createMockAdapter();
       target.getConversation.mockResolvedValue(null);
       const forks: any[] = [];
-      const app = createForkConversationRoutes(
+      const args: Parameters<typeof createForkConversationRoutes> = [
         new Map([
           ['codex', source],
           ['owned', target],
@@ -5109,7 +5635,16 @@ describe('Conversation export route (station#1999 S2)', () => {
               ? { agents: [agentId('owned')] }
               : (undefined as never),
         },
-      );
+      ];
+      if (role !== undefined)
+        args[MAY_START_IN_PROJECT] = ((
+          principalId: string,
+          projectSlug: string,
+        ) => {
+          expect([principalId, projectSlug]).toEqual(['user', 'owned-project']);
+          return role;
+        }) as never;
+      const app = createForkConversationRoutes(...args);
       const response = await app.request('/codex/conversations/c1/fork', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

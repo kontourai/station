@@ -32,7 +32,7 @@ export function ScheduleEmptyState({
 }) {
   const readerZone = browserTimeZone();
   return (
-    <div className="automations-empty">
+    <div className="automations-empty card-stack">
       <section
         className="automations-empty__intro"
         aria-labelledby="automations-intro-title"
@@ -99,5 +99,15 @@ export function ScheduleEmptyState({
         </ul>
       </PageSection>
     </div>
+  );
+}
+
+/** The same page for somebody whose automations wouldn't run. */
+export function OwnerSetsThemUp() {
+  return (
+    <Empty
+      label="Automations are set up by this Station's owner"
+      description="An automation runs an agent, and an agent answers only its owner."
+    />
   );
 }

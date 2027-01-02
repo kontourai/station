@@ -2,7 +2,22 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { runInstant } from '../../utils/runTime';
+import {
+  browserTimeZone,
+  scheduleForJob,
+} from '../../components/scheduler/scheduleValue';
+import { inAnotherZone, runInstant } from '../../utils/runTime';
+
+/** What moving a file automation into its own chat changes, and what not. */
+export function ownChatMessage(job: SchedulerJob): string {
+  return `${
+    job.enabled ? 'From the next run' : 'Once you resume it'
+  }, results and questions come into that chat. Its schedule, past runs and files stay.`;
+}
+
+export function pauseMessage(label: string): string {
+  return `Pause future runs of “${label}”? The current run will continue.`;
+}
 
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
@@ -33,12 +48,53 @@ function wasMissed(job: SchedulerJob): boolean {
   return job.recentOutcomes?.outcomes.at(-1) === 'skipped';
 }
 
+/** A finished one-time automation whose run Station's restart cut off. */
+function wasInterrupted(job: SchedulerJob): boolean {
+  return job.recentOutcomes?.outcomes.at(-1) === 'interrupted';
+}
+
 function shortDate(ms: number): string {
   return runInstant(ms, { date: true });
 }
 
-/** What the row says about the next run. */
-export function nextRunText(job: SchedulerJob, now: number): string {
+export const projectHoldText = {
+  unavailable: 'Project unavailable',
+  'paused-or-archived': 'Project paused or archived',
+  'preview-off': 'Project schedules preview is off',
+} satisfies Record<NonNullable<SchedulerJob['projectHold']>, string>;
+
+/** Whether the row's rule is written in a zone that is not the reader's. */
+export function ruleInAnotherZone(
+  job: SchedulerJob,
+  readerZone = browserTimeZone(),
+): boolean {
+  return inAnotherZone(scheduleForJob(job), readerZone);
+}
+
+// An unanswered Tailscale creator shares the hold with jobs that have no
+// creator at all. Once answered, the hold changes or clears.
+export function unansweredJobLogin(job: SchedulerJob) {
+  const prefix = 'human:tailscale-serve:';
+  const id = job.createdBy?.userId;
+  if (job.wontRun !== 'no-creator' || !id?.startsWith(prefix)) return;
+  const login = id.slice(prefix.length).toLowerCase();
+  if (login)
+    return {
+      login,
+      message: `It was made under ${login}. Answer whose sign-in that is on Station’s computer first.`,
+      linkedMessage: `It was made under ${login}. Answer whose sign-in that is first.`,
+    };
+}
+
+/**
+ * What the row says about the next run, on the reader's clock. Beside a rule
+ * written in another zone it says so: "Next: Fri 1:00 AM your time".
+ */
+export function nextRunText(
+  job: SchedulerJob,
+  now: number,
+  readerZone = browserTimeZone(),
+): string {
   if (hasFinished(job, now)) {
     if (wasMissed(job) && job.schedule?.kind === 'at')
       return `Missed ${shortDate(job.schedule.timeMs)}`;
@@ -46,19 +102,37 @@ export function nextRunText(job: SchedulerJob, now: number): string {
     if (!job.recentOutcomes) return 'No more runs';
     return `Ran ${shortDate(Date.parse(job.lastRun ?? ''))}`;
   }
+  if (job.wontRun && job.enabled)
+    return (
+      unansweredJobLogin(job)?.message ??
+      (job.wontRun === 'no-creator'
+        ? 'Nobody is recorded for it'
+        : 'Somebody else set this up')
+    );
+  if (job.projectHold) return projectHoldText[job.projectHold];
   if (!job.enabled) return "Won't run while paused";
   const next = Date.parse(job.nextRun ?? '');
-  if (Number.isFinite(next)) return `Next: ${runLabel(next, now)}`;
+  if (Number.isFinite(next)) {
+    const whose = ruleInAnotherZone(job, readerZone) ? ' your time' : '';
+    return `Next: ${runLabel(next, now)}${whose}`;
+  }
   if (job.schedule?.kind === 'at' && job.schedule.timeMs <= now)
     return 'No more runs';
   return 'Next run unknown';
 }
 
+/** As the Inbox calls it, so that both say the same about one automation. */
+export const NEEDS_A_DECISION = 'Needs a decision';
+
 export type AutomationStatus =
   | 'Active'
+  | 'Held'
+  | "Won't run"
+  | typeof NEEDS_A_DECISION
   | 'Paused'
   | 'Running'
   | 'Done'
+  | 'Interrupted'
   | 'Missed';
 
 export function automationStatus(
@@ -67,14 +141,34 @@ export function automationStatus(
   now: number,
 ): AutomationStatus {
   if (running) return 'Running';
-  if (hasFinished(job, now)) return wasMissed(job) ? 'Missed' : 'Done';
+  if (hasFinished(job, now)) {
+    if (wasMissed(job)) return 'Missed';
+    return wasInterrupted(job) ? 'Interrupted' : 'Done';
+  }
+  if (job.enabled && job.wontRun) return "Won't run";
+  if (job.enabled && job.projectHold) return 'Held';
+  if (job.enabled && job.stoppedAtTool) return NEEDS_A_DECISION;
   return job.enabled ? 'Active' : 'Paused';
 }
 
-/** Where a row sorts: active first, then paused, then done or missed. */
-export function statusRank(job: SchedulerJob, now: number): number {
+/** The status in a class name. */
+export function statusClass(status: AutomationStatus): string {
+  return status.toLowerCase().replace(/[^a-z]+/g, '-');
+}
+
+/**
+ * Where a row sorts: what needs the person first, then active, then paused,
+ * then done, interrupted or missed. `waiting`: its run is held up by a question.
+ */
+export function statusRank(
+  job: SchedulerJob,
+  now: number,
+  waiting = false,
+): number {
+  if (waiting) return -1;
   if (hasFinished(job, now)) return 2;
-  return job.enabled ? 0 : 1;
+  if (automationStatus(job, false, now) === NEEDS_A_DECISION) return -1;
+  return job.enabled && !job.projectHold && !job.wontRun ? 0 : 1;
 }
 
 /**
@@ -97,6 +191,7 @@ const OUTCOME_WORDS: Record<SchedulerRunOutcome, string> = {
   worked: 'worked',
   failed: 'failed',
   skipped: 'skipped',
+  interrupted: 'interrupted',
   unknown: 'outcome unknown',
 };
 
@@ -112,7 +207,9 @@ export function outcomesSummary(job: SchedulerJob): string {
   const counts = new Map<SchedulerRunOutcome, number>();
   for (const outcome of outcomes)
     counts.set(outcome, (counts.get(outcome) ?? 0) + 1);
-  const parts = (['worked', 'failed', 'skipped', 'unknown'] as const)
+  const parts = (
+    ['worked', 'failed', 'interrupted', 'skipped', 'unknown'] as const
+  )
     .filter((outcome) => counts.has(outcome))
     .map((outcome) => `${counts.get(outcome)} ${OUTCOME_WORDS[outcome]}`);
   const runs = outcomes.length === 1 ? 'run' : `${outcomes.length} runs`;
@@ -131,9 +228,32 @@ export function lastOutcomeText(job: SchedulerJob): string | null {
     : `Last run ${OUTCOME_WORDS[last]}`;
 }
 
-/** The agent an automation runs: a dedicated chat's, else the job's own. */
+/** Monitor Tasks use their own Agent, even on jobs with a legacy agent field. */
 export function automationAgentSlug(job: SchedulerJob): string | undefined {
-  return job.target?.kind === 'dedicated' ? job.target.agent : job.agent;
+  return (
+    job.monitor?.agentId ??
+    (job.target?.kind === 'dedicated' ? job.target.agent : job.agent)
+  );
+}
+
+/** The Agent a file run uses; one saved with none, or before Agents had public names, runs Station's own. */
+export function scheduledAgentSlug(job: SchedulerJob): string {
+  return !job.agent || job.agent === 'default' ? 'station' : job.agent;
+}
+
+/** The destination on the list and on the automation itself. */
+export function automationDestination(
+  job: SchedulerJob,
+  projectName?: (id: string) => string | undefined,
+): string {
+  if (job.monitor) {
+    const project = projectName?.(job.monitor.projectId);
+    return project ? `A review Task in ${project}` : 'A review Task';
+  }
+  if (job.projectId)
+    return `A new task in ${projectName?.(job.projectId) ?? 'a project'}`;
+  if (job.target?.kind === 'dedicated') return 'Its own chat';
+  return job.target ? 'A chat' : 'An output file';
 }
 
 /** The new-automation form's start when a person duplicates this one. */

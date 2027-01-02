@@ -262,6 +262,63 @@ describe('Task memory authority through the Task room', () => {
     });
   });
 
+  test('an agent’s open question is offered to a person who may answer it, until it is answered', async () => {
+    const room = await setup();
+    await room.bind(LEAD);
+    const request = new Request('http://station');
+    const revoked = new Request('http://station', {
+      headers: { 'x-test-principal': 'revoked' },
+    });
+    const open = async (from = request, mayAnswerRun = () => false) =>
+      (
+        await room.runtime.openQuestionsFor({
+          tasks: [room.task],
+          request: from,
+          mayAnswerRun,
+        })
+      ).map(({ projectSlug, record }) => [projectSlug, record.key]);
+    await room.runtime.writeTaskRecordForSession({
+      sessionId: LEAD,
+      write: { kind: 'question', key: 'ship', text: 'Ship Friday?' },
+    });
+    await room.runtime.writeTaskRecordForSession({
+      sessionId: LEAD,
+      write: { kind: 'decision', key: 'stack', text: 'Keep SQLite.' },
+    });
+    await room.runtime.writeTaskRecordForPerson({
+      taskId: 'task-1',
+      request,
+      write: { kind: 'question', key: 'mine', text: 'Which colour?' },
+    });
+    room.memoryStore.writeAutomationQuestion({
+      projectId: room.task.projectId,
+      taskId: 'task-1',
+      taskCreatedAt: room.task.createdAt,
+      author: { kind: 'session', sessionId: LEAD },
+      key: 'automation-step-1-bbbbbbbbbbbb',
+      mark: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+      write: { text: 'Continue?' },
+    });
+
+    expect(await open()).toEqual([['project', 'ship']]);
+    expect((await open(request, () => true)).map(([, key]) => key)).toEqual(
+      expect.arrayContaining(['ship', 'automation-step-1-bbbbbbbbbbbb']),
+    );
+    expect(await open(revoked, () => true)).toEqual([]);
+
+    room.replaceTask({ ...room.task, status: 'done' });
+    expect(await open()).toEqual([]);
+    room.replaceTask({ ...room.task, status: 'in_progress' });
+    expect(await open()).toEqual([['project', 'ship']]);
+
+    await room.runtime.writeTaskRecordForPerson({
+      taskId: 'task-1',
+      request,
+      write: { kind: 'question', key: 'ship', action: 'answer', text: 'Yes.' },
+    });
+    expect(await open()).toEqual([]);
+  });
+
   test('neither the lead Session nor a person may write an automation run’s own question; a question that only looks like one is theirs (#5869)', async () => {
     const room = await setup();
     await room.bind(LEAD);

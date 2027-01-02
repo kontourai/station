@@ -15,6 +15,7 @@ afterEach(() => {
   document.documentElement.style.removeProperty(
     '--visual-viewport-bottom-inset',
   );
+  document.documentElement.removeAttribute('data-viewport-moved');
 });
 
 function Consumer() {
@@ -83,4 +84,33 @@ test('native inset events update mounted consumers and shared geometry through s
   native.visibleHeight = 100;
   window.dispatchEvent(new Event(ANDROID_INSETS_EVENT));
   expect(sharedInset()).toBe('0px');
+});
+
+test('the document says why the visible area moved, and clears it when it returns', () => {
+  const visualViewport = Object.assign(new EventTarget(), {
+    height: 714,
+    offsetTop: 0,
+    scale: 1,
+  });
+  vi.stubGlobal('innerHeight', 714);
+  vi.stubGlobal('visualViewport', visualViewport);
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    callback(0);
+    return 1;
+  });
+  const dispose = installVisualViewportInset();
+  const move = (next: Partial<typeof visualViewport>, event = 'scroll') => {
+    Object.assign(visualViewport, next);
+    visualViewport.dispatchEvent(new Event(event));
+    return document.documentElement.getAttribute('data-viewport-moved');
+  };
+  expect(move({})).toBeNull();
+  // iOS: the keyboard scrolls the document and shortens the visible area.
+  expect(move({ height: 384, offsetTop: 330 })).toBe('keyboard');
+  // A keyboard that only shortens it (Android) moves nothing.
+  expect(move({ height: 384, offsetTop: 0 }, 'resize')).toBeNull();
+  // A reader who pinched in and panned keeps the page where it is.
+  expect(move({ height: 357, offsetTop: 120, scale: 2 })).toBe('zoom');
+  expect(move({ height: 714, offsetTop: 0, scale: 1 }, 'resize')).toBeNull();
+  dispose();
 });

@@ -23,6 +23,7 @@
  * internal caller class and only as display provenance; `reportedBy` says
  * whether Station's own runtime vouched for them (review M3).
  */
+
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -33,8 +34,8 @@ import type {
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { type Context, Hono } from 'hono';
+import { isOperatorWithStanding } from '../../security/narrowed-operator-device.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
-import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   type PluginLifecycleProposalService,
   type PluginProposalCompletion,
@@ -57,7 +58,9 @@ import {
   pluginProposalCreateSchema,
   validate,
 } from '../schemas/schemas.js';
+import { isStationPluginOperator } from './plugin-operator-authority.js';
 import {
+  holdsPluginChangeScope,
   isInternalControlCaller,
   isNonPersonCaller,
   personOnly,
@@ -164,7 +167,9 @@ function resolveCaller(
 }
 
 function isOperator(deps: PluginProposalRouteDeps, c: Context): boolean {
-  return resolveCaller(deps, c)?.id === LOCAL_OPERATOR_PRINCIPAL_ID;
+  const caller = resolveCaller(deps, c);
+  // RD-1: the operator acting with the operator's standing.
+  return caller !== null && isOperatorWithStanding(c.req.raw, caller.id);
 }
 
 /**
@@ -175,7 +180,11 @@ function isOperator(deps: PluginProposalRouteDeps, c: Context): boolean {
  * review).
  */
 function isOperatorPerson(deps: PluginProposalRouteDeps, c: Context): boolean {
-  return !isNonPersonCaller(c.req.raw) && isOperator(deps, c);
+  return (
+    !isNonPersonCaller(c.req.raw) &&
+    isOperator(deps, c) &&
+    holdsPluginChangeScope(c)
+  );
 }
 
 /**
@@ -263,6 +272,13 @@ const UPDATE_REMOVE_OPERATOR_ONLY = {
     'Only the Station operator or Station’s own agents can propose updating or removing a plugin here. list_plugins shows the installed names.',
 } as const;
 
+const HOST_FOLDER_SOURCE_OPERATOR_ONLY = {
+  success: false,
+  code: 'plugin-source-host-folder',
+  error:
+    "Only this Station's operator can name a folder on its computer. Ask with the app's git URL (https://…) instead.",
+} as const;
+
 export function createPluginProposalRoutes(deps: PluginProposalRouteDeps) {
   const app = new Hono();
   const { proposals, pluginsDir } = deps;
@@ -297,6 +313,17 @@ export function createPluginProposalRoutes(deps: PluginProposalRouteDeps) {
     try {
       if (body.kind === 'install') {
         const resolved = resolvePluginProposalSource(body.source);
+        // Authority model v2 §4.3 (E-2): a folder on this Station's computer
+        // is read from the host disk, so only the operator and Station's own
+        // agents (which run on that host for the operator) may name one. A
+        // person asks with a git URL. Refused before the folder is looked at,
+        // so the answer says nothing about what exists on the host.
+        if (
+          resolved.kind === 'local' &&
+          !isInternalControlCaller(c.req.raw) &&
+          !isStationPluginOperator(c.req.raw)
+        )
+          return c.json(HOST_FOLDER_SOURCE_OPERATOR_ONLY, 403);
         const input = {
           kind: 'install' as const,
           source: resolved.source,

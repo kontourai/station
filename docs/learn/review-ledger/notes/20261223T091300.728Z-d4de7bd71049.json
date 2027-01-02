@@ -1,0 +1,9 @@
+{
+  "revision": "c57467015fb3d5265bec8d96462ea33026883fc5",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Connections row with connect-reconnect-banner.spec.ts. The outage case now blocks the service worker and checks that Retry stays above the restored-connection notice on a phone. That is still 'connection repair' on 'phone-sized dialogs'.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The command still runs connect-reconnect-banner.spec.ts under the same name and suite. Only how the new outage case simulates the outage changed.","inputs":["docs/strategy/daily-driver-qualification.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

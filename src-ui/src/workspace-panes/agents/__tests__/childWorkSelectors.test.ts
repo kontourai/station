@@ -7,6 +7,7 @@
 
 import {
   type ChildWorkItem,
+  childWorkKey,
   createEmptyChildWorkRegistry,
 } from '@kontourai/station-contracts/child-work';
 import { describe, expect, test, vi } from 'vitest';
@@ -50,15 +51,11 @@ import {
   type ChildWorkSelectorInput,
   type ChildWorkSessionSource,
   controlsFor,
-  countWork,
   emptyStateFor,
-  GLOBAL_FINISHED_LIMIT,
   provenanceFor,
   selectChatChildWork,
-  selectGlobalChildWork,
   subagentNoticeFor,
   uniqueChatKey,
-  workCountLabel,
 } from '../childWorkSelectors';
 
 function delegate(
@@ -171,8 +168,8 @@ describe('provenance', () => {
 describe('controls', () => {
   test('a running delegate offers its Station interrupt; a settled one offers nothing', () => {
     const item = delegate('d-1').childWork!.asChild!;
-    expect(controlsFor(item, 'claude')).toBe('delegate-interrupt');
-    expect(controlsFor({ ...item, status: 'completed' }, 'claude')).toBe(
+    expect(controlsFor(item, 'claude').stop).toBe('delegate-interrupt');
+    expect(controlsFor({ ...item, status: 'completed' }, 'claude').stop).toBe(
       undefined,
     );
   });
@@ -181,64 +178,98 @@ describe('controls', () => {
     const withSeam = engineItem('r', 'c', {
       controls: { stop: 'provider-task-stop' },
     });
-    expect(controlsFor(withSeam, 'wired-engine')).toBe('provider-task-stop');
+    expect(controlsFor(withSeam, 'wired-engine').stop).toBe(
+      'provider-task-stop',
+    );
     // #2457: Claude's cell is wired (stop-task capture), so its seam renders.
-    expect(controlsFor(withSeam, 'claude')).toBe('provider-task-stop');
+    expect(controlsFor(withSeam, 'claude').stop).toBe('provider-task-stop');
     // A model-tool stop is never a direct button.
-    expect(controlsFor(withSeam, 'model-tool-engine')).toBe(undefined);
+    expect(controlsFor(withSeam, 'model-tool-engine').stop).toBe(undefined);
     // An unknown engine wires nothing.
-    expect(controlsFor(withSeam, undefined)).toBe(undefined);
-    expect(controlsFor(withSeam, 'nonesuch')).toBe(undefined);
+    expect(controlsFor(withSeam, undefined).stop).toBe(undefined);
+    expect(controlsFor(withSeam, 'nonesuch').stop).toBe(undefined);
     // A wired engine but a child with no stop seam of its own.
-    expect(controlsFor(engineItem('r', 'c'), 'wired-engine')).toBe(undefined);
+    expect(controlsFor(engineItem('r', 'c'), 'wired-engine').stop).toBe(
+      undefined,
+    );
   });
 
-  test('#2486: a row says its engine stop ends the parent turn, from the matrix, never a copy true for every engine', () => {
-    // Real matrix cells, not the synthetic wired-engine/model-tool-engine
-    // mocks above: codex is genuinely wired with `endsParentTurn: true`
-    // since #2486; claude's cell is still `none`.
-    const view = selectGlobalChildWork(
-      input(
-        [{ threadId: 'exec-codex', provider: 'codex' }],
-        [
-          engineItem('exec-codex', 'c-codex', {
-            controls: { stop: 'provider-task-stop' },
-          }),
-        ],
-      ),
-    );
-    expect(view.running[0].stop).toBe('provider-task-stop');
-    expect(view.running[0].stopEndsParentTurn).toBe(true);
+  test.each([
+    ['claude', 'running', true, 'provider-task-stop', false],
+    ['codex', 'running', true, undefined, true],
+    ['codex', 'running', false, undefined, false],
+    ['codex', 'completed', true, undefined, false],
+    ['model-tool-engine', 'running', true, undefined, false],
+    ['unrecognized', 'running', true, undefined, false],
+  ] as const)(
+    'distinguishes a linked stop on %s when %s with a stop capability of %s',
+    (provider, status, canStop, stop, linked) => {
+      const item = engineItem('here', 'child', {
+        status,
+        controls: canStop ? { stop: 'provider-task-stop' } : undefined,
+      });
+      const view = selectChatChildWork(
+        input([{ threadId: 'here', provider }], [item]),
+        'here',
+      );
+      const rows = [...view.running, ...view.finished];
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.stop).toBe(stop);
+      expect(Boolean(rows[0]!.stopEndsParentTurn)).toBe(linked);
+    },
+  );
 
-    // The synthetic `wired-engine` mock never sets `endsParentTurn`, so a
-    // wired-but-task-scoped stop must not carry the flag.
-    const scopedView = selectGlobalChildWork(
-      input(
-        [{ threadId: 'exec-scoped', provider: 'wired-engine' }],
-        [
-          engineItem('exec-scoped', 'c-scoped', {
-            controls: { stop: 'provider-task-stop' },
-          }),
-        ],
-      ),
-    );
-    expect(scopedView.running[0].stop).toBe('provider-task-stop');
-    expect(scopedView.running[0].stopEndsParentTurn).toBeUndefined();
+  test('a per-task stop that ends the parent turn is withheld', () => {
+    expect(
+      controlsFor(
+        engineItem('r', 'c', { controls: { stop: 'provider-task-stop' } }),
+        'codex',
+      ).stop,
+    ).toBeUndefined();
   });
 });
-
 describe('nesting and time', () => {
-  test('a delegate’s own subagents nest under it, indented by reported depth only', () => {
-    const view = selectGlobalChildWork(
+  test('an engine child follows the named parent even when it arrives first or another session uses that id', () => {
+    const view = selectChatChildWork(
       input(
-        [delegate('d-1', { startedAt: '2026-09-24T00:00:00.000Z' })],
+        [],
+        [
+          engineItem('here', 'nested', {
+            parent: { taskId: 'worker' },
+            depth: 2,
+          }),
+          engineItem('here', 'other'),
+          engineItem('here', 'worker'),
+          engineItem('elsewhere', 'worker'),
+          engineItem('elsewhere', 'hidden', { parent: { taskId: 'worker' } }),
+        ],
+      ),
+      'here',
+    );
+    expect(view.running.map((row) => [row.item.childId, row.level])).toEqual([
+      ['other', 0],
+      ['worker', 0],
+      ['nested', 1],
+    ]);
+  });
+
+  test('a delegate’s own subagents nest under it, indented by reported depth only', () => {
+    const view = selectChatChildWork(
+      input(
+        [
+          delegate('d-1', {
+            parent: { taskId: 'here' },
+            startedAt: '2026-09-24T00:00:00.000Z',
+          }),
+        ],
         [
           engineItem('d-1', 'top', { depth: 1 }),
           engineItem('d-1', 'inner', { depth: 2 }),
           engineItem('d-1', 'unknown-depth'),
-          engineItem('elsewhere', 'loose', { depth: 3 }),
+          engineItem('here', 'loose', { depth: 3 }),
         ],
       ),
+      'here',
     );
     const levels = Object.fromEntries(
       view.running.map((row) => [row.item.childId, row.level]),
@@ -257,8 +288,12 @@ describe('nesting and time', () => {
   });
 
   test('a delegate of a delegate nests under it', () => {
-    const view = selectGlobalChildWork(
-      input([delegate('d-1'), delegate('d-2', { parent: { taskId: 'd-1' } })]),
+    const view = selectChatChildWork(
+      input([
+        delegate('d-1', { parent: { taskId: 'here' } }),
+        delegate('d-2', { parent: { taskId: 'd-1' } }),
+      ]),
+      'here',
     );
     expect(view.running.map((row) => [row.item.childId, row.level])).toEqual([
       ['d-1', 0],
@@ -266,8 +301,79 @@ describe('nesting and time', () => {
     ]);
   });
 
+  test('attention comes first, then the most recently started work with its family, then undated work', () => {
+    const start = (minute: number) =>
+      new Date(Date.UTC(2026, 9, 1, 0, minute)).toISOString();
+    const view = selectChatChildWork(
+      input(
+        [
+          delegate('old', { parent: { taskId: 'here' }, startedAt: start(2) }),
+          delegate('missing', { parent: { taskId: 'here' } }),
+          delegate('new', { parent: { taskId: 'here' }, startedAt: start(4) }),
+          delegate('ask', { parent: { taskId: 'here' }, startedAt: start(1) }),
+        ],
+        [engineItem('old', 'child', { startedAt: start(5) })],
+        { attentionOf: (id) => (id === 'ask' ? 'Needs approval' : undefined) },
+      ),
+      'here',
+    );
+    expect(view.running.map((row) => row.item.childId)).toEqual([
+      'ask',
+      'old',
+      'child',
+      'new',
+      'missing',
+    ]);
+  });
+
+  test('finished families follow their latest end, using observation and start only for ordering', () => {
+    const time = (minute: number) =>
+      new Date(Date.UTC(2026, 9, 1, 0, minute)).toISOString();
+    const finished = { status: 'completed' as const };
+    const observed = engineItem('here', 'observed', {
+      ...finished,
+      startedAt: time(1),
+    });
+    const view = selectChatChildWork(
+      input(
+        [
+          delegate('family', {
+            ...finished,
+            parent: { taskId: 'here' },
+            endedAt: time(2),
+          }),
+        ],
+        [
+          engineItem('here', 'undated', finished),
+          engineItem('here', 'start only', { ...finished, startedAt: time(3) }),
+          observed,
+          engineItem('here', 'ended', { ...finished, endedAt: time(5) }),
+          engineItem('family', 'last child', {
+            status: 'failed',
+            endedAt: time(6),
+          }),
+        ],
+        {
+          settledObservedAt: { [childWorkKey(observed)]: Date.parse(time(4)) },
+        },
+      ),
+      'here',
+    );
+    expect(view.finished.map((row) => [row.item.childId, row.level])).toEqual([
+      ['family', 0],
+      ['last child', 1],
+      ['ended', 0],
+      ['observed', 0],
+      ['start only', 0],
+      ['undated', 0],
+    ]);
+    expect(
+      view.finished.slice(3).every((row) => row.endedAtMs === undefined),
+    ).toBe(true);
+  });
+
   test('elapsed has a start only when one was reported or the spawning tool card carries one', () => {
-    const view = selectGlobalChildWork(
+    const view = selectChatChildWork(
       input(
         [],
         [
@@ -279,6 +385,7 @@ describe('nesting and time', () => {
         ],
         { toolCallStartedAt: (id) => (id === 'toolu-1' ? 1234 : undefined) },
       ),
+      'r',
     );
     const starts = Object.fromEntries(
       view.running.map((row) => [row.item.childId, row.startedAtMs]),
@@ -291,52 +398,8 @@ describe('nesting and time', () => {
   });
 });
 
-describe('scopes and bounds', () => {
-  test('the global finished list is bounded and says how many it left out', () => {
-    const sessions = Array.from({ length: GLOBAL_FINISHED_LIMIT + 7 }, (_, i) =>
-      delegate(`d-${i}`, {
-        status: 'completed',
-        endedAt: new Date(Date.UTC(2026, 8, 24, 0, 0, i)).toISOString(),
-      }),
-    );
-    const view = selectGlobalChildWork(input(sessions));
-    expect(view.finished).toHaveLength(GLOBAL_FINISHED_LIMIT);
-    expect(view.finishedOmitted).toBe(7);
-    // Newest first; the oldest are the ones left out.
-    expect(view.finished[0].item.childId).toBe(
-      `d-${GLOBAL_FINISHED_LIMIT + 6}`,
-    );
-  });
-
-  test('the bound trims old delegates, never a subagent its own chat still lists', () => {
-    // A chat's settled subagent, older than every delegate: trimming the
-    // oldest rows regardless of kind would drop it from All while the chat's
-    // own scope (unbounded over the already-bounded registry) still shows it.
-    const sessions = Array.from({ length: GLOBAL_FINISHED_LIMIT + 3 }, (_, i) =>
-      delegate(`d-${i}`, {
-        status: 'completed',
-        endedAt: new Date(Date.UTC(2026, 8, 24, 1, 0, i)).toISOString(),
-      }),
-    );
-    const facts = input(
-      sessions,
-      [
-        engineItem('exec-1', 'old-sub', {
-          status: 'completed',
-          endedAt: '2026-09-24T00:00:00.000Z',
-        }),
-      ],
-      { chatKeyFor: (thread) => (thread === 'exec-1' ? 'chat-1' : undefined) },
-    );
-    const view = selectGlobalChildWork(facts);
-    const chat = selectChatChildWork(facts, 'chat-1');
-    expect(chat.finished.map((row) => row.item.childId)).toEqual(['old-sub']);
-    expect(view.finished.map((row) => row.item.childId)).toContain('old-sub');
-    expect(view.finished).toHaveLength(GLOBAL_FINISHED_LIMIT);
-    expect(view.finishedOmitted).toBe(4);
-  });
-
-  test('a chat shows the subagents its sessions and its delegates report — never the delegates themselves (those are store cards)', () => {
+describe('chat membership', () => {
+  test('a chat shows its own delegates and their sub-agents', () => {
     const facts = input(
       [
         delegate('d-mine', { parent: { taskId: 'exec-1' } }),
@@ -359,7 +422,7 @@ describe('scopes and bounds', () => {
     const ids = selectChatChildWork(facts, 'chat-1').running.map(
       (row) => row.item.childId,
     );
-    expect(ids.sort()).toEqual(['delegate-sub', 'own-sub']);
+    expect(ids.sort()).toEqual(['d-mine', 'delegate-sub', 'own-sub']);
   });
 });
 
@@ -412,12 +475,10 @@ describe('what the chat says about subagents it cannot show', () => {
 
   test('the notice is the chat empty state; without one the empty says none are running', () => {
     const notice = { label: 'Subagents are not shown for this engine' };
-    expect(
-      emptyStateFor({ scope: 'chat', hasChat: true, subagentNotice: notice }),
-    ).toBe(notice);
-    expect(emptyStateFor({ scope: 'chat', hasChat: true }).label).toBe(
-      'No subagents running',
+    expect(emptyStateFor({ hasChat: true, subagentNotice: notice })).toBe(
+      notice,
     );
+    expect(emptyStateFor({ hasChat: true }).label).toBe('No agents yet');
   });
 });
 
@@ -436,42 +497,155 @@ describe('which open chat a session thread names', () => {
   });
 });
 
-describe('work counts', () => {
-  test('each kind keeps one noun, whichever list a row came from', () => {
-    const child = (overrides: Partial<ChildWorkItem>) => ({
-      kind: 'child' as const,
-      row: {
-        key: String(Math.random()),
-        title: 't',
-        provenance: { kind: 'none' as const },
-        level: 0,
-        item: engineItem('exec-1', 'c', overrides),
-      },
-    });
-    const card = (kind: 'tool' | 'agent', workKind?: 'command') => ({
-      kind: 'task' as const,
-      entry: {
-        id: 'x',
-        kind,
-        source: workKind ? ('provider-task' as const) : ('tool-event' as const),
-        chatThreadId: 'chat-1',
-        title: 't',
-        state: 'running' as const,
-      },
-      ...(workKind ? { workKind } : {}),
-    });
+describe('agent families in the open chat', () => {
+  test('only verified descendants belong, across sessions, without ordinary jobs or native stops that end the parent', () => {
+    const source = input(
+      [
+        { threadId: 'exec', conversationId: 'chat' },
+        delegate('first', { parent: { taskId: 'exec' } }),
+        delegate('second', { parent: { taskId: 'first' } }),
+        delegate('unrelated', { parent: { taskId: 'other' } }),
+        delegate('cycle-a', { parent: { taskId: 'cycle-b' } }),
+        delegate('cycle-b', { parent: { taskId: 'cycle-a' } }),
+        { threadId: 'chat', provider: 'codex' },
+      ],
+      [
+        engineItem('second', 'grandchild'),
+        engineItem('unrelated', 'wrong-chat'),
+        engineItem('cycle-b', 'no-root'),
+        engineItem('chat', 'read-only', {
+          controls: { stop: 'provider-task-stop' },
+        }),
+        engineItem('chat', 'poll', { workKind: 'monitor' }),
+        engineItem('exec', 'shell', { workKind: 'command' }),
+      ],
+      { chatKeyFor: (id) => (id === 'chat' ? id : undefined) },
+    );
+    const view = selectChatChildWork(source, 'chat');
+    expect(view.running.map((row) => [row.item.childId, row.level])).toEqual([
+      ['first', 0],
+      ['second', 1],
+      ['grandchild', 2],
+      ['read-only', 0],
+    ]);
     expect(
-      workCountLabel(
-        countWork([
-          child({}),
-          child({ workKind: 'command' }),
-          child({ workKind: 'monitor' }),
-          card('tool'),
-          card('tool'),
-          // A bridged card for a background command is a command, not an agent.
-          card('agent', 'command'),
-        ]),
+      view.running.find((row) => row.item.childId === 'read-only')?.stop,
+    ).toBeUndefined();
+    expect(view.running.find((row) => row.item.childId === 'first')?.stop).toBe(
+      'delegate-interrupt',
+    );
+    expect(
+      selectChatChildWork(source, 'first').running.map(
+        (row) => row.item.childId,
       ),
-    ).toBe('1 agent · 2 commands · 1 monitor · 2 tools');
+    ).toEqual(['second', 'grandchild']);
+  });
+  test.each([
+    '',
+    '  ',
+    'environment-peer',
+    'https://station.invalid/api',
+    'ssh://someone@host',
+    'Studio',
+  ])(
+    'a peer dispatch ignores a stale stop and filters the name %j',
+    (environmentName) => {
+      const id = 'peer-delegation:abc';
+      const view = selectChatChildWork(
+        input(
+          [
+            delegate(
+              id,
+              { parent: { taskId: 'chat' }, controls: undefined },
+              {
+                provider: 'station-agent',
+                delegation: {
+                  environmentKind: 'peer',
+                  environmentName,
+                  environmentId: 'environment-peer',
+                },
+              },
+            ),
+          ],
+          [],
+          {
+            entries: [
+              {
+                id,
+                delegateThreadId: id,
+                chatThreadId: 'chat',
+                title: 'Peer review',
+                kind: 'agent',
+                source: 'delegate-session',
+                state: 'running',
+                stop: { kind: 'delegate-interrupt' },
+              },
+            ],
+          },
+        ),
+        'chat',
+      );
+      expect(view.running).toHaveLength(1);
+      const receipt = view.running[0]!;
+      expect(receipt.peerReceipt).toBe(true);
+      expect(receipt.stop).toBeUndefined();
+      expect(receipt.provider).toBeUndefined();
+      expect(receipt.remote).toEqual(
+        environmentName === 'Studio'
+          ? { kind: 'peer', name: 'Studio' }
+          : { kind: 'peer' },
+      );
+    },
+  );
+  test('a native child uses its own reporter rather than the root chat’s destination', () => {
+    const view = selectChatChildWork(
+      input(
+        [
+          {
+            threadId: 'chat',
+            delegation: { environmentKind: 'ssh', environmentName: 'Root' },
+          },
+          delegate(
+            'worker',
+            { parent: { taskId: 'chat' } },
+            {
+              delegation: {
+                environmentKind: 'ssh',
+                environmentName: '  Builder  ',
+              },
+            },
+          ),
+          delegate(
+            'local',
+            { parent: { taskId: 'chat' } },
+            {
+              delegation: {
+                environmentKind: 'current',
+                environmentName: 'Wrong',
+              },
+            },
+          ),
+        ],
+        [engineItem('worker', 'inspect'), engineItem('local', 'test')],
+      ),
+      'chat',
+    );
+    const byId = (id: string) =>
+      view.running.find((row) => row.item.childId === id)!;
+    expect(byId('worker').stop).toBe('delegate-interrupt');
+    expect(byId('inspect').remote).toEqual({ kind: 'ssh', name: 'Builder' });
+    expect(byId('test').remote).toBeUndefined();
+  });
+  test('one reported native child can share its id across chats', () => {
+    const inputRows = input(
+      [],
+      [
+        engineItem('chat', 'child', { title: 'Mine' }),
+        engineItem('other', 'child', { title: 'Not mine' }),
+      ],
+    );
+    expect(
+      selectChatChildWork(inputRows, 'chat').running.map((row) => row.title),
+    ).toEqual(['Mine']);
   });
 });

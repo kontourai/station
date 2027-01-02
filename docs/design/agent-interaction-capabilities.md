@@ -37,7 +37,9 @@ operator's computer.
   `browserTools` setting, engine assurance and the Codex preview still decide),
   so it describes access and never grants it.
 - [Browser authority and control](../guides/browser-workspace.md) already bind
-  access to a principal, Project, profile and live session. JavaScript has a
+  access to a principal, Project, profile and live session. A turn sent or
+  steered from a device with limited access cannot use browser tools.
+  JavaScript has a
   separate default-off permission; a person can preempt Agent control.
 - [Device sessions](../../src-server/services/devices/device-session-service.ts)
   expose local and configured SSH-host `device_*` tools to bound, verified

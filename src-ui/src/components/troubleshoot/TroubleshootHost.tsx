@@ -35,7 +35,7 @@ export function TroubleshootHost() {
     <LazyBoundary
       load={loadTroubleshootDialog}
       componentProps={{ prepared, onStart: launch, onClose: cancel }}
-      pending={null}
+      opens={{ title: 'What went wrong?', closeLabel: 'Close troubleshoot' }}
     />
   );
 }

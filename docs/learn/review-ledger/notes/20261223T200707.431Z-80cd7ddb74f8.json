@@ -1,0 +1,29 @@
+{
+  "revision": "cd280de009c8189d9f8230187b43002b66d1047c",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. This page does not describe the Gallery.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/motion.md","note":"Scoped review, not a full reread. In tests/screenshots.spec.ts the workspace map scene now puts its stored setting back instead of clicking a button after the page is left, and cleanups run under a guard. No screen, fixture value or picture changed. This page's motion claims do not depend on cleanup.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. This page names the screens gate:for lists and links the product assertions. Neither changed.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. Checked it against gallery-leave-page.ts, gallery-screen-attempt.ts and their tests, and removed the claim that a second capture throws because of its cleanup. The per-screen route cleanup passage still holds.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Scoped review, not a full reread. In tests/screenshots.spec.ts the workspace map scene now puts its stored setting back instead of clicking a button after the page is left, and cleanups run under a guard. No screen, fixture value or picture changed. The sample automation it mentions is unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Scoped review, not a full reread. In tests/screenshots.spec.ts the workspace map scene now puts its stored setting back instead of clicking a button after the page is left, and cleanups run under a guard. No screen, fixture value or picture changed. It only says the Gallery defines desktop and 390px screens, which is still true.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. This page does not describe the Gallery.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. This page does not describe the Gallery.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. This page does not describe the Gallery.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. This page does not describe the Gallery.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. It links the Gallery product assertions, which did not change.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. The testing guide gained one paragraph: a Gallery screen's cleanup runs on an empty page, a step there that needs the app fails at once and names the screen, and a failed cleanup fails only its own screen. Its fixture and cleanup rules agree with it.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

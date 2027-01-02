@@ -90,6 +90,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     else process.env.STATION_HOME = previousHome;
   });
 
+  const modeReason = 'Windows does not enforce POSIX directory mode bits.';
+
   test('no policy, or a policy that refuses, leaves the shared directory in place', () => {
     expect(engineSessionTmpDir('thread-a')).toBeUndefined();
     uninstall = installSessionTmpDirPolicy(() => false);
@@ -97,7 +99,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(existsSync(sessionTmpRoot(home))).toBe(false);
   });
 
-  test('an admitted session gets an owner-only directory named for this process and a digest of the thread', () => {
+  test('an admitted session gets an owner-only directory named for this process and a digest of the thread', (ctx) => {
+    ctx.skip(process.platform === 'win32', modeReason);
     uninstall = installSessionTmpDirPolicy(() => true);
     const dir = launch('thread/../with:odd chars');
     expect(dir).toBe(sessionTmpDirPath('thread/../with:odd chars', home));
@@ -108,7 +111,31 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(existsSync(dir!)).toBe(false);
   });
 
-  test('an existing directory is tightened to 0700; a link in its place is refused', () => {
+  test('a chat that goes on after a restart gets a new directory, and the old one is cleared', async () => {
+    uninstall = installSessionTmpDirPolicy(() => true);
+    const before = launch('thread-a')!;
+    expect(engineSessionTmpDir('thread-a')).toBe(before);
+    writeFileSync(join(before, 'old.png'), 'x');
+    // Station is ended hard and starts again with the same process number, as
+    // it does in a container.
+    vi.resetModules();
+    const next = await import('../session-tmpdir.js');
+    const uninstallNext = next.installSessionTmpDirPolicy(() => true);
+    try {
+      const after = next.engineSessionTmpDir('thread-a')!;
+      next.commitEngineLaunch('thread-a', { own: after });
+      expect(after).not.toBe(before);
+      expect(readdirSync(after)).toEqual([]);
+      expect(next.reapStaleSessionTmpDirs(home)).toBe(1);
+      expect(existsSync(before)).toBe(false);
+      expect(next.sessionTempRoot('thread-a')).toBe(after);
+    } finally {
+      uninstallNext();
+    }
+  });
+
+  test('an existing directory is tightened to 0700; a link in its place is refused', (ctx) => {
+    ctx.skip(process.platform === 'win32', modeReason);
     uninstall = installSessionTmpDirPolicy(() => true);
     const loose = sessionTmpDirPath('loose', home);
     mkdirSync(loose, { recursive: true, mode: 0o755 });
@@ -296,7 +323,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(existsSync(confined)).toBe(true);
   });
 
-  test('the mode is tightened on the folder itself, never through a link to another', () => {
+  test('the mode is tightened on the folder itself, never through a link to another', (ctx) => {
+    ctx.skip(process.platform === 'win32', modeReason);
     uninstall = installSessionTmpDirPolicy(() => true);
     const target = join(home, 'open-target');
     mkdirSync(target, { mode: 0o755 });
@@ -307,7 +335,11 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(statSync(target).mode & 0o777).toBe(0o755);
   });
 
-  test('a folder swapped after it was opened is refused (identity re-confirmed)', () => {
+  test('a folder swapped after it was opened is refused (identity re-confirmed)', (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'Windows does not use the POSIX directory open hook.',
+    );
     uninstall = installSessionTmpDirPolicy(() => true);
     const dir = sessionTmpDirPath('swapped', home);
     ownedDirTestHooks.afterOpen = (opened) => {
@@ -336,9 +368,10 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     const dead = join(root, `session-999999-${'a'.repeat(24)}`);
     const deadCurrent = join(root, `999998-${'d'.repeat(16)}`);
     const alive = join(root, `session-12345-${'b'.repeat(24)}`);
-    const mine = join(root, `${process.pid}-${'c'.repeat(16)}`);
+    uninstall = installSessionTmpDirPolicy(() => true);
+    const mine = launch('thread-mine')!;
     const foreign = join(root, 'not-a-session');
-    for (const dir of [dead, deadCurrent, alive, mine, foreign]) mkdirSync(dir);
+    for (const dir of [dead, deadCurrent, alive, foreign]) mkdirSync(dir);
     writeFileSync(join(dead, 'leftover.png'), 'x');
     const reaped = reapStaleSessionTmpDirs(home, {
       isAlive: (pid) => pid === 12345,

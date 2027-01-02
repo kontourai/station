@@ -1,19 +1,19 @@
 import {
+  type AuthoredTaskDispatcher,
   createTaskDispatcher,
-  type TaskDispatcher,
   type TaskDispatchLiveWorkPublisher,
 } from './task-dispatcher.js';
 import type {
+  AuthoredTaskGraph,
   TaskDispatchAdapterDeps,
-  TaskGraphService,
 } from './task-graph-service.js';
 
 /** Runtime Composition Seam: graph durability stays separate from dispatch. */
 export function composeTaskDispatcher(
-  taskGraphService: TaskGraphService,
+  taskGraphService: AuthoredTaskGraph,
   deps?: TaskDispatchAdapterDeps,
   liveWorkPublisher?: TaskDispatchLiveWorkPublisher,
-): TaskDispatcher {
+): AuthoredTaskDispatcher {
   const adapters = taskGraphService.createTaskDispatchAdapters(deps);
   return createTaskDispatcher(
     adapters.graph,

@@ -9,7 +9,7 @@ import { fileMutationLockOrphanTemporaries } from '../../../telemetry/metrics.js
 import {
   getActiveRuntimeProjectSlug,
   prepareRuntimeStartup,
-  seedRuntimeDefaultProviderConnection,
+  reportRuntimeDefaultProvider,
   sweepRuntimeOrphanedMutationTemporaries,
 } from '../runtime-startup.js';
 
@@ -109,10 +109,8 @@ test('startup reconciles an interrupted clone and skips a live operation lock', 
       storageAdapter: {
         listProjects: () => [],
         listProviderConnections: () => [],
-        saveProviderConnection: async () => {},
       },
       checkOllamaAvailability: async () => false,
-      checkBedrockCredentials: async () => false,
       logger: { info() {}, debug() {}, warn() {} },
       timers,
     });
@@ -139,137 +137,44 @@ describe('getActiveRuntimeProjectSlug', () => {
   });
 });
 
-describe('seedRuntimeDefaultProviderConnection', () => {
-  test('still seeds bedrock when only non-llm providers exist and ollama is up (ollama is detect-only)', async () => {
-    const storageAdapter = {
-      listProviderConnections: vi.fn(() => [
+describe('reportRuntimeDefaultProvider', () => {
+  const report = async (connections: unknown[], ollama: boolean) => {
+    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
+    const checkOllamaAvailability = vi.fn(async () => ollama);
+    // There is nothing to save with: a provider is only ever added by a person.
+    await reportRuntimeDefaultProvider({
+      storageAdapter: { listProviderConnections: () => connections } as any,
+      logger,
+      checkOllamaAvailability,
+    });
+    return { logger, checkOllamaAvailability };
+  };
+
+  test('says that a reachable Ollama could be added', async () => {
+    const { logger } = await report(
+      [
         {
-          id: 'lancedb-builtin',
+          id: 'notes',
           type: 'lancedb',
           enabled: true,
           capabilities: ['vectordb'],
         },
-      ]),
-      saveProviderConnection: vi.fn(),
-    };
-    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
-
-    await seedRuntimeDefaultProviderConnection({
-      storageAdapter: storageAdapter as any,
-      appConfig: {},
-      logger,
-      checkOllamaAvailability: async () => true,
-      checkBedrockCredentials: async () => true,
-    });
-
-    // Ollama is never auto-written; Bedrock remains the only auto-seed path.
-    expect(storageAdapter.saveProviderConnection).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'ollama' }),
-    );
-    expect(storageAdapter.saveProviderConnection).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'bedrock' }),
-    );
-  });
-
-  test('does not auto-seed ollama when reachable; falls through to bedrock when credentials exist', async () => {
-    const storageAdapter = {
-      listProviderConnections: vi.fn(() => []),
-      saveProviderConnection: vi.fn(),
-    };
-    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
-
-    await seedRuntimeDefaultProviderConnection({
-      storageAdapter: storageAdapter as any,
-      appConfig: {},
-      logger,
-      checkOllamaAvailability: async () => true,
-      checkBedrockCredentials: async () => true,
-    });
-
-    expect(storageAdapter.saveProviderConnection).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'ollama' }),
+      ],
+      true,
     );
     expect(logger.info).toHaveBeenCalledWith(
       expect.stringContaining('Ollama is reachable'),
       expect.objectContaining({ baseUrl: 'http://localhost:11434' }),
     );
-    expect(storageAdapter.saveProviderConnection).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'bedrock' }),
-    );
   });
 
-  test('does not reseed when an enabled llm provider already exists', async () => {
-    const storageAdapter = {
-      listProviderConnections: vi.fn(() => [
-        {
-          id: 'ollama-local',
-          type: 'ollama',
-          enabled: true,
-          capabilities: ['llm', 'embedding'],
-        },
-      ]),
-      saveProviderConnection: vi.fn(),
-    };
-    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
-
-    await seedRuntimeDefaultProviderConnection({
-      storageAdapter: storageAdapter as any,
-      appConfig: {},
-      logger,
-      checkOllamaAvailability: async () => true,
-      checkBedrockCredentials: async () => true,
-    });
-
-    expect(storageAdapter.saveProviderConnection).not.toHaveBeenCalled();
-  });
-
-  test('falls back to bedrock when ollama is unavailable and credentials are available', async () => {
-    const storageAdapter = {
-      listProviderConnections: vi.fn(() => []),
-      saveProviderConnection: vi.fn(),
-    };
-    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
-
-    await seedRuntimeDefaultProviderConnection({
-      storageAdapter: storageAdapter as any,
-      appConfig: { region: 'us-west-2' },
-      logger,
-      checkOllamaAvailability: async () => false,
-      checkBedrockCredentials: async () => true,
-    });
-
-    expect(storageAdapter.saveProviderConnection).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'bedrock',
-        config: { region: 'us-west-2' },
-      }),
+  test('looks for nothing where a model provider exists', async () => {
+    const { logger, checkOllamaAvailability } = await report(
+      [{ id: 'mine', type: 'ollama', enabled: true, capabilities: ['llm'] }],
+      true,
     );
-    expect(logger.info).toHaveBeenCalledWith(
-      'Seeded default Bedrock provider connection',
-    );
-  });
-
-  test('seeds bedrock without a region override when region is unset', async () => {
-    const storageAdapter = {
-      listProviderConnections: vi.fn(() => []),
-      saveProviderConnection: vi.fn(),
-    };
-    const logger = { info: vi.fn(), warn: vi.fn(), debug: vi.fn() };
-
-    await seedRuntimeDefaultProviderConnection({
-      storageAdapter: storageAdapter as any,
-      appConfig: {},
-      logger,
-      checkOllamaAvailability: async () => false,
-      checkBedrockCredentials: async () => true,
-    });
-
-    expect(storageAdapter.saveProviderConnection).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'bedrock',
-        config: {},
-      }),
-    );
+    expect(checkOllamaAvailability).not.toHaveBeenCalled();
+    expect(logger.info).not.toHaveBeenCalled();
   });
 });
 
@@ -287,7 +192,6 @@ describe('prepareRuntimeStartup', () => {
     const storageAdapter = {
       listProjects: vi.fn(() => [{ slug: 'project-a' }]),
       listProviderConnections: vi.fn(() => [{ id: 'existing' }]),
-      saveProviderConnection: vi.fn(),
     };
     const configLoader = {
       loadPluginOverrides: vi.fn(async () => ({})),
@@ -371,7 +275,6 @@ describe('prepareRuntimeStartup', () => {
           listProviderConnections: vi.fn(() => [
             { id: 'existing', capabilities: ['llm'] },
           ]),
-          saveProviderConnection: vi.fn(),
         } as any,
         configLoader: { loadPluginOverrides: vi.fn(async () => overrides) },
         skillService: { discoverSkills: vi.fn(async () => {}) },
@@ -388,7 +291,7 @@ describe('prepareRuntimeStartup', () => {
     },
   );
 
-  test('seeds an llm provider after migrations add only vectordb providers', async () => {
+  test('adds no model provider by itself, also not after migrations added others', async () => {
     const timers: NodeJS.Timeout[] = [];
     const providerConnections: Array<{
       id: string;
@@ -433,8 +336,30 @@ describe('prepareRuntimeStartup', () => {
         ({ fullRescan: vi.fn(async () => {}) }) as any,
     });
 
-    // Ollama detect-only: with ollama reachable but no auto-seed, and no
-    // bedrock check wired here, nothing is written after migrations.
     expect(storageAdapter.saveProviderConnection).not.toHaveBeenCalled();
+  });
+
+  test('an Ollama that never answers does not hold up the start', async () => {
+    const checkOllamaAvailability = vi.fn(
+      () => new Promise<boolean>(() => undefined),
+    );
+    // Only this can end it: no clock is running that could give up for it.
+    await prepareRuntimeStartup({
+      projectHomeDir: '/tmp/project',
+      appConfig: { disableDefaultSkillRegistries: true },
+      storageAdapter: {
+        listProjects: () => [],
+        listProviderConnections: () => [],
+      } as any,
+      configLoader: { loadPluginOverrides: async () => ({}) },
+      skillService: { discoverSkills: async () => {} },
+      logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+      timers: [],
+      runStartupMigrations: async () => {},
+      checkOllamaAvailability,
+      createUsageAggregator: () =>
+        ({ fullRescan: vi.fn(async () => {}) }) as any,
+    });
+    expect(checkOllamaAvailability).toHaveBeenCalledOnce();
   });
 });

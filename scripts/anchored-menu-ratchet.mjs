@@ -31,6 +31,13 @@ function* sources(root, directory = '') {
 }
 
 export function countAnchoredMenuDebt(filename, source) {
+  if (
+    !source.includes('createPortal') &&
+    !source.includes('Escape') &&
+    !source.includes('\\')
+  ) {
+    return { portals: 0, escape: 0 };
+  }
   const tree = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest);
   const portals = new Set(['createPortal']);
   for (const statement of tree.statements) {

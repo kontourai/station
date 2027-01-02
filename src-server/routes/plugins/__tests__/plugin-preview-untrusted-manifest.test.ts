@@ -5,7 +5,7 @@
  * oversized file. Every case drives the real route, stages through the real
  * `fetchPluginSource`, and checks the staging tree is gone afterwards.
  */
-import { execFileSync } from 'node:child_process';
+
 import {
   chmodSync,
   existsSync,
@@ -21,6 +21,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { execFileSync } from '../../../../scripts/__tests__/helpers/test-process.js';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
 import {
@@ -74,7 +76,8 @@ function createApp(root: string) {
     pluginsDir: join(root, 'plugins'),
     projectHomeDir: root,
   });
-  return app;
+  // Previewing is the operator's; this file's caller is them.
+  return withOperatorPrincipal(app);
 }
 
 function stagingLeftovers(root: string): string[] {
@@ -161,7 +164,11 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
     },
   );
 
-  test('refuses a plugin.json symlinked to /dev/zero promptly', async () => {
+  test('refuses a plugin.json symlinked to /dev/zero promptly', async (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'The fixture requires the POSIX /dev/zero device.',
+    );
     const root = makeRoot();
     const source = join(root, 'sym-zero');
     mkdirSync(source);
@@ -172,13 +179,17 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
     expect(stagingLeftovers(root)).toEqual([]);
   });
 
-  test('returns promptly for a FIFO plugin.json and a symlink to a FIFO', async () => {
+  test('returns promptly for a FIFO plugin.json and a symlink to a FIFO', async (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'The fixture requires mkfifo and POSIX named pipes.',
+    );
     const root = makeRoot();
     const fifo = join(root, 'fifo');
-    execFileSync('mkfifo', [fifo]);
+    execFileSync('mkfifo', [fifo], {});
     const inPlace = join(root, 'fifo-in-place');
     mkdirSync(inPlace);
-    execFileSync('mkfifo', [join(inPlace, 'plugin.json')]);
+    execFileSync('mkfifo', [join(inPlace, 'plugin.json')], {});
     const linked = join(root, 'fifo-linked');
     mkdirSync(linked);
     symlinkSync(fifo, join(linked, 'plugin.json'));
@@ -239,7 +250,11 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
     expect(stagingLeftovers(root)).toEqual([]);
   });
 
-  test('removes the staging tree when the source copy fails part-way', async () => {
+  test('removes the staging tree when the source copy fails part-way', async (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'Windows chmod 000 does not deny file reads.',
+    );
     const root = makeRoot();
     const source = join(root, 'unreadable-source');
     mkdirSync(source);
@@ -268,7 +283,11 @@ describe('staging a source with an unreadable directory (#2342 review)', () => {
   // case does not exist there.
   test.skipIf(process.getuid?.() === 0)(
     'is refused, cleaned up, and the process survives',
-    async () => {
+    async (ctx) => {
+      ctx.skip(
+        process.platform === 'win32',
+        'Windows chmod 000 does not deny directory access.',
+      );
       const root = makeRoot();
       const source = join(root, 'unreadable-source');
       mkdirSync(join(source, 'locked'), { recursive: true });

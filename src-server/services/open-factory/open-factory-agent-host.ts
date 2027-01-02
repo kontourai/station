@@ -46,13 +46,30 @@ export type LocalAgentResolver = (
   choice: OpenFactoryLocalMapping,
 ) => Promise<LocalAgentBinding | undefined>;
 export function factoryAgentResolver(sources: {
-  agents: Pick<AgentService, 'findAgent' | 'isPluginOwnedAgent'>;
+  agents: Pick<
+    AgentService,
+    'findAgent' | 'isPluginOwnedAgent' | 'assertMayWork'
+  >;
   providers: Pick<IStorageAdapter, 'listProviderConnections'>;
   generations: Pick<SharedComputeGenerations, 'capture' | 'current'>;
 }): LocalAgentResolver {
   return async (project, choice) => {
     const slug = agentId(choice.agentId);
-    if (isStationAgentIdentity(slug) || sources.agents.isPluginOwnedAgent(slug))
+    // #6397: this turn skips the orchestration's admission. An unreadable hold
+    // refuses too.
+    const mayWork = () => {
+      try {
+        sources.agents.assertMayWork(slug);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (
+      isStationAgentIdentity(slug) ||
+      sources.agents.isPluginOwnedAgent(slug) ||
+      !mayWork()
+    )
       return;
     const spec = await sources.agents.findAgent(slug);
     if (
@@ -75,6 +92,7 @@ export function factoryAgentResolver(sources: {
     );
     if (!agent || !compute || agent.epoch !== compute.epoch) return;
     const current = () =>
+      mayWork() &&
       !sources.agents.isPluginOwnedAgent(slug) &&
       sources.generations.current(agent) &&
       sources.generations.current(compute);

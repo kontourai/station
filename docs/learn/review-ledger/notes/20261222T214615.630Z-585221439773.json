@@ -1,0 +1,19 @@
+{
+  "revision": "2bd529233b994ceb5e7109f372082ac3f38482da",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The suite mocks Home's two new reads and the Station name, and expects three Earlier rows before Show more. The Home role and plugin behaviour these pages cite it for is unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The suite mocks Home's two new reads and the Station name, and expects three Earlier rows before Show more. The Home role and plugin behaviour these pages cite it for is unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The suite mocks Home's two new reads and the Station name, and expects three Earlier rows before Show more. The Home role and plugin behaviour these pages cite it for is unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Now holds the chat palette only; the sidebar's list is gone. The map does not name this file's exports, and its Chat ownership text is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Now holds the chat palette only; the sidebar's list is gone. The map does not name this file's exports, and its Chat ownership text is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Draws Chats and Automations in registry order and lets Chats open the dock when its page is off. The map's sidebar and registry ownership text still holds.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The geometry fixture no longer draws chats under a Project. This dated review's map and reorder findings are unchanged.","inputs":["src-ui/src/__tests__/ProjectSidebarReorder.coarseGeometry.test.tsx"]}
+  ]
+}

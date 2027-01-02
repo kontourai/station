@@ -23,6 +23,7 @@ export interface OutboundQueuedTurnProjection {
   createdAt: number;
   status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
   lastError?: string;
+  refusalCode?: OutboundDispatchTurn['refusalCode'];
   /** Station's newest delivery-lookup answer for this row's key. */
   deliveryCheck?: OutboundDispatchTurn['deliveryCheck'];
   /**
@@ -131,18 +132,11 @@ export function projectOutboundQueueEntries(
     activeChatsStore.getSnapshot(),
   )) {
     if (!belongs(chat) || groups.has(sessionId)) continue;
-    if (
-      !chat.outboundQueuedTurns?.length &&
-      !chat.ephemeralMessages?.some((message) => message.queuedRetry)
-    )
-      continue;
+    if (!chat.outboundQueuedTurns?.length && chat.status !== 'queued') continue;
     // This read succeeded, so an outage an earlier one reported is over.
     const outageReported = outboundQueueUnavailableReported(chat);
     activeChatsStore.updateChat(sessionId, {
       outboundQueuedTurns: [],
-      ephemeralMessages: chat.ephemeralMessages?.filter(
-        (message) => !message.queuedRetry,
-      ),
       ...(chat.status === 'queued' ||
       (outageReported && chat.status === 'error')
         ? { status: 'idle' }
@@ -187,19 +181,7 @@ export function projectOutboundQueueEntries(
     // on the connection and keeps the status its turn gives it.
     const waiting = ordered.some((entry) => entry.status !== 'accepted');
     const outageReported = outboundQueueUnavailableReported(chat);
-    // The queued-retry notice explains a message still waiting to be sent.
-    // Once Station accepted every row, its row only waits for the turn to
-    // end, so the notice (and its Discard) describes a state that is over.
-    const staleRetryNotice =
-      !waiting && !!chat?.ephemeralMessages?.some((m) => m.queuedRetry);
     activeChatsStore.updateChat(sessionId, {
-      ...(staleRetryNotice
-        ? {
-            ephemeralMessages: chat?.ephemeralMessages?.filter(
-              (message) => !message.queuedRetry,
-            ),
-          }
-        : {}),
       ...(waiting
         ? { status: 'queued' as const }
         : chat?.status === 'queued' ||
@@ -216,6 +198,7 @@ export function projectOutboundQueueEntries(
           createdAt,
           status,
           lastError,
+          refusalCode,
           mergedTurns,
           deliveryCheck,
           station,
@@ -231,6 +214,7 @@ export function projectOutboundQueueEntries(
           createdAt,
           status,
           lastError,
+          refusalCode,
           mergedTurns,
           ...(deliveryCheck ? { deliveryCheck } : {}),
           ...(heldBy ? { heldElsewhere: true as const } : {}),
@@ -295,7 +279,8 @@ function settleRetiredBubbles(
         message.clientId !== undefined &&
         message.turnId === undefined,
     );
-    if (unsent.length === 0) continue;
+    // What the chat keeps of a refused follow-up is the same message.
+    const records = chat.unsentMessages?.filter(({ id }) => discarded.has(id));
     const drop = new Set(
       unsent
         .filter((message) => discarded.has(message.clientId!))
@@ -306,8 +291,15 @@ function settleRetiredBubbles(
       .filter(
         (key) => accepted.has(key) && chat.deliveryChecks?.[key] !== 'started',
       );
-    if (drop.size === 0 && started.length === 0) continue;
+    if (!drop.size && !started.length && !records?.length) continue;
     activeChatsStore.updateChat(sessionId, {
+      ...(records?.length
+        ? {
+            unsentMessages: chat.unsentMessages?.filter(
+              (record) => !records.includes(record),
+            ),
+          }
+        : {}),
       ...(drop.size
         ? {
             messages: chat.messages?.filter(

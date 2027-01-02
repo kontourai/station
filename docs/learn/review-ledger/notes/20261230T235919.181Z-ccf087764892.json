@@ -1,0 +1,25 @@
+{
+  "revision": "cf2585235eb7b15b26e9529525fc0293df0eabe3",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the switching journey and documented producers. The held queue checks the full model name on the status and question and still requires one replacement request. The phone check retains exact positions before and after loading and the 44 pixel target. No change to qualification commands or scope.","inputs":["docs/strategy/daily-driver-qualification.md","tests/daily-driver-switching.spec.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Rechecked the shorter device help against the toast planner and guide. Important only still includes requests and failures. Quiet preserves approvals, Undo and feedback for failed actions. The preview and Try an alert controls remain unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the shorter device help against the toast planner and guide. Important only still includes requests and failures. Quiet preserves approvals, Undo and feedback for failed actions. The preview and Try an alert controls remain unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Rechecked the shorter device help against the toast planner and guide. Important only still includes requests and failures. Quiet preserves approvals, Undo and feedback for failed actions. The preview and Try an alert controls remain unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected the pending file read, Details, decision controls and absence of a decision in the inspect-request PNG and clip. The fixture now waits for routed requests before shutdown. Its controlled provider, file arguments, request identity and review path are unchanged. The existing media demonstrate the request, not the latest Inbox layout.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Inspected the pending file read, Details, decision controls and absence of a decision in the inspect-request PNG and clip. The fixture now waits for routed requests before shutdown. Its controlled provider, file arguments, request identity and review path are unchanged. The existing media demonstrate the request, not the latest Inbox layout.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Inspected the pending file read, Details, decision controls and absence of a decision in the inspect-request PNG and clip. The fixture now waits for routed requests before shutdown. Its controlled provider, file arguments, request identity and review path are unchanged. The existing media demonstrate the request, not the latest Inbox layout.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Inspected the pending file read, Details, decision controls and absence of a decision in the inspect-request PNG and clip. The fixture now waits for routed requests before shutdown. Its controlled provider, file arguments, request identity and review path are unchanged. The existing media demonstrate the request, not the latest Inbox layout.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inspected the pending file read, Details, decision controls and absence of a decision in the inspect-request PNG and clip. The fixture now waits for routed requests before shutdown. Its controlled provider, file arguments, request identity and review path are unchanged. The existing media demonstrate the request, not the latest Inbox layout.","inputs":["tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Inbox walkthrough against the held content request and Undo expiry. The test now observes a verified Deny before release, waits for the actual save after moving off the notice and preserves the pending approval. The approval and alert rules are unchanged.","inputs":["tests/notifications-attention.spec.ts"]}
+  ]
+}

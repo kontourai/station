@@ -1,6 +1,13 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
-import ts from 'typescript-api';
+
+// Loaded by the two checks that parse a spec, so that reading this list needs
+// no installed package (scripts/browser-specs-by-hand.mjs reads it without).
+let ts;
+const loadTypeScript = () => {
+  ts ??= createRequire(import.meta.url)('typescript-api');
+};
 
 export const E2E_AUDIT_PATTERN =
   /localhost:(3141|3000|5274)|waitForTimeout\(|test\.skip\(/;
@@ -40,6 +47,7 @@ function isGalleryOutputPath(filePath, expression) {
 
 /** Persisted screenshots must use Playwright's per-test output ownership. */
 export function e2eArtifactPathErrors(filePath, text) {
+  loadTypeScript();
   const source = ts.createSourceFile(
     filePath,
     text,
@@ -188,6 +196,7 @@ function isPassThroughRouteHandler(handler) {
  * envelope (`{ success, data }`) is just as load-bearing as the field.
  */
 export function foregroundReceiptFixtureErrors(filePath, text) {
+  loadTypeScript();
   if (filePath === FOREGROUND_RECEIPT_FIXTURE) return [];
   const source = ts.createSourceFile(
     filePath,
@@ -274,7 +283,7 @@ export const E2E_BUCKETS = [
 ];
 
 export const PR_BROWSER_SMOKE_CONTRACT = {
-  budgetMinutes: 10,
+  budgetMinutes: 18,
   workers: 1,
   retries: 0,
   isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -325,7 +334,7 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
     {
       path: 'tests/chat-inventory-drilldown-mobile.spec.ts',
       journey:
-        'Chat inventory item drill-down at 390x844: a real authored input read back and measured on a phone',
+        'Chat Details at 390x844: a real authored input read back and measured on a phone',
     },
     {
       path: 'tests/terminal-mobile-keyboard.spec.ts',
@@ -333,7 +342,162 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         '#3994: a phone soft keyboard types, deletes and sends a command in a real Coding shell, and a shell shown again after a second shell tab redraws its screen',
     },
   ],
+  // Run in the same lane, on the same server, only when one of `inputs`
+  // changed. A directory ends in `/`; anything else is one file.
+  whenChanged: [
+    {
+      path: 'tests/notifications-inbox.spec.ts',
+      journey:
+        'Inbox and bell: approvals, questions, snooze and updates at 390 and 1440px',
+      inputs: [
+        // This list, so a change to it runs the spec once.
+        'tests/e2e-manifest.mjs',
+        'tests/notifications-inbox.spec.ts',
+        'tests/helpers/developer-previews.ts',
+        'tests/helpers/execution-receipt.ts',
+        'tests/helpers/fixture-audit.ts',
+        'tests/helpers/lazy-surface-readiness.ts',
+        'tests/helpers/route-view-readiness.ts',
+        'tests/helpers/station-shell-fixtures.ts',
+        'src-ui/src/components/attention/',
+        'src-ui/src/components/notifications/',
+        'src-ui/src/pages/inbox/',
+        // Shared approval and alert parts these surfaces draw.
+        'src-ui/src/components/ActionOverflowMenu.css',
+        'src-ui/src/components/ActionOverflowMenu.tsx',
+        'src-ui/src/components/ActionRow.css',
+        'src-ui/src/components/ActionRow.tsx',
+        'src-ui/src/components/DecisionChoices.css',
+        'src-ui/src/components/DecisionChoices.tsx',
+        'src-ui/src/components/conversation/useApprovalAnswering.ts',
+        'src-ui/src/components/status/approvalReveal.ts',
+        'src-ui/src/contexts/ToastContext.tsx',
+        'src-ui/src/hooks/orchestration/answerRequest.ts',
+        'src-ui/src/hooks/orchestration/approvalHandlers.ts',
+        // The composer inside a question's reply.
+        'src-ui/src/components/chat/ChatInputArea.tsx',
+        'src-ui/src/components/chat/ComposerMessageField.tsx',
+        'src-ui/src/components/chat/chat.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/index.css',
+        // Which answers a request offers.
+        'packages/contracts/src/attention.ts',
+        'packages/contracts/src/input-request.ts',
+        'packages/contracts/src/notification.ts',
+        'packages/sdk/src/client/request-inspection.ts',
+        'packages/sdk/src/query-domains/attention.ts',
+        'packages/sdk/src/query-domains/notifications.ts',
+        'packages/shared/src/input-request.ts',
+      ],
+    },
+    {
+      path: 'tests/home-placeholder.spec.ts',
+      journey:
+        'Start of Home: nothing moves when it replaces its placeholder, and a file that is late is waited for',
+      inputs: [
+        'tests/e2e-manifest.mjs',
+        'tests/home-placeholder.spec.ts',
+        'tests/helpers/fixture-audit.ts',
+        'tests/helpers/orchestration.ts',
+        'tests/helpers/task-first-home.ts',
+        // The placeholder and what takes its place.
+        'src-ui/src/app-shell/HomeRoutePendingSkeleton.tsx',
+        'src-ui/src/components/chat-start/',
+        'src-ui/src/components/header/CommandPaletteEntry.tsx',
+        'src-ui/src/components/home/HomeStartComposer.tsx',
+        'src-ui/src/components/project-sidebar/',
+        'src-ui/src/index.css',
+        'src-ui/src/views/HomeView.css',
+        'src-ui/src/views/HomeView.tsx',
+        // How the start waits for its files.
+        'scripts/vite-import-retry.ts',
+        'scripts/vite-start-packs.ts',
+        'scripts/vite-station-parts.mjs',
+        'src-ui/index.html',
+        'src-ui/src/app-shell/ShellBootBoundary.tsx',
+        'src-ui/src/boot.ts',
+        'src-ui/src/components/LazyBoundary.tsx',
+        'src-ui/src/components/CommandPaletteHost.tsx',
+        'src-ui/src/components/StationPreparingSurface.tsx',
+        'src-ui/src/components/recoverLazyBoundaries.ts',
+        'src-ui/src/components/startup-screen.css',
+        'src-ui/src/lib/reload-station.ts',
+        'src-ui/src/lib/startup-presentation.ts',
+        'src-ui/src/lib/startup-styles.ts',
+        'src-ui/src/lib/startup-wait.ts',
+        'src-ui/src/main.tsx',
+      ],
+    },
+    {
+      path: 'tests/engine-sign-in-expired.spec.ts',
+      journey:
+        'an engine login that expired: signed in again from the chat, then the refused message and the waiting ones go on',
+      inputs: [
+        'tests/engine-sign-in-expired.spec.ts',
+        'tests/fixtures/stand-in-claude.mjs',
+        'tests/helpers/live-station-task.ts',
+        'tests/helpers/stand-in-engine.ts',
+        'src-server/providers/adapters/claude-adapter-events.ts',
+        'src-server/providers/adapters/claude-usage-limit.ts',
+        'src-server/routes/connections/app-home.ts',
+        'src-server/services/connections/browser-code-login.ts',
+        'src-server/services/connections/connection-service.ts',
+        'src-server/services/connections/login-attempts.ts',
+        'src-server/services/connections/runtime-auth-health-monitor.ts',
+        'src-server/services/orchestration/thread-inbox.ts',
+        'src-server/services/projects/attention-projection.ts',
+        'src-ui/src/components/chat/transcriptProjection.ts',
+        'src-ui/src/components/engine-sign-in/',
+        'src-ui/src/hooks/orchestration/turnHandlers.ts',
+        'src-ui/src/utils/chatErrorTranslation.ts',
+      ],
+    },
+    {
+      path: 'tests/first-start.spec.ts',
+      journey:
+        'a first start with nothing installed: type once, install, sign in and get the answer; later a refused sign-in is mended in the inbox',
+      inputs: [
+        'tests/first-start.spec.ts',
+        'tests/fixtures/stand-in-claude.mjs',
+        'tests/helpers/live-station-task.ts',
+        'tests/helpers/stand-in-engine.ts',
+        'src-server/domain/agent-registry.ts',
+        'src-server/providers/llm/native-engine-installs.ts',
+        'src-server/routes/connections/app-home.ts',
+        'src-server/services/connections/browser-code-login.ts',
+        'src-server/services/connections/login-attempts.ts',
+        'src-server/services/projects/attention-projection.ts',
+        'src-ui/src/components/attention/AttentionCard.tsx',
+        'src-ui/src/components/engine-sign-in/',
+        'src-ui/src/components/home/',
+        'src-ui/src/hooks/useAddFoundEngine.ts',
+        'src-ui/src/hooks/useNewChatSelectionModel.ts',
+        'src-ui/src/views/home/HomeSurface.tsx',
+      ],
+    },
+  ],
 };
+
+/**
+ * The PR browser smoke for a change: every journey, then those whose inputs
+ * changed. `null` means the change is unknown, which runs them all.
+ *
+ * @param {readonly string[] | null} changedPaths
+ */
+export function getPrSmokeSpecs(changedPaths) {
+  return [
+    ...PR_BROWSER_SMOKE_CONTRACT.journeys,
+    ...PR_BROWSER_SMOKE_CONTRACT.whenChanged.filter(
+      ({ inputs }) =>
+        changedPaths === null ||
+        changedPaths.some((path) =>
+          inputs.some((input) =>
+            input.endsWith('/') ? path.startsWith(input) : path === input,
+          ),
+        ),
+    ),
+  ].map(({ path }) => path);
+}
 
 /**
  * Product E2E shares one isolated Station instance. Specs that only use
@@ -353,6 +517,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'Read-only live shell and new-project form; writes only this browser context’s device-local inbox scope and theme.',
     'tests/chat-history-reopen.spec.ts':
       'Owns a unique temporary SQLite directory; shell requests are page-scoped fixtures and the store is closed and removed in finally.',
+    'tests/left-panel.spec.ts':
+      'Page-scoped Project, chat and request fixtures; opens the Chats page and the dock list in the browser only.',
     'tests/sidebar-geometry.spec.ts':
       'Page-scoped Project and layout fixtures, browser-local workspace map collapse and keyboard focus.',
     'tests/mobile-dock-clearance.spec.ts':
@@ -375,14 +541,19 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'browser-local orchestration SSE and API fixtures installed before navigation; the only write is this browser context’s device-local Answer delivery preference',
     'tests/lane-q-provider-refusal.spec.ts':
       'Builds the fixture in memory. Browser actions and screenshots use only the page and the test-owned output directory.',
+    'tests/home-placeholder.spec.ts':
+      'browser-local API fixtures installed before navigation; the spec writes nothing',
+    'tests/start-files.spec.ts':
+      'browser-local API and file fixtures installed before navigation; the spec writes nothing',
     'tests/task-first-home.spec.ts':
-      'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
+      'browser-local API fixtures installed before navigation; each invocation retains diagnostic JSON and PNGs, including separate desktop captures before and after resizing, under its own testInfo.outputPath',
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
     'tests/first-run-boot-presentation.spec.ts',
     'tests/branding-theme-boot.spec.ts',
     'tests/boot-stability.spec.ts',
+    'tests/start-files.spec.ts',
     'tests/buffered-answer-delivery.spec.ts',
     'tests/agents-pane.spec.ts',
     'tests/subagent-transcript-cards.spec.ts',
@@ -402,12 +573,12 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/model-visibility.spec.ts',
     'tests/pull-request-review.spec.ts',
     'tests/conversation-pull-request-links.spec.ts',
-    'tests/work-follow-up.spec.ts',
     'tests/image-preview-inspection.spec.ts',
     'tests/pdf-canvas-preview.spec.ts',
     'tests/diagnostics-bundle.spec.ts',
     'tests/monitoring-and-chrome.spec.ts',
     'tests/keyboard-shortcuts.spec.ts',
+    'tests/left-panel.spec.ts',
     'tests/sidebar-geometry.spec.ts',
     'tests/project-lifecycle.spec.ts',
     'tests/project-forms.spec.ts',
@@ -436,7 +607,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/ssh-environments-ui.spec.ts',
     'tests/connect-retry.spec.ts',
     'tests/connect-remote-auth-recovery.spec.ts',
-    'tests/connect-reconnect-banner.spec.ts',
     'tests/plugin-update.spec.ts',
     'tests/schedule-runs.spec.ts',
     'tests/schedule.spec.ts',
@@ -469,6 +639,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/first-run-zero-provider.spec.ts',
     'tests/knowledge-onboarding.spec.ts',
     'tests/root-route-restore.spec.ts',
+    'tests/home-placeholder.spec.ts',
     'tests/task-first-home.spec.ts',
     'tests/child-transcript-chat.spec.ts',
     'tests/device-pane.spec.ts',
@@ -476,6 +647,10 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    // The private review installs a pane and changes two Station previews.
+    'tests/work-follow-up.spec.ts',
+    // Starts two real chats, and measures pages that other specs' data would move.
+    'tests/appearing-messages.spec.ts',
     // #5869: retains the held automation chat captures.
     'tests/automation-chat-held-visual.spec.ts',
     'tests/station-connection-chat.spec.ts',
@@ -505,16 +680,23 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // authenticated API, because the claim under test is that the surface
     // renders the SERVER's answer rather than a fixture's.
     'tests/agents-readiness-board.spec.ts',
+    // The phone journeys save model and tool connections and change the
+    // shared Knowledge data directory, even with the transport mocked.
+    'tests/connect-reconnect-banner.spec.ts',
     // Seeds and deletes a live agent bound to a missing engine connection, and
     // opens a SECOND browser context whose credential is the runner's own
     // browser session — the one every other spec's cookie is.
     'tests/paired-device-presentation.spec.ts',
     'tests/agents-copy-existing.spec.ts',
+    // Creates and deletes a Project with one Task.
+    'tests/failed-repair.spec.ts',
     'tests/agents-editor-roundtrip.spec.ts',
     // Saves and restores the operator’s Codex approval default on the shared Station.
     'tests/composer-capabilities.spec.ts',
     // Registers a real ACP engine and releases its turns from the browser test.
     'tests/pending-message-queue.spec.ts',
+    // Runs a real engine and renames its chats on the instance.
+    'tests/chat-rename-engine.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
     'tests/device-pairing-mobile.spec.ts',
@@ -550,8 +732,10 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // attention item to get a deterministic bell count. Both Board journeys
     // change the live Project list and create layouts in the shared home.
     'tests/notifications-attention.spec.ts',
-    'tests/personal-board-authoring.spec.ts',
+    'tests/personal-layouts.spec.ts',
     'tests/board-visibility.spec.ts',
+    // Turns the apps preview on and off for the whole instance.
+    'tests/undo-finishes.spec.ts',
     // Work Board writes the personal revisioned board through the live API.
     // It cannot share that state with another product browser journey.
     'tests/work-board.spec.ts',
@@ -613,7 +797,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "UX audit E1 (reports/agents-lane/DESIGN.md §2/§5): the Agents rail as a readiness board against a live Station — the engines band above the authored band, a non-ready row printing the server's own unavailableReason verbatim with exactly one fixing verb mapped from unavailableFix.kind and never identifying the missing engine by its connection id (archive#3742), and a Ready row whose Chat action opens the shared New Chat picker onto a real composer. The non-ready row is seeded by binding an agent to an engine connection that does not exist, so the state is an observation rather than a mocked string. Desktop plus a 390x844 variant asserting the same one verb, a 44px repair target and no horizontal document scroll.",
+      'Check unavailable and ready Agents on a live Station. An authored Agent switches to a local ACP fixture and back without losing instructions. The generated Agent stays locked. Delayed engine reads then omit a real engine or return an error. Retry must open a draft with the chosen Agent. Phone coverage checks navigation, controls and overflow.',
     exceptions: [],
   },
   {
@@ -643,7 +827,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E2 (DESIGN §4 "Run it on Station"): with no ready model connection the Create button is disabled and the inline "Add provider" repair is offered instead of shot 17\'s after-submit validation error; with a local model fixture provisioned as the only enabled LLM connection, the journey creates the agent and completes a genuine assistant turn through the composer. Live because the turn dispatches through POST /api/orchestration/chat into a real model server. Desktop plus a 390x844 variant running the same real turn.',
+      'On desktop, Enter without a ready provider reopens Runs on with Add provider, sends no create request and leaves no Agent. A local Ollama fixture saved before live updates connect appears automatically in the same draft. Only explicit submission creates the Agent. Desktop and 390x844 both open Chat without reloading, render the controlled reply and recover the same conversation with one saved turn after reload. With all offered previews enabled, a saved Agent loses and regains its local provider during an instruction edit. The draft stays intact and only explicit Save updates the Agent.',
     exceptions: [],
   },
   {
@@ -663,7 +847,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "station#4537 item 2: the pr-smoke merge gate's own real send, inside its 10-minute/1-worker/0-retry budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
+      "station#4537 item 2: the pr-smoke merge gate's own real send, within the shared browser budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
     exceptions: [],
   },
   {
@@ -673,7 +857,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'The inventory item drill-down shipped broken on phones with its only browser coverage in the dispatch-only extended bucket. A real chat (one turn through a local model fixture) in a real isolated Station; at 390x844 the Chat inventory reader opens from the dock header, the authored input is drilled into, its text must return from the exact input read, and the layout is measured: no horizontal overflow, a label-wide classification chip, the title and its View details cue on one 44px row, and 44px actions below the body. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.',
+      'The inventory item drill-down shipped broken on phones with its only browser coverage in the dispatch-only extended bucket. A real chat (one turn through a local model fixture) in a real isolated Station; at 390x844 Details opens from the dock header, the authored input is drilled into, its text must return from the exact input read, and the layout is measured: no horizontal overflow, a label-wide classification chip, the title and its View details cue on one 44px row, and 44px actions below the body. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.',
     exceptions: [],
   },
   {
@@ -684,6 +868,46 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#3994: \"sending a terminal message didn't work\" on a phone. Android keyboards send each letter as a keydown 229 then beforeinput insertText, and Send/Enter and Backspace as keydowns with key set and code empty (recorded from Gboard on Android Chrome). Pixel 7 emulation drives that exact event shape through the browser's input pipeline (CDP Input.insertText, key events with code '') into a real shell on a real isolated Station, and the shell's own output is read back from the server's journal: the command must run with the deleted characters gone, and the field the keyboard edits must hold what it typed. Then a second shell's tab hides the first (a hidden view gives its WebGL context back, as it does when the phone switches apps); shown again, the first must draw the same screen rather than a blank one, and closing the second leaves it drawn. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys so it runs on every PR.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/chat-deleted-for-good.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A chat with a name, a message, a file and a result did a Task’s work, and the Task was renamed and moved meanwhile. After its deletion every file and every table of the Station’s folder is searched for its words, also after a new start. Live because only the real Station has all its stores. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/minimal-host.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Owns an isolated Station and a stand-in engine. Withdraw starter layouts, answer a question in Chat, restart and stop the next turn through the live shell.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/restart-while-asked.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Work a restart cut off while its agent waited for an answer: with the chat on screen, one entry in the Inbox, the bell, Home and the list of chats until the person continues it or marks it done. Live because recovery and the list of what needs the person are the real server’s, over a real same-home restart. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/automation-restart.spec.ts',
+    bucket: 'extended',
+    surface: 'Automations',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An automation run that a restart cut off: its page says what happened, its chat stands once under Needs you, also after a second restart during Continue and again after Mark done, and Continue gives the run its result. Live because the scheduler, recovery and the list of what needs the person are the real server’s, over real same-home restarts. The engine is a stand-in program.',
     exceptions: [],
   },
   {
@@ -703,7 +927,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "#3112: a Station-native turn against a model server that fails with HTTP 500, sent the way the composer sends one (typed text, ambient context out-of-band), then reopened from its stored record and resent with Send again on its failure card. The resend's turn.started prompt must equal the original: the Station agent's store also holds the framework's ambient-composed copy of the input, and Send again must not resend it. Live because the store and the event window are written by the real server.",
+      "#3112: a Station-native turn whose admitted model stream then fails, sent the way the composer sends one (typed text, ambient context out-of-band), then reopened from its stored record and resent with Send again on its failure card. The resend's turn.started prompt must equal the original: the Station agent's store also holds the framework's ambient-composed copy of the input, and Send again must not resend it. Live because the store and the event window are written by the real server.",
     exceptions: [],
   },
   {
@@ -713,7 +937,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Live because the turn ledger, the in-flight record and the event window are the real server's.",
+      "A composer send whose page is reloaded (the app closed) while its request is still open: once after Station started the turn and the answer was lost, once before Station received it. The reloaded app must ask the delivery lookup about the same key and end with exactly one turn in the conversation's durable event window: no resend after started, one same-key resend after not-received. Also a message sent from a fresh page while Station is away for an update: it stays in the chat and starts one turn when Station is back, also when the update left none of this page's other files; a page whose sending files the update removed keeps the words and offers the reload. Live because the turn ledger, the in-flight record and the event window are the real server's.",
     exceptions: [],
   },
   {
@@ -731,6 +955,7 @@ export const e2eManifest = [
     bucket: 'smoke-live',
     // Disabled in CI until #2318 (scripts/lib/account-requirement.mjs).
     requiresAccount: 'a signed-in Claude Code or Codex CLI',
+    sendsRealTurns: true,
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
@@ -767,7 +992,17 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E4 (DESIGN §4 "Copy an existing agent"): the clone is named "<original> copy" and carries the authored fields, and — the load-bearing half — carries NO execution.credentialProfileRef, proven by reading the persisted record through GET /api/agents/:slug after the create rather than by reading the form. The source is re-read afterwards so a copy that MOVED the binding cannot pass. Desktop plus a 390x844 variant.',
+      'The desktop and phone journeys read back the saved copy to verify that the source keeps its credential binding and the copy has none. At 390×844 the author cancels Delete, regains focus, then confirms removal of just the copy. The built-in Station Agent has no delete action.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/failed-repair.spec.ts',
+    bucket: 'product',
+    surface: 'Automations',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'At 390 and 1440, a Feature Preview that cannot work on the Station’s computer says why beside its switch, which stays off, and a Task whose isolated repair stopped says what happened and what helps, with the report behind Details. Two answers of the real Station are altered on their way to the page: both need a Windows computer or a failed Docker run.',
     exceptions: [],
   },
   {
@@ -777,7 +1012,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Check the CLI engine surface, save and reload a description, and reach Save on a phone. A separate approval edit preserves an existing shared model policy on an unsupported engine. Keyboard and touch open the saved list in both themes. This spec runs no shared model turns.',
+      'Check the CLI engine surface, save and reload a description, and reach Save on a phone. A separate approval edit preserves an existing shared model policy on an unsupported engine. Keyboard and touch open the saved list in both themes. Check the rendered engine mark and Account hint contrast. This spec runs no shared model turns.',
     exceptions: [],
   },
   {
@@ -837,7 +1072,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'station#4521 items 1/3/4, pixel claims a real browser is required for: the "Agent actions" popover (real ResponsiveDialogSurface + the real agent-actions-overlay/agent-actions-panel CSS) opens directly below its "More actions" trigger rather than centered mid-screen — the un-anchored fallback the popover regressed to before this fix, since it carried anchorRef with no overlay/panel classes to spend that measurement; and dropping the caution AgentReadinessCell chip from the header title row genuinely frees enough width for the agent name to render unclipped ("Stati…" was a real measured overflow, reproduced here against the pre-fix shape for contrast, not assumed from the CSS text). jsdom performs no layout, so neither claim is falsifiable there. Same real-source-bundled-with-esbuild technique as dialog-return-focus.spec.ts/banner-stack-bound.spec.ts, with the real editor-layout.css/DetailHeader.css/EngineChip.css/AgentReadinessCell.css and Console Kit StatusBadge styles attached as actual stylesheets; no live instance or server.',
+      'archive#4521 component geometry in a browser-local document. Measures a ResponsiveDialogSurface below a sticky trigger and compares DetailHeader title clipping with full and compact AgentReadinessCell labels. Uses bundled components, real styles and local fonts. The current AgentPage menu has separate coverage in agents-copy-existing.spec.ts.',
     exceptions: [],
   },
   {
@@ -898,6 +1133,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'An established person reopening Station: a first visit fills the persisted query cache, then a new document loads the same address with reads, and named app chunks, answering late. Layout Instability then bounds what moved: the collapsed dock at its bar while Chat loads, a phone Project page as its lists answer, and an open chat while its side panels load. STATION_BOOT_SURVEY=1 adds a 16-capture measurement set for comparing builds.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/start-files.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The files Station cannot start without, held back or answered by somebody else in the built app: a page whose own stylesheet an update took reloads once, a start that offers its way out goes on by itself, and the sign-in page asks for no file of the workspace.',
     exceptions: [],
   },
   {
@@ -998,6 +1243,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Global ⌘/ shortcuts cheatsheet: opens, derives friendly categories + kbd hints from the registry, Esc closes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/left-panel.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The left panel lists no chats on desktop and phone; its Chats row counts what needs the person and leads to every chat, and a search finds an old chat in a folded section of the Chats page and the dock list.',
     exceptions: [],
   },
   {
@@ -1217,7 +1472,8 @@ export const e2eManifest = [
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
-    rationale: 'Promoted default agent workflow lane.',
+    rationale:
+      'The default Station Agent opens on the fixture provider and model. Check local commands, saved history, a refused follow-up with Retry and reopened failure cards. The provider failure is a simulated chat response.',
     exceptions: [],
   },
   {
@@ -1405,6 +1661,16 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale: 'Promoted built-in runtime workflow lane.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/chat-rename-engine.spec.ts',
+    bucket: 'product',
+    surface: 'Chat',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A person renames a chat an engine runs through a real Station: the name shows everywhere the title does, survives later turns and a reload, and clearing it brings the automatic title back.',
     exceptions: [],
   },
   {
@@ -1645,6 +1911,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/appearing-messages.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A message that appears after an action moves nothing outside its control, at 1440px and 390px: a setting that is refused, a form that is refused and a chat message over the limit. The Station and screens are real and only the refused writes are answered by the test. Screens that still push their page are asserted to do so, so fixing one turns its case red until it is held to the rule.',
+    exceptions: [],
+  },
+  {
     path: 'tests/server-older-banner.spec.ts',
     bucket: 'product',
     surface: 'Shell',
@@ -1835,7 +2111,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#2459 Agents pane child work: opened from the dock row, per-chat Claude Stop kept exactly once (the bridge retires since #2533 wired the cell), All chats scope with one Stop per running child showing a CLI delegate and a chatless subagent live with provenance, an exit read as No result, and the scope remembered across reload; seeded running subagents and tool calls laid out at 380px and 600px in dark theme with actions clear of the text and All chats grouped by chat; #2510 at 390px the header ⋯ sheet’s Background tasks row (44px) opens the Background tasks sheet with the seeded running task.',
+      '#2459 Agents pane child work: opened from the dock row, per-chat Claude Stop kept exactly once (the bridge retires since #2533 wired the cell), All chats scope with one Stop per running child showing a CLI delegate and a chatless subagent live with provenance, an exit read as No result, and the scope remembered across reload; seeded running subagents and tool calls laid out at 380px and 600px in dark theme with actions clear of the text and All chats grouped by chat; #2510 at 390px the header ⋯ sheet’s Background tasks row (44px) opens the Background tasks sheet with the seeded running task; #5780 a chat whose store key is not its conversation lists its delegates under This chat, counted by state with the one needing approval first, each with its result and pull request checks, at 390px and 1440px in both themes.',
     exceptions: [],
   },
   {
@@ -2057,7 +2333,27 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct/Deliver/Learn/Operate authority and unavailable-state boundaries (including hostile owner-shaped metadata), task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
+      'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct inspection with untrusted references, installed Task app execution and withdrawal, task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/engine-sign-in-expired.spec.ts',
+    bucket: 'extended',
+    surface: 'Engine sign-in',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An isolated Station with a stand-in Claude Code program whose login ends: the chat offers Sign in, the code finishes it there, and the refused message goes out once. A second journey cuts work off halfway with two messages waiting: Continue goes on and they follow in order. No provider, account or keychain is reached.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/first-start.spec.ts',
+    bucket: 'extended',
+    surface: 'First start',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An isolated Station with no engine, a stand-in installer and a stand-in Claude Code program: a typed message, one install, one sign-in and one start give the answer, and the message goes out once. Then the login ends: the inbox asks for one sign-in and mends it there. No vendor, account or keychain is reached.',
     exceptions: [],
   },
   {
@@ -2067,7 +2363,17 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "Credential-free isolated Station comment, relocation, Send refusal, resolve/reopen and real Chromium capture/pin journeys. The room revision-publication prerequisite passes after #4211. PR-smoke admission remains deferred: the full nine-spec candidate lane failed its existing orchestration-chat approval assertion, and the strict receipt also rejected this spec's explicit live-provider skip. Credential-free Review cases passed, but three clean full-lane runs are not qualified. A separate live-Claude text-reply/commit-verification test is explicitly skipped as NOT_QUALIFIED unless STATION_REVIEW_USE_CLAUDE=1 and signed-in Claude are supplied; there is no ACP fallback. Missing Chromium is explicitly NOT_VERIFIED.",
+      "Credential-free isolated Station comment, relocation, Send refusal, resolve/reopen and real Chromium capture/pin journeys. The room revision-publication prerequisite passes after #4211. PR-smoke admission remains deferred: the full nine-spec candidate lane failed its existing orchestration-chat approval assertion, and the strict receipt also rejected this spec's explicit live-provider skip. Credential-free Review cases passed, but three clean full-lane runs are not qualified. A scripted ACP lead without Station's review tools covers the ordinary Agent: told before sending, answered in Chat, marked on the comment through a reload, and opened at the exact answer from a desktop browser and a paired phone. A separate live-Claude text-reply/commit-verification test is explicitly skipped as NOT_QUALIFIED: since #6104 an ordinary Agent holds no Task review tool, and that test waits for the decision on a reply-only one. Missing Chromium is explicitly NOT_VERIFIED.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/task-capture-evidence.spec.ts',
+    bucket: 'extended',
+    surface: 'Task review',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      'One isolated Station follows a Device capture through a pinned comment, a scripted ACP Agent reply with a verified commit, a claimed receipt and the same Screen, resolve and reload, sharing with an invited Viewer, withdrawal and restart. The Device list and picture come from a loopback stand-in; no Simulator, model or account is used.',
     exceptions: [],
   },
   {
@@ -2117,7 +2423,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: false,
     rationale:
-      "#3882: a real chat (one turn through a local model fixture) in a wide bottom dock opens Chat inventory from the session context card at 1600px and 1440px and measures the dock: the inventory aside sits flush against the transcript (no dead gutter), the transcript keeps its 640px floor, the card gives way to the inventory (its chip remains) and returns when the inventory closes. Opened with Enter and closed with Close or Escape, focus moves into the panel and returns to the card's Chat inventory button, never the page.",
+      "#3882: a fixture chat opens Details from the dock header at 1600px and 1440px and measures the transcript width. Opening Details preserves the transcript's 640px floor and closing it returns keyboard focus to the header. The narrow dock and phone can still read the authored input.",
     exceptions: [],
   },
   {
@@ -2243,11 +2549,11 @@ export const e2eManifest = [
   {
     path: 'tests/work-follow-up.spec.ts',
     bucket: 'product',
-    surface: 'Personal Work map and Task room navigation',
+    surface: 'Personal follow-ups and Task room navigation',
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Production Work map with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
+      'HTTP fixtures cover reminders, Task creation and navigation. The private review installs a separate pane on the managed Station, saves a personal Layout and checks fallback after removal. No live tracker writes.',
     exceptions: [],
   },
   {
@@ -2277,7 +2583,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'The Coding layout as a navigation stack (#928 coding stack): Chat in the centre with its collapsible inbox, drill-in panes as history entries (browser Back/Forward, the stack bar and its chords), reload on a drill-in, reduced motion, and the phone keeping Chat in its dock. Past the wide fold (#3040, #3051): a rail pick opens the tool beside Chat without a history entry, the Terminal in a lower panel under both, keyboard resizing that survives a reload, per-conversation panels, the fold crossed with a draft kept, one bar with Chat’s verbs as named icons (#3046), the inbox folding for a tool and keeping the reader’s own choice, a file opened from Files landing beside Chat by replace, the folded inbox’s edge strip (hover, keyboard, the reader’s choice) and the fold judged again on resize.',
+      'The Coding layout as a navigation stack (#928 coding stack): Chat in the centre with its collapsible inbox, drill-in panes as history entries (browser Back/Forward, the stack bar and its chords), reload on a drill-in, reduced motion, and the phone keeping Chat in its dock. Past the wide fold (#3040, #3051): a rail pick opens the tool beside Chat without a history entry, the Terminal in a lower panel under both, keyboard resizing that survives a reload, per-conversation panels, the fold crossed with a draft kept, one bar with Chat’s verbs as named icons (#3046), the inbox folding for a tool and keeping the reader’s own choice, a file opened from Files landing beside Chat by replace, a delivered file opened from Details under Work at 1440 and 390 and its kept version in a window, the folded inbox’s edge strip (hover, keyboard, the reader’s choice) and the fold judged again on resize.',
     exceptions: [],
   },
   {
@@ -2380,13 +2686,23 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
-    path: 'tests/personal-board-authoring.spec.ts',
+    path: 'tests/personal-layouts.spec.ts',
     bucket: 'product',
-    surface: 'Personal Boards',
+    surface: 'Personal layouts',
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real owner-scoped API and desktop/mobile authoring: template, edit, preview-before-save, reload persistence, arriving proposal and explicit Apply.',
+      'Owner-scoped app details, saved links, tab fallback, removal and read-only inspection of a seeded dashboard and draft.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/undo-finishes.spec.ts',
+    bucket: 'product',
+    surface: 'Undo',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Only a real browser shows whether a closing page still sends a request. A Board, an app and an Inbox update: reload and close during the wait, Undo, and a refusal with Try again, each read back from the real Station.',
     exceptions: [],
   },
   {
@@ -2446,7 +2762,7 @@ export const e2eManifest = [
     tierTarget: 'partial',
     primary: false,
     rationale:
-      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Chromium only; the native shells and their splash are not covered.',
+      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Another case holds back the code that knows the installer: the engine cards stand at the same place before, while and after it loads. Chromium only; the native shells and their splash are not covered.',
     exceptions: [],
   },
   {
@@ -2530,6 +2846,36 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/home-invited.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      "Home of a person who isn't the owner at 390 and 1440: their mentions, shared Projects with their open Tasks, nothing they cannot do and no request for it, the sentence while nothing is shared and its Projects appearing by themselves, late Tasks that move nothing, and a Project that is no longer shared. Every API answer is a fixture.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-dashboard.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Home with work at 390, 768 and 1440 in both themes: figures and charts above the fold, whole names, touch targets, keyboard and table equivalents, partial and failed usage, and no figures or reads on a first-run or empty Home. A chat marked done in the list leaves Finished, whose long titles end in an ellipsis. Every API answer is a fixture; WebKit and native shells are not covered.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/all-work.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'All Tasks at 390 and 1440: opened from Home and by search, the same open and waiting numbers as Home for each Project, a finished Task that counts as done, touch targets, and a Task that opens and comes back to the same filters and place. Every API answer is a fixture; WebKit and native shells are not covered.',
+    exceptions: [],
+  },
+  {
     path: 'tests/home-font-swap.spec.ts',
     bucket: 'extended',
     surface: 'Shell',
@@ -2537,6 +2883,16 @@ export const e2eManifest = [
     primary: false,
     rationale:
       'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/home-placeholder.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'The start of Home: the placeholder holds the place of the start box, the sidebar rows and the search pill at 1440, 390 and 320px, the sidebar snaps, and a first file that does not arrive is waited for with one sentence. Short, so a pull request runs it when one of its parts changes.',
     exceptions: [],
   },
   {
@@ -2577,6 +2933,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Profile is a routed surface pending product-bucket promotion review.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/settings-app-restart.spec.ts',
+    bucket: 'extended',
+    surface: 'Settings',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The app path of the Project sharing row is a browser fact: the Tauri runtime marker must be present before Settings loads, and the public sentence "Not possible in the app yet. A Station installed as a service can do it." must stand on that row, with the switch locked, on phone and computer, in light and dark. jsdom can mock the marker; only a browser run shows the rendered row and the pictures. Stand-in preview and setting data keep the row off, with no person and no address.',
     exceptions: [],
   },
   {
@@ -2710,6 +3076,8 @@ export function listE2ESourceFiles(rootDir = process.cwd()) {
 /**
  * `requiresAccount` names the signed-in account a spec needs; CI skips such a
  * spec before it starts (scripts/lib/account-requirement.mjs, until #2318).
+ * `sendsRealTurns` marks one that also spends that account, which waits to be
+ * asked for everywhere.
  * A declaration that names nothing would disable coverage for no stated
  * reason, so it is refused.
  */
@@ -2721,6 +3089,28 @@ export function requiresAccountErrors(entry) {
     : [
         `${entry.path} declares requiresAccount without naming the account it needs.`,
       ];
+}
+
+/**
+ * The PR lane picks its specs by itself, some of them because a file changed.
+ * One that needs a real account must never be picked that way: a person asks
+ * for it. CI has no account either, so there it would be listed and skipped.
+ */
+export function prSmokeAccountErrors(
+  contract = PR_BROWSER_SMOKE_CONTRACT,
+  manifest = e2eManifest,
+) {
+  const needsAccount = new Set(
+    manifest
+      .filter((entry) => 'requiresAccount' in entry)
+      .map((entry) => entry.path),
+  );
+  return [...contract.journeys, ...contract.whenChanged]
+    .filter(({ path }) => needsAccount.has(path))
+    .map(
+      ({ path }) =>
+        `${path} needs a signed-in account, so the PR browser smoke cannot start it.`,
+    );
 }
 
 export function validateE2EManifest({
@@ -2806,7 +3196,22 @@ export function validateE2EManifest({
     }
   }
 
-  for (const journey of PR_BROWSER_SMOKE_CONTRACT.journeys) {
+  for (const { path, inputs } of PR_BROWSER_SMOKE_CONTRACT.whenChanged) {
+    for (const input of inputs) {
+      // A renamed input would turn the check off without a word.
+      if (!existsSync(join(rootDir, input))) {
+        errors.push(
+          `${path} runs when ${input} changes, which does not exist.`,
+        );
+      }
+    }
+  }
+
+  errors.push(...prSmokeAccountErrors());
+  for (const journey of [
+    ...PR_BROWSER_SMOKE_CONTRACT.journeys,
+    ...PR_BROWSER_SMOKE_CONTRACT.whenChanged,
+  ]) {
     if (!knownFileSet.has(journey.path)) {
       errors.push(
         `${journey.path} is listed in the PR browser-smoke contract but does not exist.`,

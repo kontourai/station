@@ -4,6 +4,7 @@ import { PlugGlyph } from '../components/icons/Glyph';
 import { PaneChooserRow } from '../components/NavRow';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
+import { TurnedOffReason, TurnOnLayout } from './TurnOnLayout';
 import {
   presentWorkspacePaneCatalogEntry,
   type WorkspacePaneAvailabilityCatalogEntry,
@@ -109,6 +110,41 @@ function WorkspacePaneAvailabilityCard({
           disabled={open || pending}
           onSelect={() => onSelect(entry)}
         />
+      </li>
+    );
+  }
+
+  if (presentation.turnedOff) {
+    const reason = (
+      <span className="workspace-pane-availability-list__summary">
+        <TurnedOffReason
+          reasonLabel={reasonLabel}
+          turnedOff={presentation.turnedOff}
+        />
+      </span>
+    );
+    return (
+      <li className="workspace-pane-availability-list__card">
+        <div className="workspace-pane-availability-list__body">
+          <div className="workspace-pane-availability-list__heading">
+            <span className="workspace-pane-availability-list__name">
+              {entry.descriptor.name}
+            </span>
+            <span className="workspace-pane-availability-list__separator">
+              {': '}
+            </span>
+            <span className="workspace-pane-availability-list__state">
+              {stateLabel}
+            </span>
+          </div>
+          {presentation.turnedOff.layout ? (
+            <TurnOnLayout layout={presentation.turnedOff.layout}>
+              {reason}
+            </TurnOnLayout>
+          ) : (
+            reason
+          )}
+        </div>
       </li>
     );
   }

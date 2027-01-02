@@ -77,16 +77,22 @@ export interface LearningRuntimeOptions {
 export function composeLearningReviewRuntime(
   registry: FeaturePreviewRegistry,
   options: LearningRuntimeOptions,
+  platform: NodeJS.Platform = process.platform,
 ) {
-  const preview = registry.bind({
-    id: 'learning-lifecycle-review',
-    label: 'Learning lifecycle review',
-    description:
-      'Review evidence, approve guidance and inspect its activation and observed effects.',
-  });
+  // The lessons' store keeps its files private through POSIX owners and modes
+  // and refuses to open on Windows. There Station doesn't offer them at all:
+  // a switch that changes nothing would be worse than none.
+  const preview =
+    platform === 'win32'
+      ? undefined
+      : registry.bind({
+          id: 'learning-lifecycle-review',
+          label: 'Learning lifecycle review',
+          description:
+            'Review evidence, approve guidance and inspect its activation and observed effects.',
+        });
   const enabled = () =>
-    process.platform !== 'win32' &&
-    preview.select({ enabled: () => true, disabled: () => false });
+    preview?.select({ enabled: () => true, disabled: () => false }) ?? false;
   const projectFor = (identity: string) =>
     options.projects().find((project) => project.id === identity) ??
     options.projects().find((project) => project.slug === identity);

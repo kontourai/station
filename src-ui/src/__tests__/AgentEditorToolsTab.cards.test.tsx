@@ -23,6 +23,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: [
       {
         id: 'docs',
+        kind: 'mcp',
         enabled: true,
         displayName: 'Docs',
         probe: {
@@ -110,6 +111,9 @@ afterEach(cleanup);
 
 test('each tool server is a card with its live status and a posture select; Choose tools opens per-tool exceptions', () => {
   render(<Harness />);
+  expect(screen.getByRole('link', { name: 'Docs' }).getAttribute('href')).toBe(
+    '/customize/tools/docs',
+  );
   expect(screen.getByText('Needs sign-in')).toBeTruthy();
   expect(
     screen.getByRole('combobox', { name: 'Approval for Docs' }),

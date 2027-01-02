@@ -21,6 +21,7 @@ const cloneSetupSchema = z
         id: z.string().transform(environmentId),
       }),
     ]),
+    copyEngineChats: z.boolean().optional(),
   })
   .strict();
 

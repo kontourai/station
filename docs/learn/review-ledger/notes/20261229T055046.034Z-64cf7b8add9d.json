@@ -1,0 +1,7 @@
+{
+  "revision": "e228f841eac6da62aa77348503a35855de081704",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"The guide tells the owner to repeat the same request when confirmation is missing. Checked the dialog with a reconnect that refreshed the live preview. Retry kept the original revision and titles. Only an explicit memory_changed refusal presented the new list for a new decision. A missing preview offered Close alone.","inputs":["docs/guides/knowledge.md","src-ui/src/views/settings/MemoryDelete.tsx","src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"]}
+  ]
+}

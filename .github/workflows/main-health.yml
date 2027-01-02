@@ -9,7 +9,10 @@ on:
       - "Main: Qualification health"
       - "Main: Container smoke"
       - "Main: Daily-driver baseline"
+      - "Main: Browser journeys"
       - "Main: Engine compatibility"
+      # Red when a vendor changed its installer, not when main is broken.
+      - "Weekly: Engine installers"
       - "PR: Secret scan"
       - "Repo: Dependency advisory"
       # Its PR and merge-group runs are not on main and are filtered out by
@@ -24,6 +27,8 @@ on:
       # build-ios.yml). PR and merge-group runs fail the head_branch guard below;
       # a push run that skipped its build never closes the tracker.
       - "PR: iOS build"
+      # The PR classifier always skips on main. Recovery requires a tested landing.
+      - "PR: Windows"
       # Scheduled housekeeping on main. Its scheduled runs skip no job, so
       # a green run closes the tracker; a dry-run dispatch skips the issue
       # jobs and never does.
@@ -46,6 +51,7 @@ on:
       # Push-only and path-filtered to confinement code: the only run of the
       # macOS Seatbelt legs, so a red one had no other surface.
       - "Main: Seatbelt kernel legs"
+      - "Main: Room copy across operating systems"
     types: [completed]
     # Both jobs act only on runs whose head branch is main; this filter stops
     # pull-request and merge-group runs from starting a run that only skips.
@@ -76,11 +82,9 @@ permissions:
 jobs:
   # A fork can also call its branch main; only canonical-repository runs count.
   report-failure:
-    # `cancelled` starts this job but is reported only when the step below
-    # attributes the cancel to GitHub (no runner, runner lost). A person's
-    # cancel or a newer run superseding this one in its concurrency group
-    # writes nothing. A job-level `if` cannot read annotations, so that
-    # decision lives in scripts/main-health-comment-policy.mjs.
+    # GitHub can mark a job timeout as cancelled. Report cancellations unless
+    # a person cancelled the run or a newer run superseded it. Only the step
+    # below can read the annotations needed to make that decision.
     if: ${{ (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out' || github.event.workflow_run.conclusion == 'startup_failure' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
     concurrency:
       group: main-health-${{ github.event.workflow_run.name }}
@@ -114,13 +118,12 @@ jobs:
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         with:
           script: |
-            const { SILENT_CANCEL_CAUSES, classifyCancellation, closedRecently, supersededByNewerRun, decideMainHealthComment, failingLines, consolidateTracker, listTrackers, renderTrackerBody, summarizeRunFailure, trackerLabels, trackerTitle, unsuccessfulJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
+            const { SILENT_CANCEL_CAUSES, classifyCancellation, onlyUnassignedJobs, closedRecently, supersededByNewerRun, decideMainHealthComment, failingLines, consolidateTracker, listTrackers, renderTrackerBody, summarizeRunFailure, trackerLabels, trackerTitle, unsuccessfulJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
             const workflowName = process.env.WORKFLOW_NAME;
             const runUrl = process.env.RUN_URL;
             const headSha = process.env.HEAD_SHA;
             const event = process.env.RUN_EVENT;
             const conclusion = process.env.RUN_CONCLUSION;
-            const title = trackerTitle(workflowName);
             const { dependencyAuditOwner, isOverdueBody, withAuditFailure } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const advisoryOwner = dependencyAuditOwner(workflowName);
             // Read the run before any issue write: a cancelled run stays silent
@@ -128,13 +131,20 @@ jobs:
             let jobs = [];
             const annotations = [];
             let detailsError = null;
+            // Room copy retries can have different jobs and a different failure.
+            const attempt = workflowName === 'Main: Room copy across operating systems'
+              ? context.payload.workflow_run.run_attempt : null;
             try {
-              jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                run_id: context.payload.workflow_run.id,
-                per_page: 100,
-              });
+              jobs = await github.paginate(
+                attempt ? github.rest.actions.listJobsForWorkflowRunAttempt : github.rest.actions.listJobsForWorkflowRun,
+                {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: context.payload.workflow_run.id,
+                  ...(attempt ? { attempt_number: attempt } : {}),
+                  per_page: 100,
+                },
+              );
               for (const job of unsuccessfulJobs(jobs)) {
                 const { data } = await github.rest.checks.listAnnotations({
                   owner: context.repo.owner,
@@ -142,7 +152,7 @@ jobs:
                   check_run_id: job.id,
                   per_page: 50,
                 });
-                for (const annotation of data) annotations.push({ ...annotation, job: job.name });
+                for (const annotation of data) annotations.push({ ...annotation, job: job.name, jobId: job.id });
               }
             } catch (error) {
               // Reported regardless (an unreadable cancel is an unrecognised
@@ -170,6 +180,12 @@ jobs:
               core.info(`main-health: cancelled run attributed to ${cancelCause}`);
               if (SILENT_CANCEL_CAUSES.includes(cancelCause)) return;
             }
+            if (attempt && !detailsError && ['failure', 'cancelled'].includes(conclusion) &&
+                onlyUnassignedJobs(jobs, annotations)) {
+              core.warning(`Room copy not checked. GitHub could not assign a runner. See ${runUrl} (attempt ${attempt}).`);
+              return;
+            }
+            const title = trackerTitle(workflowName, jobs);
             const { labels, note: labelNote } = await trackerLabels(github, context.repo, core);
             const body = renderTrackerBody({
               workflowName,
@@ -299,12 +315,11 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
           script: |
-            const { consolidateTracker, greenHasHeld, listTrackers, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
+            const { consolidateTracker, dailyDriverComplete, greenHasHeld, listTrackers, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
             const { cronIntervalMs, decideOverdue, dependencyAuditOwner, isOverdueBody, readWatchedSchedules } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const workflowName = process.env.WORKFLOW_NAME;
             const runUrl = process.env.RUN_URL;
             const headSha = process.env.HEAD_SHA;
-            const title = trackerTitle(workflowName);
             const run = context.payload.workflow_run;
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               owner: context.repo.owner,
@@ -312,6 +327,7 @@ jobs:
               run_id: run.id,
               per_page: 100,
             });
+            const title = trackerTitle(workflowName, jobs);
             // A run conclusion of `success` is not evidence the gate ran.
             // container-smoke.yml's `smoke` job is conditional on changed
             // paths, so a push touching no container files skips it while the
@@ -353,6 +369,22 @@ jobs:
                   return;
                 }
               }
+            } else if (workflowName === 'Main: Daily-driver baseline') {
+              if (!dailyDriverComplete(run, jobs)) return;
+            } else if (workflowName === 'PR: iOS build' || workflowName === 'PR: Windows') {
+              // iOS retries are queue-only. Windows skips its PR classifier on
+              // main, and its verdict can pass even when the floor skipped.
+              const windows = workflowName === 'PR: Windows';
+              if (windows && (run.event !== 'push' || jobs.some(job =>
+                job.conclusion === 'skipped' && job.name !== 'Classify Windows PR inputs'
+              ))) return;
+              const required = windows
+                ? ['Windows landing range', 'Windows PR portable floor', 'Windows landing verdict']
+                : ['iOS build attempt 1', 'build-ios-verification'];
+              if (!run.run_attempt || !required.every(name => jobs.some(job =>
+                job.name === name && job.run_id === run.id &&
+                job.run_attempt === run.run_attempt && job.conclusion === 'success'
+              ))) return;
             } else if (workflowName === 'Nightly') {
               // The incomplete-cohort receipt job and the unused half of the
               // reusable iOS workflow are intentionally skipped even in a
@@ -462,7 +494,7 @@ jobs:
                 per_page: 1,
               });
               const last = data.workflow_runs?.[0] ?? null;
-              let verdict = decideOverdue({ intervalMs, lastRunAt: last?.created_at ?? null, now });
+              let verdict = decideOverdue({ file, intervalMs, lastRunAt: last?.created_at ?? null, now });
               if (verdict.overdue) {
                 // Only then: when did this schedule take effect? The commit
                 // that last changed the file's cron lines on the default
@@ -479,7 +511,7 @@ jobs:
                   history.push(at);
                   if (at.crons.join('\n') !== crons.join('\n')) break;
                 }
-                verdict = decideOverdue({ intervalMs, lastRunAt: last?.created_at ?? null, scheduleChangedAt: scheduleEffectiveSince(crons, history), now });
+                verdict = decideOverdue({ file, intervalMs, lastRunAt: last?.created_at ?? null, scheduleChangedAt: scheduleEffectiveSince(crons, history), now });
               }
               const title = trackerTitle(name);
               const tracker = await consolidateTracker(github, context.repo, trackers, title);
@@ -526,12 +558,33 @@ jobs:
             }
             if (failures.length) throw new Error(`Could not check ${failures.length} schedule(s): ${failures.join('; ')}`);
 
+  # A run cannot restart itself. The Nightly's last job decides and leaves an
+  # artifact; without one, nothing happens here. The first attempt only.
+  retry-nightly:
+    if: ${{ github.event.workflow_run.name == 'Nightly' && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - name: Rerun the jobs GitHub never started, once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=nightly-retry-$RUN_ID" --jq .total_count)
+          case "$count" in
+            0) echo 'The Nightly did not ask for a retry; its summary says why.' ;;
+            1) gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs" ;;
+            *) echo "::error::unreadable artifact count '$count'"; exit 1 ;;
+          esac
+
   # Main: Health cannot watch itself through workflow_run, so its own red
   # reaches a person here: one tracker, opened or rewritten by the smallest
   # code path, with no checkout and no module. It is closed by hand once
   # Main: Health runs green again.
   report-own-failure:
-    needs: [report-failure, close-after-success, overdue-schedules]
+    needs: [report-failure, close-after-success, overdue-schedules, retry-nightly]
     if: ${{ failure() }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2604' || 'ubuntu-latest' }}
     timeout-minutes: 3

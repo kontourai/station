@@ -1,0 +1,11 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

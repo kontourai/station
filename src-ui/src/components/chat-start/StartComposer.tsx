@@ -1,87 +1,127 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
-import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type RefObject,
+  useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
-import { useDockSlotDevice } from '../../hooks/useIsMobile';
+import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import {
   composerReturnSends,
   isComposerSubmitKey,
 } from '../../lib/composerReturnKey';
+import { answerForReload, type LostByReload } from '../../lib/reload-loses';
+import { textIsKept } from '../../lib/text-is-kept';
+import { holdTyping, takeTypingBack } from '../../lib/typing-ahead';
+import { useConstrainedNetwork } from '../../platform/networkCost';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
 import {
   MODEL_NOT_REPORTED,
   modelOptionLabel,
   type SelectableModel,
-  shortModelLabel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { isEngineProvenanceAgent } from '../agent-provenance';
 import { Button } from '../Button';
+import { ComposerActionsTrigger } from '../ComposerActionsTrigger';
 import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
+import { resolveBrandKey } from '../icons/BrandIcon';
+import {
+  ArrowDownGlyph,
+  AttachmentGlyph,
+  CloseGlyph,
+  GlobeGlyph,
+  LockGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
-import { LazyBoundary } from '../LazyBoundary';
-import { Skeleton } from '../state';
+import { inItsWindow, LazyBoundary, latePart, noCard } from '../LazyBoundary';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  Skeleton,
+  SkeletonBlock,
+} from '../state';
+import { CHECKING_AGENT, CheckingAgent } from './CheckingAgent';
+import type { CompleteCheck } from './KeptStartNotice';
 import { StartApprovalSummary } from './StartApprovalSummary';
-import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import {
+  type StartWorkspaceChoice,
+  StartWorkspaceMenu,
+} from './StartWorkspaceMenu';
+import {
+  PENDING_START_DRAFT_REASON,
+  START_ASKS_WHO,
+} from './startChatSelection';
+import {
+  type KeptEnd,
+  type KeptPress,
+  type KeptStart,
+  STARTS_WHEN_READY,
+  useKeptStart,
+} from './useKeptStart';
+import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
 
+const LIST_NAMES = {
+  agents: ['Agent', 'Close agent list'],
+  project: ['Project', 'Close project list'],
+  'create-project': ['New Project', 'Close new Project'],
+  model: ['Model', 'Close model list'],
+  'add-model': ['Model', 'Close model list'],
+  station: ['Runs on', 'Close Station list'],
+} as const;
+
+const loadStartPickerMenus = () =>
+  import('./StartPickerMenus').then((module) => ({
+    default: module.StartPickerMenus,
+  }));
+
+/** The start box's lists, on Home and in New chat. */
+export const StartPickerMenus = latePart(
+  loadStartPickerMenus,
+  inItsWindow(({ menu, setMenu }) => {
+    const [title, closeLabel] = LIST_NAMES[menu.kind];
+    return {
+      ...(menu.asking ? START_ASKS_WHO : { title }),
+      closeLabel,
+      anchor: menu.trigger,
+      frame: 'start-menu',
+      onClose: () => setMenu(null),
+    };
+  }),
+);
+
+const loadStartActions = () => import('./StartActions');
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const loadStartDictation = () => import('./StartDictation');
+const loadRemoteStartModel = () => import('./RemoteStartModel');
+const loadKeptStartNotice = () => import('./KeptStartNotice');
+/** Between leaving the field and the press on Start that caused it. */
+const JUST_LEFT_MS = 700;
+/** A press on Start that begins something shows as pending well before. */
+const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
-const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
-  shared: 'Current checkout',
-  worktree: 'New worktree',
-};
-
-export function RemovableStartChip({
-  label,
-  removeLabel,
-  onRemove,
-  disabled,
-  className,
-}: {
-  label: string;
-  removeLabel: string;
-  onRemove: () => void;
-  disabled?: boolean;
-  className?: string;
-}) {
-  return (
-    <span
-      className={`start-composer__chip start-composer__chip--removable${className ? ` ${className}` : ''}`}
-    >
-      <span className="start-composer__chip-text">{label}</span>
-      <button
-        type="button"
-        className="start-composer__chip-remove"
-        aria-label={removeLabel}
-        disabled={disabled}
-        onClick={onRemove}
-      >
-        <CloseGlyph />
-      </button>
-    </span>
-  );
-}
 
 /**
  * Files for the new chat's first message. They are handed to the chat Start
@@ -124,11 +164,15 @@ export interface StartComposerDictation {
 // HEIF some pickers do not class as image/*, and the document types.
 const START_FILE_ACCEPT = 'image/*,.heic,.heif,.pdf,.txt,.csv,.md,.json';
 
-function StartAttachButton({
+function StartAttachments({
+  phoneActions,
+  files,
   onAdd,
   disabled,
   disabledReason,
 }: {
+  phoneActions?: readonly OverflowAction[];
+  files?: StartComposerFiles;
   onAdd: (files: File[]) => void;
   disabled?: boolean;
   disabledReason?: string;
@@ -141,40 +185,60 @@ function StartAttachButton({
     });
   return (
     <>
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept={START_FILE_ACCEPT}
-        onChange={handleFileSelect}
-        disabled={disabled}
-        hidden
-      />
-      <button
-        type="button"
-        ref={attachButtonRef}
-        className="start-composer__tool"
-        aria-label="Attach files"
-        title="Attach files"
-        disabled={disabled}
-        aria-describedby={disabled ? disabledReason : undefined}
-        onClick={openFilePicker}
-      >
-        <svg
-          aria-hidden="true"
-          focusable="false"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+      {files && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept={START_FILE_ACCEPT}
+          onChange={handleFileSelect}
+          disabled={disabled}
+          hidden
+        />
+      )}
+      {phoneActions ? (
+        <ComposerActionsTrigger
+          triggerRef={attachButtonRef}
+          className="start-composer__tool"
+          disabled={disabled}
+          disabledReason={disabledReason}
         >
-          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-        </svg>
-      </button>
+          {(close) => (
+            <LazyBoundary
+              load={loadStartActions}
+              shareAcrossMounts
+              opens={{
+                title: 'Composer actions',
+                anchor: attachButtonRef.current,
+                frame: 'composer-actions-menu',
+                closeLabel: 'Close actions menu',
+                onClose: close,
+              }}
+              componentProps={{
+                triggerRef: attachButtonRef,
+                close,
+                attachAction: files
+                  ? { onSelect: openFilePicker, count: files.list.length }
+                  : undefined,
+                actions: phoneActions,
+              }}
+            />
+          )}
+        </ComposerActionsTrigger>
+      ) : (
+        <button
+          type="button"
+          ref={attachButtonRef}
+          className="start-composer__tool"
+          aria-label="Attach files"
+          title="Attach files"
+          disabled={disabled}
+          aria-describedby={disabled ? disabledReason : undefined}
+          onClick={openFilePicker}
+        >
+          <AttachmentGlyph />
+        </button>
+      )}
     </>
   );
 }
@@ -184,11 +248,15 @@ function StartAttachButton({
  * Model it will use; a chip never shows a guess (label vs derivation).
  */
 export type StartAgentChip =
-  | { status: 'loading' }
+  | { status: 'loading'; retry?: (() => void) | null }
+  /** What a start needs could not be read; it is asked for again by itself. */
+  | { status: 'failed'; words: string }
   | {
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
       agent?: AgentData;
+      /** The Agent the person counts on, while the list doesn't have it. */
+      agentName?: string;
       /**
        * The resolver's Model label. The resolver's "no model" literal is a
        * gap, not a Model: the chip then names the Agent alone.
@@ -198,13 +266,17 @@ export type StartAgentChip =
        * The models this Agent offers, so a `route/model` label keeps its
        * route when another of them has the same name.
        */
-      offeredModels?: readonly Pick<SelectableModel, 'name' | 'catalogRoute'>[];
+      offeredModels?: readonly Pick<
+        SelectableModel,
+        'id' | 'originalId' | 'name' | 'catalogRoute'
+      >[];
       /** The reasoning effort this start requests; absent for the engine default. */
       effortLabel?: string;
       executionAgentId?: string;
       /** Catalog entry for the selected execution engine, including overrides. */
       executionAgent?: AgentData;
       environmentId?: string;
+      onChooseModel?: (agent: AgentData, model: SelectableModel) => void;
       /** The Agent shown needs setup before Start can use it. */
       needsSetup: boolean;
       /** Why this Model, when a `last-used` Project chose or could not use one. */
@@ -239,13 +311,6 @@ export type StartProjectChip =
       folderTitle?: string;
       folderIsHelp?: boolean;
     };
-
-export interface StartContextItem {
-  id: string;
-  label: string;
-  detail: string;
-  selected: boolean;
-}
 
 /** The compact text box grows with its text up to this many lines. */
 const COMPACT_MAX_LINES = 5;
@@ -292,7 +357,9 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
   const border = px(style.borderTopWidth) + px(style.borderBottomWidth);
   // border-box: the height includes padding and border; scrollHeight has
   // the padding but not the border.
-  const max = lineHeight * COMPACT_MAX_LINES + padding + border;
+  // As far as the box's own styles let it grow, the way a browser would.
+  const max =
+    px(style.maxHeight) || lineHeight * COMPACT_MAX_LINES + padding + border;
   const wanted = content + border;
   element.style.height = `${Math.min(wanted, max)}px`;
   element.style.overflowY = wanted > max ? 'auto' : 'hidden';
@@ -309,6 +376,20 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
  * The chips sit in their own group, apart from Start (the button cap): a
  * chip is a choice, Start is the one action.
  */
+/**
+ * Whether an Agent has initials of its own for a mark. An older Station does
+ * not say who made one; one that only carries its engine's name is the
+ * engine's own.
+ */
+function madeByPerson(agent: AgentData): boolean {
+  return (
+    agent.slug !== 'station' &&
+    !isEngineProvenanceAgent(agent) &&
+    agent.name !== (agent.engineId && engineDisplayLabel(agent.engineId)) &&
+    !resolveBrandKey(agent.name.toLowerCase())
+  );
+}
+
 export function StartComposer({
   prompt,
   placeholder = 'Tell Station what you want done…',
@@ -325,7 +406,7 @@ export function StartComposer({
   onOpenAgents,
   onOpenModel,
   modelRow,
-  closeRunSetupForModel,
+  runSetupRefs,
   modelChips,
   project,
   onOpenProject,
@@ -334,12 +415,19 @@ export function StartComposer({
   stationControl,
   workspace,
   overflowActions,
-  memory,
-  skill,
-  contextItems,
-  onToggleContextItem,
-  canStart,
-  pending,
+  memoryChip,
+  skillChip,
+  renderContext,
+  canStart: startAllowed,
+  checking = false,
+  checkingLabel,
+  kept,
+  cannotBecause,
+  signingIn,
+  textHasRoom,
+  onKept,
+  onKeptEnd,
+  pending: starting,
   promptReadOnly,
   onStart,
   startAction,
@@ -348,7 +436,13 @@ export function StartComposer({
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
+  rest,
+  keepOpen = false,
+  atRest,
+  menuOpen = false,
+  notice = null,
   note,
+  suggestion,
   files,
   voice,
   children,
@@ -379,37 +473,52 @@ export function StartComposer({
   agent: StartAgentChip;
   onOpenAgents: (trigger: HTMLElement) => void;
   onOpenModel?: (trigger: HTMLElement) => void;
-  modelRow?: (
-    control: ReactNode,
-    pickerAnchor: (trigger: HTMLElement) => HTMLElement,
-  ) => ReactNode;
-  closeRunSetupForModel?: boolean;
+  modelRow?: (control: ReactNode) => ReactNode;
+  runSetupRefs?: Pick<
+    Parameters<typeof ComposerRunControl>[0],
+    'closeHandle' | 'triggerRef'
+  >;
   modelChips?: ReactNode;
-  workspace?: {
-    mode: WorkspaceIsolationMode;
-    lockedReason?: string;
-    unavailableReason?: string;
-    onChange: (mode: WorkspaceIsolationMode) => void;
-  };
+  workspace?: StartWorkspaceChoice;
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
   projectFixed?: boolean;
   stationControl?: ReactNode;
   overflowActions?: readonly OverflowAction[];
-  memory?: {
-    mode: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
-    onRemove: () => void;
-  };
-  /** A chosen visual skill, removable. */
-  skill?: { title: string; onRemove: () => void };
-  /** Context handed to this draft, each removable before Start. */
-  contextItems?: StartContextItem[];
-  onToggleContextItem?: (id: string) => void;
+  memoryChip?: ReactNode;
+  skillChip?: ReactNode;
+  /** The dock owns the choices. Its buttons share the draft's pending reason. */
+  renderContext?: (disabledReason?: string) => ReactNode;
   canStart: boolean;
+  /**
+   * Only what is still being found out keeps Start off: nothing is missing as
+   * far as the box knows. A press on Start is remembered then, and carried out
+   * as soon as `canStart` turns true.
+   */
+  checking?: boolean;
+  /** What is being looked at, in the Agent's place (`checkingAgentLabel`). */
+  checkingLabel?: string;
+  /** Such a press, taken up again from elsewhere; a new object each time. */
+  kept?: KeptStart;
+  /** Why what such a press was for cannot start, if that is known. */
+  cannotBecause?: string;
+  /** The person signs in for it: its clock stands still, and nothing is said. */
+  signingIn?: boolean;
+  /** `false`: the text could not be stored; a reload would lose it. */
+  textHasRoom?: boolean;
+  /** Such a press begins, ends (`since` is gone) or could not be carried out. */
+  onKept?: (now: KeptStart) => void;
+  /** How it ended, told once for each. */
+  onKeptEnd?: (how: KeptEnd) => void;
   pending: boolean;
   promptReadOnly?: boolean;
-  onStart: () => void;
+  /**
+   * `button` is where a question about the start can hang. `kept`: pressed
+   * earlier, and carried out by itself now; `false` says that it could not be,
+   * `'asked'` that something opened which the person answers first.
+   */
+  onStart: (button?: HTMLButtonElement | null, kept?: KeptPress) => unknown;
   startAction?: ReactNode;
   /**
    * The chosen engine is installed but not signed in: Start becomes "Sign in
@@ -430,8 +539,27 @@ export function StartComposer({
    * work" cards stand where they would).
    */
   hideHeading?: boolean;
+  /**
+   * `line`: the box rests as one line (the field, the Project, the Agent and
+   * Start) and opens over what follows it, like a menu, so nothing on the page
+   * moves. Its caller keeps the line's place (`.start-line`).
+   */
+  rest?: 'line';
+  /** Stays open whatever has the focus: it says something. */
+  keepOpen?: boolean;
+  /**
+   * At rest, in a few words in the Agent's place, what the open box says under
+   * itself. So it covers nothing, and nothing moves when it comes or goes.
+   */
+  atRest?: string;
+  /** One of its pickers is up, so it stays as it is. */
+  menuOpen?: boolean;
+  /** What just happened to Start, on the box's own bottom edge. */
+  notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
+  /** A first job beside or below the empty field. */
+  suggestion?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
   voice?: StartComposerVoice | StartComposerDictation | 'pending';
@@ -439,21 +567,13 @@ export function StartComposer({
   children?: ReactNode;
 }) {
   const { coarsePointer } = useDockSlotDevice();
+  const phone = useIsMobile();
   // The reply composer's submit keys (#4387): Return (per the device setting)
   // and Ctrl/Cmd+Return start the chat, so the first prompt sends the way
   // every later one does.
   const { chatReturnBehavior } = useDeviceSettings();
   const returnSends = composerReturnSends(chatReturnBehavior, coarsePointer);
   const rootRef = useRef<HTMLFormElement>(null);
-  const closeRunSetup = useRef<(() => void) | null>(null);
-  const pickerAnchor = (trigger: HTMLElement) => {
-    if (!closeRunSetupForModel) return trigger;
-    const setup = rootRef.current?.querySelector<HTMLElement>(
-      '.composer-run-control',
-    );
-    closeRunSetup.current?.();
-    return setup ?? trigger;
-  };
   const [fileError, setFileError] = useState<string | null>(null);
   const [starts, setStarts] = useState(0);
   const [dictationError, setDictationError] = useState<string>();
@@ -463,17 +583,97 @@ export function StartComposer({
     ownVoice?.state === 'error' ? ownVoice.error : dictationError;
   const drop = useChatPaneFileDrop({
     rootRef,
-    enabled: !!files && !pending,
-    resetKey: `${project.status === 'ready' ? project.label : ''}|${pending}`,
+    enabled: !!files && !starting,
+    resetKey: `${project.status === 'ready' ? project.label : ''}|${starting}`,
     reportError: setFileError,
     selectFiles: async (selected) => {
-      setFileError(null);
-      files?.onAdd(selected);
+      addFiles(selected);
       fieldRef.current?.focus();
     },
   });
   const ownTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fieldRef = textareaRef ?? ownTextareaRef;
+  const leftFieldAt = useRef(0);
+  // Not started after all: what was typed since stands behind the message.
+  const wasPending = useRef(false);
+  const giveTypingBack = useEffectEvent(() => {
+    const typed = takeTypingBack();
+    if (!typed) return;
+    if (typed.text)
+      onPromptChange(prompt ? `${prompt}\n${typed.text}` : typed.text);
+    if (typed.focus) fieldRef.current?.focus();
+  });
+  useEffect(() => {
+    if (wasPending.current && !starting) giveTypingBack();
+    wasPending.current = starting;
+  }, [starting]);
+  const readyAgent = agent.status === 'ready' ? agent : undefined;
+  const [choiceNeeded, setChoiceNeeded] = useState(false);
+  const remote =
+    readyAgent?.agent &&
+    readyAgent.environmentId &&
+    readyAgent.environmentId !== 'current' &&
+    !readyAgent.executionAgentId &&
+    readyAgent.onChooseModel
+      ? {
+          agent: readyAgent.agent,
+          environmentId: readyAgent.environmentId,
+          onChoose: readyAgent.onChooseModel,
+          onChoiceNeeded: setChoiceNeeded,
+          onOpenAgents,
+        }
+      : undefined;
+  const canStart = startAllowed && !remote;
+  const keptStart = useKeptStart({
+    prompt,
+    canStart,
+    onStart: (kept) => onStart(startButton.current, kept),
+    onWaiting: giveTypingBack,
+    signingIn,
+    onEnd: onKeptEnd,
+    given: kept,
+  });
+  const [keptNotice, setKeptNotice] = useState<AttachedNoticeMessage | null>(
+    null,
+  );
+  const complete = useRef<CompleteCheck>(null);
+  const pending = starting || keptStart.since !== undefined;
+  const reportKept = useEffectEvent(() =>
+    onKept?.({
+      since: keptStart.since,
+      ended: keptStart.ended,
+      bound: keptStart.bound,
+    }),
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reported whenever either changes.
+  useEffect(() => reportKept(), [keptStart.since, keptStart.ended]);
+  const lostByReload = useEffectEvent((): LostByReload[] => [
+    ...(prompt.trim() && !textIsKept(prompt) ? (['text'] as const) : []),
+    ...(files?.list.length ? (['files'] as const) : []),
+    ...(keptStart.since !== undefined ? (['start'] as const) : []),
+  ]);
+  useEffect(() => answerForReload(() => lostByReload()), []);
+  const addFiles = (added: File[]) => {
+    setFileError(null);
+    keptStart.end('changed');
+    files?.onAdd(added);
+  };
+  // The press led nowhere (a folder to choose first, a sign-in): the same.
+  useEffect(() => {
+    if (!starts || pending) return;
+    const timer = setTimeout(giveTypingBack, NOTHING_BEGAN_MS);
+    return () => clearTimeout(timer);
+  }, [starts, pending]);
+  // Before the first press: once Station is updated or away, they can't come.
+  const constrained = useConstrainedNetwork();
+  useEffect(() => {
+    if (!constrained)
+      return idleAfterFirstView(() => {
+        loadStartPickerMenus().catch(() => undefined);
+      });
+  }, [constrained]);
+  // Gone without a chat: nothing may keep the focus.
+  useEffect(() => () => void takeTypingBack(), []);
   const nativeContentSizing =
     globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: prompt is the trigger; the element is read from the ref.
@@ -517,66 +717,79 @@ export function StartComposer({
       fonts?.removeEventListener('loadingdone', refit);
     };
   }, [compact, fieldRef, nativeContentSizing]);
-  const readyAgent = agent.status === 'ready' ? agent : undefined;
-  const agentName = readyAgent?.agent?.name;
-  const agentModel =
-    readyAgent?.modelLabel === MODEL_NOT_REPORTED
+  const retryAgents = agent.status === 'loading' && agent.retry;
+  const agentName = readyAgent?.agent?.name ?? readyAgent?.agentName;
+  const needsModel = Boolean(remote) && choiceNeeded;
+  const effort = remote ? undefined : readyAgent?.effortLabel;
+  const agentModel = remote
+    ? choiceNeeded
+      ? 'Choose a model'
+      : undefined
+    : readyAgent?.modelLabel === MODEL_NOT_REPORTED
       ? undefined
       : readyAgent?.modelLabel;
   const agentIdentity = useAgentModelLabel({
     agent: agentName,
     model: agentModel,
-    effort: readyAgent?.effortLabel,
+    effort,
     fallback: 'Choose agent',
   });
   const agentText = onOpenModel
     ? (agentName ?? 'Choose agent')
     : agentIdentity.label;
-  const agentNote = onOpenModel ? undefined : readyAgent?.modelNote;
+  const agentNote = onOpenModel || remote ? undefined : readyAgent?.modelNote;
   // Only a `route/model` label can be shortened, so only it reads the list.
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
     : undefined;
-  // Agent & model gives its width up to keep the bar one row: the model's
-  // name ends in an ellipsis, then leaves the control (ComposerRunControl.css).
-  // Where the control does not show the whole name, the location line does:
-  // a phone shows no tooltip.
-  const [modelCut, setModelCut] = useState(false);
-  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentModel}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
-  useLayoutEffect(() => {
-    const name = rootRef.current?.querySelector('.composer-run-control__model');
-    if (!name || typeof ResizeObserver === 'undefined') {
-      setModelCut(false);
-      return;
-    }
-    // Updating the location line can resize the same control in WebKit.
-    // Measure its settled width after resize delivery.
-    let frame: number | undefined;
-    const observer = new ResizeObserver(() => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        setModelCut(name.scrollWidth > name.clientWidth);
-      });
-    });
-    observer.observe(name);
-    return () => {
-      observer.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [modelNameKey]);
-  const locationModel =
-    modelCut && !firstRun && agentModel
-      ? shortModelLabel(agentModel, offeredModelLabels)
-      : undefined;
+  const startButton = useRef<HTMLButtonElement>(null);
+  const folderTip =
+    project.status === 'ready' && project.folder && project.folderIsHelp ? (
+      <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+    ) : null;
+  const hasLocation = !hideLocation || Boolean(workspace);
   const draft = layout === 'draft';
+  const line = rest === 'line';
+  const [focused, openLine] = useRestingLine(rootRef, line, menuOpen);
+  const open =
+    line &&
+    (focused ||
+      keepOpen ||
+      prompt !== '' ||
+      Boolean(files?.list.length || fileError || voiceError) ||
+      drop.isDraggingFiles);
+  const says = line && !open ? atRest : undefined;
+  const needsAgent = readyAgent && !agentName && !agentModel;
+  const choiceHint =
+    !says &&
+    !checking &&
+    !pending &&
+    !startBlockedReason &&
+    (needsModel ? agentModel : needsAgent ? agentText : undefined);
+  const reason = startUnavailableReason || choiceHint;
+  /** To what it says at length, and never to the field: a phone's keyboard. */
+  const openFromWords = () => {
+    flushSync(openLine);
+    const said = rootRef.current;
+    const next =
+      said?.querySelector<HTMLElement>(
+        ':is(.start-composer__note, .start-composer__alert) button',
+      ) ??
+      said?.querySelector<HTMLElement>('[data-testid="run-setup-trigger"]');
+    next?.focus();
+  };
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
   const workspaceReasonId = useId();
+  // Said under the box only where a separate copy is what would start; until
+  // then the menu says it beside the choice. Never beside the same words above.
+  const copyWanted = workspace?.mode === 'worktree';
   const workspaceReason =
-    workspace?.lockedReason ?? workspace?.unavailableReason;
+    workspace?.lockedReason ??
+    (copyWanted && !startUnavailableReason
+      ? workspace.unavailableReason
+      : undefined);
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -590,6 +803,9 @@ export function StartComposer({
           aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           onClick={(event) => onOpenProject(event.currentTarget)}
         >
+          {line && project.isGlobal && (
+            <GlobeGlyph className="start-composer__global" />
+          )}
           {!project.isGlobal && (
             <ProjectIcon
               project={{ name: project.label, icon: project.icon }}
@@ -597,7 +813,7 @@ export function StartComposer({
               accent={project.accent}
             />
           )}
-          <span>{project.label}</span>
+          <span className="start-composer__project-name">{project.label}</span>
           {!projectFixed && <ArrowDownGlyph className="choice-caret" />}
         </button>
       )}
@@ -611,22 +827,24 @@ export function StartComposer({
       )}
     </>
   );
-  const modelControl = onOpenModel && readyAgent && (
-    <ComposerChoice
-      className="start-composer__chip start-composer__chip--model"
-      aria-haspopup="dialog"
-      aria-label={
-        agentIdentity.accessibleName +
-        (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
-      }
-      title={readyAgent.modelNote}
-      disabled={!readyAgent.agent}
-      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
-      caption={null}
-      valueClassName="chat-input__model-name"
-      value={agentIdentity.modelAndEffort || 'Not reported'}
-    />
-  );
+  const modelControl = onOpenModel &&
+    readyAgent &&
+    (!remote || choiceNeeded) && (
+      <ComposerChoice
+        className="start-composer__chip start-composer__chip--model"
+        aria-haspopup="dialog"
+        aria-label={
+          agentIdentity.accessibleName +
+          (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
+        }
+        title={remote ? undefined : readyAgent.modelNote}
+        disabled={!readyAgent.agent}
+        onClick={(event) => onOpenModel(event.currentTarget)}
+        caption={null}
+        valueClassName="chat-input__model-name"
+        value={agentIdentity.modelAndEffort || 'Not reported'}
+      />
+    );
   return (
     <form
       ref={rootRef}
@@ -639,16 +857,45 @@ export function StartComposer({
         if (event.defaultPrevented) event.stopPropagation();
       }}
       className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}${firstRun ? ' start-composer--first-run' : ''}`}
+      data-rest={rest}
+      data-open={open || undefined}
+      data-new={suggestion ? '' : undefined}
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
+      onClickCapture={(event) => {
+        // Another choice is not the one Start was pressed for.
+        const target = event.target as Element;
+        const control = target.closest('button, select');
+        if (
+          pending &&
+          control &&
+          // A window opened from this box hands its clicks on to here.
+          event.currentTarget.contains(target) &&
+          !control.matches('.attached-notice *, [type="submit"]')
+        )
+          keptStart.end('changed');
+      }}
       onSubmit={(event) => {
+        // A window opened from this box has forms of its own (the code of a
+        // sign-in), and React hands their submit on to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        if (!canStart || pending) return;
+        if (pending || (!canStart && !(checking && prompt.trim()))) return;
+        if (complete.current?.() === false) return;
+        keptStart.end();
         setStarts((count) => count + 1);
-        onStart();
+        // A press on Start takes the focus from the field first. On a phone
+        // whose keyboard was away already, it stays away.
+        const writing =
+          document.activeElement === fieldRef.current ||
+          Date.now() - leftFieldAt.current < JUST_LEFT_MS;
+        if (promptReadOnly === undefined && (writing || !coarsePointer))
+          holdTyping();
+        if (canStart) onStart(startButton.current);
+        else keptStart.keep();
       }}
     >
-      {!hideHeading && (
+      {!hideHeading && !line && (
         <div className="start-composer__destination">
           <Heading>
             {heading ?? 'What would you like to do'}
@@ -692,48 +939,23 @@ export function StartComposer({
             Drop images or files to attach
           </div>
         )}
-        {contextItems && contextItems.length > 0 && (
-          <fieldset
-            className="start-composer__context"
-            aria-label="Context for this chat"
-            disabled={promptReadOnly}
-            aria-describedby={promptReadOnly ? pendingReasonId : undefined}
-          >
-            {contextItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="start-composer__context-chip"
-                disabled={promptReadOnly}
-                aria-describedby={promptReadOnly ? pendingReasonId : undefined}
-                aria-pressed={item.selected}
-                aria-label={`${item.label}: ${item.detail}`}
-                title={item.detail}
-                onClick={() => onToggleContextItem?.(item.id)}
-              >
-                <span className="start-composer__context-label">
-                  {item.label}
-                </span>
-                <span className="start-composer__context-detail">
-                  {item.detail}
-                </span>
-              </button>
-            ))}
-          </fieldset>
-        )}
-        {(promptReadOnly !== undefined || pending) && (
+        {renderContext?.(promptReadOnly ? pendingReasonId : undefined)}
+        {(promptReadOnly !== undefined || starting) && (
           <span id={pendingReasonId} className="sr-only" role="status">
-            {promptReadOnly || pending ? PENDING_START_DRAFT_REASON : null}
+            {promptReadOnly || starting ? PENDING_START_DRAFT_REASON : null}
           </span>
         )}
         <textarea
           ref={fieldRef}
           data-native-image-paste={
-            files && !pending
+            files && !starting
               ? JSON.stringify([project, agent.status])
               : undefined
           }
           className="editor-textarea start-composer__input"
+          onBlur={() => {
+            leftFieldAt.current = Date.now();
+          }}
           aria-label="What would you like done?"
           placeholder={placeholder}
           rows={compact ? 1 : 3}
@@ -741,7 +963,10 @@ export function StartComposer({
           readOnly={promptReadOnly}
           aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           onChange={(event) => {
-            if (!promptReadOnly) onPromptChange(event.target.value);
+            if (promptReadOnly) return;
+            // A changed message is not the one Start was pressed for.
+            keptStart.end('changed');
+            onPromptChange(event.target.value);
           }}
           onKeyDown={(event) => {
             if (!isComposerSubmitKey(event, returnSends)) return;
@@ -754,10 +979,10 @@ export function StartComposer({
             if (pasted.length === 0) return;
             event.preventDefault();
             if (promptReadOnly) return;
-            setFileError(null);
-            files.onAdd(pasted);
+            addFiles(pasted);
           }}
         />
+        {suggestion}
         {files && files.list.length > 0 && (
           <ul
             className="start-composer__files"
@@ -775,6 +1000,7 @@ export function StartComposer({
                     load={loadStartFileThumbnail}
                     shareAcrossMounts
                     pending={null}
+                    unavailable={noCard}
                     componentProps={{ file }}
                   />
                 )}
@@ -802,21 +1028,41 @@ export function StartComposer({
             {voiceError}
           </p>
         )}
-        {startUnavailableReason && (
+        {reason && (
           <span
             id={blockedReasonId}
+            data-choice={(!!choiceHint && !startUnavailableReason) || undefined}
             role="status"
             className="start-composer__start-reason"
           >
-            {startUnavailableReason}
+            {reason}
           </span>
+        )}
+        {remote && (
+          <LazyBoundary
+            load={loadRemoteStartModel}
+            shareAcrossMounts
+            pending={
+              <SkeletonBlock
+                className="start-composer__start-reason"
+                count={1}
+                label="Checking models"
+              />
+            }
+            componentProps={remote}
+          />
         )}
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
-              {files && (
-                <StartAttachButton
-                  onAdd={files.onAdd}
+              {(files ||
+                (phone &&
+                  !promptReadOnly &&
+                  Boolean(overflowActions?.length))) && (
+                <StartAttachments
+                  files={files}
+                  phoneActions={phone ? (overflowActions ?? []) : undefined}
+                  onAdd={addFiles}
                   disabled={promptReadOnly}
                   disabledReason={pendingReasonId}
                 />
@@ -830,6 +1076,7 @@ export function StartComposer({
                   load={loadVoiceOrb}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={noCard}
                   componentProps={ownVoice}
                 />
               )}
@@ -838,6 +1085,7 @@ export function StartComposer({
                   load={loadStartDictation}
                   shareAcrossMounts
                   pending={pendingMic}
+                  unavailable={noCard}
                   componentProps={{
                     ...voice,
                     starts,
@@ -845,7 +1093,8 @@ export function StartComposer({
                   }}
                 />
               )}
-              {!promptReadOnly &&
+              {!phone &&
+                !promptReadOnly &&
                 overflowActions &&
                 overflowActions.length > 0 && (
                   <ActionOverflowMenu
@@ -856,10 +1105,31 @@ export function StartComposer({
                 )}
               {firstRun && projectControl}
             </span>
+            {line && projectControl}
             <StartRunGroup stacked={firstRun}>
-              {!startBlockedReason && (
+              {startBlockedReason ? null : agent.status === 'failed' ? (
+                <p role="status" className="start-composer__trying">
+                  <WarningGlyph />
+                  <span>{agent.words} · Trying again</span>
+                </p>
+              ) : retryAgents ? (
+                <Button variant="ghost" tone="link" onClick={retryAgents}>
+                  Retry loading agents
+                </Button>
+              ) : says ? (
+                <Button
+                  variant="ghost"
+                  className="start-composer__trying start-composer__says"
+                  title={says}
+                  onClick={openFromWords}
+                >
+                  <WarningGlyph />
+                  <span>{says}</span>
+                </Button>
+              ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"
+                  data-needs-agent={needsAgent || undefined}
                   data-several-models={Boolean(modelChips) || undefined}
                   aria-label="Chat setup"
                   disabled={promptReadOnly}
@@ -868,19 +1138,22 @@ export function StartComposer({
                   }
                 >
                   <ComposerRunControl
-                    closeHandle={
-                      closeRunSetupForModel ? closeRunSetup : undefined
-                    }
+                    {...runSetupRefs}
                     loadingLabel={
                       agent.status === 'loading'
-                        ? 'Checking which Agent will start'
+                        ? (checkingLabel ?? CHECKING_AGENT)
                         : undefined
                     }
                     label={agentIdentity.label}
-                    agentLabel={agentName}
+                    // A required model prompt takes the place of the Agent name.
+                    agentLabel={needsModel ? undefined : agentName}
+                    agentFirst
+                    initials={Boolean(
+                      readyAgent?.agent && madeByPerson(readyAgent.agent),
+                    )}
                     modelLabel={agentModel}
                     offeredModels={offeredModelLabels}
-                    effort={readyAgent?.effortLabel}
+                    effort={effort}
                     icon={
                       readyAgent?.agent ? (
                         <AgentIcon agent={readyAgent.agent} size="small" />
@@ -892,13 +1165,10 @@ export function StartComposer({
                     )}
                   >
                     {agent.status === 'loading' ? (
-                      <span
+                      <CheckingAgent
+                        label={checkingLabel}
                         className="start-composer__chip start-composer__chip--loading"
-                        role="status"
-                        aria-label="Checking which Agent will start"
-                      >
-                        <Skeleton variant="line" width="9rem" />
-                      </span>
+                      />
                     ) : (
                       <ComposerChoice
                         className={`start-composer__chip start-composer__chip--agent${agent.needsSetup ? ' start-composer__chip--attention' : ''}`}
@@ -919,7 +1189,7 @@ export function StartComposer({
                       />
                     )}
                     {modelControl && modelRow
-                      ? modelRow(modelControl, pickerAnchor)
+                      ? modelRow(modelControl)
                       : modelControl}
                     {agent.status === 'ready' &&
                       (!agent.environmentId ||
@@ -940,13 +1210,7 @@ export function StartComposer({
                       )}
                   </ComposerRunControl>
                   {modelChips}
-                  {skill && (
-                    <RemovableStartChip
-                      label={skill.title}
-                      removeLabel={`Remove visual skill ${skill.title}`}
-                      onRemove={skill.onRemove}
-                    />
-                  )}
+                  {skillChip}
                 </fieldset>
               )}
               {startBlockedReason && !startUnavailableReason && (
@@ -958,28 +1222,28 @@ export function StartComposer({
                 </span>
               )}
               {/* A memory choice must stay readable when the model label shrinks. */}
-              {memory && (
-                <RemovableStartChip
-                  label={
-                    memory.mode === 'temporary' ? 'Temporary' : 'Don’t remember'
-                  }
-                  removeLabel="Reset private memory to Normal"
-                  onRemove={memory.onRemove}
-                  disabled={pending}
-                />
-              )}
+              {memoryChip}
               {startAction}
               <Button
+                ref={startButton}
                 type="submit"
                 variant="primary"
                 className="start-composer__start"
-                disabled={!canStart}
+                // Once the line below says that it waits, the button is as wide
+                // as ever, so nothing in this row moves.
+                disabled={
+                  keptStart.said ||
+                  keptStart.standsStill ||
+                  (!canStart && !(checking && prompt.trim()))
+                }
                 aria-describedby={
-                  startUnavailableReason || startBlockedReason
+                  startUnavailableReason ||
+                  startBlockedReason ||
+                  (!canStart && choiceHint)
                     ? blockedReasonId
                     : undefined
                 }
-                pending={pending}
+                pending={pending && !keptStart.said && !keptStart.standsStill}
                 pendingLabel="Starting…"
               >
                 {signInFirst && <LockGlyph />}
@@ -988,82 +1252,102 @@ export function StartComposer({
             </StartRunGroup>
           </div>
         </div>
-      </div>
-      {(!hideLocation || workspace || locationModel) && (
-        <div className="start-composer__location">
-          {!hideLocation && stationControl}
-          {locationModel && (
-            <span
-              className="start-composer__folder start-composer__model"
-              title={agentModel}
-            >
-              Uses {locationModel}
-            </span>
-          )}
-          {/* Where the chat runs is one line: the Station, the checkout or
-              worktree, then the folder. In the bar this choice took a row of
-              its own on a phone and pushed Start off the tools' row. */}
-          {workspace && (
-            // The row's compact picker, like the Station's beside it, shows
-            // the choice. The select over it takes the press and the keys
-            // and keeps the phone field size, so focus does not zoom a page.
-            <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">{WORKSPACE_LABELS[workspace.mode]}</span>
-              <ArrowDownGlyph className="choice-caret" />
-              <Select
-                aria-label="Workspace"
-                aria-describedby={
-                  pending || promptReadOnly
-                    ? pendingReasonId
-                    : workspaceReason
-                      ? workspaceReasonId
-                      : undefined
+        {/* The box's last line: where the chat runs, and in its place what
+            just happened to Start. A box without that line has the notice over
+            its edge instead, so nothing moves there either. */}
+        <AttachedNotice
+          notice={
+            keptNotice ??
+            // Also without the part that has all the other words.
+            (keptStart.said
+              ? {
+                  tone: 'info',
+                  text: STARTS_WHEN_READY,
+                  action: { label: 'Cancel', onClick: () => keptStart.end() },
                 }
-                disabled={
-                  pending || promptReadOnly || Boolean(workspace.lockedReason)
-                }
-                value={workspace.mode}
-                onChange={(event) =>
-                  workspace.onChange(
-                    event.target.value === 'worktree' ? 'worktree' : 'shared',
-                  )
-                }
-              >
-                <option value="shared">{WORKSPACE_LABELS.shared}</option>
-                <option
-                  value="worktree"
-                  disabled={Boolean(workspace.unavailableReason)}
+              : notice)
+          }
+          place={hasLocation ? 'line' : 'over'}
+          className="start-composer__edge"
+        >
+          {hasLocation && (
+            <div className="start-composer__location">
+              {!hideLocation && stationControl}
+              {/* Where the chat runs is one line: the Station, the checkout or
+                  worktree, then the folder. In the bar this choice took a row of
+                  its own on a phone and pushed Start off the tools' row. */}
+              {workspace && (
+                <StartWorkspaceMenu
+                  workspace={workspace}
+                  pendingReasonId={
+                    starting || promptReadOnly ? pendingReasonId : undefined
+                  }
+                  workspaceReasonId={
+                    workspaceReason ? workspaceReasonId : undefined
+                  }
+                />
+              )}
+              {workspaceReason ? (
+                <span
+                  id={workspaceReasonId}
+                  className="start-composer__folder start-composer__reason"
                 >
-                  {WORKSPACE_LABELS.worktree}
-                </option>
-              </Select>
-            </span>
+                  {workspaceReason}
+                </span>
+              ) : (
+                !copyWanted &&
+                project.status === 'ready' &&
+                project.folder &&
+                (project.folderIsHelp ? (
+                  folderTip
+                ) : (
+                  <span
+                    className="start-composer__folder"
+                    title={project.folderTitle ?? project.folder}
+                  >
+                    {/* Beside "The folder" its name is enough. */}
+                    {workspace
+                      ? project.folder.replace(/^Runs in /, '')
+                      : project.folder}
+                  </span>
+                ))
+              )}
+            </div>
           )}
-          {workspaceReason ? (
-            <span id={workspaceReasonId} className="start-composer__folder">
-              {workspaceReason}
-            </span>
-          ) : workspace?.mode === 'worktree' ? (
-            <span className="start-composer__folder">
-              Runs in a new worktree
-            </span>
-          ) : (
-            project.status === 'ready' &&
-            project.folder &&
-            (project.folderIsHelp ? (
-              <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
-            ) : (
-              <span
-                className="start-composer__folder"
-                title={project.folderTitle ?? project.folder}
-              >
-                {project.folder}
-              </span>
-            ))
-          )}
-        </div>
+        </AttachedNotice>
+      </div>
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadKeptStartNotice}
+          unavailable={noCard}
+          shareAcrossMounts
+          pending={null}
+          componentProps={{
+            kept: keptStart,
+            given: kept,
+            prompt,
+            files: files?.list ?? [],
+            canStart,
+            // Its models are still being read on the other Station.
+            checking: checking || Boolean(remote && !choiceNeeded),
+            reasonShown: Boolean(startUnavailableReason || startBlockedReason),
+            cannotBecause: needsModel ? 'Choose a model.' : cannotBecause,
+            textHasRoom,
+            approvalPick: readyAgent?.approvalPick,
+            complete,
+            startNow: () => rootRef.current?.requestSubmit(),
+            onCancel: () => {
+              if (!coarsePointer) fieldRef.current?.focus();
+            },
+            onNotice: setKeptNotice,
+          }}
+        />
+      </AfterFirstView>
+      {note && (
+        <p className="start-composer__note">
+          <span className="start-composer__note-text">{note}</span>
+        </p>
       )}
-      {note && <p className="start-composer__note">{note}</p>}
       {children}
     </form>
   );

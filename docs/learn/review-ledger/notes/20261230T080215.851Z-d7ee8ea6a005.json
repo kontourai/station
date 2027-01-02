@@ -1,0 +1,7 @@
+{
+  "revision": "8feb98bc818b5a7dd2c40a3b2a99607c29d9cd22",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Traced the Work inspector from the chat details sheet through AgentsWorkspacePane and the shared ChildWorkRow. Both settings use one row and an independent Stop control. Inspected the mounted mobile and desktop fixtures, verified the peer target and confirmed that transcript cards retain their own details and navigation. The active and finished sections still belong to Agents.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/components/chat/DelegatedWorkCard.tsx","src-ui/src/components/chat/SubagentTranscriptCard.css","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css","src-ui/src/workspace-panes/agents/ChildWorkRow.css","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]}
+  ]
+}

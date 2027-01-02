@@ -292,7 +292,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       return;
     }
     reportedBootstrapRecoveryError.current = bootstrapRecoveryError;
-    showToast(bootstrapRecoveryError);
+    showToast(bootstrapRecoveryError, { tone: 'error' });
   }, [bootstrapRecoveryError, profile.isDesktop, profile.isMobile, showToast]);
 
   const restartNoticeId = useRef<string | null>(null);
@@ -314,7 +314,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           "Couldn't restart the local Station. Check the connection, then try again.",
         tone: 'error',
         duration: 0,
-        recallText: 'The local Station could not restart.',
         actions: [
           {
             label: 'Retry',
@@ -347,7 +346,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       // without one, retain the normal visible toast for malformed launch,
       // listener, and initialization failures.
       if (showModalRef.current) setPairingLinkError(message);
-      else showToast(message);
+      else showToast(message, { tone: 'error' });
     },
     [showToast],
   );
@@ -657,7 +656,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {profile.isDesktop && (
         <LazyBoundary
           load={loadDesktopConnectionStartup}
-          pending={null}
+          quiet
           componentProps={{
             requested: setupRequested,
             covered:
@@ -671,7 +670,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {profile.supervisesBundledServer && !setup && (
         <LazyBoundary
           load={loadBundledServiceBanner}
-          pending={null}
+          quiet
           componentProps={{
             status: bundledStatus,
             onRestart: handleRestartBundledServer,
@@ -682,7 +681,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {effectivePendingExchange && (
         <LazyBoundary
           load={loadPendingPairingReconciler}
-          pending={null}
+          quiet
           componentProps={{
             pending: effectivePendingExchange,
             onCompleted: () => {
@@ -777,7 +776,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
               awaitApproval(pending);
             },
           }}
-          pending={null}
+          opens={
+            stationSetupOpen
+              ? {
+                  title: 'Connect a Station',
+                  closeLabel: 'Close Station setup',
+                }
+              : null
+          }
         />
       ) : null}
       {showModal && !focusedPairingChangedStation && (

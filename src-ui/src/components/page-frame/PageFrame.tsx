@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import './page-frame.css';
 import {
   PageFrameContext,
@@ -16,6 +17,7 @@ import {
   useIsPageFramed,
   usePageFrameActionsSlot,
 } from './page-frame-context';
+import { usePublishPageName, useTrailInTopBar } from './top-bar-trail';
 
 /**
  * How a route's frame is shaped. Declared once per route in
@@ -39,6 +41,12 @@ export interface PageFrameSpec extends PageHeaderContent {
   width?: 'full' | 'narrow';
   body?: 'flow' | 'fill';
   flush?: boolean;
+  /**
+   * The top bar already names this page, so the frame draws no header: the
+   * title stays as the page's heading for assistive tech only, and the body
+   * starts right under the bar. Such a page places its own actions.
+   */
+  titleInBar?: boolean;
   /** Extra class on the frame root, for a route that still needs a hook. */
   className?: string;
 }
@@ -129,7 +137,14 @@ function FramedPage({
 
   // A published slot wins over the route table's default, per slot: a view
   // that only knows its subtitle does not have to restate its own title.
-  const eyebrow = override?.eyebrow ?? spec.eyebrow;
+  // On a computer the top bar shows the way, with the page's own name last.
+  const isMobile = useIsMobile();
+  const trailInTopBar = useTrailInTopBar() && !isMobile;
+  const eyebrow = trailInTopBar
+    ? undefined
+    : (override?.eyebrow ?? spec.eyebrow);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  usePublishPageName(headingRef);
   const title = override?.title ?? spec.title;
   const subtitle = override?.subtitle ?? spec.subtitle;
 
@@ -151,14 +166,21 @@ function FramedPage({
         className={className}
         inert={mobileDetailSheetCount > 0 || undefined}
       >
-        <div className="page-frame__header">
-          <div className="page__header">
-            <div className="page__header-text">
-              {eyebrow ? <div className="page__label">{eyebrow}</div> : null}
-              <h1 className="page__title">{title}</h1>
-              {subtitle ? <p className="page__subtitle">{subtitle}</p> : null}
-            </div>
-            {/*
+        {spec.titleInBar ? (
+          <h1 ref={headingRef} className="sr-only">
+            {title}
+          </h1>
+        ) : (
+          <div className="page-frame__header">
+            <div className="page__header">
+              <div className="page__header-text">
+                {eyebrow ? <div className="page__label">{eyebrow}</div> : null}
+                <h1 ref={headingRef} className="page__title">
+                  {title}
+                </h1>
+                {subtitle ? <p className="page__subtitle">{subtitle}</p> : null}
+              </div>
+              {/*
               Keyed by the route, so the cell itself leaves with the route
               whose actions were portaled into it.
 
@@ -172,13 +194,14 @@ function FramedPage({
               "Review" beside the Plugins page's Browse Registry and
               + Install Plugin.
             */}
-            <div
-              key={routeIdentity}
-              className="page__actions"
-              ref={setActionsNode}
-            />
+              <div
+                key={routeIdentity}
+                className="page__actions"
+                ref={setActionsNode}
+              />
+            </div>
           </div>
-        </div>
+        )}
         <div className="page-frame__body">{children}</div>
       </div>
       <div

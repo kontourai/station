@@ -38,11 +38,18 @@ import {
   resetRecordNewChatDefaultForTests,
 } from '../../../hooks/useRecordNewChatDefault';
 import { resetStartChoicesForTests } from '../../../hooks/useStartSelection';
+import { resetWaitingStartsForTests } from '../../../lib/waiting-start';
 import { resetEngineState } from './fakeSignInEngine';
 
 /** The fake engine, and what Station has read of it (shared with the dock's integration test). */
-const { engine, useEngineVersion, withOpenCode, connections, agents } =
-  await vi.hoisted(() => import('./fakeSignInEngine'));
+const {
+  engine,
+  useEngineVersion,
+  withCodex,
+  withOpenCode,
+  connections,
+  agents,
+} = await vi.hoisted(() => import('./fakeSignInEngine'));
 
 vi.mock('../../../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => ({
@@ -75,10 +82,12 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] } }),
   useEngineRecheck: () => async () => ({ observed: false }),
 }));
+/** A chat that is opened in the dock takes the place of Home's box. */
+const inDock = vi.hoisted(() => ({ chat: null as string | null }));
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({
-    isDockOpen: false,
-    activeChat: null,
+    isDockOpen: inDock.chat !== null,
+    activeChat: inDock.chat,
     selectedProject: null,
     selectedProjectLayout: null,
     setDockState: vi.fn(),
@@ -403,6 +412,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     useEngineVersion();
     return {
       data: agents(),
+      catalogState: withCodex.onlyAgent ? 'reconciling' : undefined,
       isFetching: false,
       isSuccess: true,
       isError: false,
@@ -537,7 +547,6 @@ function FirstRunHome() {
         found={found}
         onAddProject={vi.fn()}
         onConnectElse={vi.fn()}
-        onSetUpEngine={vi.fn()}
       />
     </FirstRunStartProvider>
   );
@@ -652,6 +661,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   resetEngineState();
+  inDock.chat = null;
   nothingInstalled.on = false;
   project.worktreeBase = undefined;
   project.workspacePreview = false;
@@ -666,6 +676,8 @@ beforeEach(() => {
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
   resetHeldHomeDraftsForTests();
+  // A previous Home can leave an unsent message in this tab on unmount.
+  resetWaitingStartsForTests();
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -729,12 +741,74 @@ describe('Sign in and start', () => {
     expect(intents).toHaveLength(0);
   });
 
+  test.each([
+    ['nothing saved', {}, 'Checking which Agent will start'],
+    [
+      'Claude Code saved',
+      { newChatDefault: { agent: 'claude', reason: 'chosen' } },
+      'Checking Claude Code…',
+    ],
+  ])(
+    'no engine is offered for sign-in before every Agent is back, then the right one (%s)',
+    async (_saved, config, checking) => {
+      engine.state.config = config;
+      // Codex comes back first; Claude Code is the one to sign in to.
+      withCodex.on = true;
+      withCodex.onlyAgent = true;
+      renderHome();
+      fireEvent.change(message(), { target: { value: DRAFT } });
+      const form = screen.getByRole('form', { name: 'Start work' });
+      expect(
+        await within(form).findByRole('status', { name: checking }),
+      ).toBeTruthy();
+      expect(
+        within(form).queryByRole('button', { name: 'Sign in and start' }),
+      ).toBeNull();
+      expect(form.textContent).not.toContain('Codex');
+
+      withCodex.onlyAgent = false;
+      act(() => engine.emit());
+      await within(form).findByRole('button', { name: 'Sign in and start' });
+      expect(form.textContent).toContain('Claude Code');
+      expect(form.textContent).not.toContain('Codex');
+      expect(within(form).queryByRole('status', { name: checking })).toBeNull();
+      expect(engine.state.starts).toBe(0);
+      expect(intents).toHaveLength(0);
+    },
+  );
+
+  test('a Start pressed too early goes to no Agent that needs a sign-in, also behind another chat', async () => {
+    withCodex.on = true;
+    withCodex.onlyAgent = true;
+    renderHome();
+    fireEvent.change(message(), { target: { value: DRAFT } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    inDock.chat = 'chat-7';
+    act(() => engine.emit());
+    // Its answer comes while the person is in that chat.
+    withCodex.onlyAgent = false;
+    act(() => engine.emit());
+    await act(() => new Promise<void>((done) => setTimeout(done, 300)));
+    expect(intents).toHaveLength(0);
+    expect(engine.state.starts).toBe(0);
+    inDock.chat = null;
+    act(() => engine.emit());
+    expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    await screen.findByRole('button', { name: 'Sign in and start' });
+  });
+
   test('with nothing typed there is nothing to sign in and start', async () => {
     renderHome();
     const button = await screen.findByRole('button', {
       name: 'Sign in and start',
     });
+    expect((message() as HTMLTextAreaElement).value).toBe('');
     expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole('form', { name: 'Start work' }));
+    expect(screen.queryByRole('dialog', { name: /Sign in to/ })).toBeNull();
+    expect(newChatDefaultReservedForTests()).toBe(false);
+    expect(engine.state.starts).toBe(0);
+    expect(intents).toHaveLength(0);
   });
 
   test('signs in from the held message and sends it on the engine just signed in, now the default', async () => {
@@ -749,7 +823,7 @@ describe('Sign in and start', () => {
     const sheet = await screen.findByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.starts).toBe(1);
     expect(engine.state.opened).toEqual([
       'https://claude.com/cai/oauth/authorize?state=S&code_challenge=C',
@@ -781,7 +855,7 @@ describe('Sign in and start', () => {
     ]);
   });
 
-  test('waits for Station to see the sign-in before it sends, then sends once', async () => {
+  test('waits for Station to see the sign-in and sends the latest visible edit once', async () => {
     renderHome();
     fireEvent.change(message(), { target: { value: DRAFT } });
     fireEvent.click(
@@ -806,7 +880,16 @@ describe('Sign in and start', () => {
     );
     expect(intents).toHaveLength(0);
     expect((message() as HTMLTextAreaElement).value).toBe(DRAFT);
+    // The sheet has closed, but the engine is not ready. Home still owns
+    // the text until it hands a message to the dock.
+    const draft = message() as HTMLTextAreaElement;
+    expect(draft.readOnly).toBe(false);
+    expect(draft.disabled).toBe(false);
+    const edited = DRAFT + ' and include the HTTP status';
+    fireEvent.change(draft, { target: { value: edited } });
+    expect(draft.value).toBe(edited);
     await waitFor(() => expect(intents).toHaveLength(1), { timeout: 15_000 });
+    expect(intents[0].detail.initialPrompt).toBe(edited);
     expect(intents[0].detail.selection).toMatchObject({ agentSlug: 'claude' });
     // One message, sent once.
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
@@ -822,7 +905,7 @@ describe('Sign in and start', () => {
     const sheet = await screen.findByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
 
@@ -855,7 +938,7 @@ describe('Sign in and start', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
 
     // The second login runs and waits for the approval, as the first would have.
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.starts).toBe(2);
     expect(intents).toHaveLength(0);
   });
@@ -918,9 +1001,7 @@ describe('A code Claude rejects', () => {
     expect(
       within(sheet).queryByRole('button', { name: 'Try again' }),
     ).toBeNull();
-    expect(
-      within(sheet).getByText('Finish signing in in your browser'),
-    ).toBeTruthy();
+    expect(within(sheet).getByText('Finish in your browser')).toBeTruthy();
     // Cleared when sent: the rejected code is not left in the field, and the
     // draft is untouched.
     expect((field as HTMLInputElement).value).toBe('');
@@ -1012,7 +1093,7 @@ describe('Cancelling and binding', () => {
     const [first] = engine.state.attemptIds;
 
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
 
     expect(engine.state.cancelledAttemptIds).toContain(first);
     expect(engine.state.attemptIds).toHaveLength(2);
@@ -1176,7 +1257,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       'Claude Code stopped before it said you’re signed in.',
     );
     fireEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.startNamespaces).toEqual([
       'ns-default-0001',
       'ns-default-0001',
@@ -1197,7 +1278,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
     const sheet = screen.getByRole('dialog', {
       name: /Sign in to Claude Code/,
     });
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     // ...and Retry later meets another.
     engine.state.failNext = false;
     engine.state.login = {
@@ -1240,9 +1321,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       ),
     ).toBeTruthy();
     expect(within(sheet).queryByLabelText(/Code from Claude Code/)).toBeNull();
-    expect(
-      within(sheet).queryByText('Finish signing in in your browser'),
-    ).toBeNull();
+    expect(within(sheet).queryByText('Finish in your browser')).toBeNull();
     // Their page is not opened for them either.
     expect(engine.state.opened).toEqual([]);
 
@@ -1291,7 +1370,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
   test('no terminal command is shown until the server has said the command reaches this account', async () => {
     engine.state.terminalSaid = undefined;
     const sheet = await openSheet();
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(within(sheet).queryByText('claude auth login')).toBeNull();
     expect(within(sheet).queryByText(/Prefer your own terminal/)).toBeNull();
   });
@@ -1329,7 +1408,7 @@ describe('Every step is bound to the attempt and what was asked for', () => {
   ])('a link to %s is neither opened nor offered', async (_name, uri) => {
     engine.state.verificationUri = uri;
     const sheet = await openSheet();
-    await within(sheet).findByText('Finish signing in in your browser');
+    await within(sheet).findByText('Finish in your browser');
     expect(engine.state.opened).toEqual([]);
     expect(
       within(sheet).queryByRole('button', {
@@ -1557,21 +1636,23 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
-        fireEvent.change(
-          await screen.findByRole('combobox', { name: 'Workspace' }),
-          {
-            target: { value: 'shared' },
-          },
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Workspace, Separate copy',
+          }),
+        );
+        fireEvent.click(
+          await screen.findByRole('menuitemradio', {
+            name: 'The folder',
+            checked: false,
+          }),
         );
         expect(
-          screen.getByRole('option', {
-            name: 'Current checkout',
-            selected: true,
-          }),
+          screen.getByRole('button', { name: 'Workspace, The folder' }),
         ).toBeTruthy();
       } else {
         expect(
-          screen.queryByRole('combobox', { name: 'Workspace' }),
+          screen.queryByRole('button', { name: /^Workspace,/ }),
         ).toBeNull();
       }
       fireEvent.click(
@@ -1684,7 +1765,9 @@ describe('Use an engine Station cannot check', () => {
       await screen.findByRole('button', { name: 'Sign in and start' }),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use OpenCode' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use OpenCode' }),
+    );
 
     const start = await screen.findByRole('button', { name: 'Start' });
     expect(

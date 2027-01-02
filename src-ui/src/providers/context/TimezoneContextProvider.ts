@@ -12,9 +12,9 @@ class TimezoneContextProvider
   implements MessageContextProvider
 {
   readonly id = 'timezone';
-  readonly name = 'Timezone';
+  readonly name = 'Time zone';
   readonly description =
-    'Tells the model your IANA timezone (e.g. America/Denver) so it can give time-aware answers.';
+    'Tells the agent your time zone, for example America/Denver.';
 
   private _enabled = true;
 

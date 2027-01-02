@@ -1,0 +1,9 @@
+{
+  "revision": "3a98fc4849081872bb0646fe899d1f8768098df8",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked its uses of orchestration.routes.test.ts: this change only adds three cases for a connected Station that continues its chat, and removes none. The continue row (message, model override, client turn ID) still matches the schema.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/__tests__/orchestration.routes.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Its link to the remote access threat model stands. Only the body-size paragraph there changed, and this design does not rest on it.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]}
+  ]
+}

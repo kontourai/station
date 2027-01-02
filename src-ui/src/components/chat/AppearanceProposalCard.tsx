@@ -17,9 +17,9 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { StatusSummary } from '../StatusSummary';
-import { ErrorState, SkeletonBlock } from '../state';
+import { AttachedNotice, SkeletonBlock } from '../state';
 import './AppearanceProposalCard.css';
+import { ProposalCard } from './ProposalCard';
 
 export function AppearanceProposalCard({
   proposal,
@@ -119,28 +119,66 @@ export function AppearanceProposalCard({
   ].slice(0, 8);
   if (connection && !localPainter)
     return (
-      <section
-        className="appearance-proposal content-stack"
-        aria-label="Appearance proposal"
+      <ProposalCard
+        className="appearance-proposal"
+        label="Appearance proposal"
+        title={proposal.name}
+        badge={{ label: 'Proposed', tone: 'neutral' }}
       >
-        <StatusSummary
-          title={proposal.name}
-          badge={{ label: 'Proposed', tone: 'neutral' }}
-        />
         <p>Switch to this Station to preview its appearance.</p>
-      </section>
+      </ProposalCard>
     );
   if (!enabled) return null;
   return (
-    <section
-      className="appearance-proposal content-stack"
-      aria-label="Appearance proposal"
+    <ProposalCard
+      className="appearance-proposal"
+      label="Appearance proposal"
+      title={shown?.name ?? proposal.name}
+      badge={{ label: status, tone: 'neutral' }}
+      actions={
+        <ActionRow
+          overflowLabel="More appearance proposal actions"
+          primary={
+            <Button
+              variant="primary"
+              disabled={!available || !!settled}
+              pending={pending}
+              onClick={() => void act('preview')}
+            >
+              Preview
+            </Button>
+          }
+          secondary={
+            <Button
+              disabled={!available || !!settled}
+              onClick={() => void act('dismiss')}
+            >
+              Dismiss
+            </Button>
+          }
+        />
+      }
     >
-      <StatusSummary
-        title={shown?.name ?? proposal.name}
-        badge={{ label: status, tone: 'neutral' }}
-      />
-      <p>Appearance proposed by your agent</p>
+      <AttachedNotice
+        notice={
+          error || query.isError
+            ? {
+                tone: 'warning',
+                text: 'Appearance not updated.',
+                detail: error,
+                action: {
+                  label: 'Retry',
+                  onClick: () => {
+                    setError(undefined);
+                    void query.refetch();
+                  },
+                },
+              }
+            : null
+        }
+      >
+        <p>Appearance proposed by your agent</p>
+      </AttachedNotice>
       <div className="appearance-proposal__visual">
         {shown?.visual?.background && (
           <img
@@ -185,44 +223,6 @@ export function AppearanceProposalCard({
       {query.isPending && (
         <SkeletonBlock label="Checking appearance proposal" count={1} />
       )}
-      {(error || query.isError) && (
-        <ErrorState
-          variant="compact"
-          title="Appearance proposal could not be updated"
-          description={error}
-          action={
-            <Button
-              onClick={() => {
-                setError(undefined);
-                void query.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        />
-      )}
-      <ActionRow
-        overflowLabel="More appearance proposal actions"
-        primary={
-          <Button
-            variant="primary"
-            disabled={!available || !!settled}
-            pending={pending}
-            onClick={() => void act('preview')}
-          >
-            Preview
-          </Button>
-        }
-        secondary={
-          <Button
-            disabled={!available || !!settled}
-            onClick={() => void act('dismiss')}
-          >
-            Dismiss
-          </Button>
-        }
-      />
-    </section>
+    </ProposalCard>
   );
 }

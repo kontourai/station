@@ -1,9 +1,7 @@
+import { WORKSPACE_PLAN_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-evidence-panels';
 import { expect, type Page } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
-import {
-  seedDeveloperPreview,
-  seedReviewStack,
-} from './helpers/developer-previews';
+import { seedDeclaredDevStack, selectCodingPane } from './helpers/coding-stack';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
@@ -95,7 +93,7 @@ async function openChatDockAndStream(page: Page): Promise<void> {
 test.describe('ACP orchestration + plan surface (#149)', () => {
   test.beforeEach(async ({ page }) => {
     await seedAcpChatState(page);
-    await seedReviewStack(page);
+    await seedDeclaredDevStack(page, [WORKSPACE_PLAN_PANE_DESCRIPTOR_ID]);
   });
 
   test('AC1: a full mocked ACP turn renders in the orchestration transcript', async ({

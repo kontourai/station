@@ -1,0 +1,11 @@
+{
+  "revision": "b2433493e3f9cedb62a8be753ae76a23d668937b",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Compared the new point about a Git repository inside the folder with repositoriesInside and isToolCheckout in worktree-unsaved-work.ts: every folder, two at a time, one minute, the two exact tool places beside a regular file, submodule places left to movedSubmodules. The point about ignored files no longer mentions repositories.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"WorktreeUnsavedWork got an optional repositories count. The row names the type and what it is for, not its fields, and stays right.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the sentence about a Git repository somebody made inside a copy with repositoriesInside in worktree-unsaved-work.ts: any such repository keeps the folder, also among installed packages, except in the two places build tools make themselves, which a person doesn't work in.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

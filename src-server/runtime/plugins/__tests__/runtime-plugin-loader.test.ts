@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -10,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { bindOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { getProviderAdapterRegistrationProvenance } from '../../../providers/adapter-shape.js';
 import {
   capturePluginProviderGeneration,
@@ -29,8 +31,10 @@ import {
 } from '../../../providers/registries/registry.js';
 import { registerPluginLifecycleRoutes } from '../../../routes/plugins/plugin-lifecycle-routes.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
 import { computePluginContentDigest } from '../../../services/plugins/plugin-content-integrity.js';
 import { createPluginGrantReconciliationService } from '../../../services/plugins/plugin-grant-reconciliation.js';
+import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
 import { publishGrantedPluginProviderGeneration } from '../../../services/plugins/plugin-installation-generation-fence.js';
 import {
   getPluginGrants,
@@ -124,7 +128,59 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
     delete (globalThis as any).__untrustedProviderImported;
     delete (globalThis as any).__ungrantedSingletonImported;
     delete (globalThis as any).__grantPublicationProbe;
+    delete (globalThis as any).__loaderProbe;
     rmSync(projectHomeDir, { recursive: true, force: true });
+  });
+
+  test('one app that can’t be read does not keep the others from loading', async () => {
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    const source = join(projectHomeDir, 'source');
+    mkdirSync(source);
+    writeFileSync(
+      join(source, 'plugin.json'),
+      JSON.stringify({
+        $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+        name: 'unreadable',
+        version: '1.0.0',
+      }),
+    );
+    const store = new EventStore(join(projectHomeDir, 'events.sqlite'));
+    try {
+      const packageMcpJournal = store.createPackageMcpAdmissionJournal();
+      const logger = createLogger();
+      await installPluginFromSource(source, [], {
+        projectHomeDir,
+        pluginsDir,
+        agentsDir: join(projectHomeDir, 'agents'),
+        buildPlugin: async () => {},
+        packageMcpJournal,
+        logger,
+      } as any);
+      // Station has it on record, and somebody deleted its files.
+      for (const name of readdirSync(pluginsDir))
+        rmSync(join(pluginsDir, name), { recursive: true, force: true });
+      writePlugin(
+        pluginsDir,
+        'healthy',
+        'export default { label: "healthy" };',
+        true,
+        'branding',
+      );
+
+      await loadRuntimePluginProviders({
+        projectHomeDir,
+        logger,
+        loadPluginOverrides: async () => ({}),
+        packageMcpJournal,
+      });
+      expect(getProvider('branding')).toEqual({ label: 'healthy' });
+      expect(logger.error).toHaveBeenCalledWith(
+        'A plugin could not be read and stays off',
+        { plugin: 'unreadable', error: expect.any(String) },
+      );
+    } finally {
+      store.close();
+    }
   });
 
   test.each(['bootstrap', 'HTTP reload'] as const)(
@@ -146,6 +202,9 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
         expect(logger.error).toHaveBeenCalled();
       } else {
         const app = new Hono();
+        // Reload is the operator's (authority model E-3, RD-10): the request
+        // comes from the operator, as the reload these tests describe does.
+        bindOperatorPrincipal(app);
         registerPluginLifecycleRoutes(app, {
           agentsDir: join(projectHomeDir, 'agents'),
           pluginsDir: join(projectHomeDir, 'plugins'),
@@ -214,6 +273,7 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
       ]);
       const logger = createLogger();
       const app = new Hono();
+      bindOperatorPrincipal(app);
       registerPluginLifecycleRoutes(app, {
         agentsDir: join(projectHomeDir, 'agents'),
         pluginsDir,
@@ -364,7 +424,7 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
                 pluginsDir,
                 [{ pluginName: 'racing-plugin', manifest }],
                 logger,
-              ).then((prepared) =>
+              ).then(({ prepared }) =>
                 publishPluginProviderGeneration(basis, prepared),
               )
             : loadPluginProviders(
@@ -714,42 +774,205 @@ export default {
     });
   });
 
-  test('stops adapters staged before a later provider fails', async () => {
-    const cleanupKey = Symbol.for('station.test.staged-plugin-cleanup');
-    Reflect.deleteProperty(globalThis, cleanupKey);
+  const adapter = (id: string, stopAll = 'async () => undefined') =>
+    `export default {
+      provider: '${id}',
+      metadata: { displayName: '${id}', description: 'Fixture', capabilities: ['agent-runtime'] },
+      ${ADAPTER_METHODS.replace('stopAll: async () => undefined', `stopAll: ${stopAll}`)}
+    };`;
+  const load = (logger = createLogger()) =>
+    loadRuntimePluginProviders({
+      logger,
+      projectHomeDir,
+      loadPluginOverrides: vi.fn(async () => ({})),
+    });
+  const probe = () => {
+    const calls: string[] = [];
+    (globalThis as any).__loaderProbe = (name: string) => calls.push(name);
+    return calls;
+  };
+
+  test('an app that fails leaves the healthy ones running', async () => {
+    const calls = probe();
     const logger = createLogger();
     const pluginsDir = join(projectHomeDir, 'plugins');
     writePlugin(
       pluginsDir,
       'adapter-a',
-      `export default {
-        provider: 'custom-a',
-        metadata: {
-          displayName: 'Staged Runtime',
-          description: 'Staged plugin adapter',
-          capabilities: ['agent-runtime']
-        },
-        ${ADAPTER_METHODS.replace(
-          'stopAll: async () => undefined',
-          "stopAll: async () => { globalThis[Symbol.for('station.test.staged-plugin-cleanup')] = 1; }",
-        )}
-      };`,
+      adapter('custom-a', "async () => globalThis.__loaderProbe('stopped')"),
     );
     writePlugin(
       pluginsDir,
       'bad-runtime',
       `export default { provider: 'custom-b', metadata: { displayName: 'Bad' } };`,
     );
+    writePlugin(pluginsDir, 'throws', `throw new Error('broken code');`);
+    writePlugin(pluginsDir, 'z-last', adapter('custom-z'));
 
-    await loadRuntimePluginProviders({
-      logger,
+    await load(logger);
+
+    expect(getProviderAdapter('custom-a')).toBeDefined();
+    expect(getProviderAdapter('custom-z')).toBeDefined();
+    expect(getProviderAdapter('custom-b')).toBeUndefined();
+    expect(calls).toEqual([]);
+    expect(logger.error).toHaveBeenCalledWith('broken code', {
+      plugin: 'throws',
+      type: 'providerAdapter',
+    });
+  });
+
+  test('an app that fails stops what it had already prepared itself', async () => {
+    const calls = probe();
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    writePlugin(
+      pluginsDir,
+      'two-parts',
+      adapter('custom-a', "async () => globalThis.__loaderProbe('stopped')"),
+    );
+    writeFileSync(
+      join(pluginsDir, 'two-parts', 'broken.mjs'),
+      `throw new Error('second part');`,
+    );
+    writeFileSync(
+      join(pluginsDir, 'two-parts', 'plugin.json'),
+      JSON.stringify({
+        name: 'two-parts',
+        version: '1.0.0',
+        providers: [
+          { type: 'providerAdapter', module: './adapter.mjs' },
+          { type: 'providerAdapter', module: './broken.mjs' },
+        ],
+      }),
+    );
+
+    await load();
+
+    expect(getProviderAdapter('custom-a')).toBeUndefined();
+    expect(calls).toEqual(['stopped']);
+  });
+
+  test('an app that never finishes loading does not hold up the others, and is stopped if it does later', async () => {
+    const calls = probe();
+    const logger = createLogger();
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    let running = 0;
+    let started!: () => void;
+    const bothRun = new Promise<void>((resolve) => {
+      started = () => {
+        running += 1;
+        if (running === 2) resolve();
+      };
+    });
+    let finish!: () => void;
+    (globalThis as any).__grantPublicationProbe = {
+      started,
+      wait: new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    };
+    writePlugin(
+      pluginsDir,
+      'a-healthy',
+      `globalThis.__grantPublicationProbe.started();
+      ${adapter('custom-a')}`,
+    );
+    writePlugin(
+      pluginsDir,
+      'hangs',
+      `globalThis.__grantPublicationProbe.started();
+      await globalThis.__grantPublicationProbe.wait;
+      ${adapter('custom-h', "async () => globalThis.__loaderProbe('stopped late')")}`,
+    );
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const loading = load(logger);
+      await bothRun;
+      // The healthy one is through before the time is up.
+      for (let turn = 0; turn < 20; turn += 1)
+        await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(15_000);
+      await loading;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(getProviderAdapter('custom-a')).toBeDefined();
+    expect(getProviderAdapter('custom-h')).toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      'Its code did not finish loading within 15 seconds',
+      { plugin: 'hangs', type: 'providerAdapter' },
+    );
+
+    finish();
+    await vi.waitFor(() => expect(calls).toEqual(['stopped late']));
+    expect(getProviderAdapter('custom-h')).toBeUndefined();
+  });
+
+  test('a cleanup that fails stays with its own app', async () => {
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    writePlugin(
+      pluginsDir,
+      'cannot-stop',
+      adapter('custom-c', "async () => { throw new Error('will not stop'); }"),
+    );
+    writeFileSync(
+      join(pluginsDir, 'cannot-stop', 'plugin.json'),
+      JSON.stringify({
+        name: 'cannot-stop',
+        version: '1.0.0',
+        providers: [
+          { type: 'providerAdapter', module: './adapter.mjs' },
+          { type: 'providerAdapter', module: './missing.mjs' },
+        ],
+      }),
+    );
+    writePlugin(pluginsDir, 'healthy', adapter('custom-a'));
+
+    await load();
+
+    expect(getProviderAdapter('custom-c')).toBeUndefined();
+    expect(getProviderAdapter('custom-a')).toBeDefined();
+  });
+
+  test('a reload names the app that did not load, keeps what it had and loads the others', async () => {
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    writePlugin(
+      pluginsDir,
+      'was-fine',
+      `if (globalThis.__loaderProbe) throw new Error('not this time');
+      ${adapter('custom-a')}`,
+    );
+    writePlugin(pluginsDir, 'other', adapter('custom-b'));
+    await load();
+    const wasFine = pluginProviderSourceGeneration('was-fine');
+    const other = pluginProviderSourceGeneration('other');
+    probe();
+    const app = new Hono();
+    bindOperatorPrincipal(app);
+    registerPluginLifecycleRoutes(app, {
+      agentsDir: join(projectHomeDir, 'agents'),
+      pluginsDir,
       projectHomeDir,
-      loadPluginOverrides: vi.fn(async () => ({})),
+      logger: createLogger() as unknown as Logger,
+      buildPlugin: async () => {},
+      applyConfigurationMutation: async (operation) =>
+        operation(() => {}, { status: 'applied' }),
+      visibility: operatorVisibility,
     });
 
-    expect(Reflect.get(globalThis, cleanupKey)).toBe(1);
-    expect(getProviderAdapter('custom-a')).toBeUndefined();
-    Reflect.deleteProperty(globalThis, cleanupKey);
+    const response = await app.request('/reload', { method: 'POST' });
+
+    expect(await response.json()).toMatchObject({
+      success: true,
+      loaded: 1,
+      notLoaded: ['was-fine'],
+    });
+    expect(getProviderAdapters().map((entry) => entry.provider)).toEqual([
+      'custom-a',
+      'custom-b',
+    ]);
+    expect(pluginProviderSourceGeneration('was-fine')).toBe(wasFine);
+    expect(pluginProviderSourceGeneration('other')).toBe(other + 1);
   });
 
   test('removes stale plugin adapters when the plugins directory disappears', async () => {

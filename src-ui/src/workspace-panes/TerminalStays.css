@@ -1,0 +1,17 @@
+.terminal-stays {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-1) var(--k-space-3);
+  padding: var(--k-space-1) var(--k-space-3);
+  border-bottom: 1px solid var(--k-line);
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+
+.terminal-stays strong {
+  color: var(--k-text);
+  font-weight: var(--st-w-medium);
+}

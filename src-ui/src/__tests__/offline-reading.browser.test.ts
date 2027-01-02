@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { build, type InlineConfig } from 'vite';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { offlineShell } from '../../../scripts/vite-offline-shell';
@@ -16,9 +16,13 @@ declare global {
     liveNonceRan?: boolean;
     holdReconnectOnline?: boolean;
     reconnectOnlineObserved?: boolean;
-    reading: typeof import('../lib/offlineReading');
+    reading: typeof import('../lib/offlineReading') &
+      typeof import('../lib/offlineReadingShelf');
     openWarm: () => Promise<{ decoder: string }>;
+    openDock: (size: 'half' | 'full') => void;
     persistRequests?: number;
+    workerChanged?: boolean;
+    readCopies: () => void;
   }
 }
 
@@ -31,6 +35,10 @@ let server: ReturnType<typeof createServer>;
 let origin: string;
 let readerAsset: string;
 let navigationFailure: 'disconnect' | 'unavailable' | undefined;
+/** Runs before the worker's own code, to slow down what it stands on. */
+let beforeWorker = '';
+/** Files the server begins and never ends. */
+let stopsHalfway: RegExp | undefined;
 const requests: { path: string; cookie?: string }[] = [];
 let selectUpdatedBuild: (updated: boolean) => void;
 beforeAll(async () => {
@@ -38,24 +46,54 @@ beforeAll(async () => {
   const root = temp('offline-reading-browser-');
   writeFileSync(
     path.join(root, 'index.html'),
-    '<head><meta name="station-build-version" content="1"><meta name="station-build-commit" content="test-build"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body>',
+    '<head><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><meta name="station-build-version" content="1"><meta name="station-build-commit" content="test-build"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body>',
   );
   writeFileSync(
     path.join(root, 'main.tsx'),
     `
-    import React,{useEffect} from 'react';
+    import React,{useEffect,useState} from 'react';
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {OfflineReadingBoundary} from '${ROOT}/src-ui/src/components/OfflineReadingBoundary';
+    import {ReloadQuestion} from '${ROOT}/src-ui/src/components/ReloadQuestion';
     import {WebOfflineShell} from '${ROOT}/src-ui/src/components/WebOfflineShell';
+    import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
-    import {OfflineReadingSection} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
+    import {useMobileVisualViewport} from '${ROOT}/src-ui/src/hooks/useMobileVisualViewport';
+    import {OfflineReadingRow} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
-    window.reading=reading;
+    import * as shelf from '${ROOT}/src-ui/src/lib/offlineReadingShelf';
+    import {openOfflineReader} from '${ROOT}/src-ui/src/lib/offlineReader';
+    window.reading={...shelf,...reading};
+    // What the Station menu's "Read saved copies" does.
+    window.readCopies=openOfflineReader;
     window.openWarm=()=>import('./warm-surface');
     import {ConnectionsProvider,useConnections} from '@kontourai/station-connect';
     function Probe(){window.connections=useConnections(); useEffect(()=>{window.fixtureMounted=true},[]); return null;}
-    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}><main><h1>Live app</h1><OfflineReadingSection/></main></QueryClientProvider></OfflineReadingBoundary></>}
+    // App's and DockShell's markup and class names. The stylesheets, notices and
+    // visual viewport are real; the dock's providers and controls are not here.
+    function Dock({size}){
+      const {style}=useMobileVisualViewport();
+      return <div className="app app--with-sidebar"><div className="app__main">
+        <header className="app-toolbar">Station</header>
+        <main className="main-content"/>
+        <section aria-label="Dock" className={'chat-dock chat-dock--bottom'+(size==='full'?' is-maximized':'')} style={{...style,height:'190px'}}>
+          <div className="chat-dock__header"><Button>Restore</Button></div>
+        </section>
+      </div></div>;
+    }
+    function Workspace(){
+      const [dock,setDock]=useState();
+      window.openDock=setDock;
+      return dock ? <Dock size={dock}/> : <main className="app" style={{padding:'var(--k-space-4)'}}>
+        <h1>Live app</h1>
+        <OfflineReadingRow/>
+        <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
+      </main>;
+    }
+    function App(){return <><WebOfflineShell/><ReloadQuestion/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
+      <Workspace/>
+    </QueryClientProvider></OfflineReadingBoundary></>}
     createRoot(document.getElementById('root')).render(<ConnectionsProvider defaultUrl={location.origin}><Probe/><App/></ConnectionsProvider>);
 
   `,
@@ -181,6 +219,14 @@ beforeAll(async () => {
           : name.endsWith('.html')
             ? 'text/html'
             : 'application/octet-stream';
+    if (stopsHalfway?.test(url.pathname)) {
+      res.writeHead(200, {
+        'Content-Type': type,
+        'Content-Length': content.byteLength,
+      });
+      res.write(content.subarray(0, content.byteLength / 2));
+      return;
+    }
     res.writeHead(200, {
       'Content-Type': type,
       'Cache-Control': 'no-cache',
@@ -199,7 +245,9 @@ beforeAll(async () => {
               '<head>',
               '<head><script nonce="fresh-request">window.liveNonceRan=true</script>',
             )
-        : content,
+        : name === 'sw.js'
+          ? beforeWorker + content.toString()
+          : content,
     );
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -215,41 +263,66 @@ afterAll(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-test('a real worker update and offline-reading action coexist and reload the new build', async () => {
+const hitTarget = (button: Element) => {
+  const box = button.getBoundingClientRect();
+  return button.contains(
+    document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
+  );
+};
+
+/** A reload that somebody presses is always asked about. */
+const agreeToReload = (page: Page) =>
+  page
+    .getByRole('alertdialog', { name: 'Reload Station?' })
+    .getByRole('button', { name: 'Reload', exact: true })
+    .click();
+
+/** Install a new build's worker behind an open page. */
+async function offerUpdate(page: Page) {
+  await page.goto(origin);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  selectUpdatedBuild(true);
+  await page.evaluate(async () =>
+    (await navigator.serviceWorker.getRegistration())!.update(),
+  );
+  const reload = page.getByRole('button', {
+    name: 'Reload to update',
+    exact: true,
+  });
+  await reload.waitFor({ state: 'visible' });
+  return reload;
+}
+
+test('losing the network moves nothing, and a real worker update reloads the new build', async () => {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 320, height: 740 },
+    hasTouch: true,
   });
   context.setDefaultTimeout(5000);
   try {
     const page = await context.newPage();
-    await page.goto(origin);
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    selectUpdatedBuild(true);
-    await page.evaluate(async () =>
-      (await navigator.serviceWorker.getRegistration())!.update(),
+    const reload = await offerUpdate(page);
+    const link = page.getByRole('button', { name: 'Link chat' });
+    // The row's switch is the last control before the button in the corner.
+    await page
+      .getByRole('switch', { name: 'Read chats without a connection' })
+      .press('Tab');
+    expect(await link.evaluate((el) => el.matches(':focus-visible'))).toBe(
+      true,
     );
-    const reload = page.getByRole('button', {
-      name: 'Reload to update',
-      exact: true,
-    });
-    await reload.waitFor({ state: 'visible' });
+    expect(await link.evaluate(hitTarget)).toBe(true);
+    const place = () =>
+      link.evaluate((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return { x, y };
+      });
+    const before = await place();
     await context.setOffline(true);
-    const read = page.getByRole('button', {
-      name: 'Read saved copies',
-      exact: true,
-    });
-    await read.waitFor({ state: 'visible' });
-    const reloadHit = await reload.evaluate((button) => {
-      const box = button.getBoundingClientRect();
-      return button.contains(
-        document.elementFromPoint(
-          box.x + box.width / 2,
-          box.y + box.height / 2,
-        ),
-      );
-    });
-    expect(reloadHit).toBe(true);
-    await read.click();
+    // Losing the network adds no line and moves nothing.
+    expect(await place()).toEqual(before);
+    expect(await reload.evaluate(hitTarget)).toBe(true);
+    expect(await link.evaluate(hitTarget)).toBe(true);
+    await page.evaluate(() => window.readCopies());
     await page.getByRole('heading', { name: 'Station is offline' }).waitFor();
     // An open workspace is still behind the reader, so returning is primary.
     expect(
@@ -263,10 +336,10 @@ test('a real worker update and offline-reading action coexist and reload the new
         .getAttribute('class'),
     ).not.toContain('button--primary');
     await page.getByRole('button', { name: 'Back to workspace' }).click();
-    await read.waitFor({ state: 'visible' });
+    expect(await place()).toEqual(before);
     await context.setOffline(false);
-    await read.waitFor({ state: 'hidden' });
     await reload.click();
+    await agreeToReload(page);
     await page.waitForFunction(
       () => document.documentElement.dataset.fixtureBuild === 'updated',
     );
@@ -281,6 +354,109 @@ test('a real worker update and offline-reading action coexist and reload the new
     selectUpdatedBuild(false);
   }
 });
+
+test('a page that already loaded the new build is not asked to reload when its worker arrives', async () => {
+  const context = await browser.newContext();
+  context.setDefaultTimeout(5000);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.addInitScript(() =>
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        window.workerChanged = true;
+      }),
+    );
+    selectUpdatedBuild(true);
+    await page.reload();
+    await page.waitForFunction(() => window.workerChanged);
+    expect(
+      await page.evaluate(() => document.documentElement.dataset.fixtureBuild),
+    ).toBe('updated');
+    // Longer than the page needs to compare itself with the served one.
+    await page.waitForTimeout(1000);
+    expect(
+      await page.getByRole('button', { name: 'Reload to update' }).count(),
+    ).toBe(0);
+  } finally {
+    await context.close();
+    selectUpdatedBuild(false);
+  }
+});
+
+test('an open dock on a phone turned sideways keeps the notice usable and gives its room to the keyboard', async () => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  context.setDefaultTimeout(5000);
+  try {
+    const page = await context.newPage();
+    const reload = await offerUpdate(page);
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-top', '24px');
+      window.openDock('full');
+    });
+    await page.setViewportSize({ width: 740, height: 390 });
+    expect(
+      await page.evaluate(
+        () => matchMedia('(max-height: 540px) and (pointer: coarse)').matches,
+      ),
+    ).toBe(true);
+
+    const dock = page.getByRole('region', { name: 'Dock' });
+    const edges = () =>
+      dock.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return { top: Math.round(top), bottom: Math.round(bottom) };
+      });
+    const showKeyboard = (visibleHeight: number) =>
+      page.evaluate((height) => {
+        Object.defineProperty(window.visualViewport, 'height', {
+          configurable: true,
+          value: height,
+        });
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+      }, visibleHeight);
+    const noticesEnd = await reload.evaluate((button) =>
+      Math.round(button.closest('aside')!.getBoundingClientRect().bottom),
+    );
+    for (const size of ['full', 'half'] as const) {
+      await page.evaluate((next) => window.openDock(next), size);
+      await expect.poll(edges).toEqual({ top: noticesEnd, bottom: 390 });
+      for (const action of [
+        reload,
+        dock.getByRole('button', { name: 'Restore' }),
+      ])
+        expect(await action.evaluate(hitTarget)).toBe(true);
+      await showKeyboard(150);
+      await expect.poll(edges).toEqual({ top: 24, bottom: 150 });
+      await showKeyboard(390);
+    }
+    // Older engines position fixed children from a size container.
+    await page.locator('.app__main').evaluate((el) => {
+      el.style.contain = 'layout';
+    });
+    await expect.poll(edges).toEqual({ top: noticesEnd, bottom: 390 });
+
+    await reload.click();
+    await agreeToReload(page);
+    await page.waitForFunction(
+      () =>
+        document.documentElement.dataset.fixtureBuild === 'updated' &&
+        window.fixtureMounted,
+    );
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-top', '24px');
+      window.openDock('half');
+    });
+    await expect.poll(edges).toEqual({ top: 24, bottom: 390 });
+  } finally {
+    await context.close();
+    selectUpdatedBuild(false);
+  }
+}, 30000);
 
 test('opt-in text survives an offline reload under CSP, stays read-only, and clears on request', async () => {
   const context = await browser.newContext();
@@ -316,7 +492,7 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
     });
     await page.goto(origin);
     await page
-      .getByRole('switch', { name: 'Save offline reading copies' })
+      .getByRole('switch', { name: 'Read chats without a connection' })
       .waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -405,7 +581,7 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
       copies: [{ conversationId: 'conversation-a' }],
     });
     await context.setOffline(true);
-    await page.getByRole('button', { name: 'Read saved copies' }).click();
+    await page.evaluate(() => window.readCopies());
     await page.getByText('Chat conversation-a', { exact: true }).waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.reload();
@@ -605,6 +781,54 @@ test('the worker waits for a session to warm named chunks anonymously and keeps 
   }
 });
 
+test('a saved file that is read slowly opens although the network stops halfway', async () => {
+  beforeWorker = `{ const read = Cache.prototype.match;
+    Cache.prototype.match = async function (...asked) {
+      await new Promise((done) => setTimeout(done, 1500));
+      return read.apply(this, asked);
+    }; }\n`;
+  const context = await browser.newContext();
+  context.setDefaultTimeout(15_000);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.evaluate(() =>
+      navigator.serviceWorker.controller!.postMessage('station:warm-workspace'),
+    );
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const names = await caches.keys();
+            const saved = await (await caches.open(names[0]!)).keys();
+            return saved.some(({ url }) => url.includes('/warm-surface-'));
+          }),
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    stopsHalfway = /\/warm-surface-/;
+    const before = requests.length;
+    const opened = await page.evaluate(() =>
+      Promise.race([
+        window.openWarm().then(({ decoder }) => decoder),
+        new Promise<string>((late) => setTimeout(() => late('never'), 8_000)),
+      ]),
+    );
+    expect(opened).toContain('/assets/decoder-');
+    // The network was asked, and had begun the file.
+    expect(
+      requests
+        .slice(before)
+        .some(({ path: asked }) => stopsHalfway!.test(asked)),
+    ).toBe(true);
+  } finally {
+    stopsHalfway = undefined;
+    beforeWorker = '';
+    await context.close();
+  }
+});
+
 test('storage bounds, authority fencing, expiry and clearing prevent stale copies returning', async () => {
   const context = await browser.newContext();
   context.setDefaultTimeout(5000);
@@ -732,7 +956,7 @@ test('changing the selected authority clears local text instead of revealing it 
       );
     });
     await context.setOffline(true);
-    await page.getByRole('button', { name: 'Read saved copies' }).click();
+    await page.evaluate(() => window.readCopies());
     await page
       .getByText('Chat private-conversation', { exact: true })
       .waitFor();
@@ -801,6 +1025,7 @@ test.each(['disconnect', 'unavailable'] as const)(
       await page.getByText('Route offline copy', { exact: true }).waitFor();
       navigationFailure = undefined;
       await page.getByRole('button', { name: 'Reconnect' }).click();
+      await agreeToReload(page);
       await page.getByRole('heading', { name: 'Live app' }).waitFor();
       expect(
         await page.getByText('Route offline copy', { exact: true }).count(),

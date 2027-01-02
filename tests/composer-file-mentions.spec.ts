@@ -138,13 +138,15 @@ test('keyboard-selects a scoped mention and preserves it across mounted chat swi
   const composer = page.getByRole('textbox');
   await composer.click();
   await composer.pressSequentially('Review @src');
+  const menu = page.getByRole('listbox', { name: 'Mention a file or chat' });
+  // The empty query lists the folder first. Wait for the ranked prefix results.
   await expect(
-    page.getByRole('listbox', { name: 'Mention a file or chat' }),
-  ).toBeVisible();
+    menu.getByRole('option', { selected: true }),
+  ).toHaveAccessibleName('src/zeta.ts');
   await composer.press('ArrowDown');
   await composer.press('ArrowDown');
   await expect(
-    page.getByRole('option', { name: /folder \(odd\)/ }),
+    menu.getByRole('option', { name: 'src/folder (odd)', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
   await composer.press('Enter');
   await expect(composer).toHaveValue('Review @folder (odd) ');
@@ -331,7 +333,7 @@ test('#6606: a chat with no project folder gets the Chats group alone', async ({
   const composer = page.getByRole('textbox');
   await expect(composer).toHaveAttribute(
     'placeholder',
-    'Type a message — @ to mention, / for commands…',
+    'Write a message — @ to mention, / for commands…',
   );
   await composer.click();
   await composer.pressSequentially('@release');

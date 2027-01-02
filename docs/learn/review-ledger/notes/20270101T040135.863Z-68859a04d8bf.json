@@ -1,0 +1,53 @@
+{
+  "revision": "4cb59b3d1969fc7bb8238a4450d9b45b6817bd29",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the empty integration reference message against native inspection in Details. It now describes local files and changes without naming products. Task identity, room behavior, Plan and its shared document capture, recovery and navigation are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Task Details disclosure and heading selectors against the screens. They affect only the app button and inspection heading. The shared Plan capture, connection, starter flow and room layout do not use them.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the Task Details disclosure and heading selectors against the screens. They affect only the app button and inspection heading. The shared Plan capture, connection, starter flow and room layout do not use them.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Task Details disclosure and heading selectors against the screens. They affect only the app button and inspection heading. The shared Plan capture, connection, starter flow and room layout do not use them.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the Task Details disclosure and heading selectors against the screens. They affect only the app button and inspection heading. The shared Plan capture, connection, starter flow and room layout do not use them.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Task Details disclosure and heading selectors against the screens. They affect only the app button and inspection heading. The shared Plan capture, connection, starter flow and room layout do not use them.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Task Details disclosure and heading selectors against the screens. They affect only the app button and inspection heading. The shared Plan capture, connection, starter flow and room layout do not use them.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The empty-state test now checks for native inspection help and the absence of the whole Task apps region. Its room and workspace assertions are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The empty-state test now checks for native inspection help and the absence of the whole Task apps region. Its room and workspace assertions are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Compared the disclosure control to the author guide, workspace surfaces and glossary. The arrows follow the existing expanded state, with no change to eligibility, publisher identity or execution.","inputs":["src-ui/src/views/task-workspace/TaskApps.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Compared the disclosure control to the author guide, workspace surfaces and glossary. The arrows follow the existing expanded state, with no change to eligibility, publisher identity or execution.","inputs":["src-ui/src/views/task-workspace/TaskApps.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Compared the disclosure control to the author guide, workspace surfaces and glossary. The arrows follow the existing expanded state, with no change to eligibility, publisher identity or execution.","inputs":["src-ui/src/views/task-workspace/TaskApps.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"The example still reads status, priority and title for the target Task. Its status text now displays To do for todo and separates words. The standalone Station CLI plugin build passed without any new dependency.","inputs":["examples/related-reports/src/index.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"The example still reads status, priority and title for the target Task. Its status text now displays To do for todo and separates words. The standalone Station CLI plugin build passed without any new dependency.","inputs":["examples/related-reports/src/index.tsx"]}
+  ]
+}

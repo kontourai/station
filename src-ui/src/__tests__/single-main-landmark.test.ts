@@ -28,6 +28,8 @@ const SRC = join(import.meta.dirname, '..');
 const PRE_SHELL_MAIN_OWNERS = new Set([
   // The whole-window access gate, rendered instead of `<App>`.
   'components/LocalUiSessionGate.tsx',
+  // Rendered by that gate while the Station behind the page is starting.
+  'components/StationStarting.tsx',
   // Replaces the shell with its reader while the shell subtree is hidden.
   'components/OfflineReadingBoundary.tsx',
   // Rendered by that gate, in place of the shell.
@@ -80,7 +82,7 @@ describe('single main landmark', () => {
   test('nothing rendered inside the shell declares its own main landmark', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {
-      const relative = file.slice(SRC.length + 1);
+      const relative = file.slice(SRC.length + 1).replaceAll('\\', '/');
       if (PRE_SHELL_MAIN_OWNERS.has(relative)) continue;
       if (hasMainLandmark(readFileSync(file, 'utf8'))) offenders.push(relative);
     }

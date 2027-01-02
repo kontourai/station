@@ -1,6 +1,11 @@
 /* @vitest-environment jsdom */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as sdk from '@kontourai/station-sdk';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -20,7 +25,10 @@ import {
 const mocks = vi.hoisted(() => ({
   addLayoutApp: vi.fn(async () => ({ slug: 'enterprise' })),
   addPaneApp: vi.fn(async () => ({ slug: 'drops' })),
-  layoutAppsCapability: true as boolean | null,
+  layoutAppsCapability: { data: true } as {
+    data?: boolean;
+    isError?: boolean;
+  },
   featurePreviews: undefined as unknown,
   installMutate: vi.fn(),
   previewMutate: vi.fn(),
@@ -133,7 +141,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // #5462: the install review's "Where it goes" placement.
   useAddPluginLayoutAppMutation: () => ({ mutateAsync: mocks.addLayoutApp }),
   useAddPluginPaneAppMutation: () => ({ mutateAsync: mocks.addPaneApp }),
-  usePluginLayoutAppsCapability: () => ({ data: mocks.layoutAppsCapability }),
+  usePluginLayoutAppsCapability: () => mocks.layoutAppsCapability,
   usePluginPaneAppsCapability: () => ({ data: true }),
   useFeaturePreviewsQuery: () => ({ data: mocks.featurePreviews }),
   useConversationsQuery: () => ({ data: undefined }),
@@ -150,6 +158,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginPreviewMutation: () => ({
     isPending: false,
     mutate: mocks.previewMutate,
+    reset: vi.fn(),
   }),
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
@@ -209,10 +218,11 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
 
 // The view model reads Project settings capabilities with `useQuery`, which
 // needs a provider even though `useQueryClient` is mocked above.
-function renderViewModel() {
-  const client = new QueryClient({
+function renderViewModel(
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   return renderHook(() => usePluginManagementViewModel(), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -236,7 +246,9 @@ describe('usePluginManagementViewModel', () => {
     mocks.previewMutate.mockReset().mockImplementation((_source, options) => {
       mocks.previewOnSuccess = options.onSuccess;
     });
-    mocks.reloadPlugins.mockReset().mockResolvedValue(undefined);
+    mocks.reloadPlugins
+      .mockReset()
+      .mockResolvedValue({ success: true, loaded: 1 });
     mocks.reloadClientRegistry.mockReset().mockResolvedValue('ready');
     mocks.revokePermission.mockReset().mockResolvedValue({
       granted: [],
@@ -494,6 +506,48 @@ describe('usePluginManagementViewModel', () => {
     expect(mocks.deselectPlugin).not.toHaveBeenCalled();
   });
 
+  test('opens the repaired app and says when a part of it could not start', async () => {
+    mocks.selectedId = 'rejected:repairable';
+    mocks.pluginsData = [
+      {
+        status: 'rejected',
+        name: 'repairable',
+        displayName: 'repairable',
+        rejection: {
+          code: 'malformed-json',
+          reason: 'plugin.json contains malformed JSON.',
+          recovery: {
+            kind: 'repair-manifest',
+            instruction: 'Repair plugin.json, then choose Reload plugins.',
+          },
+        },
+      },
+    ];
+    mocks.reloadPlugins.mockResolvedValueOnce({
+      success: true,
+      loaded: 0,
+      notLoaded: ['repairable'],
+    });
+    mocks.refetchPlugins.mockResolvedValueOnce({
+      data: [
+        { name: 'repairable', displayName: 'Reading list', version: '2.0.0' },
+      ],
+      isError: false,
+      error: null,
+    });
+    const { result } = renderViewModel();
+
+    await act(async () => {
+      await result.current.reloadRejectedPlugin();
+    });
+
+    expect(mocks.selectPlugin).toHaveBeenCalledWith('repairable');
+    expect(result.current.message).toEqual({
+      type: 'error',
+      text: "Part of Reading list could not start. Station's log says why.",
+    });
+  });
+
   test('does not overwrite user navigation while repaired selection reconciliation is in flight', async () => {
     mocks.selectedId = 'rejected:repairable';
     mocks.pluginsData = [
@@ -675,8 +729,8 @@ describe('usePluginManagementViewModel', () => {
     let releaseCollectionReload!: () => void;
     mocks.reloadPlugins.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          releaseServerReload = resolve;
+        new Promise((resolve) => {
+          releaseServerReload = () => resolve({ success: true, loaded: 1 });
         }),
     );
     mocks.reloadClientRegistry.mockImplementationOnce(
@@ -914,6 +968,65 @@ describe('usePluginManagementViewModel', () => {
       mocks.previewOnSuccess?.(preview);
     });
   }
+
+  test.each(['close', 'edit'])(
+    'ignores a late install preview after %s and accepts a fresh review',
+    async (action) => {
+      const client = new QueryClient();
+      let finish!: (preview: typeof PREVIEW) => void;
+      const pending = new Promise<typeof PREVIEW>((resolve) => {
+        finish = resolve;
+      });
+      const next = { ...PREVIEW, contentDigest: 'sha256:fresh' };
+      const preview = vi
+        .spyOn(sdk, 'usePluginPreviewMutation')
+        .mockImplementation(() =>
+          useMutation(
+            {
+              mutationFn: (source: string) =>
+                source === '/first' ? pending : Promise.resolve(next),
+            },
+            client,
+          ),
+        );
+      try {
+        const { result } = renderViewModel(client);
+        act(() => {
+          result.current.setShowInstallModal(true);
+          result.current.setInstallSourceAndReset('/first');
+        });
+        await act(() => result.current.install());
+        await waitFor(() =>
+          expect(result.current.previewMutation.isPending).toBe(true),
+        );
+        act(() => {
+          if (action === 'close') result.current.closeInstallModal();
+          else result.current.setInstallSourceAndReset('/second');
+        });
+        await act(async () => finish(PREVIEW));
+        await waitFor(() =>
+          expect(client.getMutationCache().getAll()[0]?.state.status).toBe(
+            'success',
+          ),
+        );
+        expect(result.current.previewData).toBeNull();
+        expect(result.current.showInstallModal).toBe(action === 'edit');
+        if (action === 'close') {
+          act(() => {
+            result.current.setShowInstallModal(true);
+            result.current.setInstallSourceAndReset('/second');
+          });
+        }
+        await act(() => result.current.install());
+        await waitFor(() => expect(result.current.previewData).toEqual(next));
+        expect(mocks.requestInstallConsent).not.toHaveBeenCalled();
+        expect(mocks.installMutate).not.toHaveBeenCalled();
+      } finally {
+        preview.mockRestore();
+        client.clear();
+      }
+    },
+  );
 
   /**
    * #2323 S5: the Needs attention row links to `/plugins?proposal=<id>`.
@@ -1197,8 +1310,9 @@ describe('usePluginManagementViewModel', () => {
       [
         { permission: 'network.fetch', tier: 'active' },
         {
-          permission: 'shared-providers: providers.register',
+          permission: 'providers.register',
           tier: 'trusted',
+          dependency: 'shared-providers',
         },
       ],
     );
@@ -1659,6 +1773,34 @@ describe('update and remove saved without being applied', () => {
     });
   });
 
+  test('a removal names the installation the person saw when they asked, not a newer one', async () => {
+    const row = (removalRevision: string) => [
+      {
+        name: 'network-kit',
+        displayName: 'Network Kit',
+        version: '1.0.0',
+        hasBundle: false,
+        removalRevision,
+      },
+    ];
+    const before = mocks.pluginsData;
+    mocks.pluginsData = row('seen') as any;
+    try {
+      const { result, rerender } = renderViewModel();
+      act(() => result.current.askToRemove('network-kit'));
+      // Another window installs it again while the question is open.
+      mocks.pluginsData = row('newer') as any;
+      rerender();
+      act(() => result.current.remove('network-kit'));
+      expect(mocks.removeMutate).toHaveBeenCalledWith(
+        { name: 'network-kit', revision: 'seen' },
+        expect.any(Object),
+      );
+    } finally {
+      mocks.pluginsData = before;
+    }
+  });
+
   // #6086: the apps the remove question named go once the plugin has.
   test('removes the named apps only after the plugin is removed, and says so when they could not be', async () => {
     mocks.removeAppsMutate.mockReset();
@@ -1852,7 +1994,9 @@ describe('#2323 S4 reinstall from source', () => {
     });
     mocks.installOnSuccess = null;
     mocks.previewOnSuccess = null;
-    mocks.reloadPlugins.mockReset().mockResolvedValue(undefined);
+    mocks.reloadPlugins
+      .mockReset()
+      .mockResolvedValue({ success: true, loaded: 1 });
     mocks.reloadClientRegistry.mockReset().mockResolvedValue('ready');
     mocks.proposal = null;
     mocks.proposalError = null;
@@ -2140,6 +2284,54 @@ describe('InstallPreviewModal', () => {
       }),
     );
   });
+
+  test.each([
+    { state: 'not known yet', answer: {}, no: false },
+    { state: 'asked and failed', answer: { isError: true }, no: false },
+    { state: 'really no', answer: { data: false }, no: true },
+  ])(
+    'the sidebar, $state: asks for an update only on a real no',
+    async ({ answer, no }) => {
+      mocks.featurePreviews = [{ id: 'pane-apps', enabled: true }];
+      mocks.layoutAppsCapability = answer;
+      const onConfirm = vi.fn();
+      render(
+        <InstallPreviewModal
+          previewData={{
+            valid: true,
+            manifest: {
+              name: 'enterprise-layout',
+              version: '1.0.0',
+              layout: { slug: 'enterprise' },
+            } as never,
+            components: [{ type: 'layout', id: 'enterprise' }],
+            conflicts: [],
+          }}
+          previewSkips={new Set()}
+          installPending={false}
+          onClose={vi.fn()}
+          onToggleSkip={vi.fn()}
+          onConfirm={onConfirm}
+        />,
+      );
+      expect(
+        !!screen.queryByText('Update Station to add it to your sidebar.'),
+      ).toBe(no);
+      expect(
+        !!screen.queryByRole('checkbox', {
+          name: 'Your sidebar, under Apps · only you',
+        }),
+      ).toBe(!no);
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+      await waitFor(() =>
+        expect(onConfirm).toHaveBeenLastCalledWith('preserve', undefined, {
+          sidebar: no ? null : { kind: 'layout', layoutSlug: 'enterprise' },
+          project: null,
+        }),
+      );
+      mocks.layoutAppsCapability = { data: true };
+    },
+  );
 
   test('asks nothing about placement while Plugin apps is off', () => {
     mocks.featurePreviews = [];

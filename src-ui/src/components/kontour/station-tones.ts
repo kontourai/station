@@ -28,6 +28,8 @@ const FLOW_RUN_STATUS_TONES: Record<string, SemanticTone> = {
   routed_back: 'caution',
   in_progress: 'active',
   active: 'active',
+  // Let past a failed check: visible as what it is, never as a pass.
+  accepted_by_exception: 'neutral',
 };
 
 /** Flow run lifecycle status (run list + detail header pills). */
@@ -96,6 +98,8 @@ export type ConnectionVerdict =
   | 'degraded'
   | 'failing'
   | 'setup'
+  /** It has not answered yet; nobody has to do anything. */
+  | 'waiting'
   | 'off';
 
 const CONNECTION_VERDICT_TONES: Record<ConnectionVerdict, SemanticTone> = {
@@ -105,6 +109,7 @@ const CONNECTION_VERDICT_TONES: Record<ConnectionVerdict, SemanticTone> = {
   degraded: 'caution',
   failing: 'negative',
   setup: 'caution',
+  waiting: 'neutral',
   off: 'neutral',
 };
 

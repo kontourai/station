@@ -1,0 +1,13 @@
+{
+  "revision": "2aa7e8f93f07b95d9e5d3b8aa83dd23f34fdc54f",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the installation, recovery and Library guidance, the supported SDK surfaces and the connected account and source links. The layout placement routes, Git troubleshooting and Nova Sonic example limitation leave these links, standalone Skill imports and the public author contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the installation, recovery and Library guidance, the supported SDK surfaces and the connected account and source links. The layout placement routes, Git troubleshooting and Nova Sonic example limitation leave these links, standalone Skill imports and the public author contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the installation, recovery and Library guidance, the supported SDK surfaces and the connected account and source links. The layout placement routes, Git troubleshooting and Nova Sonic example limitation leave these links, standalone Skill imports and the public author contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the installation, recovery and Library guidance, the supported SDK surfaces and the connected account and source links. The layout placement routes, Git troubleshooting and Nova Sonic example limitation leave these links, standalone Skill imports and the public author contracts intact.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

@@ -19,7 +19,22 @@ import {
   spawnedStationRoot,
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
+import { askWhoseDataFolder } from '@kontourai/station-shared/station-home-folder';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import {
+  describeStationHomeUpdateRecovery,
+  describeStationHomeUpdateState,
+  readStationHomeUpdateHold,
+} from '@kontourai/station-shared/station-home-update-hold';
+import {
+  finishStationHomeUpdateChoiceWhenReleased,
+  updateLauncherIsRunning,
+} from '@kontourai/station-shared/station-home-update-settle';
+import {
+  lastFailedStart,
+  type StartRecord,
+} from '@kontourai/station-supervisor/start-record';
+import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -40,6 +55,7 @@ import {
   stop,
 } from './lifecycle.js';
 import type { LifecycleCodeRoot } from './lifecycle-code-root.js';
+import { assertServiceAction } from './service-actions.js';
 import {
   LAUNCHER_STOP_BUDGET_MS,
   resolveServiceCodeLocation,
@@ -63,6 +79,7 @@ import {
   inspectServicePathDrift,
   type ServicePathDrift,
 } from './service-path.js';
+import { readServiceRecovery, runServiceRecover } from './service-recover.js';
 import {
   readInstalledServiceRun,
   resolveInstalledServiceRemedy,
@@ -253,24 +270,7 @@ export interface ServiceInspection {
  * `--allowed-origin` flags at parse time and to manifest-sourced values at
  * install time, so a hand-edited manifest cannot inject into a unit either.
  */
-export function parseAllowedOriginFlag(value: string): string {
-  const trimmed = value.trim();
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    throw new Error(`Invalid --allowed-origin (not a URL): ${value}`);
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error(`Invalid --allowed-origin (must be http/https): ${value}`);
-  }
-  if (url.origin !== trimmed) {
-    throw new Error(
-      `Invalid --allowed-origin (must be a bare origin like ${url.origin}): ${value}`,
-    );
-  }
-  return url.origin;
-}
+export { parseAllowedOriginFlag };
 
 export function defaultRun(
   command: string,
@@ -927,7 +927,7 @@ function redactRegistryForStatus(
  */
 function describeServiceUpdate(
   progress: ServiceUpdateProgress,
-  instanceId: string,
+  recovery: string | null,
 ): string[] {
   switch (progress.state) {
     case 'idle':
@@ -979,8 +979,9 @@ function describeServiceUpdate(
       ];
     case 'needs-operator':
       return [
-        `NEEDS OPERATOR: the update to ${progress.targetVersion} could not be rolled back; restoring the home failed ${progress.restoreAttempts} times (${progress.reason}). No Station runs; the home's backup is kept.`,
-        `fix the cause in the service log, then retry the restore: station service stop --instance=${instanceId} && station service start --instance=${instanceId}`,
+        `NEEDS A DECISION: the update to ${progress.targetVersion} didn't finish, and the earlier data wasn't put back (${progress.reason}, ${progress.restoreAttempts} attempts). Station stays closed so nothing gets overwritten.`,
+        // Not stop and start: an installed launcher restores on every start.
+        `Don't restart the service.${recovery ? ` ${recovery}` : ''}`,
       ];
     case 'up-to-date':
       return [`already the newest release (${progress.version})`];
@@ -1152,6 +1153,11 @@ function renderStatus(
   json: boolean,
   update: ServiceUpdateProgress | null = null,
   staleManifest: StaleServiceManifest | null = null,
+  recovery: { advice: string | null; kept: string[] } = {
+    advice: null,
+    kept: [],
+  },
+  failedStarts: StartRecord | null = null,
 ): void {
   const installed = state.installation !== 'absent';
   const schedulingHealthy = isSchedulingPolicyHealthy(scheduling);
@@ -1174,6 +1180,15 @@ function renderStatus(
     ...(servicePath === null ? {} : { servicePath }),
     unit: state.unit,
     ...(update === null ? {} : { update }),
+    ...(failedStarts === null
+      ? {}
+      : {
+          failedStarts: {
+            failures: failedStarts.failures,
+            lastAt: new Date(failedStarts.lastAt).toISOString(),
+            says: failedStarts.says,
+          },
+        }),
     ...(staleManifest === null
       ? {}
       : {
@@ -1235,17 +1250,18 @@ function renderStatus(
   console.log(
     `reachability   ${state.ready ? 'identity verified' : 'unhealthy'}`,
   );
+  if (failedStarts) console.log(`last starts    ${failedStarts.says}`);
   if (state.allowedOrigins.length) {
     console.log(`origins        ${state.allowedOrigins.join(', ')}`);
   }
   if (update !== null) {
-    const [first, ...rest] = describeServiceUpdate(
-      update,
-      state.instance.instanceId,
-    );
+    const [first, ...rest] = describeServiceUpdate(update, recovery.advice);
     if (first !== undefined) console.log(`update         ${first}`);
     for (const line of rest) console.log(`               ${line}`);
   }
+  const [kept, ...keptRest] = recovery.kept;
+  if (kept !== undefined) console.log(`kept data      ${kept}`);
+  for (const line of keptRest) console.log(`               ${line}`);
   // Scheduling and PATH drift share one remedy; print it once, under the
   // first layer that needs it.
   let remedyPrinted = false;
@@ -1492,6 +1508,29 @@ function createServiceInstancePlatformAdapter(input: {
   };
 }
 
+/**
+ * Starting the service starts its launcher, which puts the earlier data back
+ * without asking, and one from an earlier version deletes what is there. An
+ * update that is still running is left to it.
+ */
+async function assertUpdateIsSettled(
+  action: 'install' | 'start',
+  instanceId: string,
+  homeDir: string,
+): Promise<void> {
+  // A choice that only has to be closed is; no launcher starts before that.
+  await finishStationHomeUpdateChoiceWhenReleased(homeDir);
+  const hold = readStationHomeUpdateHold(homeDir);
+  if (
+    !hold ||
+    (hold.state === 'pending' && updateLauncherIsRunning(hold.installRoot))
+  )
+    return;
+  throw new Error(
+    `Refusing to ${action} Station user service ${instanceId}: ${describeStationHomeUpdateState(hold)}. Station stays closed so nothing gets overwritten. ${describeStationHomeUpdateRecovery(hold)}`,
+  );
+}
+
 export async function runServiceCommand(
   args: string[],
   lifecycle: ServiceLifecycleArgs,
@@ -1502,27 +1541,29 @@ export async function runServiceCommand(
   if (platform !== 'darwin' && platform !== 'linux' && platform !== 'win32') {
     throw new Error(`Station user services are unsupported on ${platform}`);
   }
-  if (
-    ![
-      'install',
-      'start',
-      'status',
-      'stop',
-      'uninstall',
-      'run',
-      'update-home',
-    ].includes(action ?? '')
-  ) {
-    throw new Error(
-      'Usage: station service <install|start|status|stop|uninstall|run> [flags]',
-    );
-  }
+  assertServiceAction(action);
   if (lifecycle.homeSource === '--temp-home') {
     throw new Error('--temp-home cannot be used with service commands');
   }
+  if (action !== 'status') askWhoseDataFolder(lifecycle.baseDir);
   if (action === 'update-home') {
     // The launcher's home snapshot (#2675 D). It touches no service backend.
     runServiceUpdateHome(args.slice(1), lifecycle.baseDir);
+    return;
+  }
+  if (action === 'recover') {
+    const target = (verb: 'start' | 'stop') => async (instance: string) => {
+      await runServiceCommand(
+        [verb],
+        { ...lifecycle, instanceName: instance },
+        dependencies,
+      );
+    };
+    await runServiceRecover(args.slice(1), lifecycle.baseDir, {
+      instance: lifecycle.instanceName?.trim(),
+      stopService: target('stop'),
+      startService: target('start'),
+    });
     return;
   }
 
@@ -1566,6 +1607,7 @@ export async function runServiceCommand(
   }
 
   if (action === 'install') {
+    await assertUpdateIsSettled('install', instanceId, lifecycle.baseDir);
     assertSupportedNodeVersion();
     assertInstallDoesNotBorrowDevHome(instanceId, lifecycle);
     // Establish the home identity FIRST, while the home is still fresh — before
@@ -2007,6 +2049,12 @@ export async function runServiceCommand(
   }
 
   if (action === 'uninstall') {
+    // Its manifest is what says that this home is waiting for a decision.
+    const unsettled = readStationHomeUpdateHold(lifecycle.baseDir);
+    if (unsettled)
+      throw new Error(
+        `Refusing to uninstall Station user service ${instanceId}: ${describeStationHomeUpdateState(unsettled)}, and removing the service would let Station open data that may be incomplete. ${describeStationHomeUpdateRecovery(unsettled)}. Then uninstall it.`,
+      );
     const target = existing ?? registration;
     // A unit with no manifest in this home is still an installed service.
     const unitWasPresent = fs.existsSync(target.unitPath);
@@ -2042,6 +2090,12 @@ export async function runServiceCommand(
 
   let observed: InstanceState | undefined;
   if (action === 'start' || action === 'stop') {
+    if (action === 'start')
+      await assertUpdateIsSettled(
+        'start',
+        instanceId,
+        staleManifest?.unitHome ?? lifecycle.baseDir,
+      );
     const reconciler = createStationInstanceReconciler(
       createServiceInstancePlatformAdapter({
         existing,
@@ -2149,6 +2203,8 @@ export async function runServiceCommand(
       ? readServiceUpdateProgress(unitManifest.installRoot)
       : null,
     staleManifest,
+    readServiceRecovery(lifecycle.baseDir, unitManifest?.installRoot),
+    lastFailedStart(lifecycle.baseDir) ?? null,
   );
   if (action === 'start' || action === 'stop') {
     if (observed.supervisor.error !== null) {

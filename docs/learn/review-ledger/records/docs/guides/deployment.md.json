@@ -106,7 +106,13 @@
 
     "src-ui/src/__tests__/vite-dev-proxy.test.ts",
 
-    "vite.config.ts"
+    "vite.config.ts",
+
+    "src-server/domain/migrations/personal-board-recovery.ts",
+
+    "src-server/domain/__tests__/personal-board-recovery.test.ts",
+
+    "src-server/domain/file-storage-adapter.ts"
   ],
 
   "checks": [

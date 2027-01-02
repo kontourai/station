@@ -1,0 +1,17 @@
+{
+  "revision": "65036f58921efe18b94cca4c8bbe07e7b6aac6ee",
+
+  "notes": [
+    {"path":"README.md","note":"Checked setup and recovery links. Recurring checks apply only inside the iOS pane after it opens.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Reviewed SDK authority, approval and desktop preview rows. Repeating an origin-bound frame message adds no permission or SDK call.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Confirmed the bundle adapter still belongs to PluginFrameHost. The iOS companion uses only the repeated public load number and cannot call the adapter.","inputs":["docs/design/pane-host-contract.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the plugin integration and personal account guidance. A checked page still needs its own account sign-in.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified the recurring origin, window and load checks in CompanionPane. Mounted tests cover unanswered checks without load, 15-second removal, same-frame recovery, backgrounding, valid replies and close. The old iPhone section anchor remains available.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked pairing and setup. Background handling for an already open iOS pane leaves pairing and first-run unchanged.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

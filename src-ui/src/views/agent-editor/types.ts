@@ -2,6 +2,7 @@ import type {
   AgentDelegationPolicy,
   AgentExecutionConfig,
   AgentGuardrails,
+  AgentSkillBindings,
   AgentTools,
   SlashCommand,
 } from '@kontourai/station-contracts/agent';
@@ -103,6 +104,8 @@ export interface AgentFormData {
   };
   icon: string;
   skills: string[];
+  skillBindings?: AgentSkillBindings;
+  inheritConnectionSkills?: boolean;
   /**
    * Owning project slug; `''` = global (agent-engine-unification.md §3.3,
    * archive#1004 unification). Rendered by the Basic tab's Project
@@ -136,20 +139,12 @@ export interface AgentEditorFormProps {
   availableSkills: Skill[];
   integrationTools: Record<string, Tool[]>;
   appConfig: any;
-  enrich: (prompt: string) => Promise<string | null>;
+  draftInstructions: () => void;
   isEnriching: boolean;
   onNavigate: (view: NavigationView) => void;
   onOpenAddModal: (type: 'skills') => void;
   agentConnections?: ConnectionConfig[];
   /** Persisted authored commands, exposed read-only when the engine cannot deliver them. */
   authoredCommands?: Record<string, SlashCommand>;
-  /**
-   * DESIGN.md §3.2's engine question as an explicit answer rather than one
-   * derived from the binding. It has to be explicit for the one state the
-   * binding cannot represent: "an installed agent CLI" chosen, none named yet.
-   */
   engineKind: EngineKind;
-  onEngineKindChange: (kind: EngineKind) => void;
-  /** The Station-engine connection to bind when the Station row wins. */
-  stationConnectionId: string;
 }

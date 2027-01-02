@@ -137,7 +137,12 @@ interface ConversationHandoffRunInput {
   modelOptions: Record<string, unknown>;
   onAccepted: (result: AcceptedConversationHandoff) => void;
   onDispatchStarted: (input: { message: string; clientTurnId: string }) => void;
-  onDefiniteFailure: (clientTurnId: string) => void;
+  onDefiniteFailure: (
+    clientTurnId: string,
+    error: unknown,
+    targetAgent: string,
+    withMessage: boolean,
+  ) => void;
   onStage?: (
     agent: AgentData,
     executionAgent?: AgentData,
@@ -433,7 +438,12 @@ export function useConversationHandoffRun({
       } else {
         clearPendingIntent(apiBase, conversationId);
         retainedIntent.current = null;
-        onDefiniteFailure(clientTurnId);
+        onDefiniteFailure(
+          clientTurnId,
+          error,
+          intent.targetId,
+          Boolean(intent.draft?.trim() || intent.quotes?.length),
+        );
         setState('error');
         setFeedback(handoffRefusalFeedback(error));
       }

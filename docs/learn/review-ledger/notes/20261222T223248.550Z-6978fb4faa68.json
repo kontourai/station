@@ -1,0 +1,13 @@
+{
+  "revision": "c2d34ac71ff1399c2056bbb186f5c47b4b71ad8e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"ProjectSidebar.css lost the unused chat row styles and centres the Chats icon beside its dot in the rail. The drawer, touch targets and row menu this guide describes are unchanged; checked at 390, 768 and 1440.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/project-sidebar/ProjectSidebar.css"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The coverage matrix it routes to gained the Home figures spec beside the existing Home owners. The campaign's scope and routes are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Chats row's accessible name now says it opens the list in the dock, or the dock. The map's sidebar and registry ownership text still holds.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The suite covers the Chats row's opening, focus and wording. The sidebar ownership and Board rows this page describes are unchanged.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]}
+  ]
+}

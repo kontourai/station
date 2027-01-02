@@ -12,6 +12,7 @@ import {
   type ProjectRepoResource,
   selectPrimaryResource,
 } from '@kontourai/station-contracts/project-identity';
+import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
 import {
   FileStorageAlreadyExistsError,
   FileStorageConflictError,
@@ -32,14 +33,22 @@ import type { CheckoutRemoteReader } from './checkout-remote-reader.js';
 import type { ProjectBindingsStore } from './project-binding-store.js';
 import { compareProjectGitRemotes } from './project-git-remote-comparison.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
-import {
-  defaultedProjectWorkingDirectory,
-  type ProjectService,
-} from './project-service.js';
+import { type ProjectService } from './project-service.js';
 import type { RepositoryAcquisitionService } from './repository-acquisition-service.js';
 
 type ProjectIdentityManifestPort = Pick<ProjectManifestStore, 'readRecord'> &
-  Partial<Pick<ProjectManifestStore, 'ensureProjectManifest'>>;
+  Partial<Pick<ProjectManifestStore, 'completeProjectManifest'>>;
+
+/** Station would have to guess the Project's identity; nothing was written. */
+export class ProjectSetupUnfinishedError extends Error {
+  constructor(
+    readonly obstacle: ProjectSetupObstacle,
+    reason: string,
+  ) {
+    super(reason);
+    this.name = 'ProjectSetupUnfinishedError';
+  }
+}
 
 /** Explicit local attachment. This service grants no remote or member authority. */
 export class ProjectIdentityService {
@@ -57,17 +66,22 @@ export class ProjectIdentityService {
   }
 
   async prepare(slug: string): Promise<ProjectIdentityView> {
-    const prepare = this.manifests.ensureProjectManifest?.bind(this.manifests);
+    const prepare = this.manifests.completeProjectManifest?.bind(
+      this.manifests,
+    );
     if (!prepare)
       throw new FileStorageUnavailableError(
         'Project identity preparation is not supported by this store.',
       );
-    return this.withProject(slug, async (project) => {
+    // The storage guard turns an unknown error into a storage failure, so a
+    // refusal leaves it as a value.
+    const prepared = await this.withProject(slug, async (project) => {
       const result = await prepare(project);
-      if (result.outcome === 'unavailable')
-        throw new FileStorageUnavailableError(result.reason);
-      return this.view(project);
+      return result.outcome === 'unavailable' ? result : this.view(project);
     });
+    if ('obstacle' in prepared)
+      throw new ProjectSetupUnfinishedError(prepared.obstacle, prepared.reason);
+    return prepared;
   }
 
   async attach(
@@ -103,11 +117,10 @@ export class ProjectIdentityService {
           const view = this.view(project);
           // Identity attachment does not rewrite an existing local config,
           // including its chosen path spelling; this is not a filesystem read.
-          const expectedWorkingDirectory =
-            config.workingDirectory ??
-            resolve(expandTilde(defaultedProjectWorkingDirectory(config.slug)));
+          // Without one the Station made the folder, wherever it was free.
           const pathMatches =
-            project.workingDirectory === expectedWorkingDirectory;
+            config.workingDirectory === undefined ||
+            project.workingDirectory === config.workingDirectory;
           if (
             !isDeepStrictEqual(view.identity, identity) ||
             project.name !== config.name ||

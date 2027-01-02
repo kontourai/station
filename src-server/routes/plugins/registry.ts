@@ -34,7 +34,7 @@ import {
  * from pluggable registry providers.
  */
 
-import { join } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { unregisterPluginEngineConnections } from '../../domain/agent-registry.js';
@@ -79,6 +79,7 @@ import {
   installPluginFromSource,
   isRegistryPluginRemovalTarget,
   type PluginLifecycleEventBus,
+  PluginRemovalRefused,
   readRegistryPluginAvailability,
   resolvePluginRegistryInstall,
   uninstallInstalledPlugin,
@@ -107,9 +108,11 @@ import {
 } from './plugin-identity-enumeration.js';
 import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.js';
 import {
-  personOnly,
-  refuseInternalControlCaller,
-} from './plugin-person-approval.js';
+  attributeStationPluginInstall,
+  forgetStationPluginInstall,
+  refuseUnlessStationPluginOperator,
+  stationPluginOperatorOnly,
+} from './plugin-operator-authority.js';
 
 interface RegistryRouteDeps {
   authorizeOperator?: (c: Context) => Promise<void>;
@@ -203,9 +206,12 @@ function stripDisplayNameQualifiers(value: string): string {
  * code, one with the authority to run commands.
  */
 function refusePluginInstallCaller(c: Context): Response | undefined {
+  // Authority model E-1: the operator's alone, even where the composition's
+  // `authorizeOperator` hook is absent.
   return (
-    refuseInternalControlCaller(c, 'install a plugin') ??
-    refuseUngrantedCommandChoice(c)
+    refuseUnlessStationPluginOperator(c, 'install a plugin', {
+      persisted: false,
+    }) ?? refuseUngrantedCommandChoice(c, { persisted: false })
   );
 }
 
@@ -233,6 +239,9 @@ export function createRegistryRoutes(
         return c.json(
           {
             success: false,
+            ...(c.req.path.endsWith('/plugins/install')
+              ? { persisted: false }
+              : {}),
             error: 'Only the Station operator can install sources.',
           },
           403,
@@ -245,6 +254,13 @@ export function createRegistryRoutes(
   app.get(
     '/sources',
     manageSources(async (c) => c.json({ success: true, data: sources.list() })),
+  );
+  // RD-10: marketplace sources decide where installs come from. Changing them
+  // is the operator's in person, never Station's internal token.
+  app.on(
+    ['POST', 'PATCH', 'DELETE'],
+    ['/sources', '/sources/:id', '/sources/:id/refresh'],
+    stationPluginOperatorOnly('change marketplaces'),
   );
   app.post(
     '/sources',
@@ -391,11 +407,33 @@ export function createRegistryRoutes(
   // ── Portable Kit observability ──────────────────────────
   // Discovery only reads installed local composition. A catalog listing never
   // fetches, executes, or grants a Kit contribution.
+  // A Kit found inside `plugins/<name>/` is part of that plugin, so a caller
+  // who may not see the plugin does not see the Kit either: absent from the
+  // list, and the same 404 as an unknown Kit. A composition without
+  // `canSeePlugin` narrows nothing, as the layout catalog below.
+  const pluginsRoot = join(projectHomeDir, 'plugins');
+  const kitVisible = (c: Context, contributionRef: string): boolean => {
+    const directory =
+      kitObservabilityRegistry?.installationDirectory(contributionRef);
+    if (!directory || !deps?.canSeePlugin) return true;
+    const inside = relative(pluginsRoot, directory);
+    if (!inside || inside.startsWith('..') || isAbsolute(inside)) return true;
+    try {
+      return deps.canSeePlugin(c, inside.split(sep)[0]!) === true;
+    } catch {
+      return false;
+    }
+  };
   app.get('/kits', (c) => {
     if (!kitObservabilityRegistry) {
       return c.json({ success: true, data: [] });
     }
-    return c.json({ success: true, data: kitObservabilityRegistry.list() });
+    return c.json({
+      success: true,
+      data: kitObservabilityRegistry
+        .list()
+        .filter((entry) => kitVisible(c, entry.contributionRef)),
+    });
   });
 
   app.get('/kits/:id/layout', (c) => {
@@ -403,7 +441,9 @@ export function createRegistryRoutes(
     // MCP app metadata is not ownership provenance. Until Station carries an
     // explicit Kit package/plugin -> integration binding, runtime layouts are
     // deliberately limited to the portable read-only standard views.
-    const entry = kitObservabilityRegistry?.get(contributionRef);
+    const entry = kitVisible(c, contributionRef)
+      ? kitObservabilityRegistry?.get(contributionRef)
+      : undefined;
     if (!entry) return c.json({ success: false, error: 'Kit not found' }, 404);
     // `mcpComponent`, when present, is the existing mcp-tool-ui contract that
     // LayoutRenderer already resolves through the hardened frame. Standard
@@ -418,6 +458,13 @@ export function createRegistryRoutes(
     });
   });
 
+  // Kit lifecycle and actions change Station-wide state, and a Kit can ship
+  // inside a plugin's folder: the operator's, refused before any lookup.
+  app.on(
+    'POST',
+    ['/kits/:id/disable', '/kits/:id/enable', '/kits/:id/actions'],
+    stationPluginOperatorOnly('change a Kit'),
+  );
   app.post('/kits/:id/disable', async (c) => {
     try {
       const data = await kitObservabilityRegistry?.disable(param(c, 'id'));
@@ -505,6 +552,15 @@ export function createRegistryRoutes(
     });
   });
 
+  // The layout catalog is the Station's, and a plugin-provided layout names
+  // its plugin: enabling, disabling and installing are the operator's,
+  // refused before the catalog is read, so the answer says nothing about
+  // which plugin layouts exist.
+  app.on(
+    'POST',
+    ['/layouts/:id/enable', '/layouts/:id/disable', '/layouts/:id/install'],
+    stationPluginOperatorOnly('change the layout catalog'),
+  );
   app.post('/layouts/:id/enable', (c) => {
     try {
       const item = layoutCatalog.setEnabled(param(c, 'id'), true);
@@ -563,6 +619,12 @@ export function createRegistryRoutes(
   });
 
   app.delete('/layouts/:id', async (c) => {
+    // Authority model E-3: removing a plugin-provided layout uninstalls the
+    // plugin, and the layout catalog is the Station's. Refused before the
+    // catalog is read, so the answer says nothing about which plugin
+    // layouts exist.
+    const notOperator = refuseUnlessStationPluginOperator(c, 'remove a plugin');
+    if (notOperator) return notOperator;
     try {
       const item = layoutCatalog.getLayout(param(c, 'id'));
       if (!item)
@@ -577,10 +639,8 @@ export function createRegistryRoutes(
         return c.json({ success: true, data: removed });
       }
       // #2323 S5 review M1: removing a plugin-provided layout uninstalls the
-      // plugin, so it is the same person-only verb as removing the plugin
-      // itself. Built-in layouts (above) install no code.
-      const refused = refuseInternalControlCaller(c, 'remove a plugin');
-      if (refused) return refused;
+      // plugin, the same operator-only verb as removing the plugin itself
+      // (checked above, before the lookup).
       if (!pluginInstallDeps || !item.plugin) {
         return c.json(
           {
@@ -604,6 +664,12 @@ export function createRegistryRoutes(
         source: 'plugin',
         outcome: mutation.value.success ? 'success' : 'failed',
       });
+      if (mutation.value.success && deps?.logger)
+        await forgetStationPluginInstall(
+          projectHomeDir,
+          item.plugin,
+          deps.logger,
+        );
       // LP-C: the lifecycle released its locks; wait briefly for settlements.
       const settled = await settlePluginCommandEffectsForResponse(
         pluginInstallDeps!.projectHomeDir,
@@ -663,6 +729,13 @@ export function createRegistryRoutes(
     '/agents/install',
     validate(registryPluginInstallSchema),
     async (c) => {
+      // Authority model E-1: either branch below can put code in `plugins/`
+      // (a registry plugin, or the catalog's raw tree copy), so this is the
+      // plugin-install rule, refused before the catalogs are read. Station's
+      // internal token passes the command gate below, and the composition's
+      // `authorizeOperator` may be absent.
+      const notOperator = refusePluginInstallCaller(c);
+      if (notOperator) return notOperator;
       const body = getBody(c);
       const { id } = body;
       registryOps.add(1, { operation: 'install-agent', item: id });
@@ -737,6 +810,14 @@ export function createRegistryRoutes(
   );
 
   app.delete('/agents/:id', async (c) => {
+    // Authority model E-3: an agent id may name a registry plugin, and
+    // removing an installed Agent is the Station's either way. Refused before
+    // the registry is read, so the answer says nothing about install state.
+    const notOperator = refuseUnlessStationPluginOperator(
+      c,
+      'remove an installed Agent or plugin',
+    );
+    if (notOperator) return notOperator;
     const id = param(c, 'id');
     registryOps.add(1, { operation: 'uninstall-agent', item: id });
 
@@ -759,10 +840,9 @@ export function createRegistryRoutes(
         return c.json({ success: false, message: errorMessage(error) }, 500);
       }
       if (registryPlugin) {
-        // #2323 S5: removing a registry PLUGIN is the same person-only verb
-        // as removing the plugin itself, whichever catalog face routed it.
-        const refused = refuseInternalControlCaller(c, 'remove a plugin');
-        if (refused) return refused;
+        // #2323 S5, authority model E-3: removing a registry PLUGIN is the
+        // same operator-only verb as removing the plugin itself, whichever
+        // catalog face routed it (checked above, before the lookup).
         try {
           const mutation = await captureConfigurationMutation(
             deps?.applyConfigurationMutation,
@@ -785,6 +865,8 @@ export function createRegistryRoutes(
                 { error: errorMessage(error) },
               );
             }
+            if (deps?.logger)
+              await forgetStationPluginInstall(projectHomeDir, id, deps.logger);
           }
           // LP-C: the lifecycle released its locks; wait briefly for settlements.
           const settled = await settlePluginCommandEffectsForResponse(
@@ -1636,7 +1718,11 @@ export function createRegistryRoutes(
     } = body;
     if (!pluginInstallDeps) {
       return c.json(
-        { success: false, message: 'Plugin install dependencies unavailable' },
+        {
+          success: false,
+          persisted: false,
+          message: 'Plugin install dependencies unavailable',
+        },
         500,
       );
     }
@@ -1663,11 +1749,18 @@ export function createRegistryRoutes(
           kind: 'no-operator-decision',
           caller: 'the plugin registry',
         };
+    // The same refusal can come from a dependency after the parent began writing.
+    let resolving = true;
+    let started = false;
     try {
       const registryInstall = await resolvePluginRegistryInstall(id);
       if (!registryInstall) {
         return c.json(
-          { success: false, message: `Plugin '${id}' not found in registry` },
+          {
+            success: false,
+            persisted: false,
+            message: `Plugin '${id}' not found in registry`,
+          },
           404,
         );
       }
@@ -1678,14 +1771,24 @@ export function createRegistryRoutes(
         agentEngines,
       );
       if (engineChoice.refused)
-        return c.json({ success: false, message: engineChoice.refused }, 400);
+        return c.json(
+          { success: false, persisted: false, message: engineChoice.refused },
+          400,
+        );
+      resolving = false;
       const mutation = await capturePluginConfigurationMutation(
         deps?.applyConfigurationMutation,
         async (beginMutation, _activation, activationSession) => {
           const installed = await installPluginFromSource(
             registryInstall.source,
             skip ?? [],
-            { ...pluginInstallDeps, beginConfigurationMutation: beginMutation },
+            {
+              ...pluginInstallDeps,
+              beginConfigurationMutation: () => {
+                started = true;
+                beginMutation();
+              },
+            },
             {
               grantSnapshot: requestGrantRevisions,
               activationSession,
@@ -1699,6 +1802,7 @@ export function createRegistryRoutes(
                 : {}),
             },
           );
+          started = true;
           await deps?.settleProviderAdapterRetirements?.();
           return installed;
         },
@@ -1716,6 +1820,13 @@ export function createRegistryRoutes(
           );
         }
       }
+      if (deps?.logger)
+        await attributeStationPluginInstall(
+          c.req.raw,
+          projectHomeDir,
+          mutation.value,
+          deps.logger,
+        );
       // LP-C: the lifecycle released its locks; wait briefly for settlements.
       const settled = await settlePluginCommandEffectsForResponse(
         pluginInstallDeps!.projectHomeDir,
@@ -1739,16 +1850,21 @@ export function createRegistryRoutes(
         settled.status as ContentfulStatusCode,
       );
     } catch (error: unknown) {
+      const refusal = started ? {} : { persisted: false };
       // #2998: the same closed install trust outcomes as the direct install.
       const trustRefusal = pluginInstallTrustErrorResponse(error);
       if (trustRefusal) {
         const { status, message, ...fields } = trustRefusal;
-        return c.json({ success: false, ...fields, message }, status);
+        return c.json(
+          { success: false, ...refusal, ...fields, message },
+          status,
+        );
       }
       if (isRegistryAcquisitionRefusal(error))
         return c.json(
           {
             success: false,
+            ...refusal,
             ...registryAcquisitionRefusalDetails(error),
           },
           registryAcquisitionRefusalStatus(error),
@@ -1779,6 +1895,7 @@ export function createRegistryRoutes(
           {
             success: false,
             message: errorMessage(error),
+            ...refusal,
             consent: {
               reason: error.reason,
               required: error.required,
@@ -1810,6 +1927,7 @@ export function createRegistryRoutes(
       return c.json(
         {
           success: false,
+          ...(resolving ? { persisted: false } : {}),
           message: errorMessage(error),
         },
         error instanceof Error && error.message.includes('ambiguous')
@@ -1821,7 +1939,7 @@ export function createRegistryRoutes(
 
   app.post(
     '/plugins/install',
-    validate(registryPluginInstallSchema),
+    validate(registryPluginInstallSchema, { writeRefusal: true }),
     async (c) => {
       const body = getBody(c);
       registryOps.add(1, { operation: 'install-plugin', item: body.id });
@@ -1829,23 +1947,36 @@ export function createRegistryRoutes(
     },
   );
 
-  app.delete('/plugins/:id', personOnly('remove a plugin'), async (c) => {
+  // Authority model E-3: refused before any lookup.
+  const operatorRemoves = stationPluginOperatorOnly('remove a plugin', {
+    persisted: false,
+  });
+  app.delete('/plugins/:id', operatorRemoves, async (c) => {
     const id = param(c, 'id');
     registryOps.add(1, { operation: 'uninstall-plugin', item: id });
     if (!pluginInstallDeps) {
       return c.json(
-        { success: false, message: 'Plugin install dependencies unavailable' },
+        {
+          success: false,
+          persisted: false,
+          message: 'Plugin install dependencies unavailable',
+        },
         500,
       );
     }
+    let removalStarted = false;
     try {
       const mutation = await captureConfigurationMutation(
         deps?.applyConfigurationMutation,
         async (beginMutation) => {
           const removed = await uninstallInstalledPlugin(id, {
             ...pluginInstallDeps,
-            beginConfigurationMutation: beginMutation,
+            beginConfigurationMutation: () => {
+              removalStarted = true;
+              beginMutation();
+            },
           });
+          removalStarted = true;
           await deps?.settleProviderAdapterRetirements?.();
           return removed;
         },
@@ -1862,6 +1993,8 @@ export function createRegistryRoutes(
             },
           );
         }
+        if (deps?.logger)
+          await forgetStationPluginInstall(projectHomeDir, id, deps.logger);
       }
       // LP-C: the lifecycle released its locks; wait briefly for settlements.
       const settled = await settlePluginCommandEffectsForResponse(
@@ -1879,14 +2012,16 @@ export function createRegistryRoutes(
         settled.status as ContentfulStatusCode,
       );
     } catch (error: unknown) {
+      if (!removalStarted && error instanceof PluginRemovalRefused)
+        return c.json(
+          { success: false, persisted: false, message: errorMessage(error) },
+          error.status,
+        );
       const message =
         error instanceof Error
           ? errorMessage(error)
           : `No provider could uninstall ${id}`;
-      return c.json(
-        { success: false, message },
-        message === 'Plugin not found' ? 404 : 500,
-      );
+      return c.json({ success: false, message }, 500);
     }
   });
 

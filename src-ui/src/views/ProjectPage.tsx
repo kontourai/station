@@ -8,7 +8,7 @@ import {
   useKnowledgeStatusQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { findWorkspacePaneHostLayout } from '../app-shell/project-layout-kind';
 import { Button } from '../components/Button';
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -28,9 +28,9 @@ import {
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
+import { regionSurfaceOfDescriptor } from '../regions/region-surface-panes';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
@@ -52,9 +52,9 @@ import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
-import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
+import { branchLabel, branchPhrase } from '../utils/branchLabel';
 
 const loadLibrary = () =>
   import('./project-page/ProjectLibrarySection').then(
@@ -80,7 +80,7 @@ export function ProjectPage({
     projectQuery.isPending ||
     !projectQuery.data
   ) {
-    return <ProjectLoadState query={projectQuery} />;
+    return <ProjectLoadState slug={slug} query={projectQuery} />;
   }
 
   if (projectQuery.isMemberProject) {
@@ -136,7 +136,6 @@ function ProjectOperatorPage({
     useProjectDestination(slug);
   const roomScreen = useIsMobile() && destination === 'room';
   const overview = page === 'overview' && destination !== 'room';
-  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const extensionAccess = useStationExtensionsAccess();
   // #801: the page renders as soon as the *project* query settles, so a
   // layouts fetch still in flight used to reach the section as an empty array
@@ -158,7 +157,7 @@ function ProjectOperatorPage({
       : undefined;
   const git = useGitStatus(slug, project.workingDirectory);
   const gitStatus = git.isError ? undefined : git.data;
-  const branch = gitStatus?.isRepo ? gitStatus.branch : undefined;
+  const branch = gitStatus?.isRepo ? branchLabel(gitStatus) : undefined;
   // The header's branch tag arrives with the git read and pushed the views
   // right. While that read is out its slot holds the width the tag last
   // settled at on this device (lib/settled-height.ts). The memory lives here,
@@ -189,9 +188,12 @@ function ProjectOperatorPage({
 
   const [showAddPane, setShowAddPane] = useState(false);
   const [paneNotice, setPaneNotice] = useState<string>();
+  /** The pane chosen while the catalog or the layouts were still loading. */
+  const [awaitedPane, setAwaitedPane] = useState<string>();
   function closePicker() {
     setShowAddPane(false);
     setPaneNotice(undefined);
+    setAwaitedPane(undefined);
   }
   function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
     if (!entry.instance || !requestScope.isCurrent()) return;
@@ -200,6 +202,7 @@ function ProjectOperatorPage({
     );
     if (requiresLayout && layoutOpenNotice) {
       setPaneNotice('layouts');
+      if (layoutsPending) setAwaitedPane(entry.descriptor.id);
       return;
     }
     // Every renderer in today's closed `requiresLayout` set reads Coding
@@ -223,17 +226,16 @@ function ProjectOperatorPage({
       navigate(directRoute);
       return;
     }
-    // Only the built-in Files pane can also browse this Project directly.
+    // Files, Changes and Terminal also open beside this page without a layout.
     // Keep layout-bound URLs strict and never create or reveal a layout here.
-    if (
-      entry.descriptor.id !== WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID
-    ) {
+    const { id, name } = entry.descriptor;
+    if (!regionSurfaceOfDescriptor(id)) {
       setPaneNotice('This pane needs an existing Coding layout.');
       return;
     }
     if (!project.workingDirectory?.trim()) {
       setPaneNotice(
-        'Choose a folder in Project settings, then try Files again.',
+        `Choose a folder in Project settings, then try ${name} again.`,
       );
       return;
     }
@@ -247,7 +249,7 @@ function ProjectOperatorPage({
       instance.boundContext.layoutId ||
       instance.descriptorId !== entry.descriptor.id
     ) {
-      setPaneNotice('Reopen this Project and try Files again.');
+      setPaneNotice(`Reopen this Project and try ${name} again.`);
       return;
     }
     const outcome = openInRegion(regionModel, instance);
@@ -256,6 +258,31 @@ function ProjectOperatorPage({
       return;
     }
     closePicker();
+  }
+
+  const readyPane = (id: string | undefined) =>
+    layoutsPending
+      ? undefined
+      : paneCatalog.entries.find(
+          (entry) => entry.descriptor.id === id && entry.instance,
+        );
+  const awaitedEntry = readyPane(awaitedPane);
+  const openAwaited = useEffectEvent(
+    (entry: WorkspacePaneAvailabilityCatalogEntry) => {
+      setAwaitedPane(undefined);
+      openPane(entry);
+    },
+  );
+  useEffect(() => {
+    if (awaitedEntry) openAwaited(awaitedEntry);
+  }, [awaitedEntry]);
+
+  function browseFiles() {
+    const files = readyPane(WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID);
+    // The picker explains a refusal, or that something is still loading.
+    setShowAddPane(true);
+    if (files) openPane(files);
+    else setAwaitedPane(WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID);
   }
 
   function canExecutePaneAction(
@@ -315,7 +342,6 @@ function ProjectOperatorPage({
             <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
           )}
           <section className="project-page__content">
-            {overview && workMap && <LazyWorkMap slug={slug} />}
             {overview && (
               <ProjectOverviewSection
                 project={project}
@@ -328,6 +354,7 @@ function ProjectOperatorPage({
               <ProjectRoom
                 slug={slug}
                 projectId={project.id}
+                folder={project.workingDirectory}
                 requestScope={requestScope}
                 variant="full"
                 onOpenRoom={openRoom}
@@ -354,7 +381,9 @@ function ProjectOperatorPage({
                   slug={slug}
                   projectId={project.id}
                   folder={project.workingDirectory}
-                  branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+                  branch={
+                    gitStatus?.isRepo ? branchPhrase(gitStatus) : undefined
+                  }
                   actions={
                     <>
                       <Button onClick={() => setShowAddPane(true)}>
@@ -362,12 +391,7 @@ function ProjectOperatorPage({
                       </Button>
                       <Button
                         disabled={!project.workingDirectory}
-                        onClick={() =>
-                          navigate('/chats', {
-                            project: slug,
-                            inspector: 'files',
-                          })
-                        }
+                        onClick={browseFiles}
                       >
                         Browse files
                       </Button>

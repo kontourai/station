@@ -3,6 +3,7 @@ import type {
   BackgroundTaskEntry,
   BackgroundTasksState,
 } from '../../contexts/background-tasks-store';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 
 /**
  * Activation-only live projection. It is intentionally not a background-store
@@ -35,7 +36,9 @@ export function selectSessionInventoryLiveNow(
         source: 'provider-task' as const,
         chatThreadId: capturedSessionId,
         title: task.description || task.subagentType || 'Background task',
-        detail: task.subagentType ?? task.model?.id,
+        detail:
+          task.subagentType ??
+          (task.model?.id ? modelIdentityLabel(task.model.id) : undefined),
         startedAt: matched.startedAt,
         state: 'running' as const,
       },

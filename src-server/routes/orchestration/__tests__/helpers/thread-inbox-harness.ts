@@ -12,13 +12,15 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import { type TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
+import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
+import type { ProviderFailureCode } from '@kontourai/station-contracts/provider-failure';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import { afterEach, expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
 import {
   type ProviderAdapterMetadata,
@@ -26,6 +28,7 @@ import {
   type ProviderSendTurnInput,
   type ProviderSessionStartInput,
   ProviderTurnInProgressError,
+  SessionStartRefusedError,
 } from '../../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../../providers/sessions/async-event-queue.js';
@@ -41,6 +44,8 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../../../services/execution-target/execution-target-execution.js';
+import { registerOperatorOwnerSource } from '../../../../services/identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../../services/identity/principal-resolver.js';
 import { AttachmentStagingService } from '../../../../services/orchestration/attachment-staging-service.js';
 import {
   DELEGATION_RESULT_CLIENT_ORIGIN,
@@ -67,7 +72,14 @@ import { createSessionAgentControlRoutes } from '../../session-agent-control.js'
 
 export const OWNER = 'inbox-owner';
 export const STRANGER = 'inbox-stranger';
-export const READER = 'inbox-reader';
+/**
+ * Someone the Station lets read and continue OWNER's conversations: the
+ * operator, who may change every Session they may read. A reader who is not
+ * the operator may read but not continue (`READ_ONLY_READER`).
+ */
+export const READER = LOCAL_OPERATOR_PRINCIPAL_ID;
+/** Reads OWNER's conversations (an old device id of theirs) but may not change them. */
+export const READ_ONLY_READER = 'human:device:inbox-old-phone';
 export const ENVIRONMENT = 'inbox-station';
 export const AGENT = agentId('claude');
 export const CONVERSATION = 'conversation:inbox';
@@ -92,6 +104,8 @@ class ScriptedAdapter implements ProviderAdapterShape {
   readonly starts: ProviderSessionStartInput[] = [];
   /** Leave each turn running until `complete` ends it. */
   holdTurns = false;
+  /** A restarted engine process must not reuse its predecessor's turn ids. */
+  turnPrefix = '';
   prepareNextSession?: Promise<void>;
   workspaceHome?: string;
   /** Refuse the next send as a turn the engine opened itself. */
@@ -106,8 +120,52 @@ class ScriptedAdapter implements ProviderAdapterShape {
     | Readonly<{ threadId: string; turnId: string; invocationId?: string }>
     | undefined;
 
+  /** Refuse to start on this model, as an engine whose list lacks it does. */
+  refusedModel?: string;
+  /** Why: a model it lacks, or its own sign-in. */
+  refusalCode: ProviderFailureCode = MODEL_NOT_ADVERTISED_CODE;
+
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
+    if (input.modelId !== undefined && input.modelId === this.refusedModel) {
+      // As the ACP adapter does: the Session was announced before the engine
+      // answered, so a refusal says why and ends it.
+      const refused = new SessionStartRefusedError(
+        `The engine refused to start on '${input.modelId}'.`,
+        this.refusalCode,
+      );
+      const event = {
+        provider: this.provider,
+        threadId: input.threadId,
+        createdAt: new Date().toISOString(),
+      };
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:session.started`,
+        method: 'session.started',
+        sessionId: input.threadId,
+        metadata: input.metadata,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:refused`,
+        method: 'runtime.error',
+        kind: refused.kind,
+        retryable: refused.retryable,
+        failurePhase: 'refused',
+        severity: 'error',
+        code: refused.code,
+        message: refused.message,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:exited`,
+        method: 'session.exited',
+        sessionId: input.threadId,
+        reason: 'start-refused',
+      } as CanonicalRuntimeEvent);
+      throw refused;
+    }
     const preparation = this.prepareNextSession;
     this.prepareNextSession = undefined;
     if (preparation) await preparation;
@@ -154,7 +212,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
     this.turns.push(input);
     const request = Object.freeze({
       threadId: input.threadId,
-      turnId: `inbox-turn-${this.turns.length}`,
+      turnId: `inbox-turn-${this.turnPrefix}${this.turns.length}`,
       invocationId: input.invocationId,
     });
     if (this.hangNextSend) {
@@ -256,13 +314,23 @@ function currentBinding(
   store: EventStore,
   conversationId: string,
 ): ExecutionSessionBinding | null {
-  const current = store.conversationSessions(conversationId).at(-1);
-  if (!current) return null;
+  // As production's read has it: a Session its engine refused was announced
+  // and never configured, so its start names the binding, and a reserved
+  // child that never started is bound as its predecessor is.
   const metadata = store
-    .listEvents(current.sessionId)
-    .map((item) => item.payload)
+    .conversationSessions(conversationId)
+    .map(({ sessionId }) => {
+      const events = store
+        .listEvents(sessionId)
+        .map((item) => item.payload)
+        .reverse();
+      return (
+        events.find((event) => event.method === 'session.configured') ??
+        events.find((event) => event.method === 'session.started')
+      )?.metadata;
+    })
     .reverse()
-    .find((event) => event.method === 'session.configured')?.metadata;
+    .find((candidate) => candidate !== undefined);
   if (!metadata || typeof metadata.environmentId !== 'string') return null;
   return {
     environmentId: metadata.environmentId,
@@ -274,7 +342,17 @@ function currentBinding(
 export function createInboxHarness() {
   const tempDir = trackTempDirs();
   const cleanup: Array<() => Promise<void> | void> = [];
+  // OWNER is one of the Station owner's own ids (as an older device id of
+  // theirs is), so Station starts its engine for OWNER's chats; READER is
+  // the operator. Nobody else is the owner's.
+  beforeEach(() =>
+    registerOperatorOwnerSource({
+      isOperatorOwned: (principalId) => principalId === OWNER,
+      operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, OWNER],
+    }),
+  );
   afterEach(async () => {
+    registerOperatorOwnerSource(undefined);
     for (const close of cleanup.splice(0).reverse()) await close();
   });
 
@@ -307,6 +385,12 @@ export function createInboxHarness() {
       memoryContinuation?: 'manual' | 'automatic';
       /** A sender's placement policy, as production chains them. */
       placementRefusal?: ThreadInboxDeliveryPorts['placementRefusal'];
+      /** Whose chats READER reads besides OWNER's, asked each time. */
+      readerReads?: (ownerId: string) => boolean;
+      /** Requests carry the operator's credential, as a person's do. */
+      signedIn?: true;
+      /** What the engine's list says about a model. */
+      modelOffered?: ThreadInboxDeliveryPorts['modelOffered'];
     } = {},
   ) {
     const root = options.root ?? tempDir('station-inbox-');
@@ -348,13 +432,17 @@ export function createInboxHarness() {
       } satisfies IProviderAdapterRegistry,
       eventBus: bus,
       eventStore: store,
-      // A personal Station that lets READER read (and so continue) OWNER's
-      // conversations, as a paired person's second account would.
+      // A personal Station that lets READER and READ_ONLY_READER read
+      // OWNER's conversations; only READER, the operator, may continue them.
       personalConversationAccess: {
         canRead: (requesterId, ownerId) =>
-          requesterId === READER && ownerId === OWNER,
+          ((requesterId === READER || requesterId === READ_ONLY_READER) &&
+            ownerId === OWNER) ||
+          (requesterId === READER && options.readerReads?.(ownerId) === true),
         ownerIds: (requesterId) =>
-          requesterId === READER ? [READER, OWNER] : undefined,
+          requesterId === READER || requesterId === READ_ONLY_READER
+            ? [requesterId, OWNER]
+            : undefined,
       },
       loadAgentExecutionConfig: async () => ({}),
       resolveSessionAgent: createSessionAgentResolver({
@@ -449,9 +537,18 @@ export function createInboxHarness() {
         config: { provider: 'claude' },
       }),
       getProject: vi.fn(),
-      // The live path's own rule for a reader who is not the owner.
+      // The live path's own rule for a reader who is not the owner, as
+      // production composes it: reading and the change rule.
+      ownerWritesInSomebodyElses: (_access, conversationId, userId) =>
+        service.ownerWritesInSomebodyElses(conversationId, userId),
       canContinueConversation: (_access, conversationId, userId) =>
-        service.canUserReadSession(conversationId, authority(userId)),
+        service.canUserReadSession(conversationId, authority(userId)) &&
+        service.canUserMutateSession(
+          service.currentConversationSessionId(conversationId),
+          userId,
+          undefined,
+          false,
+        ),
       getProviderAdapter: (provider) => service.getProviderAdapter(provider),
       readInitialConversationContext: async () => undefined,
       readSessionBinding: async (_access, id) => currentBinding(store, id),
@@ -461,6 +558,12 @@ export function createInboxHarness() {
           INTERNAL_SESSION_READ_SCOPE,
           requested,
         ),
+      claimConversationContextBoundaryColdStart: (_access, id, command) =>
+        service.claimConversationContextBoundaryColdStart(id, command),
+      consumeConversationContextBoundary: (_access, id, command) =>
+        service.consumeConversationContextBoundary(id, command),
+      releaseConversationContextBoundaryFailedClaim: (_access, id, unknown) =>
+        service.releaseConversationContextBoundaryFailedClaim(id, unknown),
       startSession: async (_access, input) => {
         const gate = coldStartGate.wait;
         coldStartGate.wait = undefined;
@@ -478,13 +581,22 @@ export function createInboxHarness() {
             },
           },
         );
-        if (started.status !== 'accepted') throw new Error(started.message);
+        if (started.status !== 'accepted')
+          throw Object.assign(
+            new Error(started.message),
+            'code' in started && started.code ? { code: started.code } : {},
+          );
         await eventually(() => {
           expect(
             currentBinding(store, String(input.metadata?.conversationId)),
           ).not.toBeNull();
         });
-        return undefined;
+        const reset = input.metadata?.contextBoundary as
+          | { startCommandId?: unknown }
+          | undefined;
+        return typeof reset?.startCommandId === 'string'
+          ? { commandId: reset.startCommandId, sessionId: input.threadId }
+          : undefined;
       },
       sendTurn: async (_access, input, context) => {
         const gate = sendTurnGate.wait;
@@ -513,6 +625,10 @@ export function createInboxHarness() {
     const makeInbox = () =>
       new ThreadInboxDelivery({
         store: store.threadInboxStore(),
+        hasUnconfirmedContinuation: (id, threadId, userId) =>
+          service.hasUnconfirmedContinuation(id, threadId, authority(userId)),
+        hasQueuedFile: (file) =>
+          store.readAttachmentBlob(file.blobRef)?.length === file.size,
         foldEvents: (threadId) =>
           store
             .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
@@ -540,13 +656,22 @@ export function createInboxHarness() {
           service.sessionRecordedOwnerId(
             service.currentConversationSessionId(conversationId),
           ) === userId ||
-          service.canUserReadSession(conversationId, authority(userId)),
+          (service.canUserReadSession(conversationId, authority(userId)) &&
+            service.canUserMutateSession(
+              service.currentConversationSessionId(conversationId),
+              userId,
+              undefined,
+              false,
+            )),
+        ownerWritesInSomebodyElses: (conversationId, userId) =>
+          service.ownerWritesInSomebodyElses(conversationId, userId),
         deviceMaySend: () => true,
         inspectDelivery: (
           conversationId,
           clientTurnId,
           inputDigest,
           userId,
+          purpose,
         ) => {
           if (!userId)
             throw new Error('The requested conversation is unavailable.');
@@ -555,6 +680,7 @@ export function createInboxHarness() {
             clientTurnId,
             authority(userId),
             inputDigest,
+            purpose,
           );
         },
         // The continuation a placement makes, through the same foreground
@@ -571,7 +697,11 @@ export function createInboxHarness() {
           try {
             const handle = await executeForegroundMessage(
               {
-                target: { environment: { kind: 'current' }, agent: AGENT },
+                target: {
+                  environment: { kind: 'current' },
+                  agent: AGENT,
+                  ...(payload.model ? { model: payload.model } : {}),
+                },
                 message: payload.message,
                 ...(attachments ? { attachments } : {}),
                 conversationId,
@@ -617,6 +747,7 @@ export function createInboxHarness() {
         ...(options.placementRefusal
           ? { placementRefusal: options.placementRefusal }
           : {}),
+        ...(options.modelOffered ? { modelOffered: options.modelOffered } : {}),
         retryDelaysMs: [20, 50, 100],
         ...(options.placementDeadlineMs
           ? { placementDeadlineMs: options.placementDeadlineMs }
@@ -658,7 +789,7 @@ export function createInboxHarness() {
     /** Set to make the recorder refuse with this code, as a continuation can. */
     const continueRefusal: { code?: string } = {};
     const app = new Hono();
-    if (options.turnPatchComments) {
+    if (options.turnPatchComments || options.signedIn) {
       app.use('*', async (c, next) => {
         setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
           kind: 'credential',
@@ -675,6 +806,17 @@ export function createInboxHarness() {
         eventBus: bus,
         logger: { debug: vi.fn() },
         getUserId: () => caller,
+        // Cancelling "Reset agent context", as the runtime wires it.
+        cancelConversationContextBoundary: (
+          conversationId,
+          idempotencyKey,
+          readAuthority,
+        ) =>
+          service.cancelConversationContextBoundary(
+            conversationId,
+            idempotencyKey,
+            readAuthority,
+          ),
         ...(options.turnPatchComments
           ? {
               turnPatchComments: options.turnPatchComments,
@@ -841,7 +983,8 @@ export function createInboxHarness() {
           target: { environment: { kind: 'current' }, agent: AGENT },
         }),
       });
-    function coordinate() {
+    /** `actsFor`: whose Agent asks. */
+    function coordinate(actsFor = OWNER) {
       const continueAsActor = (
         input: Parameters<typeof executeForegroundMessage>[0],
       ) =>
@@ -869,9 +1012,17 @@ export function createInboxHarness() {
             ]),
           ),
         headSequence: (id) => store.readSessionInventoryHighWater(id),
-        turnEvents: (id, turn, methods, limit, invocation) =>
+        turnEvents: (id, turn, methods, limit, invocation, window) =>
           store
-            .listTurnEventsByMethods(id, turn, methods, limit, invocation)
+            .listTurnEventsByMethods(
+              id,
+              turn,
+              methods,
+              limit,
+              invocation,
+              undefined,
+              window,
+            )
             .map(({ method, payload, turnId }) => ({
               method,
               payload,
@@ -953,7 +1104,7 @@ export function createInboxHarness() {
             conversationId: CONVERSATION,
             assurance: 'bound',
             principal: {
-              id: OWNER,
+              id: actsFor,
               source: 'session-owner',
               elevationEligible: true,
             },
@@ -970,7 +1121,7 @@ export function createInboxHarness() {
           delegationResults: delivery,
           stationControlDispatchScope: {
             target: () => ({
-              ownerId: OWNER,
+              ownerId: actsFor,
               scope: { kind: 'global' },
               host: false,
               remote: false,
@@ -980,13 +1131,13 @@ export function createInboxHarness() {
             ownProjectSlug: () => undefined,
           },
           resolvePrincipal: () => ({
-            id: OWNER,
+            id: actsFor,
             kind: 'human',
-            display: OWNER,
+            display: actsFor,
           }),
           resolveAgentDispatchActor: () => ({
             kind: 'verified',
-            principalId: OWNER,
+            principalId: actsFor,
           }),
           continueForegroundMessage: (input) =>
             continueAsActor({

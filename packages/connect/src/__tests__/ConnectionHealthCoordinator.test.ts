@@ -4,6 +4,7 @@ import {
   ConnectionHealthCoordinator,
 } from '../core/ConnectionHealthCoordinator';
 import { createAccessEndpoint } from '../core/environmentProfiles';
+import type { AccessEndpoint } from '../core/types';
 
 afterEach(() => vi.useRealTimers());
 
@@ -405,9 +406,15 @@ describe('ConnectionHealthCoordinator', () => {
       { priority: 2 },
     );
     const onSuccess = vi.fn();
-    const check = vi.fn().mockResolvedValue(true);
+    let inUse = lan.id;
+    // Somebody chooses another address while the check runs.
+    const check = vi.fn(async (_endpoint: AccessEndpoint) => {
+      inUse = 'chosen-meanwhile';
+      return true;
+    });
     const coordinator = new ConnectionHealthCoordinator({
       endpoints: () => [lan, tailnet],
+      endpointInUse: () => inUse,
       compatibility: () => ({ clientProtocol: 'https:', online: true }),
       check,
       onSuccess,
@@ -419,7 +426,8 @@ describe('ConnectionHealthCoordinator', () => {
     );
     expect(check).toHaveBeenCalledOnce();
     expect(check.mock.calls[0][0]).toEqual(tailnet);
-    expect(onSuccess).toHaveBeenCalledWith(tailnet, { ok: true });
+    // It reports the address in use when it began, not the one chosen since.
+    expect(onSuccess).toHaveBeenCalledWith(tailnet, { ok: true }, lan.id);
     unsubscribe();
   });
 
@@ -596,6 +604,7 @@ describe('ConnectionHealthCoordinator', () => {
       const onFailure = vi.fn();
       const coordinator = new ConnectionHealthCoordinator({
         endpoints: () => [endpoint],
+        endpointInUse: () => endpoint.id,
         compatibility: () => ({ clientProtocol: 'https:', online: true }),
         check,
         onSuccess,
@@ -631,10 +640,11 @@ describe('ConnectionHealthCoordinator', () => {
           }),
         );
         expect(publishedStatuses).toContain('connected');
-        expect(onSuccess).toHaveBeenCalledExactlyOnceWith(endpoint, {
-          ok: true,
-          bootId: 'fresh-boot',
-        });
+        expect(onSuccess).toHaveBeenCalledExactlyOnceWith(
+          endpoint,
+          { ok: true, bootId: 'fresh-boot' },
+          endpoint.id,
+        );
         unsubscribeSecond();
         unsubscribeSecond = undefined;
         await vi.advanceTimersByTimeAsync(60_000);

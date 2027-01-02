@@ -2,6 +2,9 @@ import type {
   InputRequestOutcome,
   InputRequestRecord,
 } from '@kontourai/station-contracts/input-request';
+import { type ReactNode, useContext } from 'react';
+import { QuestionCardsContext } from './approvalsHeld';
+import { useInputRequestConnection } from './useInputRequestConnection';
 import './InputRequestCard.css';
 
 const OUTCOME_LABEL: Record<InputRequestOutcome, string> = {
@@ -25,25 +28,63 @@ export function InputRequestRecordRow({
 }: {
   record: InputRequestRecord;
 }) {
-  return (
+  const questions =
+    record.kind === 'form' && record.questions?.length
+      ? record.questions
+      : undefined;
+  const cards = useContext(QuestionCardsContext);
+  const pendingCard =
+    questions &&
+    record.outcome === 'pending' &&
+    cards.some(
+      (card) =>
+        card.inputRequest &&
+        card.approvalId === record.requestId &&
+        card.approvalThreadId === record.threadId &&
+        card.approvalEventId === record.eventId,
+    );
+  // A question can be answered on another device. Only name a recorded person.
+  const outcome =
+    record.kind === 'form' &&
+    record.outcome === 'expired' &&
+    record.formExpiredAfterHour
+      ? 'This form expired after an hour. No answer was sent.'
+      : `${OUTCOME_LABEL[record.outcome]}${
+          record.decidedBy ? ` by ${record.decidedBy}` : ''
+        }`;
+  const row = (
     <div
       className="input-request-record"
       data-outcome={record.outcome}
       data-request-id={record.requestId}
     >
-      <span className="input-request-record__asker">
-        {record.kind === 'form'
-          ? `${record.requester} asked`
-          : record.kind === 'url'
-            ? `${record.requester} sent a link`
-            : `${record.requester} needed approval`}
-      </span>
-      {record.message && (
-        <span className="input-request-record__message">{record.message}</span>
+      {questions ? (
+        <span className="input-request-record__message">
+          {questions.join(' ')} · <strong>{outcome}</strong>
+        </span>
+      ) : (
+        <>
+          <span className="input-request-record__asker">
+            {record.kind === 'form'
+              ? `${record.requester} asked`
+              : record.kind === 'url'
+                ? `${record.requester} sent a link`
+                : `${record.requester} needed approval`}
+          </span>
+          {record.message && (
+            <span className="input-request-record__message">
+              {record.message}
+            </span>
+          )}
+          <span className="input-request-record__outcome">{outcome}</span>
+        </>
       )}
-      <span className="input-request-record__outcome">
-        {OUTCOME_LABEL[record.outcome]}
-      </span>
     </div>
   );
+  return pendingCard ? <WhenCardUnavailable>{row}</WhenCardUnavailable> : row;
+}
+
+// Only a matching pending question needs a live connection check.
+function WhenCardUnavailable({ children }: { children: ReactNode }) {
+  return useInputRequestConnection().scope ? null : children;
 }

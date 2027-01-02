@@ -21,10 +21,15 @@ test('new project icon choices and Home scope render at desktop and phone widths
     showInbox.or(page.getByRole('button', { name: /^Hide chats/ })),
   ).toBeVisible();
   if (await showInbox.isVisible()) await showInbox.click();
-  const scope = page.getByRole('combobox', { name: 'Scope for Chats' });
-  await expect(scope).toHaveValue('current-project');
-  await scope.selectOption('all');
-  await expect(scope).toHaveValue('all');
+  // The desktop list's filter: the bare name means nothing is hidden.
+  const scope = page
+    .getByRole('complementary', { name: 'Chats' })
+    .getByRole('button', { name: 'Filter chats', exact: true });
+  await scope.click();
+  await page
+    .getByRole('menuitemradio', { name: 'All work', exact: true })
+    .click();
+  await expect(scope).toBeVisible();
   for (const theme of ['dark', 'light']) {
     for (const width of [390, 412, 1440]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 915 });
@@ -34,7 +39,6 @@ test('new project icon choices and Home scope render at desktop and phone widths
         await expect(scope.or(showInbox)).toBeVisible();
         if (await showInbox.isVisible()) await showInbox.click();
         await expect(scope).toBeVisible();
-        await expect(scope).toHaveValue('all');
       } else {
         const mobileChats = page.getByRole('button', {
           name: 'Chats',
@@ -96,6 +100,91 @@ test('new project icon choices and Home scope render at desktop and phone widths
 });
 
 for (const width of [1440, 390]) {
+  test(`a taken name is said at its field and moves nothing, for a clone at ${width}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    const office = {
+      id: 'harbor-office',
+      slug: 'harbor-office',
+      name: 'Harbor office',
+      hasWorkingDirectory: true,
+      hasKnowledge: false,
+      layoutCount: 0,
+    };
+    await page.route('**/api/projects', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: [office] } })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route('**/api/projects/creation-requests?*', (route) => {
+      const name = new URL(route.request().url()).searchParams.get('name');
+      return route.fulfill({
+        json: {
+          success: true,
+          data: {
+            available: true,
+            folder: {
+              parent: '~/Station',
+              folder: `~/Station/${name?.toLowerCase().replaceAll(' ', '-')}`,
+            },
+          },
+        },
+      });
+    });
+    await page.goto('/projects/new');
+    const form = page.getByRole('dialog', { name: 'New project' });
+    await form.getByRole('radio', { name: /^Clone from Git/ }).click();
+    await form
+      .getByLabel('Address of the repository')
+      .fill('https://git.example.com/harbor/map.git');
+    const name = form.getByRole('textbox', { name: 'Name', exact: true });
+    await name.fill('Harbor offic');
+    await expect(form.getByText('~/Station/harbor-offic')).toBeVisible();
+    const places = () =>
+      form.evaluate((node) =>
+        [
+          '#new-project-name',
+          '.attached-notice',
+          '.new-project-modal__options',
+          '.new-project-modal__actions',
+        ].map((part) => {
+          const box = node.querySelector(part)!.getBoundingClientRect();
+          return [part, Math.round(box.top), Math.round(box.height)];
+        }),
+      );
+    const before = await places();
+
+    await name.press('End');
+    await name.pressSequentially('e');
+    const taken = form.getByText('You already have a Project with this name.');
+    await expect(taken).toBeVisible();
+    const create = form.getByRole('button', { name: 'Create project' });
+    await expect(create).toBeDisabled();
+    expect(await places()).toEqual(before);
+    // Under the field, and clear of its focus ring.
+    const field = (await name.boundingBox())!;
+    const strip = (await form
+      .locator('.attached-notice__strip')
+      .boundingBox())!;
+    expect(strip.y - (field.y + field.height)).toBeGreaterThanOrEqual(6);
+    expect(strip.y - (field.y + field.height)).toBeLessThan(24);
+    await form.screenshot({
+      path: testInfo.outputPath(`taken-name-clone-${width}-light.png`),
+      animations: 'disabled',
+    });
+
+    await form.getByRole('button', { name: 'Use Harbor office 2' }).click();
+    await expect(name).toHaveValue('Harbor office 2');
+    await expect(taken).toBeHidden();
+    await expect(create).toBeEnabled();
+    expect(await places()).toEqual(before);
+  });
+}
+
+for (const width of [1440, 390, 320]) {
+  const phone = width < 1440;
   for (const theme of ['light', 'dark'] as const) {
     test(`clone progress and recovery at ${width} in ${theme}`, async ({
       page,
@@ -168,10 +257,10 @@ for (const width of [1440, 390]) {
       );
       const startClone = async () => {
         const source = page.getByRole('radio', { name: /^Clone from Git/ });
-        if (!(await page.getByLabel('Repository URL').isVisible()))
+        if (!(await page.getByLabel('Address of the repository').isVisible()))
           await source.click();
         await page
-          .getByLabel('Repository URL')
+          .getByLabel('Address of the repository')
           .fill('https://git.example.test/acme/notes-api.git');
         await page.getByRole('button', { name: 'Create project' }).click();
       };
@@ -187,7 +276,7 @@ for (const width of [1440, 390]) {
         });
         await expect(steps.getByRole('listitem')).toHaveCount(3);
         const row = steps.locator('.new-project-steps__row').first();
-        expect((await row.boundingBox())?.height).toBe(width === 390 ? 44 : 40);
+        expect((await row.boundingBox())?.height).toBe(phone ? 44 : 40);
         const cancel = creating.getByRole('button', { name: 'Cancel clone' });
         const hint = creating.getByText(
           /^Keep this window open until setup finishes/,
@@ -195,6 +284,8 @@ for (const width of [1440, 390]) {
         expect((await hint.boundingBox())!.y).toBeLessThan(
           (await cancel.boundingBox())!.y,
         );
+        // The whole button, not an edge of it: a click would scroll to it.
+        await expect(cancel).toBeInViewport({ ratio: 1 });
         await expect(creating.getByRole('button')).toHaveCount(1);
         await cancel.press('Escape');
         await expect(creating).toBeVisible();
@@ -218,6 +309,9 @@ for (const width of [1440, 390]) {
         await expect(
           recovery.getByRole('button', { name: 'Finish setup' }),
         ).toHaveCount(0);
+        await expect(
+          recovery.getByRole('button', { name: 'Cancel clone' }),
+        ).toBeInViewport({ ratio: 1 });
         await recovery.screenshot({
           path: testInfo.outputPath(`recovery-running-${width}-${theme}.png`),
           animations: 'disabled',
@@ -261,7 +355,7 @@ for (const width of [1440, 390]) {
         const useFolder = creating.getByRole('button', {
           name: 'Use a folder instead',
         });
-        if (width === 390) {
+        if (phone) {
           await tryAgain.focus();
           await page.keyboard.press('Tab');
           await expect(useFolder).toBeFocused();
@@ -283,7 +377,7 @@ for (const width of [1440, 390]) {
           recovery.getByRole('button', { name: 'Open project anyway' }),
         ).toHaveCount(0);
         const aside = recovery.getByRole('button', { name: 'Set this aside' });
-        if (width === 390) {
+        if (phone) {
           const primary = recovery.getByRole('button', {
             name: 'Finish setup',
           });
@@ -306,7 +400,7 @@ for (const width of [1440, 390]) {
           await expect(aside).toBeFocused();
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
-          ).toBeLessThanOrEqual(390);
+          ).toBeLessThanOrEqual(width);
         }
         await recovery.screenshot({
           path: testInfo.outputPath(`projects-05-${width}-${theme}.png`),

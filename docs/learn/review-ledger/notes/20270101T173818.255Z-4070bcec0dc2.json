@@ -1,0 +1,19 @@
+{
+  "revision": "be3a494fa99b1eb261872dc94b8175bc93930197",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the Windows recovery paragraph against the push jobs and tracker test. This changes issue closure only. The linked verification lanes, landing checks, fixture guidance, host limits and daily-driver scenarios are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -1,8 +1,14 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type {
+  ApprovalAttentionItem,
+  AttentionRequestInspection,
+} from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
 import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
@@ -12,6 +18,7 @@ import { monitorBrowserHealth } from './helpers/browser-health';
 import { openCodingView } from './helpers/coding-stack';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { assertScreenTheme } from './helpers/gallery-screen-theme';
 import {
   CODING_LAYOUT,
   emitMockOrchestrationEvent,
@@ -29,6 +36,13 @@ import {
 } from './helpers/region-placement';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+import {
+  attachTimeline,
+  installTranscriptFrameSampler,
+  markTimeline,
+  trackTimelineRow,
+  waitForStableTranscript,
+} from './helpers/transcript-frame-sampler';
 
 const isDevConversationRoute = (url: URL) =>
   url.pathname === '/chats/conv-1' && url.searchParams.get('project') === 'dev';
@@ -42,6 +56,220 @@ async function openDevConversationInDock(page: Page) {
   await expect(page).toHaveURL(
     (url) => url.pathname === '/' && url.searchParams.get('chat') === 'conv-1',
   );
+}
+
+/** The open conversation, resolved to the Session the live events name. */
+async function serveDevConversation(page: Page) {
+  await page.route('**/api/conversations/conv-1/open', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    const data: ConversationOpenResolution = {
+      status: 'resolved',
+      currentSessionId: 'session-1',
+      conversation: {
+        id: 'conv-1',
+        source: 'runtime',
+        title: 'Dev Agent Chat',
+        agentSlug: agentId('dev-agent'),
+        projectSlug: 'dev',
+        createdAt: '2026-04-05T11:59:58.000Z',
+        updatedAt: '2026-04-05T11:59:59.000Z',
+        messageCount: 2,
+        mutable: false,
+        answerability: { answerable: true },
+      },
+      execution: {
+        sessionId: 'session-1',
+        agentId: agentId('dev-agent'),
+        provider: 'codex',
+        engineConnectionId: 'codex',
+        model: 'claude-sonnet',
+      },
+      transcript: { available: true, owner: 'runtime', messageCount: 2 },
+      canContinue: true,
+      callerAccess: { continue: true, startChat: true },
+      answerability: { answerable: true },
+      recoveryActions: [],
+    };
+    return route.fulfill({ json: { success: true, data } });
+  });
+}
+
+/** A permission announced to the chat before its card reaches the transcript. */
+async function serveDevApproval(page: Page) {
+  const reference = {
+    threadId: 'session-1',
+    requestId: 'req-1',
+    requestEventId: 'open-req-1',
+  };
+  const openedAt = '2026-04-05T12:00:05.000Z';
+  const allowedDecisions = approvalDecisions({ singleCallApproval: true });
+  const item: ApprovalAttentionItem = {
+    id: 'approval:dev-permission',
+    kind: 'approval',
+    requestInstanceId: eventRequestInstance(reference.requestEventId),
+    title: 'Approve permissions',
+    sessionId: reference.threadId,
+    conversationId: 'conv-1',
+    projectSlug: 'dev',
+    openHref: '/chats/conv-1?project=dev',
+    createdAt: openedAt,
+    updatedAt: openedAt,
+    requestReference: reference,
+    source: {
+      notificationId: 'dev-permission',
+      notificationSource: 'approval-inbox',
+    },
+    allowedDecisions,
+    actions: actionsFromApprovalDecisions(allowedDecisions),
+  };
+  let phase: 'before' | 'open' | 'accepted' = 'before';
+  const commands: unknown[] = [];
+  // Let the receipt arrive before the refreshed list, as on a slow connection.
+  let release!: () => void;
+  const refreshAllowed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === '/api/attention',
+    async (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (phase === 'accepted') await refreshAllowed;
+      const items = phase === 'open' ? [item] : [];
+      const count = items.length;
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { items, pendingCount: count, needsYouCount: count },
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) =>
+      url.pathname === '/api/orchestration/sessions/session-1/requests/req-1',
+    (route) => {
+      const request = route.request();
+      if (
+        phase === 'before' ||
+        request.method() !== 'GET' ||
+        new URL(request.url()).searchParams.get('eventId') !==
+          reference.requestEventId
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      const data: AttentionRequestInspection =
+        phase === 'accepted'
+          ? { state: 'resolved', reference, message: 'Already answered.' }
+          : {
+              state: 'open',
+              reference,
+              requestType: 'permission',
+              provider: 'codex',
+              title: item.title,
+              openedAt,
+              toolName: 'shell_exec',
+              decisionBody: 'ls',
+              allowedDecisions,
+              canRespond: true,
+              answerability: { answerable: true },
+            };
+      return route.fulfill({ json: { success: true, data } });
+    },
+  );
+  await page.route('**/api/orchestration/commands', (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST')
+      return rejectUnexpectedFixtureRequest(route);
+    const body = request.postDataJSON();
+    commands.push(body);
+    if (
+      phase !== 'open' ||
+      body?.type !== 'respondToRequest' ||
+      body.threadId !== reference.threadId ||
+      body.requestId !== reference.requestId ||
+      body.expectedRequestEventId !== reference.requestEventId ||
+      body.decision !== 'accept'
+    )
+      return rejectUnexpectedFixtureRequest(route);
+    phase = 'accepted';
+    return route.fulfill({
+      json: {
+        success: true,
+        receipt: {
+          commandId: 'accept-req-1',
+          commandType: 'respondToRequest',
+          status: 'accepted',
+          threadId: reference.threadId,
+          createdAt: '2026-04-05T12:00:06.000Z',
+        },
+      },
+    });
+  });
+  return {
+    commands,
+    release,
+    open: () => {
+      phase = 'open';
+      return emitMockOrchestrationEvent(page, 'orchestration:event', {
+        event: {
+          eventId: reference.requestEventId,
+          provider: 'codex',
+          threadId: reference.threadId,
+          createdAt: openedAt,
+          method: 'request.opened',
+          requestId: reference.requestId,
+          requestType: 'permission',
+          allowedDecisions,
+          title: item.title,
+          description: 'Needs network access',
+          payload: { toolName: 'shell_exec', toolCallId: 'tool-1' },
+        },
+      });
+    },
+  };
+}
+
+/** The dev conversation open and caught up, with a sender of live events. */
+async function openLiveConversation(page: Page) {
+  await serveDevConversation(page);
+  await enableChatWorkspacePreview(page);
+  await page.goto('/projects/dev/layouts/code?chat=conv-1');
+  await expect(page).toHaveURL(isDevConversationRoute, {
+    timeout: FIRST_RENDER_TIMEOUT_MS,
+  });
+  await waitForMockOrchestrationSse(page);
+  await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
+  await emitMockOrchestrationEvent(
+    page,
+    ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
+    {},
+  );
+  let sent = 0;
+  const emit = (event: Record<string, unknown>) =>
+    emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          provider: 'codex',
+          threadId: 'session-1',
+          createdAt: `2026-04-05T12:00:0${sent++}.000Z`,
+          ...event,
+        },
+      },
+      // As the server numbers them: past the two events already stored.
+      // A late end re-reads the window, and later text joins it by number.
+      { sequence: 2 + sent },
+    );
+  const say = (turnId: string, delta: string) =>
+    emit({
+      method: 'content.text-delta',
+      turnId,
+      itemId: `text-${turnId}`,
+      delta,
+    });
+  return { emit, say };
 }
 
 const answerBasisProjection = {
@@ -273,7 +501,7 @@ test.describe('Orchestration Chat Flow', () => {
     page,
   }, testInfo) => {
     const browserHealth = await monitorBrowserHealth(page);
-    const commandBodies: any[] = [];
+    const approval = await serveDevApproval(page);
     await page.route('**/api/system/status', async (route) => {
       await route.fulfill({
         status: 200,
@@ -303,49 +531,8 @@ test.describe('Orchestration Chat Flow', () => {
         }),
       });
     });
-    await page.route('**/api/orchestration/commands', async (route) => {
-      const payload = route.request().postDataJSON();
-      commandBodies.push(payload);
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: null }),
-      });
-    });
 
-    await page.route('**/api/conversations/conv-1/open', (route) => {
-      if (route.request().method() !== 'GET')
-        return rejectUnexpectedFixtureRequest(route);
-      const data: ConversationOpenResolution = {
-        status: 'resolved',
-        currentSessionId: 'session-1',
-        conversation: {
-          id: 'conv-1',
-          source: 'runtime',
-          title: 'Dev Agent Chat',
-          agentSlug: agentId('dev-agent'),
-          projectSlug: 'dev',
-          createdAt: '2026-04-05T11:59:58.000Z',
-          updatedAt: '2026-04-05T11:59:59.000Z',
-          messageCount: 2,
-          mutable: false,
-          answerability: { answerable: true },
-        },
-        execution: {
-          sessionId: 'session-1',
-          agentId: agentId('dev-agent'),
-          provider: 'codex',
-          engineConnectionId: 'codex',
-          model: 'claude-sonnet',
-        },
-        transcript: { available: true, owner: 'runtime', messageCount: 2 },
-        canContinue: true,
-        callerAccess: { continue: true, startChat: true },
-        answerability: { answerable: true },
-        recoveryActions: [],
-      };
-      return route.fulfill({ json: { success: true, data } });
-    });
+    await serveDevConversation(page);
 
     // J-4.3 keeps the saved Coding link through the standalone Chats route.
     await enableChatWorkspacePreview(page);
@@ -435,58 +622,40 @@ test.describe('Orchestration Chat Flow', () => {
       ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
       {},
     );
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'codex',
-        threadId: 'session-1',
-        createdAt: '2026-04-05T12:00:05.000Z',
-        method: 'request.opened',
-        requestId: 'req-1',
-        requestType: 'permission',
-        allowedDecisions: approvalDecisions({ singleCallApproval: true }),
-        title: 'Approve permissions',
-        description: 'Needs network access',
-        payload: {
-          toolName: 'shell_exec',
-        },
-      },
-    });
-
-    // The chat pane presents its own pending approval in its floating status
-    // pill, so the app-wide queue does not float a second "1 pending
-    // approval" trigger over the pane. This request is bound to no transcript
-    // row, so the pill has no card to reveal and opens the queue instead.
-    const approvalQueue = page.getByRole('button', {
+    // The unsequenced announcement reaches the pill before the projected
+    // transcript has a card. Review must find this opening in the Inbox.
+    await approval.open();
+    const review = page.getByRole('button', {
       name: 'Needs approval · Review',
       exact: true,
     });
-    await expect(approvalQueue).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: '1 pending approval' }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByText('Approval request', { exact: true }),
-    ).toBeHidden();
+    await expect(review).toBeVisible();
+    await expect(page.locator('.notification-container')).toHaveCount(0);
     // The pill floats in with a scale transform; measure the settled box.
-    await approvalQueue.evaluate((pill) =>
+    await review.evaluate((pill) =>
       Promise.all(pill.getAnimations().map((animation) => animation.finished)),
     );
-    const queueBox = await approvalQueue.boundingBox();
-    expect(queueBox).not.toBeNull();
-    expect(queueBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    expect(queueBox!.x).toBeGreaterThanOrEqual(0);
-    expect(queueBox!.x + queueBox!.width).toBeLessThanOrEqual(390);
+    const reviewBox = await review.boundingBox();
+    expect(reviewBox).not.toBeNull();
+    expect(reviewBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(reviewBox!.x).toBeGreaterThanOrEqual(0);
+    expect(reviewBox!.x + reviewBox!.width).toBeLessThanOrEqual(390);
 
-    await approvalQueue.click();
-    await expect(
-      page.getByText('Approval request', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    const allowBox = await page
-      .getByRole('button', { name: 'Allow once' })
-      .boundingBox();
+    await review.click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/inbox' &&
+        url.searchParams.get('thread') === 'session-1' &&
+        url.searchParams.get('request') === 'req-1',
+    );
+    const needs = page.getByRole('region', { name: /^Needs you/ });
+    await expect(needs).toHaveAccessibleName('Needs you 1');
+    const row = needs.getByTestId('attention-item');
+    await expect(row).toBeFocused();
+    await expect(row.getByText('ls', { exact: true })).toBeVisible();
+    const allow = row.getByRole('button', { name: 'Allow once', exact: true });
+    await expect(allow).toBeVisible();
+    const allowBox = await allow.boundingBox();
     expect(allowBox).not.toBeNull();
     expect(allowBox!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(
@@ -494,13 +663,27 @@ test.describe('Orchestration Chat Flow', () => {
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
-    await page.getByRole('button', { name: 'Allow once' }).click();
-    await expect(approvalQueue).toBeHidden();
-    await expect
-      .poll(() =>
-        commandBodies.some((body) => body.type === 'respondToRequest'),
-      )
-      .toBe(true);
+    expect(approval.commands).toHaveLength(0);
+    try {
+      await allow.click();
+      await expect(row.getByText('Allowed once.')).toBeVisible();
+      await expect(allow).toHaveCount(0);
+      expect(approval.commands).toEqual([
+        expect.objectContaining({
+          type: 'respondToRequest',
+          threadId: 'session-1',
+          requestId: 'req-1',
+          expectedRequestEventId: 'open-req-1',
+          decision: 'accept',
+        }),
+      ]);
+    } finally {
+      approval.release();
+    }
+    await expect(needs).toHaveAccessibleName('Needs you');
+    await expect(
+      needs.getByRole('button', { name: /^(Allow once|Deny)$/ }),
+    ).toHaveCount(0);
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         provider: 'codex',
@@ -515,9 +698,12 @@ test.describe('Orchestration Chat Flow', () => {
       page.getByRole('dialog', { name: 'Needs approval' }),
     ).toBeHidden();
 
-    // Answering preserves the standalone Chats destination and focus.
+    // The Inbox answers in place. Back returns to the same standalone chat.
+    await page.goBack();
     await expect(page).toHaveURL(isDevConversationRoute);
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
+    await expect(review).toHaveCount(0);
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => document.activeElement !== document.body))
@@ -610,6 +796,8 @@ test.describe('Orchestration Chat Flow', () => {
     await expect(
       page.getByText('Awaiting tool approval (1)'),
     ).not.toBeVisible();
+    await expect(review).toHaveCount(0);
+    expect(approval.commands).toHaveLength(1);
     browserHealth.assertHealthy();
   });
 
@@ -621,6 +809,261 @@ test.describe('Orchestration Chat Flow', () => {
    * answer path into each state the issue names: pending, refused ("was not
    * delivered"), and "no longer open" (buttons disabled).
    */
+  for (const late of [
+    { name: 'completion', event: { method: 'turn.completed' } },
+    {
+      name: 'failure',
+      event: {
+        method: 'runtime.error',
+        severity: 'error',
+        message: 'The first engine call broke',
+      },
+    },
+  ]) {
+    test(`an earlier turn's late ${late.name} leaves the streaming answer whole, live and after a reload`, async ({
+      page,
+    }, testInfo) => {
+      const { emit, say } = await openLiveConversation(page);
+      const capture = (stage: string) =>
+        page.screenshot({
+          path: testInfo.outputPath(`late-${late.name}-${stage}.png`),
+        });
+      const answer = page.getByText('Second answer, still whole.', {
+        exact: true,
+      });
+      const failure = page.getByText(
+        'Another turn failed: The first engine call broke',
+      );
+      const failures = late.name === 'failure' ? 1 : 0;
+
+      await emit({ method: 'turn.started', turnId: 'a', prompt: 'First ask' });
+      await say('a', 'First answer.');
+      await emit({ method: 'turn.started', turnId: 'b', prompt: 'Second ask' });
+      await say('b', 'Second answer, ');
+      await expect(page.getByText('Second answer,')).toBeVisible();
+      await emit({ turnId: 'a', ...late.event });
+      await say('b', 'still whole.');
+
+      await expect(answer).toHaveCount(1);
+      // The later turn is still the one running.
+      await expect(
+        page.getByRole('button', { name: 'Stop the current turn' }),
+      ).toBeVisible();
+      const workingChat = page
+        .getByRole('complementary', { name: 'Chats' })
+        .getByRole('region', { name: /^Working\b/ })
+        .getByRole('button', { name: /\bDev Agent Chat\b/ })
+        .and(page.locator('[aria-current="true"]'));
+      await expect(workingChat).toBeVisible();
+      await expect(workingChat).toHaveAccessibleName(/\bDev Working\b/);
+      await expect(failure).toHaveCount(failures);
+      // No card that could be read as this answer's own failure.
+      await expect(
+        page.getByText('Station couldn’t complete this'),
+      ).toHaveCount(0);
+      await capture('live');
+
+      await emit({
+        method: 'turn.completed',
+        turnId: 'b',
+        outputText: 'Second answer, still whole.',
+      });
+      // B's settled row carries its actions; an open one has none.
+      await expect(
+        page
+          .getByRole('article')
+          .filter({ has: answer })
+          .getByRole('button', { name: 'Copy answer' }),
+      ).toHaveCount(1);
+      await expect(answer).toHaveCount(1);
+      await expect(failure).toHaveCount(failures);
+      await capture('ended');
+
+      await page.reload();
+      await expect(page).toHaveURL(isDevConversationRoute);
+      await waitForMockOrchestrationSse(page);
+      await expect(answer).toHaveCount(1);
+      await expect(answer).toBeVisible();
+      await expect(
+        page.getByText('First answer.', { exact: true }),
+      ).toHaveCount(1);
+      await expect(failure).toHaveCount(failures);
+      await capture('reloaded');
+    });
+  }
+
+  for (const width of [390, 1440]) {
+    for (const theme of ['light', 'dark'] as const) {
+      test.describe(`Stop at ${width}px in ${theme}`, () => {
+        test.use({
+          viewport: { width, height: width === 390 ? 844 : 900 },
+          hasTouch: width === 390,
+          colorScheme: theme,
+        });
+
+        test('keeps the reply and composer still until the stopped answer ends', async ({
+          page,
+        }, testInfo) => {
+          await installTranscriptFrameSampler(page);
+          await page.clock.setFixedTime(new Date('2026-04-05T12:00:06.000Z'));
+          const { emit, say } = await openLiveConversation(page);
+          const turnId = 'stock';
+          let release!: () => void;
+          const receipt = new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          await page.route('**/api/orchestration/commands', async (route) => {
+            const command = route.request().postDataJSON();
+            if (
+              command.type !== 'interruptTurn' ||
+              command.threadId !== 'session-1'
+            )
+              return rejectUnexpectedFixtureRequest(route);
+            await receipt;
+            return route.fulfill({
+              json: {
+                success: true,
+                data: { outcome: 'cooperative', threadId: 'session-1', turnId },
+              },
+            });
+          });
+
+          // The end must actually scroll on both screens or a jump can go unnoticed.
+          await emit({
+            method: 'turn.started',
+            turnId: 'earlier',
+            prompt: 'Show the daily counts.',
+          });
+          await emit({
+            method: 'turn.completed',
+            turnId: 'earlier',
+            outputText: Array.from(
+              { length: 36 },
+              (_, i) => `Day ${i + 1} had ${20 + i} orders.`,
+            ).join('\n\n'),
+          });
+          await emit({
+            method: 'turn.started',
+            turnId,
+            prompt: 'How much flour do we have left?',
+          });
+          await say(turnId, 'Counting stock…');
+          const log = page.getByRole('log', {
+            name: 'Conversation transcript',
+          });
+          const row = log
+            .locator('.chat-message-anchor')
+            .filter({ hasText: 'Counting stock…' });
+          await expect(row).toBeInViewport();
+          const key = await row.getAttribute('data-chat-message-key');
+          if (!key) throw new Error('The live reply has no transcript key');
+          await trackTimelineRow(page, key);
+          await waitForStableTranscript(page);
+          expect(
+            await log.evaluate((element) => element.scrollTop),
+          ).toBeGreaterThan(0);
+          await assertScreenTheme(page, 'stop', theme);
+          const capture = (stage: string) =>
+            page.screenshot({
+              path: testInfo.outputPath(`stop-${width}-${theme}-${stage}.png`),
+            });
+          await markTimeline(page, 'before-stop');
+          await capture('working');
+          const status = page.locator('[data-chat-status-pill]');
+          try {
+            await page
+              .getByRole('button', { name: 'Stop the current turn' })
+              .click();
+            await expect(status).toHaveText('Stopping…');
+            await capture('stopping');
+          } finally {
+            release();
+          }
+          await waitForStableTranscript(page);
+          await expect(status).toHaveText('Stopping…');
+          await expect(log.getByText(/^Stopped\./)).toHaveCount(0);
+          await expect(
+            row.getByRole('button', { name: 'Copy answer' }),
+          ).toHaveCount(0);
+          await emit({ method: 'turn.aborted', turnId, reason: 'interrupted' });
+          await expect(
+            row.getByText('Canceled', { exact: true }),
+          ).toBeVisible();
+          // Desktop hides action buttons until hover. The outcome must stay.
+          await page.mouse.move(0, 0);
+          const outcome = row
+            .getByRole('group', { name: 'Message actions' })
+            .getByText('Canceled', { exact: true });
+          await expect(outcome).toHaveCSS('opacity', '1');
+          const reply = row.getByText('Counting stock…', { exact: true });
+          expect((await outcome.boundingBox())!.x).toBeCloseTo(
+            (await reply.boundingBox())!.x,
+            0,
+          );
+          await expect(status).toHaveCount(0);
+          await expect(
+            row.getByRole('button', { name: 'Copy answer' }),
+          ).toBeInViewport();
+          await waitForStableTranscript(page);
+          await capture('canceled');
+          const timeline = await attachTimeline(page, testInfo, 'stop');
+          const start = timeline.marks.find(
+            (mark) => mark.label === 'before-stop',
+          )!.t;
+          const frames = timeline.frames.filter((frame) => frame.t >= start);
+          expect(frames.length).toBeGreaterThan(20);
+          expect(frames.every((frame) => frame.tracked && frame.composer)).toBe(
+            true,
+          );
+          for (const positions of [
+            frames.map(
+              (frame) =>
+                frame.logBottom - frame.clientHeight + frame.tracked!.offset,
+            ),
+            frames.map((frame) => frame.composer!.top),
+          ])
+            expect(
+              Math.max(...positions) - Math.min(...positions),
+            ).toBeLessThanOrEqual(1);
+        });
+      });
+    }
+  }
+
+  test('a reply that is cut off is explained once, live and after a reload', async ({
+    page,
+  }, testInfo) => {
+    const { emit, say } = await openLiveConversation(page);
+    const explanation = page.getByText(
+      'The response ended early. Check the work before continuing.',
+    );
+    await emit({ method: 'turn.started', turnId: 'a', prompt: 'First ask' });
+    await say('a', 'Half an answer');
+    await expect(page.getByText('Half an answer')).toBeVisible();
+    await emit({
+      method: 'turn.aborted',
+      turnId: 'a',
+      reason: 'stream_ended_without_finish',
+    });
+    await expect(explanation).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Stop the current turn' }),
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath('late-cutoff-live.png'),
+    });
+    await expect(explanation).toHaveCount(1);
+
+    await page.reload();
+    await waitForMockOrchestrationSse(page);
+    await expect(page.getByText('Half an answer')).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('late-cutoff-reloaded.png'),
+    });
+    await expect(explanation).toHaveCount(1);
+    await expect(page.getByText('stream_ended_without_finish')).toHaveCount(0);
+  });
+
   test('keeps the approval card label visible and its glyphs clear of its controls at 360px and 720px (decisions in the #3331 request sheet) and in a narrow desktop dock, with legible buttons in both themes (#2917)', async ({
     page,
   }, testInfo) => {
@@ -1298,5 +1741,258 @@ test.describe('Orchestration Chat Flow', () => {
     expect(typography.ligatures).toBe('none');
     expect(typography.features).toContain('"calt" 0');
     expect(typography.features).toContain('"liga" 0');
+  });
+
+  test('the chat shortcut shows the chat ready to type, and hides it again', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(box).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a hidden chat list stays hidden after a reload', async ({ page }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/chats/conv-1');
+    const list = page.locator('.chats-split__list');
+    await expect(list).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await page.getByRole('button', { name: /Hide chats/ }).click();
+    await expect(list).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Show chats/ })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await expect(list).toBeHidden();
+  });
+
+  test('the draft and the open tool survive a window as narrow as a phone', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const right = page.locator('.app__main > [data-region="right"]');
+    await page
+      .getByRole('button', { name: 'Right region', exact: true })
+      .click();
+    await right.getByRole('button', { name: /^Changes/ }).click();
+    const tab = right.getByRole('tab', { name: 'Changes', exact: true });
+    await expect(tab).toBeVisible();
+    await box.fill('Refund order 1042');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tab).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tab).toBeVisible();
+    await expect(box).toHaveValue('Refund order 1042');
+  });
+
+  for (const [device, viewport] of [
+    ['a desktop, with a tool beside it', { width: 1440, height: 900 }],
+    ['a phone', { width: 390, height: 844 }],
+  ] as const)
+    test(`a page with an open chat comes to rest on ${device}`, async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.setViewportSize(viewport);
+      await page.goto('/projects/dev?dock=open&chat=conv-1');
+      await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      if (viewport.width > 768) {
+        const right = page.locator('.app__main > [data-region="right"]');
+        await page
+          .getByRole('button', { name: 'Right region', exact: true })
+          .click();
+        await right.getByRole('button', { name: /^Changes/ }).click();
+      }
+      // The old fault redrew 7,000 times in two seconds and never stopped.
+      const redrawn = () =>
+        page.evaluate(async () => {
+          let count = 0;
+          const observer = new MutationObserver((records) => {
+            count += records.length;
+          });
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true,
+          });
+          await new Promise((done) => setTimeout(done, 2_000));
+          observer.disconnect();
+          return count;
+        });
+      await expect.poll(redrawn, { timeout: 20_000 }).toBeLessThanOrEqual(60);
+    });
+
+  /** The closed bar's room on screen, and what the shell says it takes. */
+  const closedBar = (page: Page) =>
+    page.locator('.app__main > [data-region="bottom"]').evaluate((dock) => ({
+      real: window.innerHeight - dock.getBoundingClientRect().top,
+      said: Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--dock-slot-size',
+        ),
+      ),
+    }));
+  const announcesItsHeight = async (page: Page, state: string) => {
+    await expect
+      .poll(async () => {
+        const { real, said } = await closedBar(page);
+        return `${Math.round(real * 10) / 10} of ${said}`;
+      }, state)
+      .toMatch(/^([\d.]+) of \1$/);
+  };
+
+  test('a closed bottom panel is as high as everything above it is told', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    // 1152 is a 1440 window at 125 %; 700 has the phone's bar.
+    for (const width of [1440, 1152, 800, 700]) {
+      await page.setViewportSize({ width, height: 720 });
+      await announcesItsHeight(page, `a chat at ${width}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await announcesItsHeight(page, 'a chat with larger text');
+
+    await toggle.click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: /^Terminal/ })
+      .first()
+      .click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await announcesItsHeight(page, 'two tabs');
+
+    await page.goto('/projects/dev');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false', {
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await announcesItsHeight(page, 'nothing open');
+  });
+
+  test('a closed bar keeps its height while its chat is still loading', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked = false;
+    await page.route(
+      /\/ChatWorkspaceHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/,
+      async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      },
+    );
+    await page.goto('/projects/dev?chat=conv-1');
+    await expect
+      .poll(() => asked, { timeout: FIRST_RENDER_TIMEOUT_MS })
+      .toBe(true);
+    await expect(
+      page.locator('.chat-dock.is-collapsed .panel-header'),
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await announcesItsHeight(page, 'before the header has loaded');
+    release();
+    await expect(
+      page.locator('.panel-header .chat-workspace-header'),
+    ).toBeAttached();
+    await announcesItsHeight(page, 'after it');
+  });
+
+  test.describe('on a wide touch tablet', () => {
+    test.use({
+      viewport: { width: 1440, height: 1000 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('a closed bar with controls for a finger announces its height too', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev?chat=conv-1');
+      await expect(page.locator('.chat-dock.is-collapsed')).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      for (const size of [
+        { width: 1440, height: 1000 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(size);
+        await announcesItsHeight(page, `a tablet at ${size.width}`);
+        const { real } = await closedBar(page);
+        expect(real).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test('a tool opens beside the chat, and another takes its place', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/layouts/code?chat=conv-1');
+      await expect(page).toHaveURL(isDevConversationRoute, {
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      const answer = page.getByText('Ready.', { exact: true });
+      await expect(answer).toBeVisible();
+      // This device draws no dock here, so it offers no menu for one.
+      await expect(
+        page.getByRole('button', { name: 'Regions', exact: true }),
+      ).toHaveCount(0);
+      await page
+        .locator('#chat-workspace-pane')
+        .getByRole('button', { name: 'More', exact: true })
+        .tap();
+      await page.getByRole('menuitem', { name: /^Details/ }).tap();
+      const picker = page.getByRole('button', { name: /^Chat inspector/ });
+      for (const tool of ['Files', 'Changes']) {
+        await picker.tap();
+        await page.getByRole('menuitemradio', { name: tool }).tap();
+        await expect(picker).toHaveAccessibleName(new RegExp(tool));
+        // Beside the chat, which stays in view, not over it.
+        await expect(answer).toBeInViewport();
+        const chat = (await answer.boundingBox())!;
+        expect((await picker.boundingBox())!.x).toBeGreaterThan(
+          chat.x + chat.width,
+        );
+      }
+    });
   });
 });

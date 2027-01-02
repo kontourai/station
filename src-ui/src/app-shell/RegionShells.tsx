@@ -6,8 +6,9 @@ import {
   type ReactNode,
   Suspense,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
+  useState,
 } from 'react';
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -22,7 +23,7 @@ import {
   resolveRegionSurface,
 } from '../regions/region-model';
 import { loadBuiltinChat } from './builtinViewLoaders';
-import { useLayoutChatPlacement } from './chat-placement';
+import { usePageOwnsChat } from './chat-placement';
 import { ShellSurfaceSuspension } from './ShellSurfaceSuspension';
 
 interface AmbientChatPaneProps {
@@ -144,23 +145,19 @@ export function MainRegionSurface({
  * `import()` free. Memoizing it froze the tab on the dock's second mount
  * (kontourai/station#1301: React's `lazy` livelocks on a promise it has
  * already settled), and App.tsx's `showAmbientChatDock` remounts the host on
- * ordinary navigation. The eager region shell warms the host independently
- * of the chat implementation so its chrome can mount first.
+ * ordinary navigation. The host comes with Chat, which is here before the
+ * shell opens (`ShellBootBoundary`).
  */
 const loadRegionPaneHost = () =>
   import('../workspace-panes/RegionPaneHost').then((module) => ({
     default: module.RegionPaneHost,
   }));
 
-void loadRegionPaneHost().catch(() => {
-  // The mounted boundary owns import failures and retry.
-});
-
 /**
  * One region's host (#2045): `RegionPaneHost` in its own chunk, given Chat's
  * renderer (from `ChatDock.tsx`, where the chat stack lives) and Activity's.
  * `pending={null}`: the dock is a persistent shell affordance and the chunk
- * is pre-warmed, so the boundary resolves without blinking a placeholder in
+ * is here already, so the boundary resolves without blinking a placeholder in
  * and out.
  */
 function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
@@ -172,6 +169,7 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
         renderChatPane: renderAmbientChatPane,
         chatPaneFailureContext: ambientChatPaneFailureContext,
       }}
+      surface={{ id: 'panel', label: 'this panel' }}
       pending={null}
     />
   );
@@ -190,33 +188,62 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
  * `main-provider-order.test.ts` pins the provider's tag order, and the
  * no-provider branch keeps App-level tests on the legacy mount.
  */
-export function RegionShells() {
+export function RegionShells({
+  requestedOnly = false,
+}: {
+  requestedOnly?: boolean;
+} = {}) {
   // The Coding layout's centre renders Chat itself; the region shells then
   // render every OTHER pane where the user put it, and Chat nowhere. App
   // derives the placement at render time from the layout it renders, so the
   // same frame that mounts the centre's Chat drops the dock's. Previews a
   // source change hid are suspended by the same owner
   // (`ShellSurfaceSuspension`).
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = usePageOwnsChat();
   return (
     <ShellSurfaceSuspension>
-      <RegionShellHosts centerOwnsChat={centerOwnsChat} />
+      <RegionShellHosts
+        centerOwnsChat={centerOwnsChat}
+        requestedOnly={requestedOnly}
+      />
     </ShellSurfaceSuspension>
   );
 }
 
-function RegionShellHosts({ centerOwnsChat }: { centerOwnsChat: boolean }) {
+function RegionShellHosts({
+  centerOwnsChat,
+  requestedOnly,
+}: {
+  centerOwnsChat: boolean;
+  requestedOnly: boolean;
+}) {
   const model = useRegionModelOptional();
   const bottomOnly = availablePlacements(useDockSlotDevice()).length === 1;
-  // This component IS "a region surface can render right now": App mounts it
-  // only while `showAmbientChatDock` holds, and a Chat workspace layout owns
-  // the whole view instead. Registering from here — rather than handing the
-  // model a copy of App's predicate — is what keeps the two from drifting;
-  // the deleted navigation fallback this restores was guarded on a condition
-  // that could never fire (#928). `useShowSurface` navigates while nothing is
-  // registered, so a commanded reveal is never dropped on the floor.
-  const registerRegionSurfaceHost = model?.registerRegionSurfaceHost;
-  useEffect(() => registerRegionSurfaceHost?.(), [registerRegionSurfaceHost]);
+  // A full-page chat with no ambient panels must not inherit another
+  // page's tabs. On a phone its history layer names the requested pane.
+  // On a computer remember just the request made while this host is here.
+  const [requested, setRequested] = useState<string | null>(null);
+  const register = model?.registerRegionSurfaceHost;
+  const mode = requestedOnly
+    ? bottomOnly
+      ? 'layer'
+      : setRequested
+    : centerOwnsChat
+      ? 'panels'
+      : 'ambient';
+  useLayoutEffect(() => register?.(mode), [register, mode]);
+  const only = bottomOnly ? model?.phoneLayer?.surfaceId : requested;
+  const showing =
+    requestedOnly &&
+    only &&
+    model &&
+    DOCK_REGION_IDS.find(
+      (id) => model.regions[id].visible && model.regions[id].occupant === only,
+    );
+  useLayoutEffect(() => {
+    if (requested && (!showing || bottomOnly)) setRequested(null);
+  }, [requested, showing, bottomOnly]);
+  if (requestedOnly && !showing) return null;
   // The model-less mount IS Chat's dock, so it has nothing to show while the
   // centre owns Chat.
   if (!model)
@@ -224,12 +251,14 @@ function RegionShellHosts({ centerOwnsChat }: { centerOwnsChat: boolean }) {
       <LazyBoundary
         load={loadLegacyChatDock}
         componentProps={{}}
+        surface={{ id: 'chat', label: 'Chat' }}
         pending={null}
       />
     );
   return (
     <>
       {DOCK_REGION_IDS.filter((id) => {
+        if (requestedOnly) return id === showing;
         if (!bottomOnly) return true;
         return id === foldedDockRegion(model.regions, model.lastShownRegion);
       }).map((id) => {

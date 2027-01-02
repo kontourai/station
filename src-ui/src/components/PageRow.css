@@ -1,0 +1,101 @@
+/* The row itself is in views/page-layout.css; this is only for a row that can
+   show a notice, so it loads with the row and not with every first page. */
+
+/* The row is as tall as one that never shows a notice. A notice takes the gaps
+   above and below the description instead: the small one twice. */
+.page-row--notice > .page-row__content > .attached-notice {
+  --attached-notice-line: max(
+    var(--st-picker-h, 28px),
+    var(--touch-target-min, 0px) -
+    2 *
+    var(--k-space-1)
+  );
+  align-items: start;
+  min-block-size: 0;
+  margin-top: var(--k-space-1);
+}
+.page-row--notice
+  > .page-row__content
+  > .attached-notice
+  > .attached-notice__strip[data-tone] {
+  inset-block-start: calc(-1 * var(--k-space-1));
+  min-block-size: max(100% + 2 * var(--k-space-1), var(--attached-notice-line));
+}
+/* Two lines of text fit the strip on a phone. */
+.page-row--notice .attached-notice__text {
+  padding-block: 0;
+}
+/* The press area on a phone reaches past the strip, so the strip stays clear of
+   the control below it. */
+.page-row--notice .attached-notice__strip .button {
+  position: relative;
+}
+.page-row--notice .attached-notice__strip .button::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  /* It is placed inside the button's border, which counts as well. */
+  inset-block: calc(
+    min(0px, (var(--attached-notice-line) - var(--touch-target-min, 0px)) / 2) -
+    var(--k-border-thin)
+  );
+}
+/* Without a description: from the control's edge down, over the gap to the next
+   row. A list whose rows have no padding of their own at the end says so in
+   `--page-row-end`, or the notice would lie on the control. */
+.page-row--notice,
+.page-row--outcome {
+  position: relative;
+}
+:is(.page-row--notice, .page-row--outcome):last-child {
+  --page-row-end: 0px;
+}
+/* 33px lie between the control and the next row's title: the last 4 stay free.
+   One line has 4 above it as well, two lines take the rest. An opened text
+   starts at the control and grows down. */
+:is(.page-row--notice, .page-row--outcome) > .attached-notice {
+  --attached-notice-line: 25px;
+  display: flex;
+  flex-direction: column;
+  inset-block-start: calc(100% - var(--page-row-end, var(--k-space-4)));
+  block-size: calc(2 * var(--k-space-4) + 1px - var(--k-space-1));
+}
+/* No shadow, which would only dim the next row's title. The line is drawn
+   inside, so that two lines of text fit. */
+:is(.page-row--notice, .page-row--outcome)
+  > .attached-notice
+  > .attached-notice__strip[data-tone] {
+  margin-block-start: auto;
+  min-block-size: var(--attached-notice-line);
+  border-width: 0;
+  outline: var(--k-border-thin) solid var(--tone-line);
+  outline-offset: calc(-1 * var(--k-border-thin));
+  box-shadow: none;
+  line-height: 1.1;
+}
+/* After the last row there is room for all of it. */
+:is(.page-row--notice, .page-row--outcome):last-child > .attached-notice {
+  block-size: auto;
+  margin-block-start: var(--k-space-1);
+}
+:is(.page-row--notice, .page-row--outcome):last-child
+  > .attached-notice
+  > .attached-notice__strip[data-tone] {
+  padding-block: var(--k-space-1);
+  line-height: 1.2;
+}
+/* Only a dialog ends right after its last row and would cut the notice off. */
+.station-dialog__body > :is(.page-row--notice, .page-row--outcome):last-child {
+  margin-block-end: var(--k-space-5);
+}
+/* The rest of a thumb's height is below, not on the control. */
+:is(.page-row--notice, .page-row--outcome) > .attached-notice .button::after {
+  inset-block: calc(-1 * var(--k-border-thin))
+    calc(
+      min(0px, var(--attached-notice-line) - var(--touch-target-min, 0px)) -
+      var(--k-border-thin)
+    );
+}
+.page-row--notice .attached-notice .page-row__description {
+  margin-top: 0;
+}

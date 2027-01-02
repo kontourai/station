@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -24,7 +25,8 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { windowsPathAccess } from '@kontourai/station-shared/windows-file-security';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   APP_HOME_IMPORT_MAX_FILE_BYTES,
   APP_HOME_USAGE_MAX_ENTRIES,
@@ -43,6 +45,17 @@ import {
   readAppHomeProfileStatus,
   readAppHomeProfileUsage,
 } from '../app-home-profiles.js';
+
+// One test only says that it is Windows, which cannot be asked about rights then.
+const onWindows = vi.hoisted(() => process.platform === 'win32');
+vi.mock('@kontourai/station-shared/station-home-folder', async (original) => {
+  const real =
+    await original<
+      typeof import('@kontourai/station-shared/station-home-folder')
+    >();
+  return onWindows ? real : { ...real, closeToOthers: () => true };
+});
+
 import {
   credentialProfileAppHomeDir,
   ensureCredentialProfileAppHome,
@@ -63,12 +76,12 @@ function realFsPortForTest(
   const base: AppHomeFsPort = {
     lstat: async (path) => {
       try {
-        const stat = lstatSync(path);
+        const stat = lstatSync(path, { bigint: true });
         return {
           isSymbolicLink: stat.isSymbolicLink(),
           isFile: stat.isFile(),
           isDirectory: stat.isDirectory(),
-          size: stat.size,
+          size: Number(stat.size),
           dev: stat.dev,
           ino: stat.ino,
         };
@@ -104,7 +117,7 @@ function realFsPortForTest(
         if (code === 'ENOENT' || code === 'ELOOP') return null;
         throw error;
       }
-      const stat = await handle.stat();
+      const stat = await handle.stat({ bigint: true });
       if (
         expectedIdentity &&
         (stat.dev !== expectedIdentity.dev || stat.ino !== expectedIdentity.ino)
@@ -114,7 +127,7 @@ function realFsPortForTest(
       }
       return {
         isFile: stat.isFile(),
-        size: stat.size,
+        size: Number(stat.size),
         read: () => handle.readFile() as Promise<Buffer>,
         close: () => handle.close(),
       };
@@ -287,8 +300,8 @@ describe('ensureAppHomeProfile', () => {
             isFile: false,
             isDirectory: false,
             size: 0,
-            dev: 0,
-            ino: 0,
+            dev: 0n,
+            ino: 0n,
           };
         }
         return base.lstat(path);
@@ -1501,6 +1514,32 @@ describe('importCodexGlobalSnapshot', () => {
     expect(existsSync(join(profileDir, 'auth.json'))).toBe(true);
   });
 
+  test.runIf(process.platform === 'win32')(
+    'closes a profile that has rights of its own before a sign-in goes into it',
+    async () => {
+      const globalDir = writeGlobalDir({ 'auth.json': '{"made":"up"}' });
+      const { dir: profileDir } = await ensureAppHomeProfile('codex', {
+        homeDir,
+      });
+      execFileSync(
+        join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'),
+        [profileDir, '/inheritance:d', '/grant', '*S-1-5-32-546:(OI)(CI)(RX)'],
+        { windowsHide: true },
+      );
+      expect(windowsPathAccess(profileDir).others).toBe(true);
+      const { copied } = await importCodexGlobalSnapshot({
+        globalDir,
+        profileDir,
+        includeCredentials: true,
+        homeDir,
+      });
+      expect(copied).toEqual(['auth.json']);
+      expect(windowsPathAccess(join(profileDir, 'auth.json')).others).toBe(
+        false,
+      );
+    },
+  );
+
   test('refuses symlinked and oversized sources', async () => {
     const globalDir = writeGlobalDir({
       'AGENTS.md': '# notes',
@@ -1609,12 +1648,12 @@ describe('markAppHomeProfileImported', () => {
     const fs: AppHomeFsPort = {
       lstat: async (path) => {
         try {
-          const stat = lstatSync(path);
+          const stat = lstatSync(path, { bigint: true });
           return {
             isSymbolicLink: stat.isSymbolicLink(),
             isFile: stat.isFile(),
             isDirectory: stat.isDirectory(),
-            size: stat.size,
+            size: Number(stat.size),
             dev: stat.dev,
             ino: stat.ino,
           };
@@ -1766,8 +1805,8 @@ describe('readAppHomeProfileUsage', () => {
             isFile: false,
             isDirectory: true,
             size: 0,
-            dev: 1,
-            ino: 1,
+            dev: 1n,
+            ino: 1n,
           };
         }
         return {
@@ -1775,8 +1814,8 @@ describe('readAppHomeProfileUsage', () => {
           isFile: true,
           isDirectory: false,
           size: 1,
-          dev: 1,
-          ino: 2,
+          dev: 1n,
+          ino: 2n,
         };
       },
       realpath: async (path) => path,

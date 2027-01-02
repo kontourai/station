@@ -2,6 +2,7 @@ import {
   type ConversationPullRequestLinkObservation,
   linkedPullRequestChecks,
   linkedPullRequestVisualState,
+  pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   PullRequestClosedGlyph,
@@ -43,7 +44,9 @@ export function LinkedPullRequestMark({
       aria-hidden="true"
     >
       <Glyph className="linked-pr-mark__glyph" />
-      <span className="linked-pr-mark__ref">#{link.ref}</span>
+      <span className="linked-pr-mark__ref">
+        {pullRequestWording(link).reference}
+      </span>
       {checks ? <span className="linked-pr-mark__checks" /> : null}
       {extra > 0 ? (
         <span className="linked-pr-mark__extra">+{extra}</span>

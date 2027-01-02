@@ -280,7 +280,7 @@ holds up to 2 MiB including encoded files. Use the same build on all three Stati
 | --- | --- | --- |
 | Retained messages, posted attachments and send receipts | Unposted uploads and drafts | Missing files or an oversized archive |
 | Working documents, edit receipts, retained revision history and save order | Live cursors and local workspace paths | Pending saves, claimed publications and Station-signed evidence |
-| Task summary, records, Brief answers and settled acknowledgements | Credentials, Sessions and provider state | Pending execution, notification delivery, automation and Learning records with local effects |
+| Task summary, records, Brief answers and settled acknowledgements | Credentials, Sessions, provider state and the history of who changed the Task | Pending execution, notification delivery, automation and Learning records with local effects |
 
 ### Start writing on the target
 
@@ -585,6 +585,10 @@ move. Check for **Active here** on Studio before sending there. There is no
 automatic switch back. If Laptop is lost before the move, recover Laptop.
 A passive copy cannot replace a backup.
 
+Keeping a copy never locks Laptop. The Project on Studio that receives it cannot
+open channels of its own while it holds the copy, and there is no way yet to give
+the copy up. Choose a Project on Studio that needs no channels of its own.
+
 The servers generate the key and install one private configuration per home.
 Keep the hidden sibling directory `.station-project-room-<hash>` beside each
 home on persistent local storage. The server user needs permission to create
@@ -615,6 +619,12 @@ For automatic failover, choose the separate manual configuration below
 **before** enrolling. Never switch protocols on an enrolled pair.
 
 ### Manual enrollment
+
+**Before you start: an automatic mirror cannot be turned off yet.** Once it is
+set up, removing its configuration does not make the source writable on its own
+again. If the standby is lost for good and there is no witness, new channel
+messages on the source are refused. Use a Project you can do without, or add
+[a witness](#optional-independent-witness) from the start.
 
 **Advanced automatic failover only.** Use this when the loss of a source
 must allow a new writer without a planned move. Each send then needs an

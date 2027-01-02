@@ -98,7 +98,8 @@ cross-runtime round-trip (see Success criteria).
    precedent.
 3. **Dispatch = pull-work + claim**: selection semantics (`ready_statuses`, `wip_policy`,
    `zero_ready_items` dead-source warning) reused verbatim; dispatch records an
-   AssignmentProvider claim with actor `{runtime:'station', session_id, host}`.
+   AssignmentProvider claim with actor `{runtime:'station', session_id, host}`, where
+   `host` is the Station's own id.
 4. **Two-way sync, provider-neutral (owner call)**: work-item write-back is an **upstream
    flow-agents engine contract extension** (WorkItemProvider mutation operations: status and
    field updates, comments, with a declared conflict policy building on the existing

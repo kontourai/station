@@ -793,6 +793,9 @@ export type SkillWriteRefusalReason =
    */
   | 'unresolvable-name';
 
+/** A skill save refused because someone else's save came first. */
+export const SKILL_CHANGED_CODE = 'skill-changed';
+
 /** The server's refusal to write a skill package, with its own sentence about it. */
 export interface SkillWriteRefusal {
   reason: SkillWriteRefusalReason;
@@ -842,8 +845,12 @@ export interface SkillWriteRefusal {
 }
 
 export interface Skill extends RegistryItem {
+  /** Opaque identity used to match this source to an Agent's saved selection. */
+  sourceId?: string;
   name: string;
   source?: string;
+  /** Portable manifest attribution only. The acquisition record owns trust. */
+  pluginAuthor?: string;
   /**
    * May Station write this skill's own package — the server's writability
    * predicate PROJECTED, never re-derived here. Absent means the server did

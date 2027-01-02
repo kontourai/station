@@ -9,6 +9,13 @@ import {
   useMemo,
   useSyncExternalStore,
 } from 'react';
+import {
+  TURN_NOTICE_MAX_MS,
+  TURN_NOTICE_MS,
+  TURN_NOTICE_WAIT_MS,
+  type TurnNotice,
+  turnNoticeContent,
+} from './turn-notices';
 
 // Provider CLIs (e.g. Codex) emit colorized stderr; piped verbatim into a toast
 // the ANSI escape sequences render as literal `[31m…` garbage. Strip all CSI
@@ -37,7 +44,7 @@ export class ToastActionError extends Error {}
  */
 export type ToastDismissReason = 'closed' | 'scope';
 
-type ToastAction = {
+export type ToastAction = {
   label: string;
   onClick: () => unknown;
   touchTarget?: boolean;
@@ -54,16 +61,31 @@ type ToastAction = {
   inMenu?: boolean;
 };
 
-type Presentation = 'grouped' | 'quiet' | 'compact';
+type Presentation = 'grouped' | 'compact';
 
 type ToastTone = 'info' | 'success' | 'warning' | 'error';
+
+/** Everything about a notice but its words. */
+interface ToastCall {
+  tone?: ToastTone;
+  sessionId?: string;
+  duration?: number;
+  actions?: ToastAction[];
+}
+
+/**
+ * Refuses `showToast(message, 'error')`. It read as a failure and was filed as
+ * plain information, under a chat called "error".
+ */
+type NotAKind<Session extends string> = Session extends ToastTone
+  ? never
+  : unknown;
 
 type Toast = {
   id: string;
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
-  recallText?: string;
   occurrences?: number;
   pendingAction?: number;
   actionError?: string;
@@ -73,6 +95,8 @@ type Toast = {
   type?: ToastTone | 'tool-approval' | 'tool-activity' | 'turn-activity';
   toolName?: string;
   needsAttention?: boolean;
+  /** This toast says that the chat `sessionId` was started. */
+  startsChat?: boolean;
   /**
    * #1545: a bounded, single-line, redacted preview naming which command, or
    * which file, the tool call will touch — derived by
@@ -97,12 +121,21 @@ type Toast = {
   /** Names the menu that holds the `inMenu` actions. */
   actionsMenuLabel?: string;
   onNavigate?: () => void;
+  /** The chats a 'turn-activity' notice speaks for, newest first. */
+  turns?: (TurnNotice & { at: number })[];
+  /** Where several of them are listed. */
+  openAll?: () => void;
   /** Opaque metadata from server-side notifications (e.g. navigateTo for cross-project routing) */
   metadata?: Record<string, unknown>;
 };
 
 export type ToastOptions = {
   id?: string;
+  /**
+   * Says that the chat `sessionId` was started. The toast of that chat's turn
+   * ending takes its place, so a chat has one toast, whichever comes first.
+   */
+  startsChat?: boolean;
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
@@ -112,21 +145,18 @@ export type ToastOptions = {
   sessionId?: string;
   actions?: ToastAction[];
   detail?: string;
-  /** Explicitly safe text for recall; never pass raw diagnostics or credentials. */
-  recallText?: string;
   /** Runs once when this toast leaves the screen, for any reason. */
   onDismiss?: (reason: ToastDismissReason) => void;
 };
 
 type Expiration = {
   remaining: number;
+  /** What a notice others keep joining has left in all. */
+  budget?: number;
   started?: number;
   visible: boolean;
   paused: Set<string>;
 };
-const RECALL_KEY = 'station:toast-recall:v1:';
-const RECALL_LIMIT = 50;
-const RECALL_AGE = 7 * 24 * 60 * 60 * 1000;
 const ordinary = (toast: Toast) =>
   ['info', 'success', 'warning', 'error'].includes(toast.type ?? 'info');
 
@@ -159,8 +189,6 @@ class ToastStore {
         for (const id of this.expirations.keys()) this.schedule(id);
       });
     }
-    this.loadRecall();
-    this.historySnapshot = [...this.history];
   }
 
   isCurrentScope(scope?: string) {
@@ -172,85 +200,42 @@ class ToastStore {
     this.clear();
     this.history = [];
     this.stationScope = scope;
-    this.loadRecall();
     this.notifyHistory();
   }
 
-  private loadRecall() {
-    try {
-      const raw: unknown = JSON.parse(
-        localStorage.getItem(RECALL_KEY + this.stationScope) ?? '[]',
-      );
-      if (!Array.isArray(raw)) return;
-      this.history = raw.slice(0, RECALL_LIMIT).flatMap((item) => {
-        if (
-          !item ||
-          typeof item !== 'object' ||
-          typeof item.message !== 'string' ||
-          typeof item.id !== 'string' ||
-          typeof item.timestamp !== 'number' ||
-          !Number.isFinite(item.timestamp) ||
-          item.timestamp < Date.now() - RECALL_AGE ||
-          item.timestamp > Date.now() ||
-          !['info', 'success', 'warning', 'error'].includes(item.type)
-        )
-          return [];
-        return [
-          {
-            id: item.id.slice(0, 160),
-            message: item.message.slice(0, 500),
-            recallText: item.message.slice(0, 500),
-            timestamp: item.timestamp,
-            type: item.type as ToastTone,
-            stationScope: this.stationScope,
-            dismissed: true,
-          },
-        ];
-      });
-    } catch {
-      /* Storage can be unavailable or contain invalid data. */
-    }
-  }
+  private waits = new Map<string, ReturnType<typeof setTimeout>>();
 
-  private persistRecall() {
-    try {
-      const entries = this.history
-        .filter(
-          (item) =>
-            ordinary(item) &&
-            item.recallText &&
-            item.timestamp >= Date.now() - RECALL_AGE,
-        )
-        .slice(0, RECALL_LIMIT);
-      const key = RECALL_KEY + this.stationScope;
-      if (entries.length === 0 && localStorage.getItem(key) === null) return;
-      localStorage.setItem(
-        key,
-        JSON.stringify(
-          entries.map((item) => ({
-            id: item.id.slice(0, 160),
-            message: item.recallText!.slice(0, 500),
-            type: item.type ?? 'info',
-            timestamp: item.timestamp,
-          })),
-        ),
-      );
-    } catch {
-      /* Recall is optional when storage is full or disabled. */
-    }
+  /** Lets go of the chats a notice has not been able to show for a minute. */
+  private watchWait(id: string) {
+    clearTimeout(this.waits.get(id));
+    this.waits.delete(id);
+    const toast = this.toasts.find((item) => item.id === id);
+    if (!toast?.turns || this.expirations.get(id)?.visible !== false) return;
+    const oldest = Math.min(...toast.turns.map(({ at }) => at));
+    this.waits.set(
+      id,
+      setTimeout(
+        () => {
+          this.keepTurns(id, ({ at }) => Date.now() - at < TURN_NOTICE_WAIT_MS);
+          this.watchWait(id);
+        },
+        Math.max(0, oldest + TURN_NOTICE_WAIT_MS - Date.now()),
+      ),
+    );
   }
 
   private schedule(id: string) {
+    this.watchWait(id);
     const timer = this.timeouts.get(id);
     if (timer) clearTimeout(timer);
     this.timeouts.delete(id);
     const expiration = this.expirations.get(id);
     if (!expiration) return;
     if (expiration.started !== undefined) {
-      expiration.remaining = Math.max(
-        0,
-        expiration.remaining - (Date.now() - expiration.started),
-      );
+      const passed = Date.now() - expiration.started;
+      expiration.remaining = Math.max(0, expiration.remaining - passed);
+      if (expiration.budget !== undefined)
+        expiration.budget = Math.max(0, expiration.budget - passed);
       expiration.started = undefined;
     }
     if (
@@ -268,6 +253,8 @@ class ToastStore {
   }
 
   private resetExpiration(toast: Toast) {
+    // Counts what has passed so far off the budget.
+    this.schedule(toast.id);
     const previous = this.expirations.get(toast.id);
     const timer = this.timeouts.get(toast.id);
     if (timer) clearTimeout(timer);
@@ -275,15 +262,21 @@ class ToastStore {
     this.expirations.delete(toast.id);
     const paused = new Set(previous?.paused);
     paused.delete('action');
+    const budget = toast.turns
+      ? (previous?.budget ?? TURN_NOTICE_MAX_MS)
+      : undefined;
     this.expirations.set(toast.id, {
+      budget,
       remaining:
         !toast.duration || toast.duration <= 0
           ? Infinity
-          : toast.actions?.length ||
-              toast.onNavigate ||
-              toast.metadata?.navigateTo
-            ? Math.max(12000, toast.duration)
-            : toast.duration,
+          : budget !== undefined
+            ? Math.min(budget, toast.duration)
+            : toast.actions?.length ||
+                toast.onNavigate ||
+                toast.metadata?.navigateTo
+              ? Math.max(12000, toast.duration)
+              : toast.duration,
       visible: previous?.visible ?? false,
       paused,
     });
@@ -305,6 +298,17 @@ class ToastStore {
     this.schedule(id);
   }
 
+  /** A "Started" toast whose chat already says how its turn ended. */
+  private alreadyEnded({ id, startsChat, sessionId }: ToastOptions): boolean {
+    const ended =
+      startsChat === true &&
+      this.toasts.some((item) =>
+        item.turns?.some(({ chatKey }) => chatKey === sessionId),
+      );
+    if (ended && id) this.dismiss(id);
+    return ended;
+  }
+
   upsert(
     options: ToastOptions,
     metadata?: Record<string, unknown>,
@@ -312,6 +316,7 @@ class ToastStore {
   ) {
     const scope = options.stationScope ?? this.stationScope;
     if (scope !== this.stationScope) return options.id ?? '';
+    if (this.alreadyEnded(options)) return options.id ?? '';
     const existing = this.toasts.find(
       (item) =>
         ordinary(item) &&
@@ -330,14 +335,12 @@ class ToastStore {
       message: stripAnsi(options.message),
       type: options.tone ?? 'info',
       sessionId: options.sessionId,
+      startsChat: options.startsChat,
       duration: options.duration ?? 5000,
       actions: options.actions,
       metadata: options.detail
         ? { detail: stripAnsi(options.detail) }
         : metadata,
-      recallText: options.recallText
-        ? stripAnsi(options.recallText).slice(0, 500)
-        : undefined,
       occurrences: existing
         ? (existing.occurrences ?? 1) +
           (repeat || (!options.id && options.dedupeKey) ? 1 : 0)
@@ -402,13 +405,13 @@ class ToastStore {
       duration: toast.duration,
       actions: toast.actions,
       dedupeKey: toast.dedupeKey,
+      startsChat: toast.startsChat,
       undo: toast.undo,
       sessionId: toast.sessionId,
       detail:
         typeof toast.metadata?.detail === 'string'
           ? toast.metadata.detail
           : undefined,
-      recallText: toast.recallText,
       ...patch,
     });
   }
@@ -498,27 +501,36 @@ class ToastStore {
   };
 
   private notifyHistory = () => {
-    // Active approvals cannot be evicted by transient traffic.
-    const active = this.history.filter((item) => !item.dismissed);
-    const recent = this.history
-      .filter((item) => item.dismissed)
-      .slice(0, this.maxHistory);
-    this.history = [...active, ...recent].sort(
-      (a, b) => b.timestamp - a.timestamp,
-    );
-    this.persistRecall();
+    // A message that left the screen is gone: what matters later is an entry
+    // in the Inbox, not a copy of its pop-up.
+    this.history = this.history
+      .filter((item) => !item.dismissed)
+      .sort((a, b) => b.timestamp - a.timestamp);
     this.historySnapshot = [...this.history];
     this.historyListeners.forEach((listener) => listener());
   };
 
-  show(
+  show<Session extends string = string>(
     message: string,
-    sessionId?: string,
-    duration = 5000,
-    actions?: ToastAction[],
+    sessionOrOptions?: (Session & NotAKind<Session>) | ToastCall,
+    ownDuration?: number,
+    ownActions?: ToastAction[],
     metadata?: Record<string, unknown>,
-    tone: ToastTone = 'info',
+    ownTone?: ToastTone,
   ) {
+    const {
+      sessionId,
+      duration = 5000,
+      actions,
+      tone = 'info',
+    }: ToastCall = typeof sessionOrOptions === 'object'
+      ? sessionOrOptions
+      : {
+          sessionId: sessionOrOptions,
+          duration: ownDuration,
+          actions: ownActions,
+          tone: ownTone,
+        };
     const clean = stripAnsi(message);
     const existing =
       actions?.length || metadata
@@ -528,7 +540,6 @@ class ToastStore {
               ordinary(toast) &&
               !toast.metadata &&
               !toast.dedupeKey &&
-              !toast.recallText &&
               !this.dismissHandlers.has(toast.id) &&
               !toast.actions?.length &&
               toast.type === tone &&
@@ -665,41 +676,105 @@ class ToastStore {
    * this only stores and times it. `Open` and the conversation link both run
    * `onNavigate`.
    */
-  showTurnActivity(options: {
-    sessionId: string;
-    message: string;
-    conversationTitle: string;
-    detail?: string;
-    metadata?: Toast['metadata'];
-    /** A failure stays up longer, as a tool failure does. */
-    failed: boolean;
-    onNavigate: () => void;
-  }) {
-    const id = `turn-${Date.now()}-${Math.random()}`;
-    const duration = options.failed ? 9000 : 7000;
-    const toast: Toast = {
-      id,
-      stationScope: this.stationScope,
-      message: stripAnsi(options.message),
-      sessionId: options.sessionId,
-      type: 'turn-activity',
-      needsAttention: options.failed,
-      conversationTitle: options.conversationTitle,
-      onNavigate: options.onNavigate,
-      actions: [
-        { label: 'Open', variant: 'primary', onClick: options.onNavigate },
-      ],
-      duration,
-      metadata: options.detail ? { detail: options.detail } : options.metadata,
+  showTurnActivity(
+    options: TurnNotice & {
+      failed: boolean;
+      /** Where several chats are listed; else the newest one opens. */
+      openAll?: () => void;
+    },
+  ) {
+    const { failed, openAll = options.onNavigate, ...said } = options;
+    const turn = {
+      ...said,
+      at: Date.now(),
+      message: stripAnsi(said.message),
+      ...(said.detail ? { detail: stripAnsi(said.detail) } : {}),
     };
-
-    this.toasts.push(toast);
-    this.history.unshift({ ...toast, timestamp: Date.now(), dismissed: false });
+    for (const started of this.toasts.filter(
+      (item) => item.startsChat && item.sessionId === turn.chatKey,
+    ))
+      this.dismiss(started.id);
+    // A chat has one state: what it said before goes from the other notice.
+    this.settleTurns(
+      (sessionId) => sessionId === turn.sessionId,
+      ({ needsAttention }) => needsAttention !== failed,
+    );
+    const joined = this.toasts.find(
+      (item) => item.turns && item.needsAttention === failed,
+    );
+    const toast: Toast = {
+      id: joined?.id ?? `turn-${randomCorrelationId()}`,
+      stationScope: this.stationScope,
+      type: 'turn-activity',
+      needsAttention: failed,
+      message: '',
+      duration: failed ? TURN_NOTICE_MS.failed : TURN_NOTICE_MS.finished,
+    };
+    this.setTurns(toast, openAll, [
+      turn,
+      // A chat that ends another turn is still one chat.
+      ...(joined?.turns ?? []).filter(
+        ({ sessionId }) => sessionId !== turn.sessionId,
+      ),
+    ]);
     this.resetExpiration(toast);
     this.limitTransients();
+    return toast.id;
+  }
+
+  /** Takes the chats the person has seen since out of the notices about them. */
+  settleTurns(
+    seen: (sessionId: string) => boolean,
+    of: (toast: Toast) => boolean = () => true,
+  ) {
+    for (const toast of [...this.toasts])
+      if (of(toast))
+        this.keepTurns(toast.id, ({ sessionId }) => !seen(sessionId));
+  }
+
+  private keepTurns(
+    id: string,
+    keep: (turn: TurnNotice & { at: number }) => boolean,
+  ) {
+    const toast = this.toasts.find((item) => item.id === id);
+    if (!toast?.turns || !toast.openAll) return;
+    const left = toast.turns.filter(keep);
+    if (left.length === toast.turns.length) return;
+    if (left.length === 0) this.dismiss(id);
+    else this.setTurns({ ...toast }, toast.openAll, left);
+  }
+
+  /** Whether any notice still speaks for a chat (`settleTurns`). */
+  hasTurns(): boolean {
+    return this.toasts.some((toast) => toast.turns);
+  }
+
+  private setTurns(
+    toast: Toast,
+    openAll: () => void,
+    turns: NonNullable<Toast['turns']>,
+  ) {
+    Object.assign(
+      toast,
+      { sessionId: undefined, metadata: undefined, turns, openAll },
+      turnNoticeContent(turns, toast.needsAttention === true, openAll),
+    );
+    const { id } = toast;
+    if (this.toasts.some((item) => item.id === id)) {
+      this.toasts = this.toasts.map((item) => (item.id === id ? toast : item));
+      this.history = this.history.map((item) =>
+        item.id === id ? { ...item, ...toast } : item,
+      );
+    } else {
+      this.toasts.push(toast);
+      this.history.unshift({
+        ...toast,
+        timestamp: Date.now(),
+        dismissed: false,
+      });
+    }
     this.notify();
     this.notifyHistory();
-    return id;
   }
 
   // Keep callbacks only in the live Station. Changing display never settles a write.
@@ -793,16 +868,6 @@ class ToastStore {
     for (const id of closing) this.runDismissHandler(id, 'closed');
   }
 
-  clearRecentMessages(includeActivity = false) {
-    const clearable = (item: Toast & { dismissed?: boolean }) =>
-      (item.dismissed || (!item.undo && item.pendingAction === undefined)) &&
-      (ordinary(item) || (includeActivity && item.type !== 'tool-approval'));
-    this.history = this.history.filter((item) => !clearable(item));
-    for (const toast of [...this.toasts])
-      if (clearable(toast)) this.dismiss(toast.id);
-    this.notifyHistory();
-  }
-
   clearHistory() {
     this.history = [];
     this.notifyHistory();
@@ -814,9 +879,13 @@ export const toastStore = new ToastStore();
 const ToastContext = createContext<{
   upsertToast: (options: ToastOptions) => string;
   updateToast: (id: string, patch: Partial<Omit<ToastOptions, 'id'>>) => void;
-  showToast: (
+  /**
+   * Say what kind it is: `showToast('Saved', { tone: 'success' })`. The second
+   * place is a chat's ID or that object, and never a kind on its own.
+   */
+  showToast: <Session extends string = string>(
     message: string,
-    sessionId?: string,
+    sessionOrOptions?: (Session & NotAKind<Session>) | ToastCall,
     duration?: number,
     actions?: ToastAction[],
     tone?: ToastTone,
@@ -878,15 +947,15 @@ export function ToastProvider({
   const showToast = useCallback(
     (
       message: string,
-      sessionId?: string,
+      sessionOrOptions?: string | ToastCall,
       duration?: number,
       actions?: ToastAction[],
-      tone: ToastTone = 'info',
+      tone?: ToastTone,
     ) => {
       if (!toastStore.isCurrentScope(stationScope)) return '';
       return toastStore.show(
         message,
-        sessionId,
+        sessionOrOptions,
         duration,
         actions,
         undefined,

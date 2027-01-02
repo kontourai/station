@@ -1,0 +1,13 @@
+{
+  "revision": "10f81fb5f8e523ced774816f45b79120313e8cea",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Traced getWorkReviewSelection from the SDK reference through the owner-scoped Project client. The optional ranking is independent of Project facts, execution, grants and the personal Layout.","inputs":["docs/decisions/removable-station-defaults.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the review-selection response with WorkReviewSelection and the private draft route. The optional manifest supplies source, question and order. Copying one order leaves the existing draft revision protocol unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the on-demand draft reader alongside the live review selection. Drafts read only on request and copy the offered order alone. Removal leaves existing personal choices alone. Verified the presentation description does not depend on an obsolete template.","inputs":["docs/guides/distribution-profiles.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the chat action through local phrase matching, optional ranking copy, preview and revision-checked save. Weekly and evidence review are separate inactive choices. This flow does not create a digest, make a model call or set a reminder.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/ReviewDraft.tsx","src-ui/src/views/work-follow-up/review-proposal.ts"]}
+  ]
+}

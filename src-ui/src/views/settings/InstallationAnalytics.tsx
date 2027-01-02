@@ -18,6 +18,7 @@ import {
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 
 import './InstallationAnalytics.css';
 
@@ -129,6 +130,7 @@ function Controls({
 }) {
   const client = useQueryClient();
   const groupId = useId();
+  const { developerToolsEnabled } = useDeviceSettings();
   const [population, setPopulation] = useState('external');
   const [erase, setErase] = useState(false);
   const queryKey = [
@@ -211,12 +213,12 @@ function Controls({
             <summary>Privacy and storage</summary>
             <p>
               Kontour uses a random code to link daily reports for everyone on
-              this Station. They replace anonymous counts.
+              this Station. They replace the daily report.
             </p>
             <SharingDetails />
             <p>
-              Stopping restores your previous sharing choice. Select “Don’t
-              share” to stop all automatic reports.
+              Stopping restores your previous choice. Select “Send nothing” to
+              stop all reports to Kontour.
             </p>
           </details>
           {erase && (
@@ -262,24 +264,27 @@ function Controls({
         <>
           <p>
             A random code links daily reports to this Station for Kontour,
-            replacing anonymous counts. Stopping restores your previous choice.
+            replacing the daily report. Stopping restores your previous choice.
           </p>
           <SharingDetails />
-          <label htmlFor={groupId}>
-            Usage group{' '}
-            <Select
-              id={groupId}
-              value={population}
-              disabled={busy}
-              onChange={(e) => setPopulation(e.target.value)}
-            >
-              {Object.entries(groupNames).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </label>
+          {/* Only Kontour's own people and testers belong to another group. */}
+          {developerToolsEnabled && (
+            <label htmlFor={groupId}>
+              Usage group{' '}
+              <Select
+                id={groupId}
+                value={population}
+                disabled={busy}
+                onChange={(e) => setPopulation(e.target.value)}
+              >
+                {Object.entries(groupNames).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
           <p>
             Only agree if you can consent for everyone using this Station. You
             can stop or delete reports here.

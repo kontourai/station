@@ -21,6 +21,8 @@ import { formFromAgent } from '../views/agent-editor/agentsViewUtils';
 
 const screens = vi.hoisted(() => ({
   engine: 'claude',
+  permitted: true,
+  libraryError: false,
   proxy: undefined as string | undefined,
   projects: [
     { id: 'all', slug: 'all', name: 'Unrestricted' },
@@ -51,11 +53,14 @@ vi.mock('@kontourai/station-sdk', () => ({
         id: 'fixture-engine',
         name: screens.engine === 'claude' ? 'Claude Code' : screens.engine,
         type: screens.engine,
+        prerequisites: [{ id: 'fixture-auth', status: 'installed' }],
         config: { engineId: screens.engine, proxyConnectionId: screens.proxy },
       },
     ],
   }),
-  useIntegrationsQuery: () => ({ data: [] }),
+  useIntegrationsQuery: () => ({
+    data: [{ kind: 'mcp', id: 'reports', displayName: 'Reports' }],
+  }),
   useModelConnectionsQuery: () => ({
     data: [
       {
@@ -70,13 +75,34 @@ vi.mock('@kontourai/station-sdk', () => ({
     ],
   }),
 }));
+vi.mock('@kontourai/station-sdk/tool-library', () => ({
+  useToolLibrary: () => ({
+    isError: screens.libraryError,
+    data: {
+      sources: [
+        {
+          kind: 'integration',
+          id: 'reports',
+          name: 'Reports',
+          installed: true,
+          permitted: screens.permitted,
+          instanceId: 'current',
+        },
+      ],
+    },
+  }),
+}));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
     data: {
       activeProfileRef: 'default',
       accounts: [
         { ref: 'default', label: 'Default' },
-        { ref: 'fixture', label: 'Fixture account' },
+        {
+          ref: 'fixture',
+          label: 'Fixture account',
+          authState: 'authenticated',
+        },
       ],
     },
   }),
@@ -124,6 +150,8 @@ function mount(agent = writer) {
 }
 beforeEach(() => {
   screens.engine = 'claude';
+  screens.permitted = true;
+  screens.libraryError = false;
   screens.proxy = undefined;
   screens.useUsage
     .mockReset()
@@ -134,7 +162,12 @@ beforeEach(() => {
               status: 'ok',
               windows: [
                 { label: 'Session', usedPercent: 99 },
-                { id: 'seven-day', label: '7-day limit', usedPercent: 31 },
+                {
+                  id: 'seven-day',
+                  scope: 'account',
+                  label: '7-day limit',
+                  usedPercent: 31,
+                },
                 {
                   id: 'seven-day-opus',
                   label: 'Opus · weekly',
@@ -161,14 +194,44 @@ test('draws what the agent is made of once, each part linking to its tab', () =>
   ).toEqual([
     '/agents/writer/instructions',
     '/agents/writer/skills',
+    '/skills/style-guide',
     '/agents/writer/tools',
     '/agents/writer/runs-on',
   ]);
 });
 
+test.each(['current', 'replaced', 'denied', 'failed'])(
+  'links only the permitted installation of a tool server (%s)',
+  (condition) => {
+    screens.permitted = condition !== 'denied';
+    screens.libraryError = condition === 'failed';
+    mount({
+      ...writer,
+      toolsConfig: {
+        mcpServers: ['reports'],
+        mcpServerInstances: {
+          reports: condition === 'replaced' ? 'old' : 'current',
+        },
+      },
+    });
+    const link = screen.queryByRole('link', { name: 'Reports' });
+    if (condition === 'current')
+      expect(link?.getAttribute('href')).toBe('/customize/tools/reports');
+    else expect(link).toBeNull();
+    expect(screen.getByRole('link', { name: 'Tools' })).toBeTruthy();
+  },
+);
+
 test('Runs on shows engine, provider, account and model, and an allowance only for Claude and Codex subscriptions', () => {
   const view = mount();
-  expect(screen.getByText('Claude subscription')).toBeTruthy();
+  expect(
+    screen
+      .getByRole('link', { name: 'Claude subscription' })
+      .getAttribute('href'),
+  ).toBe('/customize/providers/signed-in/fixture-engine');
+  expect(
+    screen.getByRole('link', { name: 'Claude Code' }).getAttribute('href'),
+  ).toBe('/customize/engines/fixture-engine');
   expect(screen.getByText('Fixture model')).toBeTruthy();
   expect(
     screen.getByText('69% left this week on Fixture account'),
@@ -224,6 +287,7 @@ test('ordinary Codex weekly allowance excludes the tighter Code Review window', 
       windows: [
         {
           id: 'secondary',
+          scope: 'account',
           label: 'Weekly limit',
           durationSeconds: 604800,
           usedPercent: 29,
@@ -267,12 +331,32 @@ test('an explicitly bound Station engine uses Station default instructions when 
   ).toBeTruthy();
 });
 
+test('a failed refresh hides the previous allowance', () => {
+  screens.useUsage.mockReturnValue({
+    isError: true,
+    data: {
+      status: 'ok',
+      windows: [{ id: 'seven-day', scope: 'account', usedPercent: 0 }],
+    },
+  });
+  mount();
+  expect(screen.queryByRole('meter')).toBeNull();
+  expect(screen.queryByText(/left this week/)).toBeNull();
+});
+
 test('a proxy route cannot use a cached subscription allowance', () => {
   screens.proxy = 'proxy';
   screens.useUsage.mockReturnValue({
     data: {
       status: 'ok',
-      windows: [{ id: 'seven-day', label: '7-day limit', usedPercent: 31 }],
+      windows: [
+        {
+          id: 'seven-day',
+          scope: 'account',
+          label: '7-day limit',
+          usedPercent: 31,
+        },
+      ],
     },
   });
   mount();

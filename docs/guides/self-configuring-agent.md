@@ -34,8 +34,8 @@ When asked to install, connect or sign in an engine:
 1. Read `list_engine_setup` and use the built-in id and `setupPath` it returns.
 2. Call `open_engine_setup` for that id. Check its result. If no client accepted
    navigation, give the person the returned internal setup link.
-3. Let the person review installation, complete sign-in, and choose **Add Station
-   tools** when the resulting Agent needs them. A saved alias is reused; the pane
+3. Let the person review installation, complete sign-in, and choose **Add
+   knowledge and docs** when the resulting Agent should search them. A saved alias is reused; the pane
    can repair missing launch arguments without replacing its Agent or history.
    Let the person return to this chat. Never ask
    for authorization codes or tokens in ordinary messages, edit Station home
@@ -91,6 +91,19 @@ you hand the conversation to another Agent or engine. Only a chat you start
 yourself gets it. A delegated task, a chat an agent or a schedule started, and
 a chat on a hosted Station never do, and a conversation that began before the
 set existed keeps what it had.
+
+To see what one chat has, open its **Details** (the header's Details control
+or ⌘I, or **Details** in the Chat actions sheet on a phone). With the preview
+on, its **Setup** has a **Station tools** row: the number of tools, with the list and how they reach the engine
+under it, or **Not in this chat** with the one reason, in the words the
+Agent's row uses, plus the chat's own reasons: another agent started it, it
+began before the preview was on (or a schedule started it), its start asked
+for none, it already holds Station Control (a coordinator), or the engine
+refused the server. **Agent’s tools** opens the Agent's Tools tab. The row
+shows what the chat's latest start was handed (`stationTools` on the Session
+summary, recorded by the resolver that built the start and folded with the
+engine's tool-server receipt); a restart that resolves again records again.
+With the preview off the row is not shown.
 
 Engines differ in how they are held to the list:
 
@@ -204,6 +217,15 @@ owed.
   (see [Searching and renaming conversations](#searching-and-renaming-conversations)),
   and `settle_conversation` for settling or reopening one in the person's
   **Open and Settled inbox** when the person asks
+- `declare_file` for an agent on any engine to hand over a finished file that is a
+  result for the person, such as a report, by `path` (in the Session's folder,
+  relative or full), with an optional `label` and `mediaType`. The file must be
+  a regular file of at most 5 MB inside that folder, with no links along the
+  path, as for Station’s own `declare_output`. Station keeps a copy with the
+  chat subject to [attachment limits](../reference/config.md#chat-attachments).
+  If there’s no room, the declaration still succeeds and the file stays
+  only in the folder. The turn, the scope and the answers are those of
+  `declare_pull_request` below; `already-declared` means this version in this turn
 - `declare_pull_request` for an agent on any engine (Claude Code, Codex, ACP) to
   declare a pull request it opened, by `provider`, `host`, `repository`
   (`owner` and `name`) and `ref`: the identity shape the conversation link
@@ -244,7 +266,10 @@ owed.
 - `task_thread_list {state?}` to read the bound Task's review threads,
   `task_thread_reply {threadId, deliveryKey, body, evidence?}` to answer a sent thread, and
   `task_thread_resolve {threadId, reason}` to resolve it. Only the Task's lead
-  Session can use these tools. Copy `deliveryKey` from the owner message or list:
+  Session can use these tools, and only when it holds Station Control: the
+  built-in Station Agent does, and so does an ACP connection given
+  `station-control`. Other Agents have none of the three. Their review message
+  asks for an answer in the chat instead, by comment number. Copy `deliveryKey` from the owner message or list:
   a stale delivery cannot claim a newer follow-up. A reply to an automatically
   resolved delivery keeps it resolved. They never change Task status. Commit before
   claiming a commit: Station checks that the exact object exists and has type
@@ -342,8 +367,8 @@ which a later agent rename or any person's rename replaces. A title a person set
 (`titleSource: 'user'`) is never replaced: the tool answers `person_title`, and
 the check is made in the same step as the write, so a person's rename racing
 the agent's still wins. A native Claude or Codex conversation answers
-`runtime_title_unsupported`: the runtime owns that title, and the person's own
-rename refuses it too. Unless the caller is a bound operator, it reaches only a
+`runtime_title_unsupported`: only a person can name a chat an engine runs.
+Unless the caller is a bound operator, it reaches only a
 conversation its Session's owner owns (another person's reads as not found); a
 bound operator caller is not limited to one owner's conversations, as with
 `delete_conversation`, and the `person_title` guard still applies to it. A
@@ -372,10 +397,18 @@ tool answers an approval for them.
 
 ### Dispatch authority
 
-Station checks an Agent's dispatch against its verified Session caller:
+Station checks an Agent's dispatch against its verified Session caller.
+Reading a chat does not grant permission to continue it. On a personal
+Station, if the owner has identified any part of a chat as somebody else's,
+the owner and their Agent cannot write in it (`chat-part-somebody-elses`).
+Start a new chat instead. The owner can still stop work and deny requests.
+A Project role alone does not let another person run a coding engine
+on the owner's computer (`engine_owner_only`).
 
 - A bound caller acting for the operator retains the operator's reach, subject
-  to the route's existing Session authorization.
+  to the route's existing Session authorization, except in a turn sent or
+  steered from a device paired with limited access, which is refused and told
+  why.
 - Other bound callers can reach only their own owner's Sessions on this Station,
   with that owner's `execute` action in the target Project.
 - Other verified callers also stay within their calling Session's Project or
@@ -421,7 +454,7 @@ that says what to do instead. The tool result carries all three: the
 delegation tools (`send_message`, `delegate_task`, `continue_task`,
 `interrupt_task`, `respond_to_task_request`, `get_task`, `get_task_events`,
 `list_delegated_tasks`) relay this Station's own `code` and `reason`, and the
-Session-control tools, `declare_pull_request` and `rename_session` return the
+Session-control tools, `declare_pull_request`, `declare_file` and `rename_session` return the
 route's answer as it was sent:
 
 | `reason` | Meaning |
@@ -491,7 +524,7 @@ not inherit the record, and neither does a child Session that continues the
 conversation in a different folder than the previous Session recorded: it
 starts with no record.
 
-`declare_pull_request` answers the same scope rule for the calling Session
+`declare_pull_request` and `declare_file` answer the same scope rule for the calling Session
 itself: a caller that is not bound does not declare in a Session that runs
 unconfined (`host`) or whose Project Station cannot confirm, so a Codex Session
 reached by its URL token cannot declare from a full-access Session.
@@ -508,8 +541,9 @@ cannot carry an approval mode. That covers `setApprovalMode` and the
 `approvalMode`, `mode`, `permissionMode` and `autoMode` model options, whatever
 their value. Station refuses such a request with
 `station_control_posture_not_allowed` rather than adjusting it. Without an
-approval mode, the Session uses the conversation's recorded mode. A new
-delegated Session (`delegate_task`) then starts at the approval level of the
+approval mode, the Session uses the conversation's recorded mode. A sender
+who cannot use the chat's full access gets normal approvals for that turn.
+A new delegated Session (`delegate_task`) starts at the approval level of the
 chat that delegated it: Ask, Auto or Full access, above the target Agent's
 saved default. Otherwise it uses the Agent's saved default, else this
 Station's default. The inherited level is a start default, not a grant: the
@@ -794,7 +828,9 @@ only on its own chat and the chats it delegated to
   The engine's own tool-call id is not visible to Station's tool server, so
   `requestKey` is what identifies the call in the sender's transcript.
 
-Send and interrupt use the dispatch scope above for their target Session: the
+Sending also requires permission to change the target Session. An
+interrupt needs permission to end work there. Both use the dispatch scope
+above for their target Session: the
 same owner, in the caller's Project (or both global), never a conversation that
 runs unconfined and never on another Station, unless the caller is a bound
 operator, with the owner's Project `execute` action. `wait_session` is an
@@ -874,13 +910,11 @@ inputs: nothing names a Project, an owner, or a host.
   per conversation. A row has `sessionId`, `title`, `engine` and `agent`,
   `status`, `turnRunning`, `lastActivityAt`, and `worktree` (`path` and
   `branch`) when the Session's start recorded one, `workingDirectory`, and
-  `self` for the caller's own Session. `status` is the status ladder's word, the
-  one the Station UI shows for the row. The fold that picks the state and the
-  word table are shared with the UI (both live in the contracts package), and
-  the two `switch`es that map a state to a word, `sessionLadderWord` here and
-  the UI's `rungFor`, are kept equal by a parity test. The list is the Session's summary alone, so the ladder's Running rung
-  does not carry the sub-agent count or the no-progress marker, which need UI
-  facts. A page is at most 50 rows (`limit` above 50 is refused, never cut); pass
+  `self` for the caller's own Session. `status` is the server's word for the
+  Session summary (`sessionLadderWord`). Home can display **Working** for
+  **Running** or **Needs you** for **Waiting on you**. It can also use
+  pending requests, unsent messages and recent activity to show a more
+  specific state, a sub-agent count or **Quiet**. A page is at most 50 rows (`limit` above 50 is refused, never cut); pass
   `nextCursor` back as `cursor`. A branch Station did not record is absent: it is
   not read from the folder. The call narrows to the caller's Project BEFORE it
   folds anything (candidates come from the Sessions' recorded start Project), so
@@ -904,7 +938,8 @@ inputs: nothing names a Project, an owner, or a host.
   or move kind and a path argument, and a path is never guessed from a tool's
   name), `filesReported: false` on a turn that called tools none of which carried
   an engine-reported tool kind (a missing `files` there means unknown, not none;
-  Claude Code and Codex report no tool kinds today; a turn still running may
+  Claude Code and Codex have a kind only for the calls that edit files, so a
+  turn of commands alone is marked; a turn still running may
   show it briefly, before its first tool completes, and a turn where only some
   calls carried a kind shows no marker, so its `files` may be partial), `pullRequests` declared
   in the turn (`declare_pull_request` or `declare_output`), and
@@ -980,6 +1015,12 @@ that could adopt it. See the
    (`kind: "peer"`) beside SSH environments; a paired Station whose public
    handshake is not `online`, or whose credential lacks
    `orchestration:operate`, is `ready: false` with an `unavailableReason`.
+   Each Station may carry `machine`: `platform`, `arch`, `totalMemoryBytes` and
+   `logicalCpuCount`, as that computer reported them. A missing fact is unknown.
+   An SSH environment reports the first two, and only while connected. A paired
+   Station's facts are read in the background, so they can first appear on the
+   next listing, and an older one never has them. Browser, simulator and
+   emulator availability and host load are not reported.
    Delegating to a paired Station that a fresh handshake probe finds
    recovering, unreachable, or answering as a different Station fails at once
    with that reason instead of timing out. Inspecting a selected saved SSH
@@ -1016,8 +1057,9 @@ that could adopt it. See the
    ACP token is not proof of who presented it, so their results arrive
    unattributed, exactly like their own `send_to_session` messages. The
    delivered text is marked as a Station-delivered task result, not the
-   person's message. It quotes the child's recorded output, clipped at 8,000
-   characters. Reading a finished child with `get_task` first means the same
+   person's message. It quotes the child's recorded output. Over 8,000
+   characters, the end is kept, where the conclusion is, and a closing notice
+   says what was omitted. Reading a finished child with `get_task` first means the same
    result is not delivered again. For a local child, an `interrupt_task` from
    the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,
@@ -1027,7 +1069,7 @@ that could adopt it. See the
    An engine that exits mid-turn reports `exited` once, even if it never wrote
    a turn terminal. When the turn watchdog detects silence, the task reports
    `stalled` in `get_task` and `list_delegated_tasks`. Chat and Home show
-   **No progress** while the observation is active. Station sends one notice
+   **Quiet** while the observation is active. Station sends one notice
    per observed episode and clears the status when progress resumes. Open
    tool calls and approvals suspend stall detection. The child keeps running.
    A child still queued or connecting past the
@@ -1201,14 +1243,24 @@ The refusal an agent gets from `add_job` names both tools.
 An agent cannot create an Automation source or rule. It can ask for one
 ([decision](../decisions/agent-proposed-automations.md)):
 
-- `propose_automation_source` proposes a `github-poll` source: a `name`, a
-  `repository` (`owner/repo`), an optional `pollIntervalMs`, and optional
-  `grants`. Each grant names a Project id, an Agent slug and
-  `["dispatch-task"]`.
+- `propose_automation_source` proposes a `github-poll` or `github-webhook`
+  source. Supply a `name`, a `repository` (`owner/repo`) and optional
+  `grants`. Only polling sources accept `pollIntervalMs`. Each grant names
+  a Project id, an Agent slug and the allowed actions. The operator
+  [configures signed deliveries](inbound-webhooks.md) after confirmation.
 - `propose_automation_rule` proposes a rule on an existing `sourceId`, or on
   the `sourceProposalId` of a source this chat proposed. Supply a `name`,
-  a `match`, a `dispatch-task` `action` (Project id, Agent slug, instructions,
-  budget) and a `rateLimit`.
+  a `match`, an `action` and a `rateLimit`. Both `dispatch-task` and
+  `post-to-thread` need a Project id, Agent slug, instructions and budget.
+  A thread proposal must target this chat with `threadId`. Its optional
+  `closeMessage` accompanies recovery when the episode closes.
+
+With signed deliveries and GitHub automation Tasks enabled, a verified
+Session can call `watch_pull_request` or `watch_workflow_run` for its own
+conversation. End the turn after registration. Station reads GitHub with its
+owner's sign-in, so only a chat that acts for the owner can wait, and not in a
+turn sent from a device with limited access. See the
+[delivery and restart limits](../design/automations.md#observe-only-github-preview).
 
 Set `match.type` to `github.workflow_run.completed` for completed workflow
 runs. Only these rules accept an `episode`. With a `github-poll` source and
@@ -1230,7 +1282,8 @@ A proposal is refused (`automation_proposal_exceeds_authority`) when it would
 grant more than this chat could do itself:
 
 - a Project or Agent outside the chat's dispatch scope;
-- an action other than `dispatch-task`;
+- an action outside `dispatch-task` and `post-to-thread`, or a different chat as the target;
+- `post-to-thread` in a chat that is not the Station owner's own;
 - `approvalMode: "auto"`;
 - `fullAccessGrant`, a credential, a secret, `enabled` or `mode`.
 
@@ -1265,7 +1318,9 @@ run is a turn in this chat; any other conversation is refused
 `run_job`, `enable_job`, `disable_job` and `delete_job` on a job that already
 runs in a conversation are likewise refused unless that conversation is this
 agent's own (`automation_target_out_of_scope`), whatever the request body
-names, and no edit changes the creator a job runs as. Use a cron schedule for calendar recurrence, `every`
+names, and no edit changes the creator a job runs as. Only the Station owner's
+automations run: for anybody else, creating, changing or starting one is refused
+`automation_owner_only`. Use a cron schedule for calendar recurrence, `every`
 for a fixed interval, or `at` for one future instant:
 
 ```json
@@ -1360,7 +1415,11 @@ connection returns no sender record, follow the task on the receiving Station.
 
 New Sessions with Station Control can receive built-in guidance on delegating,
 waiting on Sessions, and using Browser and Device tools. Station composes it
-from the tools offered to that Session. Your explicit instructions take
+from the tools offered to that Session. For delegation it says to split only
+independent work, name the proof each child returns, choose a Station that has
+the OS the work needs, and prefer another model family for a review;
+the last two appear only with the tools that list Stations and ready models.
+Your explicit instructions take
 precedence over Station's guidance. Engine policy, tool access, and approvals
 still apply.
 

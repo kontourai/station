@@ -1,0 +1,7 @@
+{
+  "revision": "dc26cedac2fcb649db112580e295164c38b070f3",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Rechecked the schedule-runs browser case after removing the optional local capture. It still follows the automation link, checks all six cells and viewport visibility at both widths, clicks Output and reads the fixture result. No screenshot paths are needed to exercise the assertions.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts"]}
+  ]
+}

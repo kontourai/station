@@ -17,6 +17,10 @@ export interface RepairWorkerInput extends RepairWorkerIdentity {
   budget: IsolatedRepairBudget;
   signal: AbortSignal;
   assertCurrent(): Promise<void>;
+  /** Called before each request the relay passes on: from then on it may cost. */
+  onModelRequest?(): void;
+  /** Stands in for the provider (`scripts/qualify-repair-journey.ts`). */
+  providerFetch?: typeof fetch;
   /**
    * #4519: where the front relay binds (default every interface) and the
    * admission it must pass once bound; a refusal closes it.
@@ -62,6 +66,7 @@ export function authorityRelay(
   assertCurrent: () => Promise<void>,
   signal: AbortSignal,
   listener?: { host: string; admit(port: number): Promise<void> },
+  onModelRequest?: () => void,
 ): Promise<{
   baseUrl: string;
   capability: string;

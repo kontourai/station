@@ -1,0 +1,140 @@
+.station-connect-owner {
+  --station-connect-action: var(--accent-primary, #2563eb);
+  --station-connect-action-hover: var(--accent-hover-fill, #1d4ed8);
+  --station-connect-action-text: var(--text-on-accent, #fff);
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.station-connect-owner .station-connect-row__body {
+  flex: 1 1 18rem;
+}
+
+.station-connect-owner .station-connect-footer {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.station-connect-owner .station-connect-row__meta {
+  margin-block: var(--k-space-1) 0;
+}
+
+.station-connect-owner__notice {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 0;
+  inset-block-end: 100%;
+  width: min(22rem, 100cqi);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+}
+
+.station-connect-owner__notice[data-tone] {
+  --tone: var(--st-warning, #d29922);
+  --tone-line: var(--st-warning-line, #d29922);
+  gap: var(--k-space-2, 8px);
+  padding-inline-start: var(--k-space-3, 12px);
+  border: var(--k-border-thin, 1px) solid var(--tone-line);
+  border-radius: var(--st-radius-control, 8px);
+  background: color-mix(in oklab, var(--tone) 12%, var(--k-panel, #1a1a1a));
+  color: var(--st-on-soft, #fff);
+  box-shadow: var(--st-elev-2);
+  font-size: var(--k-text-sm, 13px);
+}
+
+.station-connect-owner__notice[data-tone="success"] {
+  --tone: var(--st-success, #16a34a);
+  --tone-line: var(--st-success-line, #16a34a);
+}
+
+.station-connect-owner__notice [role="status"]:not(:empty) {
+  flex: 1;
+  padding-block: var(--k-space-2, 8px);
+}
+
+.station-connect-owner__notice button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+@container (width >= 32rem) {
+  .station-connect-owner__answers:has(> button + button[aria-describedby])
+    > .station-connect-owner__notice {
+    inset-block: 100% auto;
+  }
+}
+
+/* Beside stacked answers on phones, so the ownership warning stays visible. */
+@container (width < 32rem) {
+  .station-connect-owner__answers {
+    width: 45%;
+    min-block-size: 7.5rem;
+    align-content: center;
+  }
+
+  .station-connect-owner__answers > button {
+    padding-inline: var(--k-space-2, 8px);
+  }
+
+  .station-connect-owner__answers > .station-connect-owner__notice {
+    inset-block: 0 auto;
+    inset-inline-end: calc(100% + var(--k-space-2, 8px));
+    width: calc(100cqi - 100% - var(--k-space-2, 8px));
+    padding-inline: var(--k-space-2, 8px);
+    box-shadow: none;
+    line-height: 1.25;
+  }
+
+  .station-connect-owner__answers > .station-connect-owner__notice[data-tone] {
+    min-height: 100%;
+  }
+
+  .station-connect-owner__answers .station-connect-owner__notice button {
+    display: none;
+  }
+
+  .station-connect-owner .station-connect-owner__check {
+    flex-basis: 100%;
+    min-block-size: 6rem;
+  }
+
+  .station-connect-owner__check:has(+ .station-connect-footer [data-tone]) {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .station-connect-owner__notice[data-tone] {
+    animation: owner-notice-enter var(--motion-base, 150ms) ease-out;
+  }
+}
+
+@keyframes owner-notice-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+.station-connect-owner .station-connect-whose .station-connect-row__meta {
+  margin-block: var(--k-space-1) var(--k-space-2);
+}
+
+/* One question at a time: the open one takes the place of the choice. */
+.station-connect-owner .station-connect-footer:has(> .station-connect-whose) {
+  flex-basis: 100%;
+  width: 100%;
+}
+
+.station-connect-owner
+  .station-connect-footer:has(> .station-connect-whose)
+  > :is(.station-connect-btn, .station-connect-owner__notice) {
+  display: none;
+}

@@ -9,6 +9,7 @@ import {
   endSyncWork,
   finishSyncWorkWindow,
 } from '../../utils/sync-work-timing.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 
 const EVENT_LOOP_LAG_SAMPLE_INTERVAL_MS = 10_000;
 const EVENT_LOOP_DELAY_RESOLUTION_MS = 100;
@@ -75,7 +76,7 @@ interface RuntimeHealthContext {
   activeAgents: Map<string, any>;
   agentSpecs: Map<string, any>;
   memoryAdapters: Map<string, unknown>;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }

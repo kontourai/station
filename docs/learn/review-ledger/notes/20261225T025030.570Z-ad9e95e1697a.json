@@ -1,0 +1,15 @@
+{
+  "revision": "f965c1e9a1c98a3f839a02dc4ad0afe743b2a33c",
+
+  "notes": [
+    {"path":"README.md","note":"Read the references to the command reference on this page: none covers the passages that changed (options that only start commands take, secret bindings), and the linked headings still exist.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Read the references to the command reference on this page: none covers the passages that changed (options that only start commands take, secret bindings), and the linked headings still exist.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Read the references to the command reference on this page: none covers the passages that changed (options that only start commands take, secret bindings), and the linked headings still exist.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the references to the command reference on this page: none covers the passages that changed (options that only start commands take, secret bindings), and the linked headings still exist.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Read the references to the command reference on this page: none covers the passages that changed (options that only start commands take, secret bindings), and the linked headings still exist.","inputs":["docs/reference/cli.md"]}
+  ]
+}

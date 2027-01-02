@@ -1454,6 +1454,79 @@
         }
       ]
     },
+    "/api/plugins/{name}/confirm-interrupted-change": {
+      "post": {
+        "operationId": "confirmInterruptedPluginChange",
+        "summary": "Confirm that no other Station is still changing a plugin (operator only)",
+        "tags": [
+          "plugins"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginInterruptedChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "409": {
+            "description": "A process that may be changing the plugin is running, or the change is not the one shown"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/plugins/{name}/files-put-aside": {
+      "delete": {
+        "operationId": "deletePluginFilesPutAside",
+        "summary": "Delete the earlier files Station put aside when it changed a plugin (operator only)",
+        "tags": [
+          "plugins"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
     "/api/plugins/{name}/update": {
       "post": {
         "operationId": "updatePlugin",
@@ -1832,6 +1905,37 @@
       "AgentCreate": {
         "type": "object",
         "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "skillBindings": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "selected"
+                ]
+              },
+              "sources": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "required": [
+              "mode",
+              "sources"
+            ],
+            "additionalProperties": false
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -1996,6 +2100,37 @@
       "AgentUpdate": {
         "type": "object",
         "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "skillBindings": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "selected"
+                ]
+              },
+              "sources": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "required": [
+              "mode",
+              "sources"
+            ],
+            "additionalProperties": false
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -2654,6 +2789,20 @@
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
+      "PluginInterruptedChange": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "change"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
       "PluginOverrides": {
         "type": "object",
         "additionalProperties": {},
@@ -2788,11 +2937,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4096
+          },
+          "manifest": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2097152
           }
         },
-        "required": [
-          "source"
-        ],
         "additionalProperties": false,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
@@ -3195,6 +3346,10 @@
           },
           "_sourceContext": {
             "$ref": "#/components/schemas/SkillUpdate/properties/provenance/properties/createdFrom"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "maxLength": 128
           }
         },
         "additionalProperties": false,

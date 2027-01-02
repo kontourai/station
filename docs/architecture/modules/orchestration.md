@@ -25,10 +25,102 @@
 | [Workspace checkpoints](#workspace-checkpoints) | Capture turn-associated file snapshots and restore one through current workspace and caller checks. | `src-server/services/checkpoints/checkpoint-restore.ts` |
 | [TerminalSessions](#terminalsessions) | Authorize Project/binding terminal operations and preserve bounded numbered output across reconnects. | `src-server/services/terminal/terminal-sessions.ts` |
 
+## Follow one execution
+
+How Station starts, observes, continues and stops agent work, and which owner
+to read at each step.
+
+An Agent is a working identity. Its engine executes it. Station's engine uses
+providers; external engines own their agent loop. The reserved Agent
+named Station can use a separately selected capable engine. An engine name,
+Agent name, and transport name are not interchangeable.
+
+Default Agents are persisted by the [Agent registry](../../../src-server/domain/agent-registry.ts).
+Startup can adopt detected Claude Code, Codex, and Muse CLIs when their
+sign-in is available locally. A deliberate removal is retained so
+detection cannot undo it. Disabled and unavailable engines keep their Agent
+records. Do not recreate the retired synthetic “virtual agent” model.
+
+Prompt, skill, and MCP delivery varies by engine. Read the
+[capability matrix](../../../packages/contracts/src/engine-capability-matrix.ts)
+and [tool-policy delivery](../../conformance/tool-policy-delivery.md).
+An external engine can receive supported Station context without giving
+Station ownership of its native loop or every tool it executes.
+
+| Step | Owner | What to inspect |
+| --- | --- | --- |
+| Select and resolve an Agent | [Runtime Agent registry](../../../src-server/runtime/agents/runtime-agent-registry.ts) | Identity, current engine binding, and availability |
+| Start a Session | [SessionCommandModule](../../../src-server/services/orchestration/session-command-module.ts) | Start/reattach sequencing, command receipt durability, and uncertain provider creation |
+| Invoke an engine and compose services | [OrchestrationService](../../../src-server/services/orchestration/orchestration-service.ts) | Real provider caller and its cancellation path |
+| Admit a turn without replaying an uncertain effect | [Session execution coordinator](../../../src-server/services/orchestration/session-execution-coordinator.ts) and [durable invocation boundary](../../../packages/monument/src/session-boundary.ts) | Client-turn deduplication, provider acceptance, lifecycle exclusion, and retained uncertainty |
+| Record and read history | [EventStore](../../../src-server/services/orchestration/event-store.ts) | Persisted events, projections, and replay |
+| Change Session lifecycle | [SessionLifecycleModule](../../../src-server/services/orchestration/session-lifecycle-module.ts) | Transition ownership and concurrency with a new turn |
+| Attach an optional Flow run | [Flow policy owner](../../../src-server/services/orchestration/flow-policy-sidecar.ts) | Explicit `metadata.flowDefinition`, eligible definition, evidence, and completion verdict. The public start command does not accept it, so no chat or Task can be started with a Flow today |
+
+A Session can contain several turns. `idle` means a finished turn between
+messages; `completed` closes the Session. `failed` and `canceled` are stopped
+outcomes with different restart rules. Stopped, terminal, and resumable have
+different meanings. The [lifecycle contract](../../../packages/contracts/src/session-lifecycle.ts)
+owns those predicates and transitions. Preserve that distinction in UI,
+approvals, retry logic, and completion reporting.
+
+A conversation can outlive one execution Session. Continuation normally reuses
+an at-rest Session; a terminal Session, ended/error engine binding, unsupported
+per-turn model switch, or explicit handoff can require a reserved successor.
+The [lineage owner](../../../src-server/services/orchestration/conversation-session-lineage.ts)
+records that relationship. Reserving a child does not prove its engine started.
+Compatible built-in returns can resume an earlier native identity with bounded
+intervening context. Durable native ownership prevents old Session aliases from
+mutating the transferred thread, and transfer requires confirmed retirement.
+An ordinary follow-up after a native return also requires observed completion
+of its seed-bearing turn. Failed or uncertain catch-up explicitly refuses the
+follow-up instead of silently continuing without that context.
+New history-seeded continuations and saved forks follow the same completion
+fence, except that a definitively failed or stopped seed turn of an ordinary
+(non-native-return) handoff or plain continuation is redelivered by a fresh
+successor with a new full seed rather than refused. Known native identities are captured with the prepared invocation. A
+first identity learned during the turn must come from its correlated engine
+completion, never a later mutable carrier binding; a conflicting report cannot
+qualify the seed. A carrier rebind cannot borrow another identity's completion.
+The handoff fence runs synchronously again at provider dispatch, including
+prepared-turn resumption, after any awaited continuation preparation.
+A context-projection failure
+retains the canonical terminal and leaves delivery unverified. Opening an owned
+saved fork reports `fork-ready` before any provider Session exists.
+Provider handoffs retain the Conversation; explicit forks create a new one.
+The compact history contract reports these boundaries to tool and SDK callers.
+A model change on a Session that never ran a turn stops that predecessor's engine
+once the successor has started. The stop runs detached, so it neither delays
+nor fails the send. It is decided again when it runs, under the Session's
+lifecycle lock: a Session with turn facts, a dispatched or active turn, or that
+is again the conversation's current Session is not stopped, so a turn accepted
+first wins. A send that has resolved the predecessor but not yet dispatched is
+not visible to that check.
+
+Keep the records distinct: a Task records durable work; a command receipt records
+acceptance and its durability; a provider boundary records possible execution;
+canonical events record what Station observed. A successful command or completed
+turn does not by itself prove a Task or review passed. Start failure can occur
+after engine creation or during later binding work, and an indeterminate start may have no returned
+Session object. Inspect the recorded state before deciding whether to retry.
+
+Delegation carries parent identity, depth, tool restrictions, and approval policy.
+Which restrictions reach the engine depends on its capability and tool-policy
+delivery contracts; carrying metadata is not proof that every native tool is gated.
+Workspace isolation chooses a shared directory or Git worktree; it is not a
+substitute for execution permissions. A Flow Agents sidecar records process
+state, not the Session transcript or an independent proof of completion.
+
+**Review a change.** Follow the caller into the owning module and its tests. Check response loss,
+restart, cancellation, and stale-provider outcomes before calling a start or
+continuation successful. Use the [module map](../module-map.md)
+for focused evidence. Real-engine compatibility and device delivery require
+their own observations; fixture tests do not establish either.
+
 ## Durable Station Agent
 
 The [runtime owner](../../../src-server/runtime/agents/durable-agent-owner.ts)
-consumes `@kontourai/agent-runtime` through its root contract and explicit `/internal` host integration entry. Its retained SQLite connection uses shared immutable native text, compressed frame blocks, overwritten partial tails, indexed headers and per-turn change cursors. Completed output owns its checked partial prefix; admission and settlement schedule idle reclamation through protected typed reference counts and indexed expiry/garbage queues. Retention pauses while any turn is running; SQLite FULL commits remain synchronous. Terminal replay expires after seven days, leaving a compact refusing identity tombstone and synthesized expiry frames. Uncertain nonterminal turns retain evidence. Model prefixes flush at 16 ms, 64 KiB or 1024 parts; foreground projection transactions flush at 16 ms, 64 KiB or 1024 frames. Each frame keeps its identity. Owner checks and dispatch grants remain transactional. It is bound during
+consumes `@kontourai/agent-runtime` through its root contract and explicit `/internal` host integration entry. Its retained SQLite connection uses shared immutable native text, compressed frame blocks, overwritten partial tails, indexed headers and per-turn change cursors. Completed output owns its checked partial prefix; admission and settlement schedule idle reclamation through protected typed reference counts and indexed expiry/garbage queues. Retention pauses while any turn is running; SQLite FULL commits remain synchronous. Terminal replay expires after seven days or earlier on explicit chat deletion, leaving a compact refusing identity tombstone and synthesized expiry frames. Uncertain nonterminal turns retain evidence. Model prefixes flush at 16 ms, 64 KiB or 1024 parts; foreground projection transactions flush at 16 ms, 64 KiB or 1024 frames. Each frame keeps its identity. Owner checks and dispatch grants remain transactional. It is bound during
 [runtime initialization](../../../src-server/runtime/bootstrap/runtime-initialize.ts)
 behind the off-by-default **Crash-durable Station Agent** preview. The private
 SQLite journal owns the conversation fence, tool/model receipts, approval
@@ -53,6 +145,46 @@ route-level disconnect control is
 These use real framework loops and local SQLite with scripted model transport.
 See the [package contract](../../../packages/agent-runtime/README.md) for supported
 forms and the separate provider, performance and release boundaries.
+
+### Experimental model durability package
+
+[`@kontourai/agent-runtime`](../../../packages/agent-runtime/README.md) is a
+private experimental workspace consumer of public Monument contracts. Its
+model-only journal and real SQLite BLOB/projection adapters retain effective
+framework entry/request bytes, fence proven-dead recovery and withhold native
+success/tool-enabling output until completion commits. Its helpers construct
+real VoltAgent and Strands VercelModel consumers with scripted-transport
+conformance owners in the package. Actual tool bodies refuse and block the run. A drain applies its finite initial
+outbox window across pages. Full settled replay expires after seven days.
+Eligible records compact only on an authorized write to that exact generation,
+after every required journal disposition is acknowledged and applied by the
+SQLite sink. Protection lasts thirty days from the same settlement time,
+followed by an irreversible expired-generation marker. Raw audit and BLOB rows remain retained; the replay
+windows do not establish bounded disk usage. Current host authorization and
+callback quiescence still govern effects and explicit cancellation.
+
+Station also adopts the root's separately versioned agent-turn journal behind
+the off-by-default **Crash-durable Station Agent** preview. The
+[owner](../../../src-server/runtime/agents/durable-agent-owner.ts) fences
+recovery; [recovery composition](../../../src-server/runtime/agents/durable-agent-recovery.ts)
+reinstates current Session authorization, native authority, approval wait and
+stream projection around the actual framework loop. Both adapters journal tool
+intent and replay safety and consume completed model/tool tapes. Uncertain
+model dispatch blocks automatic resend. Disconnect hands delivery and cleanup
+to the owner; explicit Stop cancels. Terminal publication uses the recorded
+invocation and event identity, including a crash between settlement and
+publication. Approval deadlines remain absolute. New durable waits default to ten minutes; `STATION_DURABLE_APPROVAL_TIMEOUT_MS` configures new waits without renewing existing ones. New approval IDs include durable-turn
+scope; legacy IDs remain attached to their recorded tool. Registry replies and
+cancellations must match that pending Session. Publication consumes the actual
+committed decision identity, including when an older ID is restored.
+
+The package's older model-only consumer helpers retain their conservative
+tool refusal. The new Station adapter conformance exercises actual native loops
+with a scripted provider, separately from those helpers. It is not live-provider,
+physical-crash, cache-benefit or release qualification. Text input is the preview's
+supported admission form; unavailable configuration holds recovery.
+
+The opt-in agent-turn writer uses packed delta/frame blocks and shared native text while retaining logical frame and provider chunk boundaries. Writer 12 tracks typed body references under a private connection permit. Indexed expiry/garbage queues drain in bounded idle callbacks after admission or settlement, pausing while any turn is running. FULL SQLite commits remain synchronous, so the cooperative work budget is not a hard wall-clock guarantee. Finished turns normally retain replay for seven days. Explicit chat deletion can retire their replay sooner. In both cases a compact identity tombstone synthesizes the refusing expiry frames. Uncertain nonterminal turns retain their evidence. See the private package README for migration, work budgets, typed corruption/capacity and real-stream steer replay contracts.
 
 ## StationOrchestrationInstructions
 
@@ -252,9 +384,16 @@ each cold Session's latest sequence before installing that observation.
 Only stale observations need another read. The service observes live
 answerability, yields between rows and rechecks access before delivery.
 Changes to history membership, owner, tenant, Agent binding or Session
-lineage advance the inventory revision. A changed revision or personal
-owner set discards the page. Ordinary message counts can advance during
-the read. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
+lineage advance the inventory revision. So does every stored event, because
+each one touches its Session row. When the revision has moved, the writer
+checks every Session in each listed conversation. Earlier Sessions can
+contribute a title, message count or creation date even when the latest
+Session stays visible. The writer compares owner, tenant, Agent, provider,
+status, model, folder, control mode, latest configuration event and lineage,
+plus the number of Sessions in the store. A difference or a changed personal
+owner set discards the page. Timestamps and message counts can advance during
+the read, so a streaming Session does not restart it. Ownership changes in
+other conversations take effect on the next read. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
 cover these races, cursor order, archived reads and cancellation.
 
 The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)
@@ -490,7 +629,7 @@ the local coordinator is clear, and the shared structured anchor still names
 the fold's open slot. A newer provider or legacy anchor keeps its normal busy
 hold. That disposition supplies no wait ACK, result
 receipt, invocation association or ordinary retirement witness.
-Only a plain continuation qualifies: one the caller may read, whose target
+Only a plain continuation qualifies: one the caller may read and change, whose target
 names exactly the conversation's bound Agent and workspace
 (`followUpTargetMatchesBinding`), from a sender placement would accept;
 otherwise the send takes the live path. Inbox ids are canonical conversation
@@ -502,16 +641,22 @@ entry takes precedence, then steers, then follow-ups. Submission order is the
 default. The sender can swap adjacent waiting follow-ups, or edit the text
 in place while the observed text still matches. Placement runs after a turn
 or Session-state event on the conversation, after each submit, at startup,
-and on bounded re-checks (the schedule, then two-minute checks up to 30 while
-entries wait, reset when a new message is accepted, and after a drive that
-failed mid-placement). An explicit promotion atomically withdraws a waiting
+and on scheduled re-checks, including after a failure during placement.
+Station makes up to 30 scheduled checks. Sending or accepting a new message
+resets the count. While the owner decides whether a device is theirs, checks
+continue past the limit. The first time that wait ends, Station starts the
+count over once, even if the device later needs confirmation again.
+An explicit promotion atomically withdraws a waiting
 follow-up and admits a steer to the observed open turn. Otherwise, placement
-starts the next turn. Before each start it re-checks
-the sender with the live continuation's rule (`mayContinue`) and the sending
-device's or personal access token's route scope (`deviceMaySendChat`, one
-by-id lookup in the pairing service, `credentialHoldsScope`, which for an
-account-tied device or token also requires the account enabled and not signed
-out everywhere since the entry was queued), then reads the turn
+starts the next turn. Before each start it rechecks the sender with the live
+continuation's rule (`mayContinue`). `deviceMaySendChat` uses
+`credentialScopeAccess` to check the sending device or personal access token
+by id against the chat route's required scope. An account tied to either
+must still be enabled and must not have signed out everywhere since the
+message was queued. The check has three outcomes. A pending ownership answer
+(`null`) keeps the message in place with its reason. If the device that made
+a token changes owners or loses the right to send, Station refuses the
+queued message (`false`). With permission (`true`), Station reads the turn
 ledger for the key across the whole conversation
 (`startUnlessDelivered`, `inspectTurnDelivery`): `started` is settled
 `placed` without a send, `indeterminate`/`expired` is `unconfirmed`, a live
@@ -637,8 +782,11 @@ race), and an invocationless legacy start can leave a Session stuck
 refuses (fail closed), including a delegated result that continues in a
 person's chat with `dispatchOrigin: interactive`.
 [Validation](../../../src-server/services/automation/automation-proposals.ts)
-refuses anything wider than the caller's dispatch scope: actions other than
-`dispatch-task`, `auto` approval, and authority-bearing keys. The proposal
+checks the caller's dispatch scope and refuses `auto` approval and
+authority-bearing keys. The only actions are `dispatch-task` and
+`post-to-thread`. The latter must name the calling conversation. Station
+checks that the chat belongs to the Station owner when the Agent asks,
+when the operator confirms and again before the rule writes there. Station
 records the untrusted-content mark (#3483) of the conversation, or of a child
 it delegated to, with Station's plain description, as a row on `EventStore`'s
 connection. It creates nothing. The chat schedule read lists open proposals
@@ -1011,6 +1159,15 @@ time; a history row without a provider session remains intentionally unmapped.
 The unique predecessor index means concurrent continuation attempts receive the
 same reserved child instead of creating sibling execution sessions.
 
+The name a person gives a conversation is its own row
+([migration](../../../src-server/domain/migrations/034-conversation-names.ts)),
+keyed by conversation id, beside the automatic title in the history row. Every
+title read prefers it (`conversationNamesForThreads`, the history page's join
+and the `conversationName` option of the Session summary), and no title writer
+touches it: prompts, title generation and prefix renames keep working on the
+automatic title underneath, which is what a cleared name returns to.
+`canUserRenameConversation` is the one rule for who may set it.
+
 A conversation keeps one live execution session (#2540). A turn's outcome
 is independent of a provider handoff: handoffs append execution Sessions to
 the same Conversation, while explicit forks create separate Conversations.
@@ -1044,7 +1201,9 @@ refuses ordinary reuse. A handoff (not a native return) or a plain continuation
 was stopped does not strand the conversation: the next ordinary turn starts a
 successor Session with a freshly pinned transcript seed of the whole
 conversation, never the failed Session's native cursor, and a stopped
-redelivery is redelivered the same way. An open or uncertain seed turn, a
+redelivery is redelivered the same way. So is either one whose start the
+engine refused (`session.exited` with `start-refused`, not started since, and no
+turn): nothing carried its seed. An open or uncertain seed turn, a
 failed boundary seed and a failed fork seed stay refused. These refusals carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the
 framework's native memory companion retain their separate contracts.
@@ -1348,7 +1507,7 @@ Starting a Session crosses two boundaries: an engine may start, and Station must
 
 **Interface.** `execute({ type: 'start-session', input }, context)` is the closed caller Interface. It always returns one of `accepted`, `rejected`, `failed`, or `indeterminate`, together with a receipt and `receiptStatus: persisted|unavailable`. `accepted` has a persisted accepted receipt and a session. `rejected` and `failed` report whether their terminal receipt is durable. `indeterminate` covers uncertain provider creation as well as missing accepted-receipt durability; a Session is included only when one is known. The server-only `executeInternal` also carries recovery, Task dispatch, owned-workspace, and portable-execution admission capabilities. Those options are not accepted from public command JSON.
 
-**Behavior.** The Module initializes and records dispatch before launch, then starts, attaches, and binds before persisting `accepted`. For an attributed fresh start, the service binds the prepared owner for command authorization while the adapter's startup event is pending. The first turn can proceed during publication retries; durable ownership and public read access still depend on persisted events. The command check continues to refuse other callers and prefers the durable owner once available. A fault before the provider call can return `failed`; a terminal receipt persistence fault returns `failed` or `rejected` with `receiptStatus: unavailable`. After a session effect, an accepted write/readback fault returns `indeterminate`, never overwrites the accepted attempt with `failed`, and must not be retried automatically. A durable readback matching command ID, thread, command type, and accepted status turns a write-success-then-throw into `accepted`. Ordering and receipt-fault classification stay inside the module. `failed` is not a universal proof that no engine started: ordinary errors in later attachment or binding work also use that outcome. Those attachment/binding failures revoke all Session MCP credentials and attempt to stop the newly started engine. A failed or timed-out stop logs the cleanup failure, preserves ownership and the original error, and retires only a replaced adapter; unrelated Sessions on the current adapter survive. Inspect the known Session and receipt rather than inferring retry safety from that word alone.
+**Behavior.** The Module initializes and records dispatch before launch, then starts, attaches, and binds before persisting `accepted`. For an attributed fresh start, the service binds the prepared owner for command authorization while the adapter's startup event is pending. The first turn can proceed during publication retries; durable ownership and public read access still depend on persisted events. The command check continues to refuse other callers and prefers the durable owner once available. A fault before the provider call can return `failed`; a terminal receipt persistence fault returns `failed` or `rejected` with `receiptStatus: unavailable`. After a session effect, an accepted write/readback fault returns `indeterminate`, never overwrites the accepted attempt with `failed`, and must not be retried automatically. A durable readback matching command ID, thread, command type, and accepted status turns a write-success-then-throw into `accepted`. Ordering and receipt-fault classification stay inside the module. `failed` is not a universal proof that no engine started: ordinary errors in later attachment or binding work also use that outcome. Those failures (recording the start, attachment, the post-start currency check for an aborted start or a replaced adapter, and binding) revoke all Session MCP credentials and attempt to stop the newly started engine. A failed or timed-out stop logs the cleanup failure, preserves ownership and the original error, and retires only a replaced adapter; unrelated Sessions on the current adapter survive. The orphaned Session is recorded as failed (`session.state-changed` to `errored`, binding status `error`) and quarantined, so it refuses every command until its engine's own exit lifts the quarantine; no per-Session process kill exists. Inspect the known Session and receipt rather than inferring retry safety from that word alone.
 
 For an adapter that announces `session.started` before its start returns, acceptance also awaits that start’s durable event. Built-in adapter queues report announcements synchronously at enqueue, independently of consumer progress, and refuse a second active iterator. EventStore closure revokes the service’s consumer and registry subscription; failed runtime initialization shuts down the retained orchestration service. An announced, uncommitted start returns a typed indeterminate failure immediately on consumer loss or settlement by a different service. A committed start retains accepted truth after a later stream fault. A recoverable stream fault settles only a lost announcement already pulled by that consumer; other pending starts keep waiting across its restart. The wait uses a per-thread commit signal and the five-second background publication budget. The same event-settlement hook ends the interim start owner and resolves the commit waiter: only an appended event confirms creation. A declined, abandoned or faulted announcement returns `indeterminate`; expiry does too. Failed-start cleanup settles any interim owner even if provider teardown fails, retaining the Session handle for inspection. Deferred announcements retain their existing acceptance and owner-fallback semantics. The contention, timeout, deferred-owner and failed-stop regressions live in `src-server/services/orchestration/__tests__/start-owner-publication-contention.test.ts`.
 
@@ -1676,6 +1835,12 @@ Boot skips interruption recovery and automatic continuation for this exact
 receipt. A later matching terminal still settles the turn.
 [Restart tests](../../../src-server/services/orchestration/__tests__/restart-continuation.test.ts)
 exercise the authorized reads and the no-resend rule across store reopen.
+The [shared transcript projection](../../../packages/shared/src/runtime-event-projection.ts)
+checks the same receipt as the Session lifecycle. A stale invocation or a
+recovery abort cannot supply the missing outcome. The
+[Chat restart test](../../../tests/native-conversation-restart.spec.ts)
+refuses the completion write for one accepted turn, restarts Station in the
+same home and checks the partial reply, warning and adapter request count.
 
 **Held turn starts.** A send whose engine call failed after invocation leaves its row `indeterminate` under this live process, and later starts on that Session are refused, because the turn may be running. Before such a refusal answers, the [execution coordinator](../../../src-server/services/orchestration/session-execution-coordinator.ts) hands this process's own held rows to the service, which settles them through [interrupted-turn recovery](../../../src-server/services/orchestration/interrupted-turn-recovery.ts) once the adapter that dispatched the start reports that its engine has ended. The refusal codes, and what clears each, are in the [Session API](../../reference/session-api.md).
 
@@ -1850,7 +2015,7 @@ An automatic profile change is a compensation protocol, not a switch followed by
 
 **Interface.** `recover`, `complete`, `abandon`, and `reconcile` form one compensation protocol for credential-profile recovery. Each returns a total recovery or reconciliation outcome rather than making callers infer stage/commit/rollback order. A `recover` observation may carry `consentedProfileRef`, a person's "Continue on <label>" choice from a waiting usage-limit stop (`SessionRecoveryCoordinator.continueUsageLimitOnProfile`); the Adapter's `stage` then selects exactly that profile with the consent replacing only the `automatic` opt-in, and `listContinueOnProfiles` offers the candidates. The execution Adapter marks its pre-send boundary explicitly: a failure before the provider's `sendTurn` is called (the profile session cannot restart, posture or workspace checks refuse) throws `RecoveryNotSentError` and dispatches as `rejected` (with `sessionTouched` unless the restart refused before stopping anything, marked with `markSessionUntouched`), so the module rolls the profile back, restores a touched session, and ends the intent `failed`, which the coordinator records (or returns a person's Continue on to waiting, or retires it as `session-ended` when the session had to be quarantined). Any failure after `sendTurn` is called stays indeterminate.
 
-**Behavior.** A recovery call waits for shared startup reconciliation and stages only when its result is `reconciled`. An `indeterminate` result or an unavailable durable scan blocks staging across connections, because an unreadable or unresolved obligation cannot prove that a different connection is safe. The coordinator backs off refused automatic recovery from 60 seconds to a 10-minute cap; only a `reconciled` result latches the startup pass. The module warns when readiness becomes blocked, when its blocking reason changes, and when it recovers. Refused automatic attempts emit `station.recovery.admission_refused` with a bounded reason. Session recovery projections expose a blocked admission reason and next retry time, while preserving the durable intent outcome; the existing usage-limit banner names the credential-read or unconfirmed-change reason and displays the next check time when known. An unavailable scan, like a visible linked receipt, suppresses the identity-free orphan sweep while independent scoped compensation still drains. `unavailable` stage truth alone permits ordinary recovery fallback; a staged or indeterminate attempt remains exact compensation work. Candidate session restore or quarantine happens independently of registry cleanup. Commit, rollback, inspect, and acknowledgement are exact, typed facts; cleanup failure keeps durable authority for later scoped retry. A live completion acts only through its original claim; bulk prepared reconciliation runs only in the startup pass, retried by later callers until it reconciles.
+**Behavior.** A recovery call waits for shared startup reconciliation and stages only when its result is `reconciled`. An `indeterminate` result or an unavailable durable scan blocks staging across connections, because an unreadable or unresolved obligation cannot prove that a different connection is safe. The coordinator backs off refused automatic recovery from 60 seconds to a 10-minute cap; only a `reconciled` result latches the startup pass. The module warns when readiness becomes blocked, when its blocking reason changes, and when it recovers. Refused automatic attempts emit `station.recovery.admission_refused` with a bounded reason. Session recovery projections expose a blocked admission reason and next retry time, while preserving the durable intent outcome; the existing usage-limit banner names the credential-read or unconfirmed-change reason and displays the next check time when known. An unavailable scan, like a visible linked receipt, suppresses the identity-free orphan sweep while independent scoped compensation still drains. `unavailable` stage truth alone permits ordinary recovery fallback; a staged or indeterminate attempt remains exact compensation work. Candidate session restore or quarantine happens independently of registry cleanup. Commit, rollback, inspect, and acknowledgement are exact, typed facts; cleanup failure keeps durable authority for later scoped retry. A live completion acts only through its original claim; bulk prepared reconciliation runs only in the startup pass, retried by later callers until it reconciles. Due-claim scans keep their own, independent retry.
 
 **Code and evidence.** `OrchestrationService` composes RecoveryLedger, `RecoveryDispatchAdapter`, credential profile Adapter, session restore/quarantine functions, and clock. `SessionRecoveryCoordinator` routes profile recovery to it. Real lifecycle, compensation, two-instance, and provider-truth coverage is in `src-server/services/orchestration/__tests__/credential-recovery-module.test.ts` and `session-recovery-coordinator.test.ts`. **Do not reintroduce:** credential callbacks on the coordinator, profile policy in a provider Adapter, broad rollback for linked work, or ad-hoc restart maps.
 
@@ -1967,7 +2132,7 @@ receives owner/member/guest history projections and paging ports without changin
 their publication or redaction rules. [useInboxPanelController](../../../src-ui/src/components/chat-dock/useInboxPanelController.ts)
 owns activation, scope, status filtering, snooze, dismissal and undo for the Inbox.
 [ChatWorkspaceLists](../../../src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx)
-uses that controller for the sidebar and chat palette. The activation stays
+uses that controller for the chat palette. The activation stays
 current while a stored conversation opens and the palette closes on success.
 
 The owning connection also scopes the managed approval-policy summary; remote

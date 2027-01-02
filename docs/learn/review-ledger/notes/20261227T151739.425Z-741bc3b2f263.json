@@ -1,0 +1,23 @@
+{
+  "revision": "c2fb74205146e08f688f1534f54b2cf31a052198",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The sentences were compared with the daily report's list: no line denies something the other report may hold.","inputs":["docs/reference/usage-telemetry.md","packages/contracts/src/product-telemetry.ts","src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Detailed sentences now speak of their own event only, beside a daily report that may hold more; the rule when to ask again is written down. Events, fields and the data inventory are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"The Detailed sentences now speak of their own event only, beside a daily report that may hold more; the rule when to ask again is written down. Events, fields and the data inventory are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The Detailed sentences now speak of their own event only, beside a daily report that may hold more; the rule when to ask again is written down. Events, fields and the data inventory are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Detailed sentences now speak of their own event only, beside a daily report that may hold more; the rule when to ask again is written down. Events, fields and the data inventory are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Detailed sentences now speak of their own event only, beside a daily report that may hold more; the rule when to ask again is written down. Events, fields and the data inventory are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"The Detailed sentences now speak of their own event only, beside a daily report that may hold more; the rule when to ask again is written down. Events, fields and the data inventory are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The list says that its events come in addition to the daily report.","inputs":["src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"The table follows the sentences word for word.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "8caf1199ca024c51a2f38056bf31b9d661d7f2ea",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the merged All Tasks and authored-message entry points, offline examples and the explicit transition to WorkReview. Selecting a Project first admits fact reads. The live view receives the saved order and presentation only. Installed and physical-device qualification is separate.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/TurnActionsMenu.tsx","src-ui/src/views/work-follow-up/ReviewDraft.tsx","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","tests/work-follow-up.spec.ts","src-ui/src/views/work-follow-up/WorkFollowUpEntry.tsx","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reconciled the private draft and private Layout sections. Layouts keep references and display settings. Drafts contain no observed work or Project binding. Customer impact cannot substitute for a supported order.","inputs":["docs/reference/contracts.md","packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked owner checks, strict fields, access loss and optimistic revisions after merging the scoped work routes. Verified competing writes and retry on temporary storage.","inputs":["docs/reference/api.md","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts","packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked both Work map actions after integration. Saving an inactive draft leaves the scheduler and Agent choices untouched. Copying a ranking and destination is a local clipboard action.","inputs":["docs/user/settings.md"]}
+  ]
+}

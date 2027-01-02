@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
+  openAnswerDelivery,
   openChatRegion,
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -66,19 +67,10 @@ test.describe('Orchestration Execution Settings', () => {
     await expect(dockActions).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Chat settings is the bar's gear, beside ⋯.
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
-    await expect(
-      page.getByRole('heading', { name: 'Chat settings' }),
-    ).toBeVisible();
-    const delivery = page.getByRole('combobox', { name: 'Answer delivery' });
+    const delivery = await openAnswerDelivery(page);
     await delivery.selectOption({ label: 'Reveal text at a steady pace' });
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
+    await page.goBack();
+    await openAnswerDelivery(page);
     await expect(delivery.locator('option:checked')).toHaveText(
       'Reveal text at a steady pace',
     );
@@ -184,7 +176,7 @@ test.describe('Orchestration Execution Settings', () => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await openChatRegion(page);
 
-    await page.getByPlaceholder(/^Type a message/).fill('Inspect the repo');
+    await page.getByPlaceholder(/^Write a message/).fill('Inspect the repo');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 
     await expect.poll(() => executionRequests.length).toBe(1);

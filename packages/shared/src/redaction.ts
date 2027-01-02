@@ -413,7 +413,24 @@ export function sanitizeFreeText(
 export interface SanitizedError {
   readonly type: string;
   readonly message: string;
+  /** The operating system's reason, such as `ENOSPC`, when there is one. */
+  readonly code?: string;
   readonly stack?: string;
+}
+
+/**
+ * The operating system error code (`ENOSPC`, `EACCES`) behind `error`,
+ * looking through the `cause` of the errors that wrap it. A code is a fixed
+ * word, never a path or a message, so it is safe to log and to branch on.
+ */
+export function systemErrorCode(error: unknown): string | undefined {
+  let current = error;
+  for (let depth = 0; depth < 8 && current instanceof Error; depth += 1) {
+    const code = (current as NodeJS.ErrnoException).code;
+    if (typeof code === 'string' && /^E[A-Z0-9]{2,24}$/.test(code)) return code;
+    current = current.cause;
+  }
+  return undefined;
 }
 
 /**
@@ -425,6 +442,7 @@ export function sanitizeError(error: unknown): SanitizedError {
   if (!(error instanceof Error)) {
     throw new TypeError('error sanitizer requires an Error instance');
   }
+  const code = systemErrorCode(error);
   const stack = error.stack;
   const sanitizedStack =
     typeof stack === 'string'
@@ -436,6 +454,7 @@ export function sanitizeError(error: unknown): SanitizedError {
   return {
     type: sanitizeFreeText(error.name || 'Error', 128),
     message: sanitizeFreeText(error.message),
+    ...(code ? { code } : {}),
     ...(sanitizedStack ? { stack: sanitizedStack } : {}),
   };
 }

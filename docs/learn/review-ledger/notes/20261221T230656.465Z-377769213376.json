@@ -1,0 +1,11 @@
+{
+  "revision": "6fa16fcde74c85694ccca06aecd79045dca1bea6",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Connection details in FleetCard and the direct-peer condition in StationFleet. The trailing Check connection action still verifies the saved address through the same authority-bound readiness request, keeps permission state, and reports the result in a live status region.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Station Fleet preview entry with StationReadinessCheck and its phone and desktop tests. The connection action keeps its name and disclosure path. Only its row alignment and placement of the status changed. Graph navigation, owner disk readings and capacity limits are unaffected.","inputs":["docs/user/settings.md","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced View patch from TurnWork through TurnWorkPatch and ReviewMark. The review control now follows the diff. Revision matching, storage keyed to person, Station, chat and turn, changed revision feedback and Undo review remain as described. The layout creates no file edits or approval.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/TurnWork.tsx"]}
+  ]
+}

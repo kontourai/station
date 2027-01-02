@@ -253,9 +253,20 @@ export async function nativePushRegistrationStatus(
   throw new Error('Malformed native push registration status');
 }
 
-export async function createVoiceSession(apiBase?: string): Promise<{
+export interface VoiceSessionGrant {
   sessionId?: string;
-}> {
+  /**
+   * Signs the voice connection in, once and for a short time, as whoever made
+   * this request. Absent when this caller gets no connection of its own.
+   */
+  ticket?: string;
+  expiresAt?: number;
+}
+
+/** Asks for a voice session. Call it before opening the voice connection. */
+export async function createVoiceSession(
+  apiBase?: string,
+): Promise<VoiceSessionGrant> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/voice/sessions`,
@@ -265,15 +276,13 @@ export async function createVoiceSession(apiBase?: string): Promise<{
       body: '{}',
     },
   );
-  if (!response.ok) {
-    throw new Error(`Session creation failed: ${response.status}`);
-  }
-  return (await response.json()) as { sessionId?: string };
+  return (await readEnvelopeOrThrow<VoiceSessionGrant>(response)) ?? {};
 }
 
 import {
   authenticatedFetch,
   type ClientRequestOptions,
+  readEnvelopeOrThrow,
   StationHttpError,
 } from '../client/http';
 import { unlessDeadline } from '../client/request-deadline';

@@ -25,7 +25,8 @@ describe('EngineCapabilitySummary derivations', () => {
     expect(chips).toContain('Mid-turn steering');
     expect(chips).not.toContain('System prompt');
     expect(chips).not.toContain('Skills');
-    expect(chips).not.toContain('Commands');
+    // Station fills a command in and sends its text.
+    expect(chips).toContain('Commands');
   });
 
   it('the Station engine claims Station-supplied tools; an unenumerated engine asserts NO inventory, not even existence', () => {

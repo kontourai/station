@@ -1,5 +1,6 @@
 import {
   MODEL_PROVIDER_CREDENTIALS_REJECTED,
+  MODEL_PROVIDER_STOPPED_ANSWERING,
   modelProviderFailureMessage,
 } from '../../providers/model-provider-failure.js';
 import { outwardTransportError } from '../../utils/outward-error.js';
@@ -34,7 +35,8 @@ export function isOutwardSafeTurnFailureText(text: string): boolean {
   if (
     text === outwardTransportError('sse') ||
     text === STREAM_ABORTED_BY_CLIENT ||
-    text === MODEL_PROVIDER_CREDENTIALS_REJECTED
+    text === MODEL_PROVIDER_CREDENTIALS_REJECTED ||
+    text === MODEL_PROVIDER_STOPPED_ANSWERING
   ) {
     return true;
   }

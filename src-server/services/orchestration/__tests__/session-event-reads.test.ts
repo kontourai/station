@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { EventStore } from '../event-store.js';
@@ -246,6 +247,64 @@ describe('SessionEventReads conversation boundary hydration', () => {
     },
   );
 
+  test.each(['event', 'loaded', 'stored', 'middle gap'])(
+    'a plain reservation cannot substitute its predecessor for a child with %s evidence',
+    async (kind) => {
+      const store = createStore();
+      const rootId = 'conversation:history';
+      const childId = `${rootId}:session:${crypto.randomUUID()}`;
+      try {
+        seedRoot(store, rootId);
+        const createdAt = '2026-08-25T00:01:00.000Z';
+        store.reserveNextConversationSession({
+          conversationId: rootId,
+          predecessorSessionId: rootId,
+          proposedSessionId: childId,
+          createdAt,
+        });
+        const options = {
+          authority: INTERNAL_SESSION_READ_SCOPE,
+          turnLimit: 10,
+        };
+        expect(
+          await readsFor(store, rootId).readConversationEventWindow(
+            rootId,
+            options,
+          ),
+        ).toMatchObject({ currentSessionId: rootId });
+        if (kind === 'stored') seedRoot(store, childId);
+        if (kind === 'event')
+          store.appendEvent({
+            eventId: 'failure',
+            threadId: childId,
+            provider: 'acp',
+            method: 'runtime.error',
+            severity: 'error',
+            message: 'child message',
+            createdAt,
+          });
+        if (kind === 'middle gap')
+          store.reserveNextConversationSession({
+            conversationId: rootId,
+            predecessorSessionId: childId,
+            proposedSessionId: `${rootId}:session:${crypto.randomUUID()}`,
+            createdAt,
+          });
+        const reads = readsFor(store, rootId, undefined, {
+          loadedSessionForThread: (id) =>
+            kind === 'loaded' && id === childId
+              ? ({ threadId: id } as never)
+              : undefined,
+        });
+        expect(
+          await reads.readConversationEventWindow(rootId, options),
+        ).toBeNull();
+      } finally {
+        store.close();
+      }
+    },
+  );
+
   test('fails closed for a latest unmaterialized child without exact active lineage evidence', async () => {
     const store = createStore();
     const rootId = 'event-reads-unrelated';
@@ -409,6 +468,89 @@ describe('SessionEventReads session window sequence space', () => {
     },
   );
 
+  test('seeks the selected turns in sequence order across a capped recovery window', async () => {
+    const store = createStore();
+    const threadId = 'turn-range';
+    const base = {
+      threadId,
+      provider: 'claude' as const,
+      createdAt: '2026-09-29T00:00:00.000Z',
+    };
+    const start = (eventId: string, turnId: string) =>
+      store.appendEvent({
+        ...base,
+        eventId,
+        turnId,
+        method: 'turn.started',
+        prompt: 'go',
+      });
+    const delta = (eventId: string, turnId: string) =>
+      store.appendEvent({
+        ...base,
+        eventId,
+        turnId,
+        method: 'content.text-delta',
+        itemId: 'reply',
+        delta: eventId,
+      });
+    try {
+      seedRoot(store, threadId);
+      // Tied starts select z, z, y. The first y event predates both turns.
+      start('older', 'a');
+      delta('early', 'y');
+      start('first', 'z');
+      delta('no-start', 'x');
+      start('second', 'y');
+      start('repeat', 'z');
+      const chunks = Array.from({ length: 150 }, (_, i) => `chunk-${i}`);
+      for (const id of chunks) delta(id, 'z');
+      delta('late', 'y');
+      delta('unselected', 'a');
+
+      const reads = readsFor(store, threadId);
+      const read = (cursor?: string) =>
+        reads.readSessionEventWindow(threadId, {
+          authority: INTERNAL_SESSION_READ_SCOPE,
+          turnLimit: 3,
+          cursor,
+        });
+      const db = (store as unknown as { db: DatabaseSync }).db;
+      const prepare = vi.spyOn(db, 'prepare');
+      const first = await read();
+      const sql = prepare.mock.calls.find(([query]) =>
+        query.includes('FROM orchestration_events marker'),
+      )?.[0];
+      prepare.mockRestore();
+      expect(sql).toBeDefined();
+      const plan = db
+        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+        .all()
+        .map((row) => row.detail)
+        .join(' ');
+      expect(plan).toContain('idx_events_thread_turn_sequence');
+      expect(plan).toContain(
+        'idx_events_thread (thread_id=? AND sequence>? AND sequence<?)',
+      );
+      expect(plan).not.toContain('TEMP B-TREE FOR ORDER BY');
+
+      expect(first?.events).toHaveLength(150);
+      expect(first?.nextCursor).toBeDefined();
+      const rest = await read(first!.nextCursor);
+      expect(
+        [...first!.events, ...rest!.events].map(({ event }) => event.eventId),
+      ).toEqual(['early', 'first', 'second', 'repeat', ...chunks, 'late']);
+      expect(rest?.nextCursor).toBeDefined();
+      const older = await read(rest!.nextCursor);
+      expect(older?.events.map(({ event }) => event.eventId)).toEqual([
+        'older',
+        'unselected',
+      ]);
+      expect(older?.hasMore).toBe(false);
+    } finally {
+      store.close();
+    }
+  });
+
   test('a capped newest window tells both readers its turn start is detached', async () => {
     const store = createStore();
     const threadId = 'detached-window';
@@ -503,6 +645,57 @@ describe('SessionEventReads host sequences on the summary', () => {
       expect(page?.session).toMatchObject({
         lastTurnTerminalSequence: expected,
       });
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('SessionEventReads process-level terminal sequence', () => {
+  // #5784: a process-level error names no turn, so the summary assigns it to
+  // none, but it still carries the store's own sequence for that error.
+  test('the event window and page name the process-level error’s own sequence with no terminal turn', async () => {
+    const store = createStore();
+    const threadId = 'process-error-child';
+    seedRoot(store, threadId);
+    const base = {
+      provider: 'claude' as const,
+      threadId,
+      createdAt: '2026-10-21T00:00:00.000Z',
+    };
+    store.appendEvent({
+      ...base,
+      eventId: 'proc-start',
+      method: 'turn.started',
+      turnId: 'turn-1',
+      prompt: 'go',
+    } as never);
+    store.appendEvent({
+      ...base,
+      eventId: 'proc-error',
+      method: 'runtime.error',
+      message: 'the engine process died',
+    } as never);
+    const expected = store
+      .listSessionProjectionEvents(threadId)
+      .find((event) => event.payload.eventId === 'proc-error')?.globalSequence;
+    expect(expected).toBeDefined();
+    try {
+      const reads = readsFor(store, threadId);
+      const window = await reads.readSessionEventWindow(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        turnLimit: 10,
+        direction: 'newest' as const,
+      });
+      expect(window?.session?.lastTurnTerminalSequence).toBe(expected);
+      expect(window?.session).not.toHaveProperty('lastTurnTerminalTurnId');
+      const page = await reads.readSessionEventPage(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        afterSequence: 0,
+        limit: 10,
+      } as never);
+      expect(page?.session?.lastTurnTerminalSequence).toBe(expected);
+      expect(page?.session).not.toHaveProperty('lastTurnTerminalTurnId');
     } finally {
       store.close();
     }

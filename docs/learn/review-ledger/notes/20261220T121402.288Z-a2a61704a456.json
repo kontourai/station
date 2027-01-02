@@ -1,0 +1,11 @@
+{
+  "revision": "50b30915a8f9eed0f85ead796da13c6854830406",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Inspected the caution marker and its text equivalent in the rail preview. Verified keyboard focus, Escape and return to the same tick in a resized Chat dock. The existing minimum width and height for displaying a rail remain in effect.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Inspected the caution marker and its text equivalent in the rail preview. Verified keyboard focus, Escape and return to the same tick in a resized Chat dock. The existing minimum width and height for displaying a rail remain in effect.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.css"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the architecture review's monitoring discussion. The source link now points directly at the pure terminal classifier used through the same server export. Existing monitoring findings and consent scopes remain accurate.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

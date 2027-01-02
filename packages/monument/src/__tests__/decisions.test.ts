@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { decideInboxCancel, inboxInputIsRetired } from '../decisions/inbox.js';
 import { compareCodePoints } from '../decisions/order.js';
 import {
   decideTurnDedupClaim,
@@ -220,4 +221,45 @@ describe('pure decisions', () => {
     expect(compareCodePoints('a', 'ab')).toBe(-1);
     expect(compareCodePoints('ab', 'ab')).toBe(0);
   });
+});
+
+describe('replacing an inbox message', () => {
+  it.each(['queued', 'refused', 'unconfirmed', 'placed'] as const)(
+    'retires only replaceable %s input when asked',
+    (state) => {
+      const original = {
+        inboxId: 'chat',
+        key: 'message',
+        sequence: 1,
+        kind: 'follow-up' as const,
+        digest: 'hash',
+        payload: 'text',
+        state,
+        placement: state === 'queued' ? null : 'attempt',
+        outcome: 'reason',
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      for (const retireKey of [false, true]) {
+        const change = decideInboxCancel(original, {
+          type: 'inbox.cancel',
+          inboxId: 'chat',
+          key: 'message',
+          now: 2,
+          ...(retireKey ? { retireKey: true as const } : {}),
+        });
+        expect(change.result.kind).toBe(
+          state === 'placed' ? 'placed' : 'cancelled',
+        );
+        if (state === 'placed') expect(change.put).toBeUndefined();
+        else {
+          expect(change.put?.state).toBe('cancelled');
+          const retired =
+            retireKey && (state === 'queued' || state === 'refused');
+          expect(inboxInputIsRetired(change.put!)).toBe(retired);
+          if (!retired) expect(change.put?.outcome).toBe(original.outcome);
+        }
+      }
+    },
+  );
 });

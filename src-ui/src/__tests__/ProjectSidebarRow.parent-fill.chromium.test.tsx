@@ -123,7 +123,12 @@ describe.skipIf(!chromiumAvailable)(
                 current: current.map((row) =>
                   row === button ? 'Project' : row.textContent?.trim(),
                 ),
-                background: getComputedStyle(button).backgroundColor,
+                // The wide panel fills the row, the narrow one its button.
+                background: getComputedStyle(
+                  (button.closest('.sidebar--collapsed')
+                    ? button
+                    : button.parentElement) as Element,
+                ).backgroundColor,
                 disclosureText: disclosure?.textContent?.trim() ?? null,
                 iconWidth: icon?.getBoundingClientRect().width ?? null,
                 iconColour: icon ? getComputedStyle(icon).color : null,

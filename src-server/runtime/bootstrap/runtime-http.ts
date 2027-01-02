@@ -1,19 +1,23 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ACCOUNT_AUTHENTICATION_FAILURE_HEADER,
+  ACCOUNT_SIGN_OUT_HELPS,
   APPLICATION_SESSION_BASE_PATH,
   APPLICATION_SESSION_HEADER,
   APPLICATION_SESSION_NATIVE_HEADER,
   APPLICATION_SESSION_NATIVE_PROOF_HEADER,
   APPLICATION_SESSION_PROOF_HEADER,
+  WRITTEN_FOR_HEADER,
 } from '@kontourai/station-contracts/application-session';
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import { DEPLOYMENT_AUTHENTICATION_BASE_PATH } from '@kontourai/station-contracts/deployment-authentication';
 import {
   CLIENT_PROTOCOL_HEADER,
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -24,6 +28,7 @@ import {
 } from '@kontourai/station-contracts/http';
 import { NATIVE_DEVICE_PROOF_HEADER } from '@kontourai/station-contracts/native-device-proof';
 import { NATIVE_RELAY_ENROLLMENT_PATHS } from '@kontourai/station-contracts/native-relay-enrollment';
+import type { PersonalTokenWaiting } from '@kontourai/station-contracts/personal-tokens';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   MEDIA_UPLOAD_POLICIES,
@@ -35,6 +40,7 @@ import {
   redactDeep,
   sanitizeError,
   sanitizeFreeText,
+  systemErrorCode,
 } from '@kontourai/station-shared/redaction';
 import type { Context } from 'hono';
 import { cors } from 'hono/cors';
@@ -43,6 +49,7 @@ import {
   INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER,
 } from '../../../src-shared/interactive-workspace-performance-timing.js';
 import { jsonRevalidation } from '../../routes/conditional-get.js';
+import { accountCheckNetworkKey } from '../../security/account-session-checks.js';
 import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import {
   clientProtocolApplies,
@@ -64,7 +71,15 @@ import {
   requiredExternalSurfaceCapability,
   setGrantedPairingScope,
 } from '../../security/pairing-route-scopes.js';
-import { isHostEnrolledMintKind } from '../../security/pinned-host-scope.js';
+import {
+  peerUnderstandsStationPrincipals,
+  STATION_PRINCIPAL_KINDS_HEADER,
+  translateStationPrincipalsForOlderPeer,
+} from '../../security/peer-principal-compat.js';
+import {
+  isHostEnrolledMintKind,
+  transferPinnedHostRequest,
+} from '../../security/pinned-host-scope.js';
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
@@ -106,6 +121,7 @@ import {
   OPERATOR_SESSION_IDLE_MS,
   parseOperatorSessionCookie,
 } from '../../services/identity/operator-sessions.js';
+import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { RELAYED_RESPONSE_HEADER } from '../../services/remote-stations/remote-station-forwarder.js';
 import { HOST_STATION_COMPATIBILITY } from '../../services/ssh/environment-security-service.js';
@@ -128,6 +144,8 @@ import {
   codexToolRequestIsBound,
   transferCodexToolRequestProof,
 } from '../mcp/codex-bound-request.js';
+import { STATION_OWNER_ONLY_SIGNED_IN } from './account-bound-device-gate.js';
+import { installRequestRecordRoute } from './request-record-route.js';
 import {
   buildRuntimeRouteVocabulary,
   isRuntimeRouteMounted,
@@ -141,6 +159,8 @@ type RuntimeApp = StationHttpApp;
 const SECURE_DEVICE_SESSION_COOKIE = '__Host-station-device';
 export const LOOPBACK_DEVICE_SESSION_COOKIE = 'station-device';
 const DEVICE_CREDENTIAL_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+/** Per minute, for one credential this Station has revoked. */
+const MAX_REVOKED_CREDENTIAL_REFUSALS = 120;
 const SAFE_HTTP_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const ALIAS_SESSION_CONTROL_PATHS = new Set([
   `${APPLICATION_SESSION_BASE_PATH}/challenge`,
@@ -158,6 +178,18 @@ type RuntimeRouteLabeler = ((path: string) => string) & {
   mounted?: (method: string, path: string) => boolean;
 };
 
+/** What the refusal of a waiting access token says, for the script's own log. */
+const UNKNOWN_TOKEN_MAKER =
+  'Token stopped: Station can’t tell which device made it. Make a new one in Settings on your phone, or the Station’s owner can keep this one under People.';
+const WAITING_TOKEN_MESSAGES: Record<PersonalTokenWaiting, string> = {
+  'maker-not-recorded': UNKNOWN_TOKEN_MAKER,
+  'maker-not-found': UNKNOWN_TOKEN_MAKER,
+  'maker-unconfirmed':
+    'This token waits for the answer about the device that made it. Open Devices with access on Station’s computer.',
+  'maker-narrowed':
+    'This access token doesn’t work: the device that made it may not read here any more.',
+};
+
 const SAFE_AUTH_CLIENT_MESSAGES = new Map<string, string>([
   ['authentication failed', 'Authentication failed'],
   ['unauthorized', 'Unauthorized'],
@@ -169,7 +201,7 @@ function allowlistedAuthClientMessage(error: unknown): string | undefined {
 }
 
 type RuntimeErrorResponseContext = {
-  json: (body: unknown, status: 500) => Response;
+  json: (body: unknown, status: 500 | 507) => Response;
 };
 
 type RouteErrorResponseContext = {
@@ -198,12 +230,15 @@ function unexpectedRuntimeErrorResponse(
       });
     }
   }
+  // A full disk (or a used-up quota) is the operator's to fix, so say so.
+  const reason = systemErrorCode(error);
+  const full = reason === 'ENOSPC' || reason === 'EDQUOT';
   return c.json(
     {
       success: false,
-      error: { code: 'internal_error', correlationId },
+      error: { code: full ? 'storage_full' : 'internal_error', correlationId },
     },
-    500,
+    full ? 507 : 500,
   );
 }
 
@@ -296,7 +331,8 @@ const envelopeMarkedApps = new WeakSet<object>();
  * marker and without the peer's.
  *
  * It must wrap every writer, so it is installed before any other middleware.
- * This earliest composition seam also installs the compiled outside-agent refusal.
+ * This earliest composition seam also installs the compiled outside-agent refusal
+ * and the route name of a request record.
  * `configureRuntimeHttp` installs it; runtime composition calls it earlier
  * still, ahead of the hosted tenant gate, and the second call is a no-op.
  */
@@ -305,6 +341,8 @@ export function installStationEnvelopeMarker(
 ): void {
   if (envelopeMarkedApps.has(app)) return;
   envelopeMarkedApps.add(app);
+  // First, so a refused request is recorded under its route as well.
+  installRequestRecordRoute(app);
   app.use('*', async (c, next) => {
     const upload = mediaUploadPolicy(
       c.req.method,
@@ -369,6 +407,13 @@ export function configureRuntimeHttp({
     if (isRouteError(err)) {
       return routeErrorResponse(c, logger, err);
     }
+    // A request whose principal cannot be resolved acts for no one (a device
+    // whose person binding conflicts with the proof it arrived with, an
+    // account-bound device without its account): refused, never a server
+    // fault. The cause stays out of the answer.
+    if (err instanceof PrincipalUnresolvedError) {
+      return c.json({ success: false, error: { code: 'forbidden' } }, 403);
+    }
     const authMessage = allowlistedAuthClientMessage(err);
     if (authMessage) {
       return c.json({ success: false, error: authMessage }, 401);
@@ -385,6 +430,26 @@ export function configureRuntimeHttp({
     } catch (error) {
       return unexpectedRuntimeErrorResponse(c, logger, error);
     }
+  });
+  // RD-10 across versions: a remote Station that does not declare the
+  // `station` principal kind reads its own principal in the older
+  // `human:device:` form (`peer-principal-compat.ts`).
+  app.use('*', async (c, next) => {
+    await next();
+    const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+    if (
+      principal?.authority !== 'device-credential' ||
+      principal.deviceKind !== 'delegation' ||
+      !principal.deviceId ||
+      peerUnderstandsStationPrincipals(
+        c.req.header(STATION_PRINCIPAL_KINDS_HEADER),
+      )
+    )
+      return;
+    c.res = await translateStationPrincipalsForOlderPeer(
+      c.res,
+      principal.deviceId,
+    );
   });
 
   app.use('*', async (c, next) => {
@@ -478,6 +543,9 @@ export function configureRuntimeHttp({
   app.use('*', async (c, next) => {
     await next();
 
+    // Whoever may not make a change must not make every open window load
+    // again. Any other failure can have done part of it, so those still do.
+    if (c.res.status === 401 || c.res.status === 403) return;
     const keys = getInvalidationKeysForRequest(c.req.method, c.req.path);
     if (keys.length > 0) {
       eventBus.emit(SERVER_EVENTS.DATA_CHANGED, { keys });
@@ -670,6 +738,13 @@ async function admitTelemetryProducerRequest(call: {
   // records no failure, so it cannot lock out the other producers on this
   // address. Only an admitted token clears the budget; an expired token is
   // kept until revoked, and must not be a standing reset for guessers.
+  // A token a paired device made ends with that device, or when that
+  // device's owner changes.
+  if (
+    producer.madeByDevice &&
+    security.deviceMakerCurrent?.(producer.madeByDevice) !== true
+  )
+    return refused(401, 'authentication_required', 'credential_invalid');
   if (producers.isExpired(producer))
     return refused(
       403,
@@ -726,7 +801,7 @@ async function admitNativeDeviceProofRequest(
 ): Promise<Response> {
   const { c, security, limiter, requiredCapability } = call;
   const refused = (
-    status: 401 | 403 | 413 | 429 | 503,
+    status: 400 | 401 | 403 | 413 | 429 | 503,
     code: string,
     reason: string,
   ): Response => {
@@ -802,6 +877,8 @@ async function admitNativeDeviceProofRequest(
   );
   if (bodyResult === 'too-large')
     return refused(413, 'request_too_large', 'proof_body_oversized');
+  if (bodyResult === 'incomplete')
+    return refused(400, 'request_incomplete', 'proof_body_incomplete');
   let finalRequest = c.req.raw;
   const body = bodyResult === 'no-stream' ? new Uint8Array(0) : bodyResult;
   if (bodyResult !== 'no-stream') {
@@ -971,7 +1048,9 @@ function isPairingOnlyRequest(c: Context): boolean {
  *   `Authorization` bearer and no `Cookie`. A bearer is never ambient: only
  *   script that already holds the device's own token can send it, so a page
  *   on an added address gains nothing it did not already have. Its CORS is
- *   credential-free too.
+ *   credential-free too. The one read without a bearer is the public
+ *   handshake, which Station gives everybody who asks: it tells the page
+ *   which Station answers.
  *
  * Both HTTP origin gates below share this one decision.
  */
@@ -1030,11 +1109,14 @@ function runtimeOriginAdmission(
     // The pairing requests read no cookie: account authentication is skipped
     // for them, and a cookie exchange is refused for such a page by its handler.
     if (isPairingOnlyRequest(c)) return 'pairing-only';
-    // Everything else is the device's own bearer or nothing. (A cookie is
-    // dropped before anything reads it; see `dropAmbientCookies`.)
+    // Everything else but the public handshake is the device's own bearer or
+    // nothing. (A cookie is dropped before anything reads it; see
+    // `dropAmbientCookies`.)
     // A preflight carries no Authorization; the request it asks about does.
     return c.req.method === 'OPTIONS' ||
-      parseStrictBearer(c.req.header('authorization')) !== undefined
+      parseStrictBearer(c.req.header('authorization')) !== undefined ||
+      (requestedMethodOf(c) === 'GET' &&
+        c.req.path === PUBLIC_STATION_HANDSHAKE_PATH)
       ? 'bearer-only'
       : 'refused';
   };
@@ -1106,6 +1188,13 @@ function configureRuntimeSecurity(
   const { judge: judgeOrigin, judgeOriginless } =
     runtimeOriginAdmission(security);
   const limiter = new RuntimeAuthFailureLimiter(security);
+  const accountFailures = new RuntimeAuthFailureLimiter(security);
+  // Keyed by credential, so it can only ever slow the revoked one down. A
+  // browser with many tabs open needs a few refusals for each of them.
+  const revokedLimiter = new RuntimeAuthFailureLimiter({
+    ...security,
+    maxFailures: MAX_REVOKED_CREDENTIAL_REFUSALS,
+  });
   const protocolAuditLimiter = new RuntimeAuthFailureLimiter(security);
   const budget = new RuntimeMutationBudget(security);
   const clientProtocolPolicy =
@@ -1167,7 +1256,7 @@ function configureRuntimeSecurity(
         // X-Station-Stream-Epoch: sent beside that cursor once the client knows
         // the event store's epoch; omitting it blocks the same reconnects.
         // If-Match carries the revision precondition for account preference saves.
-        `Authorization, Content-Type, If-Match, Last-Event-ID, X-Station-Client-Session, X-Station-Stream-Epoch, X-Station-Background-Refresh, ${CLIENT_ORIGIN_HEADER}, ${CLIENT_PROTOCOL_HEADER}, ${STATION_PLUGIN_HEADER}, ${KNOWLEDGE_ROOT_IDENTITY_HEADER}, ${APPLICATION_SESSION_HEADER}, ${APPLICATION_SESSION_PROOF_HEADER}${
+        `Authorization, Content-Type, If-Match, Last-Event-ID, X-Station-Client-Session, X-Station-Stream-Epoch, X-Station-Background-Refresh, ${CLIENT_ORIGIN_HEADER}, ${CLIENT_PROTOCOL_HEADER}, ${STATION_PLUGIN_HEADER}, ${KNOWLEDGE_ROOT_IDENTITY_HEADER}, ${APPLICATION_SESSION_HEADER}, ${APPLICATION_SESSION_PROOF_HEADER}, ${WRITTEN_FOR_HEADER}${
           process.env.STATION_PERFORMANCE_REFERENCE === '1'
             ? `, ${INTERACTIVE_WORKSPACE_TIMING_REQUEST_HEADER}`
             : ''
@@ -1205,6 +1294,18 @@ function configureRuntimeSecurity(
       header: (name) => c.req.header(name),
     });
     const limiterKey = peer.address ?? '<absent>';
+    // Station's own UI proxy reports who connected to it, so people who use
+    // Station's page are told apart. Anyone else's forwarded header is ignored.
+    const callerAddress =
+      attestedProxyPeerAddress({
+        environment: c.env,
+        header: (name) => c.req.header(name),
+      }) ?? limiterKey;
+    const callerNetwork = accountCheckNetworkKey(callerAddress);
+    security.deploymentAuthentication?.setCallerAddress(
+      c.req.raw,
+      callerAddress,
+    );
     if (!requiredCapability) {
       emitSecurityAudit(security, c, routeLabeler, {
         event: 'station.auth.failure',
@@ -1321,42 +1422,108 @@ function configureRuntimeSecurity(
     // pairing candidate. Configured origins keep account pairing as it was.
     const ambientAccountAuthentication =
       !addressProbe && verdict !== 'pairing-only' && verdict !== 'bearer-only';
+    // Pairing can proceed without an account if its cookie expired.
+    // Otherwise an invalid cookie or unavailable provider is refused before
+    // admission, except when a request may carry the operator's
+    // own proof (the operator credential, an operator session, a home
+    // credential), for which no account counts. Admission decides who asks,
+    // and the account service answers "no account" for the operator's proof;
+    // for anyone else the same refusal follows then.
+    let deferredAccountRefusal: (() => Response) | undefined;
+    const presentedCredential = (): string | undefined =>
+      parseStrictBearer(c.req.header('authorization')) ??
+      presentedDeviceCookie(c, security);
+    const refuseInvalidAccount = (reason: string) => {
+      c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
+      const retryAfter = accountFailures.retryAfterSeconds(callerNetwork);
+      if (retryAfter !== undefined) {
+        c.header('Retry-After', String(retryAfter));
+        return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+      }
+      accountFailures.recordFailure(callerNetwork);
+      // On a device no account holds, it is usable again once this sign-in,
+      // which counts for nothing any more, is gone from it.
+      const device = presentedCredential();
+      const helps =
+        device !== undefined &&
+        security.resolveCredentialDeviceKind?.(device) === 'device' &&
+        security.isCredentialBoundToAccount?.(device) === false;
+      return c.json(
+        {
+          error: { code: 'account_authentication_invalid', reason },
+          ...(helps ? { details: ACCOUNT_SIGN_OUT_HELPS } : {}),
+        },
+        401,
+      );
+    };
+    const refuseUnavailableAccount = () =>
+      c.json({ error: { code: 'authentication_unavailable' } }, 503);
+    const mayBeOperatorProof = (): boolean => {
+      const candidate = presentedCredential();
+      return (
+        candidate !== undefined &&
+        (security.resolveCredentialAuthority?.(candidate) ===
+          'operator-credential' ||
+          security.resolveCredentialLocality?.(candidate) === 'home-possession')
+      );
+    };
+    const accountStillRefused = (): Response | undefined =>
+      deferredAccountRefusal !== undefined &&
+      security.deploymentAuthentication?.current(c.req.raw)?.kind !== 'absent'
+        ? deferredAccountRefusal()
+        : undefined;
     if (
       security.deploymentAuthentication &&
       !accountOperation &&
       ambientAccountAuthentication
     ) {
-      const hasAccount = security.deploymentAuthentication.hasCredential(
-        c.req.raw,
-      );
-      if (hasAccount) {
-        const retryAfter = limiter.retryAfterSeconds(limiterKey);
-        if (retryAfter !== undefined) {
-          c.header('Retry-After', String(retryAfter));
-          return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
-        }
-        // Reserve before asynchronous verification; parallel attempts cannot
-        // all enter the adapter before the first failure has been counted.
-        limiter.recordFailure(limiterKey);
-      }
+      // Verify first and judge after: people can share an address, so its
+      // earlier failures say nothing about this session. The service bounds
+      // the checks; only a session it found invalid counts here.
       const account = await security.deploymentAuthentication.authenticate(
         c.req.raw,
+        c.req.method === 'POST' &&
+          (isPairingOnlyRequest(c) ||
+            (security.localAccountsEnabled &&
+              c.req.path === PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH))
+          ? 'pairing'
+          : undefined,
       );
-      if (account.kind === 'authenticated') limiter.clear(limiterKey);
       if (account.kind === 'invalid') {
-        c.header(ACCOUNT_AUTHENTICATION_FAILURE_HEADER, 'account');
-        return c.json(
-          {
-            error: {
-              code: 'account_authentication_invalid',
-              reason: account.reason,
-            },
-          },
-          401,
-        );
+        const browser = presentedCredential();
+        if (browser && security.recognizeRevokedCredential?.(browser)) {
+          // Signing in again would not help a browser that was removed. It is
+          // told so, exactly as when no account comes with it.
+          const key = revokedCredentialKey(browser);
+          const retryAfter = revokedLimiter.retryAfterSeconds(key);
+          if (retryAfter === undefined) revokedLimiter.recordFailure(key);
+          else c.header('Retry-After', String(retryAfter));
+          emitSecurityAudit(security, c, routeLabeler, {
+            event:
+              retryAfter === undefined
+                ? 'station.auth.failure'
+                : 'station.auth.rate_limited',
+            outcome: 'denied',
+            reason:
+              retryAfter === undefined
+                ? 'credential_invalid'
+                : 'too_many_failures',
+            routeClass,
+            peerClass: effectivePeerClass,
+            transport: 'http',
+            timestamp: security.now?.() ?? Date.now(),
+          });
+          return retryAfter === undefined
+            ? c.json({ error: { code: 'authentication_required' } }, 401)
+            : c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+        }
+        if (!mayBeOperatorProof()) return refuseInvalidAccount(account.reason);
+        deferredAccountRefusal = () => refuseInvalidAccount(account.reason);
       }
-      if (account.kind === 'unavailable')
-        return c.json({ error: { code: 'authentication_unavailable' } }, 503);
+      if (account.kind === 'unavailable') {
+        if (!mayBeOperatorProof()) return refuseUnavailableAccount();
+        deferredAccountRefusal = refuseUnavailableAccount;
+      }
     }
     if (
       requiredCapability.capability === 'public' ||
@@ -1366,11 +1533,13 @@ function configureRuntimeSecurity(
       requiredCapability.capability === 'stage-grant' ||
       requiredCapability.capability === 'analytics-grant'
     ) {
-      return next();
+      return accountStillRefused() ?? next();
     }
     // Ingest leaves stay `pairing-scope` for paired credentials; a producer
     // token is the additional, narrower credential they also accept.
     if (producerSecret !== undefined) {
+      const staleAccount = accountStillRefused();
+      if (staleAccount) return staleAccount;
       return admitTelemetryProducerRequest({
         c,
         secret: producerSecret,
@@ -1437,6 +1606,18 @@ function configureRuntimeSecurity(
           security.resolveCredentialAuthority?.(candidate) ===
           'device-credential',
       );
+      // Beside somebody's account a passkey session is nobody's proof: the
+      // owner may have confirmed and handed the device back. Only the browser
+      // on Station's own computer is the owner's whoever is signed in there.
+      if (
+        security.deploymentAuthentication?.hasCredential(c.req.raw) &&
+        (!deviceCredential ||
+          security.resolveCredentialLocality?.(deviceCredential) !==
+            'home-possession')
+      )
+        return allowDeviceFallback
+          ? undefined
+          : c.json(STATION_OWNER_ONLY_SIGNED_IN, 403);
       // Session expiry withdraws the added read scope, not the independently
       // admitted Device. A 401 would make SDK clients discard its credential.
       const bindingDeviceAdmitted =
@@ -1499,6 +1680,8 @@ function configureRuntimeSecurity(
         deriveBudgetPrincipal('session', deviceCredential),
       );
       operatorSessionServed = true;
+      const staleAccount = accountStillRefused();
+      if (staleAccount) return staleAccount;
       await next();
       return c.res;
     };
@@ -1555,13 +1738,7 @@ function configureRuntimeSecurity(
     const bearerCredential = parseStrictBearer(authorization);
     const cookieCredential =
       authorization === undefined
-        ? parseDeviceSessionCookie(
-            c.req.header('cookie'),
-            security.resolveCredentialAuthority
-              ? (candidate) =>
-                  security.resolveCredentialAuthority!(candidate) !== undefined
-              : undefined,
-          )
+        ? presentedDeviceCookie(c, security)
         : undefined;
     const credential = bearerCredential ?? cookieCredential;
 
@@ -1592,7 +1769,7 @@ function configureRuntimeSecurity(
         c as unknown as PairingScopeContextStore,
         deriveBudgetPrincipal('loopback'),
       );
-      return next();
+      return accountStillRefused() ?? next();
     }
 
     if (
@@ -1647,8 +1824,9 @@ function configureRuntimeSecurity(
       // The pairing store owns which devices qualify; see
       // `DevicePairingService.credentialHasOwnerStanding`.
       const ownerStanding =
-        authority === 'device-credential' &&
-        security.resolveCredentialOwnerStanding?.(credential!) === true;
+        authority === 'device-credential'
+          ? security.resolveCredentialOwnerStanding?.(credential!)
+          : undefined;
       setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
         kind: 'credential',
         credential: credential!,
@@ -1662,7 +1840,11 @@ function configureRuntimeSecurity(
         // possession proof behind it; the store never resolves that
         // combination, and this site refuses to construct it either.
         ...(locality && mintKind ? { mintKind } : {}),
-        ...(ownerStanding ? { standing: 'owner-device' as const } : {}),
+        ...(ownerStanding === true
+          ? { standing: 'owner-device' as const }
+          : ownerStanding === false && deviceKind === 'device' && !locality
+            ? { standing: 'narrowed' as const }
+            : {}),
       });
       bindRuntimeLocalOperator(c.req.raw);
       if (authority !== undefined) {
@@ -1688,7 +1870,7 @@ function configureRuntimeSecurity(
             path: c.req.path,
           },
           authority === 'operator-credential',
-          locality === 'home-possession' || ownerStanding,
+          locality === 'home-possession' || ownerStanding === true,
         );
       if (
         permitted &&
@@ -1781,7 +1963,7 @@ function configureRuntimeSecurity(
           ? deriveBudgetPrincipal('session', cookieCredential)
           : deriveBudgetPrincipal('bearer', bearerCredential),
       );
-      return next();
+      return accountStillRefused() ?? next();
     }
 
     const recognizedCredential =
@@ -1837,7 +2019,15 @@ function configureRuntimeSecurity(
       });
     }
 
-    const retryAfter = limiter.retryAfterSeconds(limiterKey);
+    // A revoked credential is not a guess, so it neither spends nor meets the
+    // allowance everyone at this address shares. It has its own instead, and
+    // is refused with the same response and audit record as an unknown one.
+    const revoked =
+      credential !== undefined &&
+      security.recognizeRevokedCredential?.(credential) === true;
+    const failures = revoked ? revokedLimiter : limiter;
+    const failureKey = revoked ? revokedCredentialKey(credential!) : limiterKey;
+    const retryAfter = failures.retryAfterSeconds(failureKey);
     if (retryAfter !== undefined) {
       emitSecurityAudit(security, c, routeLabeler, {
         event: 'station.auth.rate_limited',
@@ -1861,11 +2051,22 @@ function configureRuntimeSecurity(
       limiter.clear(limiterKey);
       return sessionResponse;
     }
-    limiter.recordFailure(limiterKey);
+    // A token that waits for the owner is genuine, not a guess: a script that
+    // keeps calling must not lock out everybody else at its address, and its
+    // log should say what to do.
+    const waiting =
+      sessionResponse || !credential
+        ? undefined
+        : security.waitingTokenReason?.(credential);
+    if (!waiting) failures.recordFailure(failureKey);
     emitSecurityAudit(security, c, routeLabeler, {
       event: 'station.auth.failure',
       outcome: 'denied',
-      reason: credential ? 'credential_invalid' : 'credential_missing',
+      reason: waiting
+        ? 'access_token_waiting'
+        : credential
+          ? 'credential_invalid'
+          : 'credential_missing',
       routeClass,
       peerClass: effectivePeerClass,
       transport: 'http',
@@ -1873,7 +2074,20 @@ function configureRuntimeSecurity(
     });
     return (
       sessionResponse ??
-      c.json({ error: { code: 'authentication_required' } }, 401)
+      c.json(
+        {
+          error: {
+            code: 'authentication_required',
+            ...(waiting
+              ? {
+                  reason: 'access_token_waiting',
+                  message: WAITING_TOKEN_MESSAGES[waiting],
+                }
+              : {}),
+          },
+        },
+        401,
+      )
     );
   });
 
@@ -1980,6 +2194,9 @@ function configureRuntimeSecurity(
       );
     }
 
+    if (bodyResult === 'incomplete')
+      return c.json({ error: { code: 'request_incomplete' } }, 400);
+
     // Replace the raw request so the handler reads the bounded body. The
     // ordinary stream was consumed above; uploads carry the lazy bound instead.
     // Even a zero-length
@@ -2003,6 +2220,7 @@ function configureRuntimeSecurity(
         duplex: 'half',
       });
       transferCodexToolRequestProof(raw, c.req.raw);
+      transferPinnedHostRequest(raw, c.req.raw);
       if (
         nativePeer &&
         !transferVerifiedNativeVirtualApplicationRequest(raw, c.req.raw)
@@ -2080,13 +2298,13 @@ function boundUploadStream(
   return { stream, exceeded: () => exceeded };
 }
 
-type BoundedBodyResult = Uint8Array | 'too-large' | 'no-stream';
+type BoundedBodyResult = Uint8Array | 'too-large' | 'no-stream' | 'incomplete';
 
 /**
  * Reads at most `maxBytes + 1` bytes from a request body, returning the
  * buffered bytes (within the limit, possibly zero-length for an empty body
- * stream), `'too-large'` (exceeded the limit), or `'no-stream'` (no body
- * stream at all). This is the honest enforcement behind Content-Length: a
+ * stream), `'too-large'` (exceeded the limit), `'no-stream'` (no body stream
+ * at all), or `'incomplete'` (it broke off, as when a connection is lost). This is the honest enforcement behind Content-Length: a
  * lying or absent Content-Length is caught by the byte counter, not trusted.
  * The caller re-wraps the bytes into a new Request so the handler reads the
  * bounded copy.
@@ -2097,8 +2315,10 @@ async function readBoundedBody(
 ): Promise<BoundedBodyResult> {
   const result = await readBoundedRequestBodyBytes(request, maxBytes);
   if (result.status === 'ok') return result.bytes;
-  // A body stream that failed part-way reads as no stream, as it always has.
-  return result.status === 'too-large' ? 'too-large' : 'no-stream';
+  if (result.status === 'too-large') return 'too-large';
+  // A body that broke off is not an empty one: a handler with defaults for an
+  // empty body would do something nobody asked for.
+  return result.status === 'no-body' ? 'no-stream' : 'incomplete';
 }
 
 export function deviceSessionCookieName(
@@ -2110,6 +2330,24 @@ export function deviceSessionCookieName(
     .digest('hex')
     .slice(0, 16);
   return `${secure ? SECURE_DEVICE_SESSION_COOKIE : LOOPBACK_DEVICE_SESSION_COOKIE}-${scope}`;
+}
+
+/** The browser session a request carries, when it is told apart from others. */
+function presentedDeviceCookie(
+  c: Context,
+  security: RuntimeHttpSecurityOptions,
+): string | undefined {
+  return parseDeviceSessionCookie(
+    c.req.header('cookie'),
+    security.resolveCredentialAuthority
+      ? (candidate) =>
+          security.resolveCredentialAuthority!(candidate) !== undefined
+      : undefined,
+  );
+}
+
+function revokedCredentialKey(credential: string): string {
+  return createHash('sha256').update(credential).digest('base64url');
 }
 
 export function parseDeviceSessionCookie(
@@ -2317,6 +2555,8 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
   // An execution offer lives in AppConfig.contribution; the settings surface
   // (and any other reader of ['config']) must see the change.
   if (path.startsWith('/api/project-contributions/')) keys.push('config');
+  if (method === 'PUT' && /^\/api\/feature-previews\/[^/]+\/?$/.test(path))
+    keys.push('feature-previews');
   if (path.includes('/projects')) keys.push('projects');
   if (
     /^\/api\/tasks(?:\/from-work-item|\/[^/]+\/(?:work-chats|dispatch|children|parent|title|status))?\/?$/.test(
@@ -2326,6 +2566,12 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
   )
     keys.push('tasks');
   if (path.includes('/knowledge')) keys.push('knowledge');
+  if (path.startsWith('/api/registry/layouts/')) {
+    // A layout override changes the availability of already-open Project
+    // panes. Only removal can also uninstall the contributing plugin.
+    keys.push('projects', 'registry');
+    if (method !== 'DELETE') return keys;
+  }
   if (path.includes('/registry')) keys.push('skills', 'integrations', 'agents');
 
   return [...new Set(keys)];

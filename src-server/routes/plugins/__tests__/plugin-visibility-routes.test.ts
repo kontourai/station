@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/principal';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   LOCAL_OPERATOR_PRINCIPAL_ID,
   PrincipalUnresolvedError,
@@ -101,6 +102,23 @@ function visibilityRoutes(
   known: Array<{ id: string; display: string; revoked: boolean }> = [],
 ) {
   const app = new Hono();
+  // What the auth boundary binds for this caller: the operator's own
+  // credential, or another person's paired device. Grant writes read it.
+  app.use('*', async (c, next) => {
+    const principal = caller();
+    setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+      credential: `credential-${principal.id}`,
+      source: 'bearer',
+      ...(principal.id === LOCAL_OPERATOR_PRINCIPAL_ID
+        ? { authority: 'operator-credential' as const }
+        : {
+            authority: 'device-credential' as const,
+            deviceId: principal.id,
+            deviceKind: 'device' as const,
+          }),
+    });
+    await next();
+  });
   registerPluginVisibilityRoutes(app, {
     service,
     resolvePrincipal: () => caller(),

@@ -5,9 +5,9 @@ import type { InstalledApp } from '../components/app-views/app-view-model';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
 import { LayoutIcon } from '../components/icons/LayoutIcon';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { LazyBoundary, MissingPart } from '../components/LazyBoundary';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
-import { ErrorState, SkeletonBlock } from '../components/state';
+import { SkeletonBlock } from '../components/state';
 import { useIsMobile } from '../hooks/useIsMobile';
 import './PluginManagementView.css';
 import './page-layout.css';
@@ -15,11 +15,13 @@ import './editor-layout.css';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { describePermission } from '../core/permission-vocabulary';
 import { APPS_SUBTITLE } from './apps/appsCopy';
+import { loadAskToAddPluginModal } from './plugin-management/loadAskToAddPluginModal';
 import { NewPluginModal } from './plugin-management/NewPluginModal';
 import { PluginDetailPanel } from './plugin-management/PluginDetailPanel';
 import { PluginEmptyState } from './plugin-management/PluginEmptyState';
 import { PluginModalStack } from './plugin-management/PluginModalStack';
 import { isRejectedPlugin } from './plugin-management/types';
+import { usePluginManagementAuthority } from './plugin-management/usePluginManagementAuthority';
 import { usePluginManagementViewModel } from './plugin-management/usePluginManagementViewModel';
 import { soleLayoutTargetProject } from './plugin-management/view-utils';
 
@@ -92,7 +94,7 @@ export function PluginManagementView() {
     setInstallMessage,
     setInstallSourceAndReset,
     setLayoutAssignment,
-    setRemoveConfirm,
+    askToRemove,
     setSearch,
     setShowFolderPicker,
     setShowInstallModal,
@@ -109,6 +111,10 @@ export function PluginManagementView() {
     updates,
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
+  // Only the operator installs, updates, removes or configures an app. Anyone
+  // else gets "Ask to add", which the operator sees as a request.
+  const canManage = usePluginManagementAuthority();
+  const [askToAdd, setAskToAdd] = useState(false);
   const [appForProject, setAppForProject] = useState<InstalledApp>();
   const removeReturnFocus = useRef<HTMLElement | null>(null);
   const pickerAnchor = useRef<HTMLButtonElement>(null);
@@ -149,7 +155,9 @@ export function PluginManagementView() {
         error={pluginsError}
         onRetry={() => void refetchPlugins()}
         listErrorTitle="Couldn't load plugins"
-        selectedId={selectedPlugin}
+        // Keep the URL while loading. After removal or rejection, an old
+        // link must not hide the list or select a different row by name.
+        selectedId={isLoading || selected ? selectedPlugin : null}
         onSelect={selectPlugin}
         onDeselect={deselectPlugin}
         onSearch={setSearch}
@@ -157,28 +165,42 @@ export function PluginManagementView() {
         listFilteredEmptyNoun="plugins"
         collectionEmpty={plugins.length === 0}
         searchPlaceholder="Search plugins..."
-        onAdd={() => {
-          setInstallMessage(null);
-          setShowInstallModal(true);
-        }}
-        addLabel="Install plugin"
+        // While the operator answer is unknown, offer neither action.
+        onAdd={
+          canManage === undefined
+            ? undefined
+            : () => {
+                if (!canManage) {
+                  setAskToAdd(true);
+                  return;
+                }
+                setInstallMessage(null);
+                setShowInstallModal(true);
+              }
+        }
+        addLabel={canManage ? 'Install plugin' : 'Ask to add'}
         listEmptyTitle="No plugins installed yet"
-        listEmptyDescription="Find apps in Discover, or install a plugin from a folder or Git URL."
+        listEmptyDescription={
+          canManage === false
+            ? "This Station's operator adds apps. Ask to add one you'd like."
+            : 'Find apps in Discover, or install a plugin from a folder or Git URL.'
+        }
         headerActions={
-          <>
-            {/* Beside Install plugin: someone looking to add a plugin is
-                also the person who might want to build one. */}
+          // Beside Install plugin: someone looking to add a plugin is also the
+          // person who might want to build one. It writes to the Station's
+          // computer, so it is there for whoever may install one.
+          canManage && (
             <Button
               variant="secondary"
-              size="sm"
               className="plugins__registry-btn"
               onClick={() => setShowNewPlugin(true)}
             >
               New plugin
             </Button>
-          </>
+          )
         }
         listIntro={
+          canManage &&
           checkMessage && (
             <div className="plugins__update-check">
               <span role="status">{checkMessage}</span>
@@ -209,6 +231,7 @@ export function PluginManagementView() {
       >
         {selected && (
           <PluginDetailPanel
+            canManage={canManage ?? null}
             selected={selected}
             apps={apps}
             projectViews={projectViews}
@@ -235,7 +258,7 @@ export function PluginManagementView() {
             }
             onRemove={(name, trigger) => {
               removeReturnFocus.current = trigger ?? null;
-              setRemoveConfirm(name);
+              askToRemove(name);
             }}
             onRecoveryOutcome={setMessage}
             onToggleProviders={toggleExpandedProviders}
@@ -244,6 +267,10 @@ export function PluginManagementView() {
             onToggleChangelog={() => setChangelogExpanded((value) => !value)}
             revokingPermissions={revokingPermissions}
             onReloadRejected={() => void reloadRejectedPlugin()}
+            onInstallAgain={() => {
+              setInstallMessage(null);
+              setShowInstallModal(true);
+            }}
             reloadRejectedPending={reloadRejectedPending}
             layoutTargetProjectName={
               canAddView
@@ -328,6 +355,17 @@ export function PluginManagementView() {
         <NewPluginModal onClose={() => setShowNewPlugin(false)} />
       )}
 
+      {askToAdd && (
+        <LazyBoundary
+          load={loadAskToAddPluginModal}
+          componentProps={{
+            onClose: () => setAskToAdd(false),
+            onSent: (text: string) => setMessage({ type: 'success', text }),
+          }}
+          opens={{ title: 'Ask to add an app', closeLabel: 'Close ask to add' }}
+        />
+      )}
+
       {appForProject && (
         <LazyBoundary
           load={loadProjectPicker}
@@ -351,17 +389,14 @@ export function PluginManagementView() {
               <SkeletonBlock count={1} label="Loading projects" />
             </AppViewPickerSurface>
           }
-          unavailable={(retry) => (
+          unavailable={(action) => (
             <AppViewPickerSurface
               title="Add to a project"
               closeLabel="Close projects"
               anchorRef={pickerAnchor}
               onClose={closePicker}
             >
-              <ErrorState
-                title="Couldn't open projects"
-                action={<Button onClick={retry}>Retry</Button>}
-              />
+              <MissingPart title="Couldn't open projects" action={action} />
             </AppViewPickerSurface>
           )}
         />
@@ -384,6 +419,12 @@ export function PluginManagementView() {
             !('status' in plugin) &&
             plugin.retainedOnRemoval === true,
         )}
+        removalBringsAgents={plugins.some(
+          (plugin) =>
+            plugin.name === removeConfirm &&
+            !('status' in plugin) &&
+            Boolean(plugin.agents?.length),
+        )}
         layoutAssignment={layoutAssignment}
         projects={projects.flatMap((project) =>
           project.layoutCount === undefined
@@ -393,10 +434,7 @@ export function PluginManagementView() {
         quickProjectName={quickProjectName}
         selectedProjects={selectedProjects}
         assigningLayout={assigningLayout}
-        onChangeSource={(value) => {
-          setInstallSourceAndReset(value);
-          setInstallMessage(null);
-        }}
+        onChangeSource={setInstallSourceAndReset}
         onBrowse={() => setShowFolderPicker(true)}
         onInstall={() => install()}
         onCloseInstall={closeInstallModal}

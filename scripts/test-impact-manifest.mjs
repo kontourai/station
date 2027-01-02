@@ -466,6 +466,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/backlog-priority-policy.test.ts',
       // Derives the event-scoped env scrub list from the workflows (#2922).
       'scripts/__tests__/ci-event-environment.test.ts',
+      // Runs ci.yml's own shell on GNU tools, so it can only pass on Linux.
+      'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
       'scripts/__tests__/ci-workflow-contract.test.ts',
       'scripts/__tests__/ci-workflow-governance.test.ts',
       'scripts/__tests__/container-release.test.ts',
@@ -476,6 +478,8 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       // Lists the workflows to find every full-regression.yml caller.
       'scripts/__tests__/promotion-full-regression-workflow.test.ts',
       'scripts/__tests__/publish-oidc-exchange-status.test.ts',
+      // Reads every workflow for a release that could become the latest one.
+      'scripts/__tests__/publish-package-releases.test.ts',
       'scripts/__tests__/release-cargo-producer.test.ts',
       'scripts/__tests__/release-ring-workflow.test.ts',
       'scripts/__tests__/release-workflow.test.ts',
@@ -533,6 +537,11 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
     pattern: 'veritas.claims.json',
     tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
     reason: 'Veritas claims are governed as repository data',
+  }),
+  Object.freeze({
+    pattern: 'biome.json',
+    tests: Object.freeze(['scripts/__tests__/veritas-repo-map.test.ts']),
+    reason: 'the attested Veritas files must stay out of the formatter',
   }),
   Object.freeze({
     pattern: 'scripts/dependency-advisory-exceptions.json',
@@ -892,6 +901,7 @@ const COMPOSITION_EDGES = Object.freeze([
     'src-server/security/**',
     'src-server/runtime/bootstrap/account-bound-device-gate.ts',
     'src-server/runtime/bootstrap/agent-audience-gate.ts',
+    'src-server/runtime/bootstrap/station-connection-gate.ts',
   ].map((pattern) =>
     Object.freeze({
       pattern,
@@ -955,10 +965,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * #2176: suites whose subject is a whole source tree, read by walking it.
  * No impact edge can honestly select them — the edge would be every file
  * under the tree, and a supplemental test on every path is noise in the
- * selection — so they run as their own pull-request job instead
- * (`npm run test:repo-scans`, the `repo-scans` job in ci.yml). Before that
- * they ran only in the merge queue's full corpus, where a violation cost a
- * queue candidate (#2553).
+ * selection — so they run as their own job instead (`npm run
+ * test:repo-scans`, the `repo-scans` job in ci.yml), on same-repository pull
+ * requests and in the merge queue, where `Merge-queue regression` requires it.
  *
  * The ONE list: the runner, the CI job and the classification pin in
  * `path-read-pin-boundary.test.ts` all read it. That pin requires every suite
@@ -967,6 +976,8 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Reads every tracked test file for a look for an installed engine.
+  'scripts/__tests__/no-installed-engines.test.ts',
   // Walks src-ui/src, packages/connect/src/react and packages/sdk/src/components
   // for hardcoded current-device nouns in UI copy (#6687).
   'scripts/__tests__/current-device-noun-copy.test.ts',
@@ -994,11 +1005,8 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/classify-ci-change.scan.test.ts',
   // Its iOS coverage tests walk src-ui and every package the UI bundle can
   // import, so a new import that no iOS build covers shows red in the
-  // repo-scans job on the same-repository pull request that adds it. That job
-  // is not required, the source-verification verdict leaves it out, fork pull
-  // requests skip it and the merge queue does not run this suite, so the red
-  // does not block landing; post-landing full qualification is what would
-  // stop it. No import edge connects those sources to the test.
+  // repo-scans job on the pull request that adds it and blocks it in the merge
+  // queue. No import edge connects those sources to the test.
   'scripts/__tests__/classify-ci-change.test.ts',
   'scripts/__tests__/content-integrity-gate.scan.test.ts',
   // Scans source trees for coordinator product names outside their copy owner.
@@ -1009,8 +1017,17 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  // Reads every workflow for the browser specs it starts: a call the runner
+  // would refuse, or a spec no workflow runs, can come with any of them.
+  'scripts/__tests__/e2e-runner-callers.scan.test.ts',
   'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
+  // Reads the Gallery's scenes and every helper they import for a cleanup that
+  // uses the page it has already left; any of those helpers can add one.
+  'scripts/__tests__/gallery-cleanup-page-use.test.ts',
+  // Checks that the UI's import graph reaches every declared screen entry. A
+  // new import form in any UI file can break it (#6734).
+  'scripts/__tests__/gallery-screen-coverage.test.ts',
   'scripts/__tests__/gate-scope.test.ts',
   'scripts/__tests__/ios-agent-activity-assets.test.ts',
   'scripts/__tests__/learning-media.test.ts',
@@ -1039,22 +1056,45 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/providers/__tests__/provider-honesty.test.ts',
   'src-server/providers/__tests__/turn-started-attachment-projection.test.ts',
   'src-server/routes/__tests__/sse-response-tripwire.test.ts',
+  // Walks src-server for code that signs in to another Station, and holds what
+  // it calls to the list the receiving Station keeps.
+  'src-server/security/__tests__/station-connection-calls.test.ts',
   // Walks src-server/routes/plugins for grant- or content-mutating route
   // registrations that must reach a command-effect withdrawal (#1419), the
   // same tree reserved-plugin-identities.test.ts walks.
   'src-server/routes/plugins/__tests__/plugin-command-effect-withdrawal-sites.test.ts',
+  'src-server/runtime/bootstrap/__tests__/person-query-names.test.ts',
   'src-server/runtime/conversation/__tests__/ui-block-provenance-writer-inventory.test.ts',
+  'src-server/security/__tests__/account-reads.scan.test.ts',
   // Walks src-server for who may decide or carry the person-authorship mark
   // and pins a classification for every turn-producing file (#4827).
+  // Walks src-server for operator checks outside the shared narrowed-device
+  // check and pins the reviewed uses (RD-1).
+  'src-server/security/__tests__/operator-standing-checks.scan.test.ts',
   'src-server/security/__tests__/person-authorship-ingress.test.ts',
   'src-server/security/__tests__/svg-response-tripwire.test.ts',
   'src-server/services/__tests__/store-async-lock-cutover.scan.test.ts',
   'src-server/services/devices/__tests__/device-host-resolver.test.ts',
   'src-server/services/infra/__tests__/resource-posture.test.ts',
   'src-server/services/notifications/__tests__/notification-service.scan.test.ts',
+  // Reads every store of the folder for a table that nobody decided about when a
+  // chat is deleted; a new store has no import edge to this suite.
+  'src-server/services/orchestration/__tests__/conversation-deletion-tables.scan.test.ts',
+  // Greps src-server for provider engine starts outside the reviewed list (#6819).
+  'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // Walks src-server for every way to an engine and to a turn; a new one has no
+  // import edge to this suite.
+  'src-server/services/orchestration/__tests__/what-station-starts-by-itself.test.ts',
+  'src-server/services/orchestration/__tests__/internal-starts.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
   'src-server/services/plugins/__tests__/reserved-plugin-identities.test.ts',
+  // Walks src-server for a place that stores something of a Project and that
+  // Delete doesn't know; a new store has no import edge to this suite.
+  'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
+  // Walks src-server for a place that keeps a Project's short name and that a
+  // new Project's name isn't checked against; it has no import edge either.
+  'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
@@ -1066,15 +1106,23 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // new stylesheet has no import edge to this suite.
   'src-ui/src/__tests__/has-invalidation-scope.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
+  // Walks src-ui/src for a style that clears an identicon's tile and leaves its
+  // initials white; a new stylesheet has no import edge to this suite.
+  'src-ui/src/__tests__/identicon-contrast.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
   // Walks src-ui/src for every dialog `panelClassName` and checks its computed
   // overlay surface in Chromium; a new skin has no import edge to this suite.
   'src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx',
   // Walks src-ui/src for font sizes under the 12px floor (#4403).
   'src-ui/src/__tests__/minimum-text-size.test.ts',
+  'src-ui/src/__tests__/oneWayToReload.test.ts',
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/placement-vocabulary.test.ts',
   'src-ui/src/__tests__/plain-language-policy.test.ts',
+  // #4834: walks src-ui/src and packages/contracts/src for a pull request
+  // reference formatted outside pullRequestWording; a new surface has no
+  // import edge to this suite.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   'src-ui/src/__tests__/project-query-scope-tripwire.test.ts',
   'src-ui/src/__tests__/raw-local-storage-policy.test.ts',
   'src-ui/src/__tests__/region-surface-boundary.test.ts',
@@ -1088,6 +1136,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // #5899: walks src-ui/src for raw <kbd> elements and keycap height overrides;
   // a new keyboard hint has no import edge to this suite.
   'src-ui/src/components/__tests__/Keycap.test.tsx',
+  // Walks src-ui/src for every place that can call a paired Station; a new one
+  // has no import edge to this suite.
+  'src-ui/src/connections/__tests__/relayed-calls.test.ts',
 ]);
 
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([
@@ -1420,6 +1471,16 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['scripts/__tests__/public-doc-contract-examples.test.ts'],
     reason: 'public npm-command example authority',
   },
+  // #7121 bumped root's signing libraries and left the standalone gateway's
+  // pins behind; the parity suite reads both manifests by path and first
+  // failed in main qualification. Supplemental, so both manifests keep their
+  // escalation: either can change more than these pins.
+  ...['package.json', 'deploy/push-gateway/package.json'].map((pattern) => ({
+    pattern,
+    supplemental: true,
+    tests: ['deploy/push-gateway/test/apns-token.test.ts'],
+    reason: 'push-gateway signing-library pin parity reads both manifests',
+  })),
   {
     pattern: 'src-server/openapi/spec.ts',
     tests: ['scripts/__tests__/public-doc-contract-examples.test.ts'],
@@ -1536,6 +1597,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/install-script.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/ecosystem-manifest.test.ts',
     ],
     reason: 'installer is run by its tests, not imported',
@@ -1549,10 +1611,21 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-ps1.test.ts',
       'scripts/__tests__/install-ps1-full.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/release-manifest-vectors.test.ts',
     ],
     reason: 'Windows installer is run and read by its tests, not imported',
+  },
+  {
+    // Embedded in install.ps1 and compiled into the desktop app.
+    pattern: 'packages/shared/src/installer/private-folder.ps1',
+    supplemental: true,
+    tests: [
+      'scripts/__tests__/install-private-folder.test.ts',
+      'scripts/__tests__/install-script-generated.test.ts',
+    ],
+    reason: 'the working folder of installs and updates on Windows',
   },
   {
     pattern: 'config/channel-ports.json',
@@ -1645,6 +1718,25 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: ['src-ui/src/__tests__/session-state-word-consistency.test.ts'],
     reason: 'status vocabulary scan reads the work-surface sources by path',
   })),
+  // Bundled registration opens default.json and loads its Kontour sibling by
+  // path. Neither file reaches the registry route through the import graph.
+  ...['examples/registry/default.json', 'examples/registry/kontour.json'].map(
+    (pattern) => ({
+      pattern,
+      supplemental: true,
+      tests: [
+        'src-server/providers/registries/__tests__/register-manifest-registry.test.ts',
+        'src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts',
+      ],
+      reason: 'bundled registry and plugin route read both shipped catalogs',
+    }),
+  ),
+  {
+    pattern: 'examples/registry/kontour.json',
+    supplemental: true,
+    tests: ['src-ui/src/views/apps/__tests__/DiscoverView.test.tsx'],
+    reason: 'Discover renders the shipped Kontour catalog',
+  },
   {
     // #2401: the example-manifest field check reads every examples/*/plugin.json
     // by path, so no import edge reaches it. Supplemental: it ADDS the check to
@@ -2000,10 +2092,20 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/workspace-file-preview.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-file-changes-query.test.tsx',
       'packages/sdk/src/__tests__/browser-entry-bundles.test.ts',
       'packages/sdk/src/__tests__/publicBarrel.test.ts',
     ],
     reason: 'Workspace file preview SDK opt-in subpath',
+  },
+  {
+    pattern: 'packages/sdk/src/client/workspace-file-preview.ts',
+    tests: [
+      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-file-changes-query.test.tsx',
+      'packages/sdk/src/__tests__/publicBarrel.test.ts',
+    ],
+    reason: 'Workspace file preview SDK client',
   },
   {
     pattern: 'src-server/services/projects/workspace-file-preview-service.ts',
@@ -2083,7 +2185,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/query-domains/workspaceProjects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
-      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-project-layouts-query.test.ts',
     ],
     reason: 'Workspace Pane React query seam',
   },
@@ -2091,7 +2193,6 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/client/projects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
-      'packages/sdk/src/__tests__/workspace-file-preview-query.integration.test.tsx',
     ],
     reason: 'Workspace Pane SDK project client',
   },

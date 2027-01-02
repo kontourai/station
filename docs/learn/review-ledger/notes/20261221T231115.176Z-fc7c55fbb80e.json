@@ -1,0 +1,7 @@
+{
+  "revision": "f1907ec477162eeff1a33f6a998b7f9dbf8c1a35",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed optional requestScope placement in the ACP and native engine write hooks and imperative helper signatures. A public registry install preserves its confirmed command, and the account scope remains a separate transport argument. No installer or billable provider session was run. Reviewed the optional readTarget and requestScope arguments for the built-in engine picker. The Settings row still stages changes in the existing draft.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "23510bb4286e4e67a1f7061fbb6815cf0e907f86",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Since the last review the cited threat model changed only its machine-load paragraph, which now says the sharing choice covers load and not the stable machine facts. This page cites the model for its rejection of Funnel, which is unchanged. No prose change needed.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]}
+  ]
+}

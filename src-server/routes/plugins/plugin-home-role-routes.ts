@@ -104,10 +104,12 @@ import {
 import { consentTransactionOps } from '../../telemetry/metrics.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { workspaceHomeRoleEventFrame } from './plugin-identity-enumeration.js';
+import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 
 const CONSENT_TARGET_KIND = 'workspace-home-role';
 
 interface PluginHomeRoleRouteDeps {
+  layoutCatalog?: DistributionProfileService;
   packageMcpJournal?: PackageMcpAdmissionJournal;
   pluginsDir: string;
   projectHomeDir: string;
@@ -205,20 +207,25 @@ export function registerPluginHomeRoleRoutes(
   app: Hono,
   deps: PluginHomeRoleRouteDeps,
 ): void {
+  // Use the same startup policy as Projects, but check installed bytes and
+  // lifecycle again for every read and every stage of consent.
+  const catalog =
+    deps.layoutCatalog ??
+    new DistributionProfileService(
+      deps.projectHomeDir,
+      undefined,
+      deps.packageMcpJournal,
+    );
   const listContributions =
     deps.listContributions ??
-    (() =>
-      new DistributionProfileService(
-        deps.projectHomeDir,
-        undefined,
-        deps.packageMcpJournal,
-      ).listPluginWorkspacePaneContributions());
+    (() => catalog.listPluginWorkspacePaneContributions());
 
   app.get('/home-role', (c) => {
     try {
       const { status, slots } = readInstallationRequiredSlots({
         projectHomeDir: deps.projectHomeDir,
         pluginsDir: deps.pluginsDir,
+        pluginIsAllowed: (name) => catalog.pluginIsAllowed(name),
         listContributions,
       });
       // #2067: projected. The status names the holder's `pluginId`, so an
@@ -287,24 +294,31 @@ export function registerPluginHomeRoleRoutes(
     }
   });
 
-  app.delete('/home-role', async (c) => {
-    try {
-      await clearWorkspaceHomeRole(deps.projectHomeDir);
-    } catch (error) {
-      if (error instanceof WorkspaceHomeRoleUnavailableError) {
-        return c.json(
-          { success: false, error: 'Home role store is unavailable' },
-          503,
-        );
+  // Withdrawing the Home role changes a trusted, Station-wide grant: the
+  // operator's alone, never an agent's or the internal token's (authority
+  // model E-5).
+  app.delete(
+    '/home-role',
+    stationPluginOperatorOnly('withdraw the Home role'),
+    async (c) => {
+      try {
+        await clearWorkspaceHomeRole(deps.projectHomeDir);
+      } catch (error) {
+        if (error instanceof WorkspaceHomeRoleUnavailableError) {
+          return c.json(
+            { success: false, error: 'Home role store is unavailable' },
+            503,
+          );
+        }
+        throw error;
       }
-      throw error;
-    }
-    deps.eventBus?.emit(
-      SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
-      workspaceHomeRoleEventFrame(),
-    );
-    return c.json({ success: true });
-  });
+      deps.eventBus?.emit(
+        SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
+        workspaceHomeRoleEventFrame(),
+      );
+      return c.json({ success: true });
+    },
+  );
 
   /**
    * The panes that could hold the Home role right now. Read-only, derived

@@ -114,7 +114,7 @@ invocation directory for new local directory-based chats, lets the server
 resolve a selected Project's directory, and rejects workspace changes on
 continuation. [#2733](https://github.com/kontourai/station/issues/2733)
 
-The [argument parser](../../packages/cli/src/commands/core-api.ts) now rejects
+The [argument parser](../../packages/cli/src/commands/cli-runtime-state.ts) now rejects
 bare and space-separated model options before chat or delegate dispatch.
 [#2732](https://github.com/kontourai/station/issues/2732)
 

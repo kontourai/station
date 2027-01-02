@@ -481,9 +481,24 @@ function canonicalPendingLabelSpans(file, content) {
     }
   }
   if (!imports.length) return [];
-  const options = { noResolve: true, noLib: true, jsx: ts.JsxEmit.Preserve };
-  const host = ts.createCompilerHost(options);
-  host.getSourceFile = (name) => (name === file ? source : undefined);
+  const options = {
+    noResolve: true,
+    noLib: true,
+    types: [],
+    jsx: ts.JsxEmit.Preserve,
+  };
+  const host = {
+    getSourceFile: (name) => (name === file ? source : undefined),
+    getDefaultLibFileName: () => '',
+    writeFile: () => {},
+    getCurrentDirectory: () => process.cwd(),
+    getDirectories: () => [],
+    fileExists: (name) => name === file,
+    readFile: (name) => (name === file ? content : undefined),
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+  };
   const checker = ts.createProgram([file], options, host).getTypeChecker();
   const symbols = new Set(
     imports
@@ -695,8 +710,30 @@ const READ_LOADING_SIGNALS = [
 const LOADING_TREATMENT_PATTERN =
   /\b(Skeleton|SkeletonList|SkeletonBlock|LoadingDots|FullScreenLoader|LazyBoundary|Suspense)\b|\bloading=\{/;
 
+// `{data?.kept.length === 0 && <Empty …/>}` waits for the answer by itself:
+// before it, `data` is undefined and the comparison is false. Such a view may
+// show nothing at all while it asks. Only this exact form counts, on a query's
+// own `data`: a default (`data = []`, `const data = q.data ?? []`) is empty
+// before the answer, which is the fault this check exists for.
+// Capture the flat condition once. Repeating a group that can itself
+// consume && lets a near miss backtrack through every possible partition.
+const EMPTY_GATED_ON_ANSWER_PATTERN =
+  /\{\s*(\w+\.)?data\?\.(?:\w+\.)*length === 0\s*&&([^(){}<>|?]*)(?:\(\s*)?<Empty\b/g;
+const DEFAULTED_DATA_PATTERN = /\bdata\s*=(?![=>])/;
+
+function rendersEmptyBeforeAnswer(content) {
+  const defaulted = DEFAULTED_DATA_PATTERN.test(content);
+  return EMPTY_RENDER_PATTERN.test(
+    content.replace(EMPTY_GATED_ON_ANSWER_PATTERN, (gated, query, tail) => {
+      const conditions = tail.trim();
+      if (conditions && !conditions.endsWith('&&')) return gated;
+      return query || !defaulted ? '' : gated;
+    }),
+  );
+}
+
 export function fileRendersUnguardedEmpty(content) {
-  if (!EMPTY_RENDER_PATTERN.test(content)) return false;
+  if (!rendersEmptyBeforeAnswer(content)) return false;
   if (!READ_LOADING_SIGNALS.some((pattern) => pattern.test(content))) {
     return false;
   }
@@ -753,7 +790,7 @@ export function splitTopLevelChunks(content) {
 }
 
 function chunkRendersUnguardedEmpty(body) {
-  if (!EMPTY_RENDER_PATTERN.test(body)) return false;
+  if (!rendersEmptyBeforeAnswer(body)) return false;
   if (!READ_LOADING_SIGNALS.some((pattern) => pattern.test(body))) return false;
   return !LOADING_TREATMENT_PATTERN.test(body);
 }
@@ -966,7 +1003,15 @@ function main() {
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
 
   const files = listTrackedTsxFiles();
-  const readFile = (file) => readFileSync(file, 'utf8');
+  const fileContents = new Map();
+  const readFile = (file) => {
+    let text = fileContents.get(file);
+    if (text === undefined) {
+      text = readFileSync(file, 'utf8');
+      fileContents.set(file, text);
+    }
+    return text;
+  };
 
   // Fail closed BEFORE counting: a ratchet whose enumeration is short of its
   // declared scope reports "count N <= ceiling" over a tree it never walked

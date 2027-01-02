@@ -7,13 +7,17 @@ import {
   StationHttpError,
   useRunnerCapacity,
 } from '@kontourai/station-sdk';
-import { Field, Input, Select } from '@kontourai/ui/react';
+import { Field, Input } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
-
+import { SAVE_WORDS } from '../../components/SettledOutcome';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
+import { Toggle } from '../../components/Toggle';
+import { useWriteNotice } from '../../components/writeNotice';
+import { useSettledWrite } from '../../hooks/useSettledWrite';
 
 function edit(snapshot: RunnerCapacitySnapshot) {
   return {
@@ -23,10 +27,46 @@ function edit(snapshot: RunnerCapacitySnapshot) {
   };
 }
 
-export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
+function taskLimit(raw: string) {
+  return raw === '' ? null : Number(raw);
+}
+
+export function RunnerCapacityControls({
+  scope,
+}: {
+  scope: ApiRequestScope & { isCurrent: () => boolean };
+}) {
   const { query, update } = useRunnerCapacity(scope);
   const id = useId();
   const [draft, setDraft] = useState<ReturnType<typeof edit>>();
+  const write = useSettledWrite({
+    write: (change: ReturnType<typeof edit>) =>
+      update.mutateAsync({
+        expectedRevision: change.expectedRevision,
+        maxConcurrent: taskLimit(change.limit),
+        draining: change.draining,
+      }),
+    readBack: async (change) => {
+      const now = await query.refetch();
+      if (now.isError || !now.data) return 'unknown';
+      const { revision, maxConcurrent, draining } = now.data;
+      if (revision === change.expectedRevision) return 'absent';
+      // Somebody else changed it as well: the current settings are shown.
+      return revision === change.expectedRevision + 1 &&
+        maxConcurrent === taskLimit(change.limit) &&
+        draining === change.draining
+        ? 'applied'
+        : 'not-applied';
+    },
+    // It names the revision it was made on, so it applies at most once. A 409
+    // may mean that the first try worked, so the settings are read.
+    replayable: true,
+    isCurrent: scope.isCurrent,
+    what: () => 'The change to incoming Project tasks',
+    onSaved: (_result, change) =>
+      setDraft((current) => (current === change ? undefined : current)),
+  });
+  const notice = useWriteNotice(write.state, SAVE_WORDS);
   const snapshot = query.data;
   if (query.isError) {
     if (
@@ -34,14 +74,15 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
       [403, 404].includes(query.error.status)
     )
       return null;
-    return (
-      <ErrorState
-        variant="compact"
-        title="Task capacity unavailable"
-        onRetry={() => void query.refetch()}
-        retrying={query.isFetching}
-      />
-    );
+    if (!snapshot || !write.pending)
+      return (
+        <ErrorState
+          variant="compact"
+          title="Task capacity unavailable"
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      );
   }
   if (!snapshot)
     return <SkeletonBlock count={1} label="Checking task capacity" />;
@@ -49,15 +90,16 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
   // A number input reports both an incomplete edit like "2e" and a cleared
   // field as empty. Only an intentionally empty field can remove the limit.
   const raw = draft?.limit ?? '';
-  const limit = raw === '' ? null : Number(raw);
+  const limit = taskLimit(raw);
   const invalid =
     limit !== null &&
     (!/^\d+$/.test(raw) || limit < 1 || limit > MAX_RUNNER_CONCURRENCY);
+  // While a save is on its way the newer revision is probably its own.
   const conflict =
     draft &&
-    (draft.expectedRevision !== snapshot.revision ||
-      (update.error instanceof StationHttpError &&
-        update.error.status === 409));
+    !write.pending &&
+    write.state.kind !== 'waited' &&
+    draft.expectedRevision !== snapshot.revision;
   return (
     <section
       className="station-fleet__engine-section station-fleet__capacity content-stack"
@@ -77,15 +119,23 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
           {maxConcurrent !== null ? ` of ${maxConcurrent}` : ''} active
         </span>
       </div>
-      <p role="status">
-        {draining
-          ? 'Paused. Current work can finish.'
-          : maxConcurrent === null
-            ? 'No task limit set.'
-            : snapshot.available === 0
-              ? 'At capacity.'
-              : `${snapshot.available} available.`}
-      </p>
+      <AttachedNotice
+        notice={
+          !draft && write.state.kind === 'saved'
+            ? { tone: 'success', text: 'Capacity saved.' }
+            : null
+        }
+      >
+        <p role="status">
+          {draining
+            ? 'Paused. Current work can finish.'
+            : maxConcurrent === null
+              ? 'No task limit set.'
+              : snapshot.available === 0
+                ? 'At capacity.'
+                : `${snapshot.available} available.`}
+        </p>
+      </AttachedNotice>
       {unresolved > 0 && (
         <p>
           {unresolved} awaiting confirmation. These still count toward the
@@ -96,8 +146,8 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
         expanded={Boolean(draft)}
         controls={`${id}-edit`}
         onToggle={() => {
-          if (update.isPending) return;
-          update.reset();
+          if (write.pending) return;
+          write.reset();
           setDraft(draft ? undefined : edit(snapshot));
         }}
       >
@@ -105,19 +155,13 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
       </DisclosureToggle>
       {draft && (
         <div className="content-stack" id={`${id}-edit`}>
-          <Field label="New tasks and replies" htmlFor={`${id}-accept`}>
-            <Select
-              id={`${id}-accept`}
-              value={draft.draining ? 'pause' : 'allow'}
-              disabled={update.isPending}
-              onChange={(event) =>
-                setDraft({ ...draft, draining: event.target.value === 'pause' })
-              }
-            >
-              <option value="allow">Accept from connected Stations</option>
-              <option value="pause">Pause incoming work</option>
-            </Select>
-          </Field>
+          <Toggle
+            checked={!draft.draining}
+            disabled={write.pending}
+            onChange={(accept) => setDraft({ ...draft, draining: !accept })}
+          >
+            Accept new tasks and replies from connected Stations
+          </Toggle>
           <Field label="Simultaneous tasks" htmlFor={`${id}-count`}>
             <Input
               type="text"
@@ -126,54 +170,51 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
               aria-describedby={`${id}-hint`}
               value={draft.limit}
               placeholder="Unlimited"
-              disabled={update.isPending}
+              disabled={write.pending}
               aria-invalid={invalid}
               onChange={(event) =>
                 setDraft({ ...draft, limit: event.target.value })
               }
             />
           </Field>
-          <p id={`${id}-hint`}>
-            Leave blank for no task limit. Only incoming work across shared
-            Project folders counts.
-          </p>
+          <AttachedNotice
+            notice={
+              conflict
+                ? {
+                    tone: 'warning',
+                    text: 'Settings changed elsewhere.',
+                    action: {
+                      label: 'Load current settings',
+                      onClick: () => {
+                        write.reset();
+                        setDraft(edit(snapshot));
+                      },
+                    },
+                  }
+                : notice
+            }
+          >
+            <p id={`${id}-hint`}>
+              Leave blank for no task limit. Only incoming work across shared
+              Project folders counts.
+            </p>
+          </AttachedNotice>
           {invalid && (
             <ErrorState
               variant="compact"
               title={`Enter a whole number from 1 to ${MAX_RUNNER_CONCURRENCY}.`}
             />
           )}
-          {conflict ? (
-            <ErrorState
-              variant="compact"
-              title="Settings changed elsewhere."
-              action={
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    update.reset();
-                    setDraft(edit(snapshot));
-                  }}
-                >
-                  Load current settings
-                </Button>
-              }
-            />
-          ) : (
-            update.isError && (
-              <ErrorState
-                variant="compact"
-                title="Couldn’t confirm the change."
-                description="Check the current settings before trying again."
-              />
-            )
-          )}
           <ActionRow
+            align="end"
             overflowLabel="Manage capacity"
             secondary={
               <Button
-                disabled={update.isPending}
-                onClick={() => setDraft(undefined)}
+                disabled={write.pending}
+                onClick={() => {
+                  write.reset();
+                  setDraft(undefined);
+                }}
               >
                 Cancel
               </Button>
@@ -184,27 +225,17 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
                 disabled={
                   invalid ||
                   Boolean(conflict) ||
-                  update.isPending ||
+                  write.pending ||
                   (limit === maxConcurrent && draft.draining === draining)
                 }
-                onClick={() =>
-                  update.mutate(
-                    {
-                      maxConcurrent: limit,
-                      draining: draft.draining,
-                      expectedRevision: draft.expectedRevision,
-                    },
-                    { onSuccess: () => setDraft(undefined) },
-                  )
-                }
+                onClick={() => void write.run(draft)}
               >
-                {update.isPending ? 'Saving…' : 'Save capacity'}
+                Save capacity
               </Button>
             }
           />
         </div>
       )}
-      {!draft && update.isSuccess && <p role="status">Capacity saved.</p>}
     </section>
   );
 }

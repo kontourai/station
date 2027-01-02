@@ -49,7 +49,7 @@
     "./client/plugin-command-effects": "./src/client/plugin-command-effects.ts",
     "./client": "./src/client/index.ts",
     "./engine-setup": "./src/engine-setup.ts",
-    "./personal-board": "./src/personal-board.ts",
+    "./track-changes": "./src/track-changes.ts",
     "./setup-imports": "./src/client/setup-imports.ts",
     "./setup-imports-query": "./src/query-domains/setupImports.ts",
     "./linked-conversation-history-query": "./src/query-domains/linkedConversationHistory.ts",
@@ -83,10 +83,12 @@
     "./pull-request-review": "./src/client/pull-request-review.ts",
     "./conversation-pull-request-links": "./src/client/conversation-pull-request-links.ts",
     "./project-worktrees": "./src/client/project-worktrees.ts",
+    "./folder-reads": "./src/query-domains/folderReads.ts",
     "./worktree-settlement": "./src/client/worktree-settlement.ts",
     "./pull-request-feedback": "./src/client/pull-request-feedback.ts",
     "./pull-request-watch": "./src/client/pull-request-watch.ts",
     "./input-reply": "./src/client/input-reply.ts",
+    "./session-digest": "./src/client/session-digest.ts",
     "./local-accounts": "./src/client/local-accounts.ts",
     "./authority-observation": "./src/client/authority-observation.ts",
     "./application-session": "./src/client/application-session.ts",
@@ -139,13 +141,13 @@
   },
   "dependencies": {
     "@kontourai/console-core": "^0.4.0",
-    "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.5.0",
+    "@kontourai/flow": "6.0.1",
+    "@kontourai/flow-agents": "11.5.1",
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-shared": "^0.15.0",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/thread": "0.7.0",
-    "@kontourai/ui": "^1.21.0",
+    "@kontourai/ui": "^1.21.1",
     "zod": "^4.6.6"
   },
   "peerDependencies": {
@@ -153,8 +155,8 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@tanstack/react-query": "^5.108.7",
-    "@types/react": "^19.3.3",
+    "@tanstack/react-query": "^5.108.9",
+    "@types/react": "^19.3.4",
     "typescript": "7.0.2",
     "typescript-api": "npm:typescript@5.9.3",
     "vitest": "4.1.12"

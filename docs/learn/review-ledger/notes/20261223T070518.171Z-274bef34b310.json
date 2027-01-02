@@ -1,0 +1,35 @@
+{
+  "revision": "71e759ef24295bc6f04a69127e210bc217aeead6",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":[".veritas/README.md",".githooks/pre-push"]},
+
+    {"path":"AGENTS.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["AGENTS.md",".githooks/pre-push","scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/architecture/module-map.md","scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/guides/code-quality.md",".githooks/pre-push","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/development.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/guides/development.md",".githooks/pre-push"]},
+
+    {"path":"docs/guides/native-model-channel-lab.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/guides/native-model-channel-lab.md","scripts/lib/heavy-check-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Added that rule to the host heavy-check slot section.","inputs":["docs/guides/testing.md",".githooks/pre-push","scripts/lib/heavy-check-slots.mjs","scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/reference/agent-plugins.md",".githooks/pre-push"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. The pre-push hook now gives all its slotted checks one queue arrival, ten minutes before the hook started; the checks, their order, the slot count and the bounded wait are unchanged. Searched this page for how pushes wait for a slot; no statement on it is made wrong.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

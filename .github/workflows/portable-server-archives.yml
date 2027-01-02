@@ -44,6 +44,11 @@ on:
         description: Release ring the version must belong to (config/channel-ports.json releaseRings).
         required: true
         type: string
+      replace:
+        description: Only the Darwin targets missing runners in the first Nightly attempt.
+        required: false
+        default: ''
+        type: string
       non_blocking:
         description: Let a failed target fail only its own job, not the caller's run (a dry run).
         required: false
@@ -62,6 +67,7 @@ concurrency:
 
 jobs:
   archive:
+    if: ${{ inputs.replace == '' }}
     name: Build and smoke ${{ matrix.target }}
     strategy:
       fail-fast: false
@@ -74,10 +80,12 @@ jobs:
           - runner: ubuntu-22.04-arm
             target: linux-arm64
             format: tar.gz
-          - runner: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
+          - &silicon
+            runner: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
             target: darwin-arm64
             format: tar.gz
-          - runner: macos-15-intel
+          - &intel
+            runner: macos-15-intel
             target: darwin-x64
             format: tar.gz
           - runner: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
@@ -88,11 +96,17 @@ jobs:
     # pull request, where inputs is empty) keeps a failed target fatal.
     continue-on-error: ${{ inputs.non_blocking == true }}
     timeout-minutes: 45
-    defaults:
+    defaults: &defaults
       run:
         shell: bash
-    steps:
+    steps: &build
+      - name: Record build start
+        run: echo "Starting ${{ matrix.target }} on $RUNNER_NAME"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
@@ -172,8 +186,42 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: station-server-${{ matrix.target }}
+          # A replacement in attempt one must never displace staged bytes.
+          overwrite: ${{ github.run_attempt != '1' }}
           path: |
             ${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}
             ${{ runner.temp }}/portable-server/station-server-${{ matrix.target }}.${{ matrix.format }}.json
           if-no-files-found: error
           retention-days: 7
+
+  replace-arm64:
+    name: Replace and smoke darwin-arm64
+    if: >-
+      !cancelled() && github.run_attempt == '1' && vars.STATION_RETRY_PAUSED == '' &&
+      github.workflow_ref == 'kontourai/station/.github/workflows/nightly.yml@refs/heads/main' &&
+      inputs.ring == 'nightly' && inputs.ref == github.sha && inputs.version != '' &&
+      (inputs.replace == 'darwin-arm64' || inputs.replace == 'darwin-arm64,darwin-x64')
+    strategy:
+      matrix:
+        include: [*silicon]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults: *defaults
+    steps: *build
+    continue-on-error: ${{ inputs.non_blocking == true }}
+
+  replace-x64:
+    name: Replace and smoke darwin-x64
+    if: >-
+      !cancelled() && github.run_attempt == '1' && vars.STATION_RETRY_PAUSED == '' &&
+      github.workflow_ref == 'kontourai/station/.github/workflows/nightly.yml@refs/heads/main' &&
+      inputs.ring == 'nightly' && inputs.ref == github.sha && inputs.version != '' &&
+      (inputs.replace == 'darwin-x64' || inputs.replace == 'darwin-arm64,darwin-x64')
+    strategy:
+      matrix:
+        include: [*intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults: *defaults
+    steps: *build
+    continue-on-error: ${{ inputs.non_blocking == true }}

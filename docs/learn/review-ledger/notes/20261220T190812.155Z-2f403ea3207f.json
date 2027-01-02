@@ -1,0 +1,7 @@
+{
+  "revision": "ea5b1cb6cd771cba1fafa9ec3ff94478ff4900e8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Module map Project Library entry still routes to work-and-projects.md#project-library; heading and anchor unchanged.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

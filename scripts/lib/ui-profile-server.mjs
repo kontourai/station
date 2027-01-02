@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
+import { isolatedRunnerEnv } from './e2e-host-engines.mjs';
 import {
   captureOwnedProcessOutput,
   executeOwnedCommand,
@@ -165,7 +166,7 @@ export async function startFixtureUi(root, output, sourceIdentity) {
   const uiDirectory = resolve(output, 'ui');
   const provenancePath = resolve(output, 'build.provenance.json');
   const env = {
-    ...process.env,
+    ...isolatedRunnerEnv(['PLAYWRIGHT_BROWSERS_PATH']),
     NODE_ENV: 'production',
     STATION_JOURNEY_PROFILE_DIR: output,
     STATION_BUILD_UI_DIR: uiDirectory,

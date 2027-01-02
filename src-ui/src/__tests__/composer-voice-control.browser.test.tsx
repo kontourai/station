@@ -34,7 +34,7 @@ const stubs: Plugin = {
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
       useFeatureSettings:
         'const value={settings:{}}; export const useFeatureSettings=()=>value;',
@@ -71,6 +71,8 @@ const stubs: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     // The Agent & model picker reads the context window label from here.
     modules.SessionModelPicker +=
       ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
@@ -440,7 +442,7 @@ test('over plain HTTP at 390px, one dimmed microphone says Station needs HTTPS',
 
 const REPORTED = [
   { kind: 'lan', url: 'http://192.168.50.16:3774' },
-  { kind: 'tailscale-https', url: 'https://kontour.python-smelt.ts.net' },
+  { kind: 'tailscale-https', url: 'https://kontour.example.ts.net' },
 ];
 
 test('over plain HTTP at 390px with an HTTPS address reported, the microphone offers the way there', async () => {
@@ -458,7 +460,7 @@ test('over plain HTTP at 390px with an HTTPS address reported, the microphone of
     await open.waitFor();
     await settle(page);
     expect(await open.getAttribute('href')).toBe(
-      'https://kontour.python-smelt.ts.net/projects/demo?chat=conv-1',
+      'https://kontour.example.ts.net/projects/demo?chat=conv-1',
     );
     expect(
       await reason
@@ -497,7 +499,7 @@ test('over plain HTTP at 1440px with an HTTPS address reported, Talk offers the 
     await open.waitFor();
     await settle(page);
     expect(await open.getAttribute('href')).toBe(
-      'https://kontour.python-smelt.ts.net/',
+      'https://kontour.example.ts.net/',
     );
     expect(await call.getByRole('link').count()).toBe(1);
     await eachTheme(page, async (theme) => {
@@ -846,6 +848,70 @@ test('a call at 390px keeps its controls whole when minimized over the composer'
     await browser.close();
   }
 });
+
+/** The composer's controls a call's card or strip lies over, by name. */
+function coveredControls(page: Page, selector: string) {
+  return page.evaluate((cardSelector) => {
+    const card = document.querySelector(cardSelector)!.getBoundingClientRect();
+    const composer = document.querySelector('[data-surface="composer"]')!;
+    return [...composer.querySelectorAll('button, textarea')].flatMap(
+      (control) => {
+        const box = control.getBoundingClientRect();
+        return box.width > 0 &&
+          box.left < card.right &&
+          box.right > card.left &&
+          box.top < card.bottom &&
+          box.bottom > card.top
+          ? [control.getAttribute('aria-label') ?? control.tagName]
+          : [];
+      },
+    );
+  }, selector);
+}
+
+test.each([1440, 1024])(
+  'a call at %ipx stands clear of the composer’s controls, before it starts, once started and minimized',
+  async (width) => {
+    const { browser, page, errors } = await mount(width, 'ready');
+    try {
+      const talk = page.getByRole('button', { name: 'Talk with Claude Code' });
+      await talk.waitFor();
+      await talk.click();
+      const call = page.getByRole('dialog', { name: 'Voice with Claude Code' });
+      await call.getByRole('button', { name: 'Start call' }).waitFor();
+      await settle(page);
+      // The fixture's composer holds the controls a card could cover.
+      const field = (await page
+        .locator('[data-surface="composer"] textarea')
+        .boundingBox())!;
+      expect(field.width).toBeGreaterThan(0);
+      const card = '.chat-voice-call:not(.chat-voice-call--compact)';
+      expect(await coveredControls(page, card), 'before the call').toEqual([]);
+      await page.screenshot({ path: `${OUT}/call-card-${width}.png` });
+
+      await call.getByRole('button', { name: 'Start call' }).click();
+      await call.getByText('Listening').waitFor();
+      await settle(page);
+      expect(await coveredControls(page, card), 'started').toEqual([]);
+      await page.screenshot({ path: `${OUT}/call-started-${width}.png` });
+
+      await call.getByRole('button', { name: 'Minimize' }).click();
+      const strip = page.getByRole('region', {
+        name: 'Voice with Claude Code',
+      });
+      await strip.waitFor();
+      await settle(page);
+      expect(
+        await coveredControls(page, '.chat-voice-call--compact'),
+        'minimized',
+      ).toEqual([]);
+      await page.screenshot({ path: `${OUT}/call-minimized-${width}.png` });
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test('a refused microphone at 390px says why beside the draft until the next attempt', async () => {
   const { browser, page, errors } = await mount(390, 'denied');

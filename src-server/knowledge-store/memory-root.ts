@@ -5,9 +5,12 @@ import {
   assertAdapterBoundTo,
   type KitRecord as CorpusRecord,
   type CreateInput,
+  type KitCreateProposal,
   KitDefaultStoreAdapter,
   type ProposeEvidence,
 } from '@kontourai/corpus-store';
+import { StaleRevisionError } from '@kontourai/corpus-store/errors';
+import type { MemoryDeletionPreview } from '@kontourai/station-contracts/knowledge-memory';
 import type {
   KitRecord,
   KnowledgeStoreAdapter,
@@ -44,6 +47,31 @@ function readableRecord(record: CorpusRecord): KitRecord | null {
   const { status, ...rest } = record;
   if (status === 'purged') return null;
   return status === undefined ? rest : { ...rest, status };
+}
+
+export interface DeletedMemories {
+  rootId: string;
+  owner: string;
+  recordIds: string[];
+  /** Every proposal, deleted ones without their text. */
+  proposals: KitCreateProposal[];
+}
+
+/** From the marks the store leaves on what was deleted. */
+async function deletedMemories(
+  root: KnowledgeStoreRoot,
+  adapter: KitDefaultStoreAdapter,
+): Promise<DeletedMemories | null> {
+  const owner = root.readPolicy?.ownerId;
+  const proposals = await adapter.listProposals();
+  const gone = proposals.filter((proposal) => proposal.erasure);
+  if (!owner || gone.length === 0) return null;
+  return {
+    rootId: root.id,
+    owner,
+    recordIds: gone.flatMap(({ record_id }) => (record_id ? [record_id] : [])),
+    proposals,
+  };
 }
 
 function reader(
@@ -148,12 +176,19 @@ export class MemoryRootManager {
 
   private corpus(path: string): KitDefaultStoreAdapter {
     if (!this.enabled()) throw new Error('Private memory is unavailable.');
-    assertExistingPathInside(this.home, path, 'Private memory root');
     const existing = this.adapters.get(path);
     if (existing) {
+      assertExistingPathInside(this.home, path, 'Private memory root');
       assertAdapterBoundTo(existing, path);
       return existing;
     }
+    const adapter = this.open(path, this.enabled);
+    this.adapters.set(path, adapter);
+    return adapter;
+  }
+
+  private open(path: string, allowed: () => boolean): KitDefaultStoreAdapter {
+    assertExistingPathInside(this.home, path, 'Private memory root');
     const home = this.home;
     const adapter = new KitDefaultStoreAdapter({
       storeRoot: path,
@@ -163,8 +198,10 @@ export class MemoryRootManager {
         'knowledge-file-transactions',
       ),
       lock: acquireFileMutationLockAsync,
+      // Only `deleteMemory` below uses it, for the owner.
+      allowPurge: true,
       coordinationIdentity: () => {
-        if (!this.enabled() || resolve(resolveHomeDir()) !== home)
+        if (!allowed() || resolve(resolveHomeDir()) !== home)
           throw new Error(
             'Station home changed or private memory is unavailable.',
           );
@@ -175,7 +212,7 @@ export class MemoryRootManager {
         return () => {
           const current = lstatSync(home);
           if (
-            !this.enabled() ||
+            !allowed() ||
             resolve(resolveHomeDir()) !== home ||
             !current.isDirectory() ||
             current.isSymbolicLink() ||
@@ -189,7 +226,6 @@ export class MemoryRootManager {
       },
     });
     assertAdapterBoundTo(adapter, path);
-    this.adapters.set(path, adapter);
     return adapter;
   }
 
@@ -332,24 +368,93 @@ export class MemoryRootManager {
     );
   }
 
-  async previewErasureTarget(
+  /**
+   * What deleting this memory does, for the question before it. Every memory
+   * began as a proposal and keeps its id. `null`: there is none, or no longer.
+   */
+  async previewDeletion(
     authority: SessionReadAuthority,
     root: KnowledgeStoreRoot,
     assertCurrent: () => void,
-    kind: 'record' | 'proposal',
-    id: string,
-  ) {
+    proposalId: string,
+  ): Promise<MemoryDeletionPreview | null> {
     return this.withOwner(authority, root, assertCurrent, async (adapter) => {
-      if (kind === 'proposal') {
-        const proposal = await adapter.getProposal(id);
-        if (!proposal || proposal.erasure) return null;
-        return { kind, id: proposal.id, title: proposal.candidate.title };
-      }
-      const record = await adapter.get(id);
-      if (!record || record.status === 'purged' || record.id !== id)
-        return null;
-      return { kind, id: record.id, title: record.title };
+      const proposal = await adapter.getProposal(proposalId);
+      if (!proposal || proposal.erasure) return null;
+      const { revision, record } =
+        await adapter.previewPurgeProposal(proposalId);
+      const titles = async (ids: readonly string[] = []) =>
+        (await Promise.all(ids.map((id) => adapter.get(id)))).flatMap(
+          (found) => (found ? [found.title] : []),
+        );
+      return {
+        title: proposal.candidate.title,
+        revision,
+        alsoDeleted: await titles(record?.cascaded),
+        kept: await titles(record?.survivors),
+      };
     });
+  }
+
+  /**
+   * Deletes a memory for good. The store marks what is gone without its text;
+   * `clean` removes the other copies, and after a crash the marks lead
+   * `cleanDeleted` to the same work. `changed`: something was written since
+   * the preview, so nothing was deleted.
+   */
+  async deleteMemory(
+    authority: SessionReadAuthority,
+    root: KnowledgeStoreRoot,
+    assertCurrent: () => void,
+    proposalId: string,
+    revision: string,
+    clean: (deleted: DeletedMemories) => Promise<boolean>,
+  ): Promise<'deleted' | 'cleaning' | 'changed' | null> {
+    return this.withOwner(authority, root, assertCurrent, async (adapter) => {
+      const proposal = await adapter.getProposal(proposalId);
+      if (!proposal) return null;
+      // Deleted already, for example by a request whose answer got lost.
+      if (!proposal.erasure)
+        try {
+          await adapter.purgeProposal(
+            proposalId,
+            { agent: authority.userId, rationale: 'The owner deleted it' },
+            { expectedRevision: revision },
+          );
+        } catch (error) {
+          if (error instanceof StaleRevisionError) return 'changed';
+          throw error;
+        }
+      const deleted = await deletedMemories(root, adapter);
+      return deleted && !(await clean(deleted)) ? 'cleaning' : 'deleted';
+    });
+  }
+
+  /**
+   * At start and on retries: whatever still belongs to a deleted memory, in
+   * every root. Turning the preview off does not stop it: the person deleted
+   * the memory before that, and nothing of it is shown to anybody here.
+   */
+  async cleanDeleted(
+    clean: (deleted: DeletedMemories) => Promise<boolean>,
+  ): Promise<boolean> {
+    const withRoot = this.persistence.withKnowledgeStoreRoot?.bind(
+      this.persistence,
+    );
+    if (!withRoot) return true;
+    let complete = true;
+    for (const root of await this.store.listRoots()) {
+      if (!this.isMemoryRoot(root)) continue;
+      const cleaned = await withRoot(root, async () => {
+        const deleted = await deletedMemories(
+          root,
+          this.open(root.storeRoot, () => true),
+        );
+        return !deleted || (await clean(deleted));
+      });
+      complete &&= cleaned;
+    }
+    return complete;
   }
 
   async applyCreate(

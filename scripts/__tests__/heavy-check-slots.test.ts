@@ -14,9 +14,15 @@ import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   acquireHeavyCheckSlot,
   HEAVY_CHECK_HELD_ENV,
+  PUSH_HEAD_START_MS,
+  QUEUED_AT_ENV,
+  resolveArrival,
   resolveHeavyCheckSlotCount,
 } from '../lib/heavy-check-slots.mjs';
-import { slotPath } from '../lib/typecheck-host-slots.mjs';
+import {
+  acquireTypecheckSlot,
+  slotPath,
+} from '../lib/typecheck-host-slots.mjs';
 
 /**
  * Every admission case runs the real runner (`scripts/heavy-check-slot.mjs`)
@@ -92,8 +98,13 @@ function poolEnv(
   delete env.CI;
   delete env.GITHUB_ACTIONS;
   delete env[HEAVY_CHECK_HELD_ENV];
+  // A push that runs this file exports its own arrival.
+  delete env[QUEUED_AT_ENV];
   return {
     ...env,
+    // These private pools exercise claim and queue semantics inside a
+    // slotted test. Changes in host load must not consume fixture timeouts.
+    STATION_HEAVY_CHECK_MAX_LOAD: String(Number.MAX_VALUE),
     STATION_HEAVY_CHECK_SLOT_DIR: slotDir,
     STATION_HEAVY_CHECK_SLOTS: '1',
     STATION_HEAVY_CHECK_SLOT_WAIT_MS: '20000',
@@ -166,6 +177,7 @@ describe('heavy-check slot count', () => {
     expect(count(4, 15.6)).toBe(1);
     expect(count(8, 16)).toBe(2);
     expect(count(16, 16)).toBe(2);
+    expect(count(15, 48)).toBe(3);
     expect(count(16, 48)).toBe(4);
     expect(count(64, 256)).toBe(4);
     expect(count(2, 4)).toBe(1);
@@ -174,6 +186,203 @@ describe('heavy-check slot count', () => {
       expect(() => count(4, 16, { STATION_HEAVY_CHECK_SLOTS: bad })).toThrow(
         /STATION_HEAVY_CHECK_SLOTS/,
       );
+  });
+});
+
+describe('heavy-check host pressure', () => {
+  function pressureEnv(dir: string) {
+    const env = poolEnv(dir);
+    delete env.STATION_HEAVY_CHECK_MAX_LOAD;
+    return env;
+  }
+
+  test('spaces starts across Mac pools after release and on the exact boundary', async () => {
+    const { slotDir } = workspace();
+    let now = 1000;
+    const host = {
+      platform: 'darwin' as const,
+      sharedRoot: slotDir,
+      cpus: 15,
+      load: () => 1,
+      memoryPressure: () => 1,
+    };
+    const take = (suffix: string) =>
+      acquireHeavyCheckSlot({
+        env: poolEnv(slotDir + suffix, {
+          STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+        }),
+        host,
+        now: () => now,
+        log: () => {},
+      });
+    const first = await take('-reserved');
+    const record = readFileSync(slotPath(first.dir, first.index), 'utf8');
+    first.release();
+    expect(JSON.parse(record).startGapMs).toBe(20_000);
+    await expect(take('')).rejects.toThrow('20s gap');
+    now += 19_999;
+    await expect(take('-third')).rejects.toThrow('20s gap');
+    expect(existsSync(slotPath(`${slotDir}-third`, 0))).toBe(false);
+    expect(readdirSync(join(`${slotDir}-third`, 'queue'))).toEqual([]);
+    now++;
+    (await take('')).release();
+    await expect(take('-reserved')).rejects.toThrow('20s gap');
+  });
+
+  test('a contended start lock leaves the ticket queued without occupying a slot', async () => {
+    const { slotDir } = workspace();
+    const shared = join(slotDir, 'starts');
+    holdSlot(shared);
+    let now = 0;
+    const log: string[] = [];
+    const slot = await acquireHeavyCheckSlot({
+      env: pressureEnv(`${slotDir}-reserved`),
+      host: {
+        platform: 'darwin',
+        sharedRoot: slotDir,
+        cpus: 15,
+        load: () => 1,
+        memoryPressure: () => 1,
+      },
+      now: () => now,
+      log: (message) => log.push(message),
+      sleep: async () => {
+        expect(existsSync(slotPath(`${slotDir}-reserved`, 0))).toBe(false);
+        const queue = join(`${slotDir}-reserved`, 'queue');
+        const names = readdirSync(queue);
+        expect(names).toHaveLength(1);
+        const ticket = readFileSync(join(queue, names[0]), 'utf8');
+        expect(JSON.parse(ticket).startGapMs).toBe(20_000);
+        rmSync(slotPath(shared, 0));
+        now += 1000;
+      },
+    });
+    slot.release();
+    expect(log[0]).toContain('another check is claiming a start');
+    expect(now).toBe(1000);
+  });
+
+  test('keeps the original ticket and no slot through high load and memory pressure, then admits', async () => {
+    const { slotDir } = workspace();
+    const queue = join(slotDir, 'queue');
+    const logs: string[] = [];
+    const tickets: string[] = [];
+    let tick = 0;
+    const slot = await acquireHeavyCheckSlot({
+      env: pressureEnv(slotDir),
+      host: {
+        platform: 'darwin',
+        cpus: 15,
+        load: () => (tick === 0 ? 45 : 44),
+        memoryPressure: () => (tick === 1 ? 2 : 1),
+      },
+      now: () => tick * 1000,
+      log: (line) => logs.push(line),
+      sleep: async () => {
+        expect(existsSync(slotPath(slotDir, 0))).toBe(false);
+        const queued = readdirSync(queue);
+        expect(queued).toHaveLength(1);
+        tickets.push(queued[0]);
+        tick++;
+      },
+    });
+    try {
+      expect(tick).toBe(2);
+      expect(tickets[1]).toBe(tickets[0]);
+      expect(slot.index).toBe(0);
+      expect(existsSync(slotPath(slotDir, 0))).toBe(true);
+      expect(readdirSync(queue)).toEqual([]);
+      expect(logs[0]).toContain('one-minute load 45.00 must be below 45');
+    } finally {
+      slot.release();
+    }
+  });
+
+  test.each([
+    [5, 1, 'one-minute load 5.00 must be below 4'],
+    [2, 4, 'macOS memory pressure must be normal (now critical)'],
+    [2, NaN, 'macOS memory pressure must be normal (now unknown)'],
+  ] as const)(
+    'expires under sustained pressure (load %s, memory %s)',
+    async (load, memory, reason) => {
+      const { slotDir } = workspace();
+      const logs: string[] = [];
+      let now = 0;
+      await expect(
+        acquireHeavyCheckSlot({
+          env: poolEnv(slotDir, {
+            STATION_HEAVY_CHECK_MAX_LOAD: '4',
+            STATION_HEAVY_CHECK_SLOT_WAIT_MS: '2000',
+          }),
+          label: 'fixture',
+          host: {
+            platform: 'darwin',
+            cpus: 15,
+            load: () => load,
+            memoryPressure: () => memory,
+          },
+          now: () => now,
+          sleep: async () => {
+            now += 1000;
+          },
+          log: (message) => logs.push(message),
+        }),
+      ).rejects.toThrow(
+        `FAIL: waited 2s for a heavy-check slot for fixture; ${reason}`,
+      );
+      expect(logs[0]).toContain(reason);
+      expect(readdirSync(join(slotDir, 'queue'))).toEqual([]);
+      expect(existsSync(slotPath(slotDir, 0))).toBe(false);
+    },
+  );
+
+  test('a three-slot caller counts a live fourth slot without disturbing its owner', async () => {
+    const { slotDir } = workspace();
+    const env = poolEnv(slotDir, {
+      STATION_HEAVY_CHECK_SLOTS: '3',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    });
+    holdSlot(slotDir);
+    const record = readFileSync(slotPath(slotDir, 0));
+    for (const index of [1, 3]) writeFileSync(slotPath(slotDir, index), record);
+    const host = { platform: 'win32' as const };
+    await expect(acquireHeavyCheckSlot({ env, host })).rejects.toThrow(
+      'all 3 are held',
+    );
+    expect(readFileSync(slotPath(slotDir, 3))).toEqual(record);
+    rmSync(slotPath(slotDir, 3));
+    const slot = await acquireHeavyCheckSlot({ env, host });
+    slot.release();
+    expect(slot.index).toBe(2);
+  });
+
+  test('Linux opts in to load only and GitHub Actions bypasses admission', async () => {
+    const { slotDir } = workspace();
+    const env = poolEnv(slotDir, {
+      STATION_HEAVY_CHECK_MAX_LOAD: '12',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    });
+    const host = {
+      platform: 'linux' as const,
+      load: () => 16,
+      memoryPressure: () => {
+        throw new Error('macOS probe on Linux');
+      },
+    };
+    await expect(acquireHeavyCheckSlot({ env, host })).rejects.toThrow(
+      'one-minute load 16.00 must be below 12',
+    );
+    const hosted = await acquireHeavyCheckSlot({
+      env: { ...env, GITHUB_ACTIONS: 'true' },
+      host,
+    });
+    expect(hosted.skipped).toBe(true);
+    const local = await acquireHeavyCheckSlot({
+      env: pressureEnv(slotDir),
+      host,
+    });
+    local.release();
+    expect(local.index).toBe(0);
   });
 });
 
@@ -217,6 +426,12 @@ describe('heavy-check slot runner (child processes)', () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(w.lines()).toEqual(['C start', 'C end']);
+    // On Windows the parent releases the claim after its Job exits.
+    // POSIX exec replaces the holder and leaves the new record for reclaim.
+    if (process.platform === 'win32') {
+      expect(existsSync(slotPath(w.slotDir, 0))).toBe(false);
+      return;
+    }
     expect(
       JSON.parse(readFileSync(slotPath(w.slotDir, 0), 'utf8')).nonce,
     ).not.toBe('dead-holder');
@@ -392,6 +607,133 @@ describe('heavy-check slot runner (child processes)', () => {
     // No ticket outlives its waiter.
     expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
   }, 30_000);
+
+  /** Queue `waiters` in order behind one held slot, then see who is admitted. */
+  async function admissionOrder(waiters: [string, number | undefined][]) {
+    const w = workspace();
+    holdSlot(w.slotDir);
+    const order: string[] = [];
+    const queued: Promise<void>[] = [];
+    for (const [label, arrival] of waiters) {
+      const env = poolEnv(
+        w.slotDir,
+        arrival === undefined ? {} : { [QUEUED_AT_ENV]: String(arrival) },
+      );
+      queued.push(
+        acquireHeavyCheckSlot({ label, env, pollMs: 20, log: () => {} }).then(
+          (slot) => {
+            order.push(label);
+            slot.release();
+          },
+        ),
+      );
+      await until(
+        () => readdirSync(join(w.slotDir, 'queue')).length === queued.length,
+        `${label} to queue`,
+      );
+    }
+    rmSync(slotPath(w.slotDir, 0));
+    await Promise.all(queued);
+    expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
+    return order;
+  }
+
+  test("a push's later check keeps the push's place", async () => {
+    const pushStarted = Date.now() - 5_000;
+    expect(
+      await admissionOrder([
+        ['arrived after the push', undefined],
+        ["the push's next check", pushStarted],
+      ]),
+    ).toEqual(["the push's next check", 'arrived after the push']);
+  }, 30_000);
+
+  test('a push goes ahead of recent checks only, so it cannot starve one', async () => {
+    const newPush = Date.now() - PUSH_HEAD_START_MS;
+    expect(
+      await admissionOrder([
+        ['waited past the head start', newPush - 1_000],
+        ['waited less', newPush + 1_000],
+        ['new push', newPush],
+      ]),
+    ).toEqual(['waited past the head start', 'new push', 'waited less']);
+  }, 30_000);
+
+  test.each(['waiting', 'holding'] as const)(
+    'a push killed while %s leaves nothing behind',
+    async (state) => {
+      const w = workspace();
+      if (state === 'waiting') holdSlot(w.slotDir);
+      const push = start(
+        ['pre-push:static-gates', w.check, w.log, 'push', w.release, '0'],
+        poolEnv(w.slotDir, {
+          [QUEUED_AT_ENV]: String(Date.now() - PUSH_HEAD_START_MS),
+        }),
+      );
+      if (state === 'waiting')
+        await until(
+          () =>
+            existsSync(join(w.slotDir, 'queue')) &&
+            readdirSync(join(w.slotDir, 'queue')).length === 1,
+          'the push to queue',
+        );
+      else
+        await until(() => w.lines().includes('push start'), 'the push to run');
+      push.child.kill('SIGKILL');
+      await push.exited;
+      if (state === 'waiting') rmSync(slotPath(w.slotDir, 0));
+      const next = runSync(
+        ['next', w.check, w.log, 'next', '', '0'],
+        poolEnv(w.slotDir),
+      );
+      expect(next.status, next.stderr).toBe(0);
+      expect(w.lines().slice(-2)).toEqual(['next start', 'next end']);
+      expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
+    },
+    30_000,
+  );
+
+  test('an arrival that is not a recent past time is ignored', () => {
+    const now = 1_800_000_000_000;
+    const at = (value?: string) =>
+      resolveArrival({ [QUEUED_AT_ENV]: value }, now);
+    expect(at(String(now - 60_000))).toBe(now - 60_000);
+    for (const bad of [
+      undefined,
+      '',
+      '0',
+      'soon',
+      '-5',
+      `${now}.5`,
+      String(now + 1),
+      String(now - 4 * 60 * 60_000),
+    ])
+      expect(at(bad), String(bad)).toBeUndefined();
+  });
+
+  test('the pre-push hook gives its checks one arrival before the first of them', () => {
+    const hook = readFileSync('.githooks/pre-push', 'utf8');
+    const step = hook.match(/^if heavy_check_queued_at=[\s\S]*?^fi$/m)?.[0];
+    if (!step) throw new Error('the hook no longer sets an arrival');
+    expect(hook.indexOf(step)).toBeLessThan(
+      hook.indexOf('\nprepush_slotted_step pre-push:'),
+    );
+    const before = Date.now();
+    const result = spawnSync(
+      'bash',
+      [
+        '-euo',
+        'pipefail',
+        '-c',
+        `${step}\nnode -p process.env.${QUEUED_AT_ENV}`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const arrival = Number(result.stdout);
+    expect(arrival).toBeGreaterThanOrEqual(before - PUSH_HEAD_START_MS);
+    expect(arrival).toBeLessThanOrEqual(Date.now() - PUSH_HEAD_START_MS);
+  });
 
   test('the check receives the Node flags given to the runner', () => {
     const w = workspace();
@@ -673,5 +1015,141 @@ describe('heavy checks that take their own slot (#5080)', () => {
       expect(result.status, result.stderr).toBe(2);
       expect(result.stderr).not.toContain('FAIL: waited');
     }
+  });
+
+  test('bounds deep-queue ticket reads and birth checks while preserving full queue count and dead-ticket reclaim', async () => {
+    const w = workspace();
+    const queueDir = join(w.slotDir, 'queue');
+    mkdirSync(queueDir, { recursive: true, mode: 0o700 });
+    const baseTime = 1_700_000_000_000;
+    for (let i = 0; i < 2; i += 1) {
+      writeFileSync(
+        slotPath(w.slotDir, i),
+        JSON.stringify({
+          pid: 1000 + i,
+          start: `birth-${1000 + i}`,
+          nonce: `slot-${i}`,
+          acquiredAt: baseTime,
+          label: 'holder',
+        }),
+      );
+    }
+    const alive = new Set<number>([1000, 1001]);
+    for (let i = 0; i < 20; i += 1) {
+      const pid = 2000 + i;
+      alive.add(pid);
+      const t = baseTime + i * 10;
+      writeFileSync(
+        join(queueDir, `${String(t).padStart(15, '0')}-waiter-${i}.json`),
+        JSON.stringify({
+          pid,
+          start: `birth-${pid}`,
+          nonce: `waiter-${i}`,
+          acquiredAt: t,
+          label: 'waiter',
+        }),
+      );
+    }
+    let fakeNow = baseTime + 5_000;
+    let birthLookups = 0;
+    const logs: string[] = [];
+    // Simulate a 45s wait (one initial full log at t=0, one 30s birth recheck
+    // at t=30s on a non-log tick, then timeout at t=45s) where the very first
+    // queued waiter dies before t=30s.
+    await expect(
+      acquireTypecheckSlot({
+        dir: w.slotDir,
+        slots: 2,
+        fifo: true,
+        waitMs: 45_000,
+        pollMs: 500,
+        pid: 9999,
+        start: 'birth-9999',
+        pidAlive: (pid) => alive.has(pid),
+        lookupBirth: (pid) => {
+          birthLookups += 1;
+          return `birth-${pid}`;
+        },
+        now: () => fakeNow,
+        sleep: async (ms) => {
+          fakeNow += Math.round(ms);
+          if (fakeNow >= baseTime + 20_000) alive.delete(2000);
+        },
+        log: (msg) => logs.push(msg),
+      }),
+    ).rejects.toThrow(/19 earlier waiter\(s\) queued/);
+
+    // Initial full status checked 20 tickets + 2 holders (22), the t=30s
+    // non-log tick only needed to verify `slots` (2) live tickets (plus 0 for
+    // dead pid 2000), and timeout verified the remaining 19 + 2 holders (21)
+    // -> far below the unbounded 22 + 21 + 21 = 64+ lookups.
+    expect(birthLookups).toBeLessThanOrEqual(48);
+    // Dead ticket 2000 was reclaimed from disk and evicted from the queue.
+    expect(readdirSync(queueDir)).toHaveLength(19);
+    expect(logs[0]).toContain('20 earlier waiter(s) queued');
+  });
+
+  test('a status line that comes due mid-tick still names every holder', async () => {
+    const w = workspace();
+    const queueDir = join(w.slotDir, 'queue');
+    mkdirSync(queueDir, { recursive: true, mode: 0o700 });
+    const baseTime = 1_700_000_000_000;
+    for (let i = 0; i < 2; i += 1) {
+      writeFileSync(
+        slotPath(w.slotDir, i),
+        JSON.stringify({
+          pid: 1000 + i,
+          start: `birth-${1000 + i}`,
+          nonce: `slot-${i}`,
+          acquiredAt: baseTime,
+          label: 'holder',
+        }),
+      );
+    }
+    const alive = new Set<number>([1000, 1001]);
+    for (let i = 0; i < 20; i += 1) {
+      const pid = 2000 + i;
+      alive.add(pid);
+      const t = baseTime + i * 10;
+      writeFileSync(
+        join(queueDir, `${String(t).padStart(15, '0')}-waiter-${i}.json`),
+        JSON.stringify({
+          pid,
+          start: `birth-${pid}`,
+          nonce: `waiter-${i}`,
+          acquiredAt: t,
+          label: 'waiter',
+        }),
+      );
+    }
+    let fakeNow = baseTime + 5_000;
+    let birthLookups = 0;
+    const logs: string[] = [];
+    await expect(
+      acquireTypecheckSlot({
+        dir: w.slotDir,
+        slots: 2,
+        fifo: true,
+        waitMs: 120_000,
+        pollMs: 500,
+        pid: 9999,
+        start: 'birth-9999',
+        pidAlive: (pid) => alive.has(pid),
+        lookupBirth: (pid) => {
+          birthLookups += 1;
+          // The 30 s recheck is slow enough to cross the 60 s status line.
+          if (birthLookups === 23) fakeNow += 40_000;
+          return `birth-${pid}`;
+        },
+        now: () => fakeNow,
+        sleep: async (ms) => {
+          fakeNow += Math.round(ms);
+        },
+        log: (msg) => logs.push(msg),
+      }),
+    ).rejects.toThrow(/20 earlier waiter\(s\) queued/);
+
+    expect(logs.length).toBeGreaterThan(1);
+    for (const line of logs) expect(line).toContain('2/2 held by');
   });
 });

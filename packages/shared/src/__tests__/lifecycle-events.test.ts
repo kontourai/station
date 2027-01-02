@@ -300,6 +300,52 @@ describe('lifecycle event journal', () => {
   });
 
   it.runIf(process.platform === 'win32')(
+    'refuses an Administrators-owned journal and names the file without changing it',
+    ({ skip }) => {
+      const admin = runWindowsTrustCommand(
+        windowsSystemUtilityPath('powershell'),
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-EncodedCommand',
+          encodePowerShellCommand(
+            '[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
+          ),
+        ],
+      );
+      expect(admin.status, admin.stderr).toBe(0);
+      if (admin.stdout?.trim() === 'False')
+        skip('Requires an elevated Windows account.');
+      expect(admin.stdout?.trim()).toBe('True');
+      const file = join(
+        createJournalRoot('station-journal-owner-'),
+        'events.jsonl',
+      );
+      const event = {
+        ...identity,
+        type: 'started' as const,
+        timestamp: '2026-07-10T12:00:00.000Z',
+      };
+      appendLifecycleEvent(file, event);
+      const before = readFileSync(file);
+      const given = spawnSync(
+        join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'),
+        [file, '/setowner', '*S-1-5-32-544'],
+        { encoding: 'utf8', windowsHide: true },
+      );
+      expect(given.status, given.stderr).toBe(0);
+      expect(() => appendLifecycleEvent(file, event)).toThrow(
+        `Station can't record starts and stops in ${file}. Another Windows account or the Administrators group owns it. Rename the file, then try again.`,
+      );
+      expect(readFileSync(file)).toEqual(before);
+      renameSync(file, `${file}.saved`);
+      appendLifecycleEvent(file, event);
+      expect(readLifecycleEvents(file)).toHaveLength(1);
+      expect(readFileSync(`${file}.saved`)).toEqual(before);
+    },
+  );
+
+  it.runIf(process.platform === 'win32')(
     'migrates an inherited owner-only journal without losing existing bytes',
     () => {
       const root = createJournalRoot('station-journal-inherited-');
@@ -314,6 +360,20 @@ describe('lifecycle event journal', () => {
       try {
         writeFileSync(file, original, { mode: 0o600 });
         const encodedPath = Buffer.from(file).toString('base64');
+        // Run as administrator, as over SSH, Windows gives a new file to the
+        // Administrators. Only the owner is set here, so the list stays inherited.
+        const owned = runWindowsTrustCommand(
+          windowsSystemUtilityPath('powershell'),
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-EncodedCommand',
+            encodePowerShellCommand(
+              `$ErrorActionPreference='Stop'; $file=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedPath}')); $acl=New-Object Security.AccessControl.FileSecurity; $acl.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User); [IO.File]::SetAccessControl($file,$acl)`,
+            ),
+          ],
+        );
+        expect(owned.status, owned.stderr).toBe(0);
         const inspect = () => {
           const result = runWindowsTrustCommand(
             windowsSystemUtilityPath('powershell'),
@@ -805,7 +865,13 @@ describe('lifecycle event journal', () => {
         { lockOptions: { birthFingerprint: () => null } },
       ),
     ).toThrow(
-      /birth fingerprint is required for lock ownership: injected birth fingerprint returned no start time for pid \d+/,
+      expect.objectContaining({
+        cause: expect.objectContaining({
+          message: expect.stringMatching(
+            /birth fingerprint is required for lock ownership: injected birth fingerprint returned no start time for pid \d+/,
+          ),
+        }),
+      }),
     );
     expect(readdirSync(root)).toEqual([]);
   });

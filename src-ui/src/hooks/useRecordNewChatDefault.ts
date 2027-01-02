@@ -1,3 +1,4 @@
+import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import type { NewChatDefault } from '@kontourai/station-contracts/config';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
@@ -8,7 +9,10 @@ import {
 import { useEffect, useSyncExternalStore } from 'react';
 import { selectGlobalContextAgents } from '../components/agent-selection-policy';
 import { engineSignInVerified } from '../components/home/found-engines';
-import { firstSignedInEngine } from '../components/modals/new-chat-modal-utils';
+import {
+  firstSignedInEngine,
+  onlyReadyAgent,
+} from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { stationIdentityKey } from '../lib/newChatIntent';
@@ -155,14 +159,17 @@ function useNewChatDefaultReservation(): Reserved | undefined {
 }
 
 /**
- * Records the Station's default for new chats the first time one can be
- * chosen: the first engine in the fixed order whose sign-in Station has
- * verified (`firstSignedInEngine`), from the No project list. Station's own
- * engine and engines whose sign-in Station cannot check are never recorded.
+ * Records the Station's default for new chats when exactly one engine is ready
+ * (`onlyReadyAgent`), from the No project list, and Station has verified its
+ * sign-in. With several ready the person is asked, and their answer is what is
+ * recorded. Station's own engine and engines whose sign-in Station cannot check
+ * are never recorded by themselves.
  *
  * It waits while anything it reads is settling, and while the chosen engine is
  * not yet selectable. The server refuses a second first-signed-in record, so
  * a stale read here costs one refused request, never a changed default.
+ *
+ * Returns the write for the other case: the answer of a person Station asked.
  */
 export function useRecordNewChatDefault({
   stored,
@@ -197,6 +204,19 @@ export function useRecordNewChatDefault({
         (connection) => connection.id === agent.execution?.agentConnectionId,
       ),
     );
+  /** The one engine ready, unless Station can't vouch for it or it was declined. */
+  const recordable = (agent: AgentData | undefined) =>
+    agent &&
+    !isStationAgentIdentity(agent.slug) &&
+    verified(agent) &&
+    !declined.some(
+      (entry) =>
+        entry.stationKey === here &&
+        entry.agentSlug === agent.slug &&
+        entry.connectionId === agent.execution?.agentConnectionId,
+    )
+      ? agent
+      : undefined;
   const pick =
     stored === undefined &&
     settled &&
@@ -217,18 +237,7 @@ export function useRecordNewChatDefault({
               verified,
             )
           : undefined
-        : firstSignedInEngine(
-            selectGlobalContextAgents(agents).filter(
-              (agent) =>
-                !declined.some(
-                  (entry) =>
-                    entry.stationKey === here &&
-                    entry.agentSlug === agent.slug &&
-                    entry.connectionId === agent.execution?.agentConnectionId,
-                ),
-            ),
-            verified,
-          )
+        : recordable(onlyReadyAgent(selectGlobalContextAgents(agents)))
       : undefined;
   const ready = pick ? canAgentStartChat(pick, agentConnections) : false;
   const { mutate } = record;
@@ -242,4 +251,5 @@ export function useRecordNewChatDefault({
       mutate(value, { onSettled: () => releaseCommittedNewChatDefault() });
     else mutate(value);
   }, [pick, ready, mutate, reserved?.committed]);
+  return (agent: AgentData) => mutate({ agent: agent.slug, reason: 'chosen' });
 }

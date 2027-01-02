@@ -178,25 +178,56 @@ describe('translateChatError', () => {
         'worktree_unavailable: Station could not resolve worktree base HEAD to a Git commit.',
     });
     expect(result).toMatchObject({
-      body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      body: 'Station couldn’t make a separate copy for this chat.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start without a separate copy.',
       disclosureRaw: true,
     });
     expect(result.retryable).not.toBe(false);
   });
 
-  it('keeps Details and Send again for dirty worktree refusals', () => {
+  it('says what a dirty folder means, and keeps Details and Send again', () => {
     const message =
       'worktree_unavailable: Cannot provision isolated worktree from a dirty repository: the Project folder has 1 uncommitted change (draft.txt).';
-    const input = { status: 409, message };
     const result = translateChatError({
-      ...input,
+      status: 409,
+      message,
       code: 'worktree_unavailable',
     });
-    expect(result).toEqual(translateChatError(input));
+    expect(result).toMatchObject({
+      body: 'A separate copy starts from the last commit, and this folder has 1 uncommitted change.',
+      hint: 'Commit or discard it, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'Commit or discard it, or start without a separate copy.',
+    });
     expect(result.disclosureRaw && message).toContain('draft.txt');
     expect(result.retryable).not.toBe(false);
     expect(result.hint).not.toMatch(/make a commit/i);
+    expect(
+      translateChatError({
+        status: 409,
+        message: message.replace(
+          '1 uncommitted change',
+          '2 uncommitted changes',
+        ),
+        code: 'worktree_unavailable',
+      }).hint,
+    ).toContain('Commit or discard them, or');
+  });
+
+  it('says that a jj repository has no separate copies, and where to work instead', () => {
+    expect(
+      translateChatError({
+        status: 409,
+        code: 'worktree_unavailable',
+        message:
+          'worktree_unavailable: This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
+      }),
+    ).toMatchObject({
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
+    });
   });
 
   it('classifies a 401 status as a bad-credentials failure', () => {
@@ -469,6 +500,22 @@ describe('translateChatError', () => {
     expect(result.hint).toBeTruthy();
   });
 
+  test('a provider that went away is named, and Send again is said to ask once more', () => {
+    for (const code of ['station_agent_turn_failed', undefined]) {
+      const input = { message: 'The model provider stopped answering.', code };
+      expect(
+        translateChatError({ ...input, providerName: 'Ollama' }),
+      ).toMatchObject({
+        title: 'This answer was cut off',
+        body: 'Ollama stopped answering.',
+        hint: 'Send again asks the same question once more.',
+      });
+      expect(translateChatError(input).body).toBe(
+        'The model provider stopped answering.',
+      );
+    }
+  });
+
   it("classifies the station-agent adapter's retriable turn failure by code, with a retry hint and no invented cause", () => {
     const result = translateChatError({
       message: 'The response stream failed.',
@@ -702,7 +749,8 @@ describe('engine OAuth / sign-in classification', () => {
       code: 'engine-turn-failed',
       message: raw,
     });
-    expect(result.title).toMatch(/signed in/i);
+    expect(result.title).toBe('This engine’s sign-in has expired');
+    expect(result.signIn).toBe(true);
     expect(result.retryable).toBe(false);
     expect(result.disclosureRaw).toBe(true);
     expect(result.body).not.toContain(raw);
@@ -739,6 +787,28 @@ describe('attachment refusal (attachment_input_unsupported)', () => {
     expect(translated.hint).not.toContain('temporary');
     expect(translated.retryable).toBe(false);
   });
+});
+
+describe('a file that wasn’t added', () => {
+  it.each([
+    ['attachment_disk_low', 'Not enough free space'],
+    ['attachment_limit_reached', 'File limit reached'],
+  ])(
+    '%s keeps the server’s reason and says what to do for the text',
+    (code, title) => {
+      const translated = translateChatError({
+        status: 400,
+        code,
+        message: 'There is no room for it.',
+      });
+      expect(translated).toMatchObject({
+        title,
+        body: 'There is no room for it. Nothing was sent.',
+        hint: 'To send your text now, remove the file.',
+        retryable: false,
+      });
+    },
+  );
 });
 
 describe('approval governance refusal (acp_approval_governance_refused, #3290)', () => {
@@ -851,10 +921,20 @@ describe('model refusal (model_not_advertised)', () => {
       "ACP model value unsupported: connection 'opencode' did not advertise 'gpt-6.1-sol' for this session.",
   };
 
+  it('preserves an unknown selector in full when the engine refuses it', () => {
+    const id = `custom-${'a'.repeat(80)}`;
+    const message = refusal.message.replace('gpt-6.1-sol', id);
+    expect(translateChatError({ ...refusal, message }).body).toBe(
+      `${message} Nothing was sent.`,
+    );
+  });
+
   it('is deterministic and names nothing as started: not retryable, no "temporary" hint', () => {
     const translated = translateChatError(refusal);
     expect(translated.title).toBe("This engine doesn't offer that model");
-    expect(translated.body).toBe(`${refusal.message} Nothing was sent.`);
+    expect(translated.body).toBe(
+      "ACP model value unsupported: connection 'opencode' did not advertise 'GPT 6.1 Sol' for this session. Nothing was sent.",
+    );
     expect(translated.hint).toContain('Choose a model this engine offers');
     expect(translated.hint).toContain('send again');
     // The conversation continues in a successor session: not a terminal chat.
@@ -927,4 +1007,48 @@ test('a known history sentence translates only when no other code was recorded',
       'engine_crashed',
     ),
   ).toBeNull();
+});
+
+test('a message that waited too long for the agents says so, and can be sent again', () => {
+  const told = translateChatError({
+    status: 400,
+    code: 'agents_refreshing',
+    message: 'Agent catalog is refreshing after a configuration change.',
+  });
+  expect(told.title).toBe('Your agents aren’t ready yet');
+  expect(told.body).toContain('was not sent');
+  expect(told.hint).toBe('Retry sends it.');
+  expect(told.retryable).not.toBe(false);
+});
+
+test('an engine that gave no answer, or can’t run, is named in the server’s own words', () => {
+  const silent = translateChatError({
+    status: 400,
+    code: 'engine_no_answer',
+    message:
+      'Codex has not answered yet. Station goes on asking, so try again in a moment. Nothing was sent.',
+  });
+  expect(silent.title).toBe('The engine hasn’t answered yet');
+  expect(silent.body).toContain('Codex has not answered yet.');
+  expect(silent.retryable).not.toBe(false);
+
+  const missing = translateChatError({
+    status: 400,
+    code: 'engine_not_ready',
+    message:
+      'Codex is not ready. Codex CLI (codex-cli) is missing: Install Codex. Nothing was sent.',
+  });
+  expect(missing.title).toBe('The engine can’t start yet');
+  expect(missing.body).toContain('Install Codex');
+  expect(missing.signIn).toBeUndefined();
+
+  // One that only needs its login offers just that.
+  expect(
+    translateChatError({
+      status: 400,
+      code: 'engine_not_ready',
+      message:
+        'Codex is not ready. Codex login (codex-auth) is missing: Sign in to Codex. Nothing was sent.',
+    }),
+  ).toMatchObject({ title: 'Codex needs you to sign in', signIn: true });
 });

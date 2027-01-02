@@ -2,36 +2,10 @@ import {
   isAcpFamilyEngine,
   PROVIDER_CODEX,
 } from '@kontourai/station-contracts/provider';
-import { isDeferredRetriableTurnError } from '@kontourai/station-contracts/runtime-events';
-import type {
-  UsageTerminalEngine,
-  UsageTerminalOutcome,
-} from '@kontourai/station-contracts/usage-export';
 
-/**
- * The one canonical turn-terminal classification (#3460). Live engine-turn
- * telemetry and the consented operational export both use it: a completed or
- * aborted turn, or a turn-scoped `runtime.error` that is not codex's deferred
- * retry arm. A deferred retry is not yet an outcome, so it is never counted as
- * a failure.
- */
-export function canonicalTerminalOutcome(event: {
-  method: string;
-  turnId?: string;
-  provider?: string;
-  retriable?: boolean;
-}): UsageTerminalOutcome | undefined {
-  const { method, turnId, provider, retriable } = event;
-  if (method === 'turn.completed') return 'completed';
-  if (method === 'turn.aborted') return 'aborted';
-  if (
-    method === 'runtime.error' &&
-    turnId &&
-    !isDeferredRetriableTurnError({ method, provider, retriable })
-  )
-    return 'failed';
-  return undefined;
-}
+export { canonicalTerminalOutcome } from '@kontourai/station-contracts/runtime-events';
+
+import type { UsageTerminalEngine } from '@kontourai/station-contracts/usage-export';
 
 /**
  * SQL prefilter over `orchestration_events e` for the same rule. It is a

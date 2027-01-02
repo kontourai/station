@@ -10,7 +10,7 @@ import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   createClaudeEngineProcess,
@@ -24,6 +24,8 @@ import {
 import { ACPProcess } from '../../services/acp/acp-process.js';
 import { connectionSpawnEnv } from '../../services/connections/connection-env.js';
 import { engineProxyLaunch } from '../../services/connections/engine-proxy-routing.js';
+import { githubToolFolder } from '../../services/setup/station-tools.js';
+import { resolveHomeDir } from '../../utils/paths.js';
 import {
   installManagedEngineLimits,
   managedEngineLaunch,
@@ -120,6 +122,30 @@ describe('pinned launch fields reach the engine child', () => {
     await exited(serveChild.process as never);
     serveChild.release?.();
     expect(serve.read().argv).toEqual(['serve']);
+  });
+
+  test('a refused optional tool folder does not prevent a pinned engine launch', async () => {
+    const engine = recordingEngine(true);
+    const root = makeTempDir('station-managed-root-');
+    const tools = githubToolFolder(root);
+    mkdirSync(tools, { recursive: true });
+    install({
+      instances: { codex: { locked: true, binaryPath: engine.binary } },
+    });
+    vi.stubEnv('STATION_ROOT', root);
+    vi.stubEnv('STATION_HOME', root);
+    vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+    vi.stubEnv('SHELL', join(root, 'no-shell'));
+    try {
+      expect(() => resolveHomeDir()).toThrow(/shared Station root/);
+      const tmp = makeTempDir('station-managed-spawn-');
+      await exited(spawnCodexProcess(undefined, [], tmp));
+      const { argv, env } = engine.read();
+      expect(argv).toEqual(['app-server']);
+      expect(env.PATH.split(delimiter)).not.toContain(tools);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('Codex: the pinned binary, arguments after app-server, and environment', async () => {
@@ -359,11 +385,15 @@ describe('on Windows a locked variable is the only case-variant the engine child
 
   function asWindows<T>(launch: () => T): T {
     process.env.HTTPS_PROXY = 'http://inherited:1';
+    // The process borrows Windows' environment rules on a POSIX filesystem.
+    vi.stubEnv('STATION_ROOT', undefined);
+    vi.stubEnv('STATION_HOME', makeTempDir('station-managed-home-'));
     Object.defineProperty(process, 'platform', { value: 'win32' });
     try {
       return launch();
     } finally {
       if (platform) Object.defineProperty(process, 'platform', platform);
+      vi.unstubAllEnvs();
     }
   }
 

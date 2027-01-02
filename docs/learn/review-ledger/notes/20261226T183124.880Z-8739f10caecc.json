@@ -1,0 +1,17 @@
+{
+  "revision": "8e65c2908a4c757e03c36b7feb6fb4ce8488f7da",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reread the question on Home and the Privacy page against the code: nothing is sent until a choice, who gets the report, the network address under the choices, and the neutral mark of Your messages.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageNumbersCard.tsx","src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"The page now says what Home and the Privacy page show before a choice; the design record cites it for the tiers, which did not change.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"One more expectation about the network address; nothing the citing page describes.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The line says \"the copies\" instead of \"them\"; the citing page says the same about who can read them.","inputs":["src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The note about the network address moved from the list to under the choices; the citing pages name neither place, except the usage telemetry reference, which was reread.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The note about the network address moved from the list to under the choices; the citing pages name neither place, except the usage telemetry reference, which was reread.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]}
+  ]
+}

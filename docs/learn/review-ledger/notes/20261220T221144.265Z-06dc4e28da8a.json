@@ -1,0 +1,7 @@
+{
+  "revision": "6e4ec84ee1859b0ca65c4aa334502c9084db1ec9",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section rewritten: checked each paragraph against project-library-uploads.ts (read and readHeldFile with the staging-name exception, list with stat-only entries and singlyNamed, write quota crediting only a listed file, removeProject with retireFolder, restoreRetiredFolder, removeTree and sweepRetiredFolders) and project-library-directory.ts (fstatat on macOS, assertHeldPaths on Linux, read-only view). Correction to an earlier note on this page: the read error mapping is refuseLibraryAccess, not refuseRead.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/project-library-routes.ts","src-server/routes/projects/projects.ts"]}
+  ]
+}

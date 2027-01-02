@@ -4,6 +4,12 @@ import {
   resolveTurnEngine,
   resolveTurnModelIdentity,
 } from '../components/chat/message-bubble/utils';
+import { chatModelLabel } from '../components/chat-dock/chat-dock-utils';
+import { selectAgentModelLabel } from '../hooks/useAgentModelLabel';
+import {
+  modelIdentityLabel,
+  resolveModelChoice,
+} from '../utils/modelCapabilities';
 
 /**
  * #1536 B5: this file used to pin `getModelDisplayName`, a private table of
@@ -215,7 +221,7 @@ describe('resolveTurnModelIdentity (station#1410 review finding SF5, closed in s
         {
           slot: 'agreed',
           label: 'Model',
-          value: 'Fable 5',
+          value: 'Claude Fable 5',
           description:
             'Station requested this model and the engine reported it (claude-fable-5)',
         },
@@ -281,6 +287,56 @@ describe('resolveTurnModelIdentity (station#1410 review finding SF5, closed in s
           label: 'Requested',
           value: 'Sonnet',
           description: 'Model requested (sonnet)',
+        },
+      ],
+    });
+  });
+
+  test('the chosen alias, chat and answer name one model while the two observed IDs stay distinct', () => {
+    const alias = {
+      id: 'default',
+      name: 'Default (recommended)',
+      resolvedModel: 'claude-opus-5',
+      providerId: 'work',
+    };
+    const concrete = {
+      id: alias.resolvedModel,
+      name: 'Opus 5',
+      providerId: 'work',
+    };
+    const models = [alias, concrete];
+    const start = resolveModelChoice(
+      { modelId: alias.id, providerId: 'work', providerOptions: {} },
+      { id: alias.id, label: alias.name, source: 'agent default' },
+      models,
+    );
+    expect(start.label).toBe('Opus 5');
+    expect(chatModelLabel(alias.id, models)).toBe(start.label);
+    expect(selectAgentModelLabel({ modelId: alias.id, models }).model).toBe(
+      start.label,
+    );
+    expect(
+      resolveTurnModelIdentity(
+        {
+          provenance: envelope({
+            requestedModel: observed(alias.id),
+            reportedModel: observed(concrete.id),
+          }),
+        },
+        (id) => modelIdentityLabel(id, models),
+      ),
+    ).toMatchObject({
+      source: 'envelope',
+      claims: [
+        {
+          slot: 'requested',
+          value: start.label,
+          description: 'Model requested (default)',
+        },
+        {
+          slot: 'reported',
+          value: start.label,
+          description: 'Model reported by engine (claude-opus-5)',
         },
       ],
     });

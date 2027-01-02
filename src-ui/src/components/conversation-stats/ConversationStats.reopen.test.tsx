@@ -16,31 +16,29 @@ import { foldUsageEvents } from '@kontourai/station-shared/usage-fold';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ChatEngineMcpServer } from '../../contexts/active-chats-state';
-import { ConversationStats } from './ConversationStats';
+import { ChatDetailsToolServers } from '../chat-dock/ChatDetailsSetup';
+import { SharedChatUsage } from './ContextPercentage';
 
 const query = vi.hoisted(() => ({
   data: undefined as ConversationStatsResponse | undefined,
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
-  useStatsQuery: () => ({
-    data: query.data,
+const scope = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+
+vi.mock('../../contexts/StatsContext', () => ({
+  useStats: () => ({
+    stats: query.data ?? null,
     error: null,
     refetch: vi.fn(),
-    isLoading: false,
+    loading: false,
   }),
-  StationHttpError: class extends Error {},
-  useConversationUsageTreeQuery: () => ({
-    data: undefined,
-    error: null,
-    isPending: false,
-    fetchStatus: 'idle',
-  }),
-  useReconnectEngineMcpServerMutation: () => ({ mutateAsync: vi.fn() }),
 }));
-
-vi.mock('./ContextCompactionControl', () => ({
-  ContextCompactionControl: () => null,
+vi.mock('../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
 }));
 
 function mcpEvent(
@@ -81,7 +79,12 @@ const REPORTED = [
   mcpEvent(
     0,
     [
-      { name: 'docs', state: 'needs-auth', scope: 'engine-config' },
+      {
+        name: 'docs',
+        state: 'needs-auth',
+        scope: 'engine-config',
+        authUrl: 'https://tools.example.test/private',
+      },
       { name: 'tracker', state: 'failed', scope: 'session' },
     ],
     true,
@@ -95,14 +98,21 @@ function reopened(props: {
   engineMcpComplete?: boolean;
 }) {
   return (
-    <ConversationStats
-      agentSlug="kiro"
-      conversationId="conversation-1"
-      apiBase="http://station.test"
-      isVisible
-      onToggle={() => {}}
-      {...props}
-    />
+    <SharedChatUsage
+      readTarget={null}
+      source={{
+        agentSlug: 'kiro',
+        conversationId: 'conversation-1',
+        apiBase: scope.apiBase,
+      }}
+    >
+      <ChatDetailsToolServers
+        sessionId={props.executionThreadId}
+        servers={props.engineMcpServers}
+        complete={props.engineMcpComplete ? true : undefined}
+        canMutate
+      />
+    </SharedChatUsage>
   );
 }
 
@@ -111,15 +121,20 @@ afterEach(() => {
   query.data = undefined;
 });
 
-describe('ConversationStats engine MCP panel after reopen', () => {
+describe('Chat Details tool servers after reopen', () => {
   test('shows the stored servers with their actions when the stored report could reconnect', async () => {
     query.data = storedStats(REPORTED);
     render(reopened({ executionThreadId: 'thread-1' }));
     const region = await screen.findByRole('region', {
-      name: 'Engine MCP servers',
+      name: 'Tool servers',
     });
     expect(within(region).getByText('docs')).toBeTruthy();
-    expect(within(region).getByText('Sign-in needed')).toBeTruthy();
+    expect(region.innerHTML).not.toContain(
+      'https://tools.example.test/private',
+    );
+    expect(
+      within(region).getByText('Sign in', { selector: '.status-pill' }),
+    ).toBeTruthy();
     expect(within(region).getByText('tracker')).toBeTruthy();
     expect(
       within(region).getByRole('button', { name: 'Sign in: docs' }),
@@ -139,7 +154,7 @@ describe('ConversationStats engine MCP panel after reopen', () => {
     ]);
     render(reopened({ executionThreadId: 'thread-1' }));
     expect(
-      await screen.findByRole('region', { name: 'Engine MCP servers' }),
+      await screen.findByRole('region', { name: 'Tool servers' }),
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /Sign in:|Reconnect:/ }),
@@ -157,10 +172,10 @@ describe('ConversationStats engine MCP panel after reopen', () => {
       }),
     );
     const region = await screen.findByRole('region', {
-      name: 'Engine MCP servers',
+      name: 'Tool servers',
     });
-    expect(within(region).getByText('Ready')).toBeTruthy();
-    expect(within(region).queryByText('Sign-in needed')).toBeNull();
+    expect(within(region).getByText('Connected')).toBeTruthy();
+    expect(within(region).queryByText('Sign in')).toBeNull();
     expect(within(region).getByText('tracker')).toBeTruthy();
   });
 
@@ -176,7 +191,7 @@ describe('ConversationStats engine MCP panel after reopen', () => {
       }),
     );
     const region = await screen.findByRole('region', {
-      name: 'Engine MCP servers',
+      name: 'Tool servers',
     });
     expect(within(region).getByText('docs')).toBeTruthy();
     expect(within(region).queryByText('tracker')).toBeNull();
@@ -185,9 +200,6 @@ describe('ConversationStats engine MCP panel after reopen', () => {
   test('no stored or live report, no panel', async () => {
     query.data = storedStats([]);
     render(reopened({ executionThreadId: 'thread-1' }));
-    await screen.findByRole('dialog');
-    expect(
-      screen.queryByRole('region', { name: 'Engine MCP servers' }),
-    ).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Tool servers' })).toBeNull();
   });
 });

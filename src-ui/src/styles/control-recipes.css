@@ -3,10 +3,12 @@
 .write-outcome > button::after,
 .action-overflow__trigger::after,
 .task-notice__details > summary::after,
+.task-outputs__facts > summary::after,
 .unconfirmed-discard__button::after,
 .request-sheet-trigger--compact::after,
 .branch-toolbar__push::after,
-.branch-toolbar__chip::after {
+.branch-toolbar__chip::after,
+.room-channel__trigger::after {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -17,8 +19,7 @@
 }
 
 /* Shared controls keep the same touch geometry in semantic flows and Settings. */
-.content-stack .control,
-.settings__field .select .control {
+.content-stack .control {
   min-height: calc(var(--k-space-6) + var(--k-space-3));
 }
 
@@ -65,13 +66,23 @@
   transform: translateY(-85%) rotate(45deg);
 }
 
-.content-stack .control--select,
-.settings__field .select .control--select {
+.content-stack .control--select {
   min-height: max(
     var(--form-touch-target-min, 0px),
     var(--touch-target-min, 0px),
     calc(var(--k-space-6) + var(--k-space-3))
   );
+}
+
+/* In a row a select is as tall as the row's buttons and inputs. */
+.page-row .select .control--select,
+.settings__field .select .control--select {
+  min-height: max(
+    var(--form-touch-target-min, 0px),
+    var(--touch-target-min, 0px),
+    var(--st-control-h)
+  );
+  padding-block: 0;
 }
 
 /* Forced colors repaint the chevron's border and this outline in system
@@ -80,4 +91,125 @@
 .control--select:focus-visible {
   outline: var(--k-focus-ring-width) solid transparent;
   outline-offset: var(--k-focus-ring-offset);
+}
+
+/* Keep native values and labels. In forced colors the OS paints the track. */
+meter {
+  --meter-fill: var(--st-accent);
+  appearance: var(--st-drawn-control, none);
+  block-size: var(--k-space-2);
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: transparent;
+  accent-color: var(--meter-fill);
+}
+
+/* Chromium paints the bar in the middle of three grid rows. Leave
+   WebKit’s non-grid layout intact while removing Chromium’s insets. */
+meter::-webkit-meter-inner-element {
+  grid-template-rows: 0 1fr 0;
+}
+
+meter::-webkit-meter-bar {
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line-strong);
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  border-radius: var(--st-radius-pill);
+  background: var(--meter-fill);
+}
+
+@supports selector(meter::-moz-meter-bar) {
+  meter {
+    background: var(--k-line-strong);
+  }
+}
+
+meter::-moz-meter-bar {
+  border-radius: var(--st-radius-pill);
+  background: var(--meter-fill);
+}
+
+/* Existing form and Markdown inputs keep their label, validation and hit area.
+   Draw the mark at the centre even when a host gives the input a larger target.
+   Switches and full-row selection overlays own their own visible indicator. */
+@supports selector(&) {
+  input[type="checkbox"]:not(
+    [hidden],
+    .toggle,
+    .cb__input,
+    [role="switch"],
+    .decision-choices__option > input
+  ) {
+    appearance: var(--st-drawn-control, none);
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &::before,
+    &::after {
+      content: "";
+      display: var(--st-decoration-display, block);
+      grid-area: 1 / 1;
+      place-self: center;
+    }
+
+    &::before {
+      box-sizing: border-box;
+      inline-size: 18px;
+      block-size: 18px;
+      border: 1.5px solid var(--st-text-faint);
+      border-radius: var(--k-radius-control);
+      background: var(--st-surface);
+    }
+
+    &:enabled:hover::before {
+      border-color: var(--st-accent);
+    }
+
+    &:is(:checked, :indeterminate)::before {
+      border-color: var(--st-accent);
+      background: var(--st-accent);
+    }
+
+    &:checked::after {
+      inline-size: 10px;
+      block-size: 6px;
+      border: solid var(--st-on-accent);
+      border-width: 0 0 2px 2px;
+      transform: translateY(-1px) rotate(-45deg);
+    }
+
+    &:indeterminate::after {
+      inline-size: 10px;
+      block-size: 2px;
+      border: 0;
+      background: var(--st-on-accent);
+      transform: none;
+    }
+
+    &:focus-visible::before {
+      outline: 2px solid var(--k-focus);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+    &:disabled::before {
+      opacity: 0.55;
+    }
+  }
 }

@@ -42,6 +42,7 @@ vi.mock('../../../providers/auth/cli-auth.js', () => ({
   runCliCommand: mockRunCliCommand,
 }));
 
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import {
   type ClaudeProviderTurnFixtureLine,
   loadClaudeProviderTurnFixture,
@@ -66,6 +67,10 @@ import {
 
 type FixtureLine = ClaudeProviderTurnFixtureLine;
 const loadFixture = loadClaudeProviderTurnFixture;
+
+// The person at their own Station; the chats here are theirs.
+const OWNER = { userId: 'user-1' };
+testUsesOwnerIds(OWNER.userId);
 
 /** The race: Station read the push before the engine's own turn's `init`. */
 function pushBeforeRunningTurnInit(lines: FixtureLine[]): FixtureLine[] {
@@ -177,10 +182,13 @@ describe('#2324 review H1: provider-triggered turns through OrchestrationService
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
     const threadId = `service-${crypto.randomUUID()}`;
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'claude' },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId, provider: 'claude', metadata: OWNER },
+      },
+      OWNER,
+    );
     const prompts = mockQuery.mock.calls
       .at(-1)![0]
       .prompt[Symbol.asyncIterator]() as AsyncIterator<{ uuid: string }>;
@@ -443,14 +451,18 @@ describe('#2457: Claude child work through OrchestrationService', () => {
       });
     });
     const threadId = `service-${crypto.randomUUID()}`;
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'claude' },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId, provider: 'claude', metadata: OWNER },
+      },
+      OWNER,
+    );
     const routes = createOrchestrationRoutes(service, {
       eventBus,
       logger: { debug: vi.fn() },
-      getUserId: () => 'user-1',
+      getUserId: () => OWNER.userId,
+      isRequestPrincipalCurrent: () => true,
     });
     const children = async () =>
       (await service.readSession(threadId, INTERNAL_SESSION_READ_SCOPE))

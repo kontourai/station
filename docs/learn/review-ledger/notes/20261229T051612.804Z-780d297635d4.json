@@ -1,0 +1,31 @@
+{
+  "revision": "fd97e62718cec3608c55c4959bc41d3f9fe1a3c4",
+
+  "notes": [
+    {"path":"docs/conformance/station-runtime-conformance.md","note":"Regenerated from the locked Conduit 0.9.0 and Strands 1.30.0. Only the version cells changed; every probe still passes with the same fidelity.","inputs":["docs/conformance/station-runtime-conformance.md","docs/conformance/station-runtime-conformance.json"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. Claude Agent SDK stays at 0.3.358 and the page's statements hold.","inputs":["docs/conformance/tool-policy-delivery.md","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. The cited AI SDK version stays 6.0.354.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Corrected the statement that Station pins Conduit 0.8.0; package.json now names 0.9.0. Whether the binding fits Station was not tested here.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Compared with the regenerated evidence: schema version 3, inert install and both hosts still pass with Conduit 0.9.0. Removed the version from the probe sentence.","inputs":["docs/design/conduit-runtime-integration.md","docs/conformance/station-runtime-conformance.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. The snapshot paragraph is dated 2026-12-17 and stays as the state it describes.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. node-forge stays 1.5.0, koffi 3.5.1 and the stream-finish pin 6.0.354.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. Koffi stays 3.5.1. Windows installation remains untested here.","inputs":["docs/guides/desktop-build.md","pnpm-lock.yaml#/packages/koffi@3.5.0"]},
+
+    {"path":"docs/guides/development.md","note":"The Basis Pane manifest returns jsdom to main's floor. The documented setup commands did not change.","inputs":["docs/guides/development.md","packages/basis-pane/package.json"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"jsdom returns to 31.0.1, because 31.3.0 changes what 96 page tests assume. The guide's jsdom statements describe test coverage, not a version.","inputs":["docs/guides/responsive-ui.md","package.json#/devDependencies/jsdom"]},
+
+    {"path":"docs/privacy-policy.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. jsdom is a test tool and is not part of the shipped app, so no data flow changes.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. jsdom is a test tool and is not part of the shipped app.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The correction only returns jsdom and its bcp-47 helpers to main's versions. MCP ext-apps stays at 2.2.0.","inputs":["examples/mcp-ui-demo/README.md","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.1.0"]}
+  ]
+}

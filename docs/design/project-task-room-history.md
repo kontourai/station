@@ -112,8 +112,9 @@ remain v5 and older writers are refused. Existing records keep their bytes.
 The stored member principal carries the resolved principal and Device IDs, not
 an authorization grant. The personal room runtime separately checks the
 current share, membership revision and transport before effects and delivery.
-For signed members, history and live history updates omit shared agent
-answers before resolving labels. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
+For signed members, history and live updates carry only what people wrote, as
+the shared Task's page does: no agent answer, start or end, no chat, turn or run
+ID, no status line, thread reply or file. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
 checks the current publication and execution permission again. A Contributor
 who becomes a Viewer can still read Task messages. They lose access to
 the published answers and [their comments](../reference/api.md#shared-answer-comments).
@@ -206,8 +207,7 @@ Background follower and search-backfill writes yield between contention
 attempts instead of busy-waiting on the main thread. Observed provider-event
 publication also uses immediate write attempts and a yielding availability
 probe before retries, preserving the same event identity and bounded retry
-budget. This lets a room worker receive authorization while holding its write
-transaction. The image-reply overlap regression in
+budget. The image-reply overlap regression in
 `task-room-conversation-module.test.ts` exercises this ordering through the
 continuation route and checks durable room history.
 
@@ -218,14 +218,29 @@ reference writes, operational-event journals, conversation history and lineage,
 steer inputs, native session bindings, declared outputs, Session work-item
 associations, Task memory summary revisions and record versions, and Learning
 dismissal and promotion rows (#4003, `EventStore.taskMemoryStore()`, one
-`BEGIN IMMEDIATE` transaction per write), and source-seal/provider-admission transactions. These writers can still collide with room workers and block the
-event loop; [#3701](https://github.com/kontourai/station/issues/3701) remains open.
-This change does not establish universal deadlock freedom or worker recovery
-after another writer blocks the event loop.
+`BEGIN IMMEDIATE` transaction per write), and source-seal/provider-admission transactions. A room worker therefore must not
+keep the write lock for as long as the main thread takes to answer it: the main
+thread may itself be waiting for that lock
+([#3701](https://github.com/kontourai/station/issues/3701)).
+
+- **Open and append** ask with nothing locked. The worker then takes the lock
+  only if it is free, checks the stored facts again and commits. When another
+  writer had the lock, it asks again before the next try. Opening a room that
+  exists takes no write lock.
+- **Seals, transfers and shared-document edits** do their work first and ask
+  right before the commit, inside the transaction. The worker waits 100 ms for
+  the answer, then rolls back, pauses and runs the transaction again, at most
+  six times within two seconds ([locked-commit-question.ts](../../src-server/services/orchestration/locked-commit-question.ts)).
+  Each question has its own number, so a late answer permits nothing. A write
+  that starts during a long transfer still waits for that work and its question.
+  When no try is answered the result is `unavailable` and nothing was written.
+  Each room worker takes one request after another. The main process gives a
+  request five seconds from when the worker takes it up, not from when it was
+  sent.
 
 Capabilities and agent authorization are checked before work, immediately
-before a write after the worker owns its SQLite transaction, and again before a
-read batch is disclosed. A revocation that arrives during link resolution or
+before a write, again whenever the worker had to wait for SQLite in between,
+and again before a read batch is disclosed. A revocation that arrives during link resolution or
 SQLite contention therefore commits and reveals nothing. Resolved `receipt`
 links are a first-class outcome-link kind distinct from the authority receipt
 that proves how any link was resolved.
@@ -246,6 +261,15 @@ to `unavailable` without an unhandled fire-and-forget rejection.
 a separate deliberate lifecycle body with a terminal outcome and optional exact
 run, revision, and receipt-backed outcome links. This preserves an honest
 material history when a participant leaves or TTL expires before work settles.
+For a person in a browser, a lapse is recorded only after 12 hours away, with
+the time it began. Until then the live room hides them, and returning adds no
+record. A hidden tab would otherwise add two records each time, and history keeps
+only its newest 10,000. A restart ends every open presence and records each once.
+Closing one of a person's tabs records nothing while another still shows the
+Task. Browser pages leave out people coming and going, and read on until a page
+is at least half full, so an old Task does not open on an empty page.
+Losing access has no such wait: every read of the live room first ends the
+presence of anyone whose last request is no longer current, and records it then.
 
 This core intentionally does not assert SSE delivery, SDK/UI composition, two
 distinct-human identity, hosted membership, or restart-resolvable revision

@@ -100,6 +100,7 @@ interface Harness {
 function build(
   origin: string | null = ORIGIN,
   liveOrigin?: () => string | null,
+  accountSignedIn?: () => boolean,
 ): Harness {
   const home = makeTempDir('station-passkey-');
   const clock = { now: 1_800_000_000_000 };
@@ -126,6 +127,7 @@ function build(
       resolveGrantedScope: (candidate) => DEVICES[candidate]?.scope,
     },
     passkeys: service,
+    ...(accountSignedIn ? { accountSignedIn } : {}),
   });
   const host = new Hono();
   host.route(
@@ -400,6 +402,48 @@ describe('enrollment happy path', () => {
     expect(third.res.status).toBe(409);
     expect(third.body.error).toBe('request_closed');
     expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(2);
+  });
+
+  test('while an account is signed in in that browser, nobody asks for a passkey or finishes one the host confirmed', async () => {
+    let signedIn = false;
+    const own = build(ORIGIN, undefined, () => signedIn);
+    const { started, options } = await confirmedWithOptions(own);
+    const answer = new SoftwareAuthenticator().register(options, {
+      origin: ORIGIN,
+    });
+    const refused = async (response: Response) => {
+      expect(response.status).toBe(403);
+      expect((await json(response)).error).toBe('station_owner_only');
+    };
+
+    // Somebody signs in after the owner confirmed at the computer.
+    signedIn = true;
+    await refused(await verify(own, started.requestId, answer, 'Mine now'));
+    expect(await optionsFor(own, started.requestId)).toMatchObject({
+      res: { status: 403 },
+      body: { error: 'station_owner_only' },
+    });
+    await refused(await fetchStatus(own, started.requestId));
+    await refused(
+      await own.consent.request(`${PATH}/requests`, {
+        method: 'POST',
+        headers: browserHeaders(),
+        body: '{}',
+      }),
+    );
+    expect((await json(await hostCall(own, ''))).passkeys).toHaveLength(0);
+
+    const page = await own.consent.request(PATH, { headers: { host: HOST } });
+    expect(page.status).toBe(403);
+    const text = await page.text();
+    expect(text).toContain('Sign out of it here to use Station as its owner');
+    expect(text).not.toContain('Create passkey');
+
+    // Signed out again, the owner goes on where they were.
+    signedIn = false;
+    expect(
+      (await verify(own, started.requestId, answer, 'Primary')).status,
+    ).toBe(201);
   });
 
   test('a second passkey after the confirmation window lapses needs a new host confirmation', async () => {

@@ -20,8 +20,6 @@ export const CHAT_ATTACHMENT_MAX_COMMAND_JSON_BYTES = 22 * 1024 * 1024;
  * limit. Refusing early on a conservative count is the cheaper mistake.
  */
 export const CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES = 64 * 1024 * 1024;
-/** The same measure, summed across every conversation in one Station home. */
-export const CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES = 512 * 1024 * 1024;
 export const CHAT_ATTACHMENT_MAX_DATA_URL_LENGTH =
   Math.ceil((CHAT_ATTACHMENT_MAX_BYTES * 4) / 3) + 128;
 

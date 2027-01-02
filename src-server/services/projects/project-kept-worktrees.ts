@@ -1,7 +1,10 @@
 import { basename } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
+import type {
+  ProjectWorktreesRead,
+  WorktreeCleanupPreservation,
+} from '@kontourai/station-contracts/workspace-isolation';
 import {
   mapWithConcurrency,
   withinDeadline,
@@ -36,6 +39,8 @@ type ReadInput = {
   purpose: 'list' | 'sizes';
   includeUnrecorded: boolean;
   mayDiscard: boolean;
+  /** The caller is a device paired with limited access (RD-1). */
+  narrowed: boolean;
 };
 type Listing = Awaited<ReturnType<typeof readVerifiedWorktrees>>;
 type RepositoryRead =
@@ -240,6 +245,15 @@ async function checkFolder(
     : 'missing';
 }
 
+function cleanupPreservation(kept: WorktreeCleanupPreservation | undefined) {
+  return kept
+    ? {
+        cleanupPreservedReason: kept.reason,
+        ...(kept.unsaved ? { cleanupUnsaved: kept.unsaved } : {}),
+      }
+    : {};
+}
+
 export function createProjectKeptWorktreeReader(deps: {
   filesystemBudget: WorktreeFilesystemBudget;
   orchestrationService: Pick<
@@ -248,7 +262,7 @@ export function createProjectKeptWorktreeReader(deps: {
     | 'firstStartedMetadataOfThread'
     | 'currentConversationSessionId'
     | 'canUserReadSession'
-    | 'canUserMutateSession'
+    | 'canUserEndSession'
   >;
   taskCheckoutDirectories: () => readonly string[];
   eventStore: Pick<
@@ -336,7 +350,8 @@ export function createProjectKeptWorktreeReader(deps: {
     previous: RecentScan | undefined,
     remember: (scan: RecentScan) => void,
   ) => {
-    const { project, authority, includeUnrecorded, mayDiscard } = input;
+    const { project, authority, includeUnrecorded, mayDiscard, narrowed } =
+      input;
     const orchestration = deps.orchestrationService;
     const roots = shared.starts.records.map(({ threadId }) => threadId);
     const rows =
@@ -423,16 +438,17 @@ export function createProjectKeptWorktreeReader(deps: {
           canonicalPath: state === 'present' ? path : undefined,
           row: {
             ...row,
-            cleanupPreservedReason: deps.settlements.readCleanupPreservation(
-              row.conversationId,
+            ...cleanupPreservation(
+              deps.settlements.readCleanupPreservation(row.conversationId),
             ),
             folderState: state,
             canDiscard:
               mayDiscard &&
-              orchestration.canUserMutateSession(
+              orchestration.canUserEndSession(
                 row.conversationId,
                 authority.userId,
                 authority.tenantExecutionContext,
+                narrowed,
               ),
           } satisfies ProjectWorktreesRead['kept'][number],
         };

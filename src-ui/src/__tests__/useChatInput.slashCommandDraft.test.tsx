@@ -99,6 +99,7 @@ const notices = () =>
   (activeChatsStore.getSnapshot()[CHAT]?.ephemeralMessages ?? []).map(
     (message) => String(message.content),
   );
+const onTheBox = () => activeChatsStore.getSnapshot()[CHAT]?.commandNotice;
 /** Longer than the composer's 500 ms draft save. */
 const pastDraftSave = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 650)));
@@ -248,7 +249,6 @@ describe('slash commands and the saved draft', () => {
   // nothing ran, so the line stays to be corrected, saved with it.
   for (const [line, said] of [
     ['/hlep me', 'Unknown command: /hlep me'],
-    ['/help "unclosed', 'Could not read /help "unclosed'],
     ['/clear', '/clear isn’t a Station command'],
   ] as const) {
     test(`a command that did not run (${line}) keeps its line in the composer and saved`, async () => {
@@ -263,6 +263,28 @@ describe('slash commands and the saved draft', () => {
       expect(chatDraftsStore.get(CHAT)).toBe(line);
     });
   }
+
+  test('what is wrong with the typed values is said once on the box, until the line changes', async () => {
+    const line = '/help "unclosed';
+    const { result } = renderComposer();
+    act(() => result.current.handleInputChange(line));
+    for (const attempt of [1, 2]) {
+      await act(async () => {
+        await result.current.handleSend();
+      });
+      expect(result.current.commandNotice).toEqual({
+        line,
+        text: 'Nothing was sent. A quote (") is opened and never closed.',
+        attempt,
+      });
+    }
+    expect(notices()).toEqual([]);
+    expect(composerText()).toBe(line);
+    act(() => result.current.handleInputChange(`${line}"`));
+    expect(onTheBox()).toBeUndefined();
+    act(() => result.current.handleInputChange(line));
+    expect(result.current.commandNotice).toBeUndefined();
+  });
 
   test("a command in one chat leaves another chat's pending save to land", async () => {
     const { result, rerender } = renderComposer(vi.fn(), OTHER);

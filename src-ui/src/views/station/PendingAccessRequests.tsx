@@ -14,6 +14,7 @@ import {
   type PairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
+import { pairingLoginCopy } from '@kontourai/station-contracts/pairing-login-copy';
 import {
   DevicePairingRequestActionError,
   useAttentionQuery,
@@ -192,9 +193,12 @@ export function PendingAccessRequests({
                 ) : null}
                 {!canApprove ? (
                   <span className="station-request__detail">
-                    {delegation
-                      ? `${currentDeviceNoun().sentenceStart} can’t approve another Station. Approve it from the Station’s own computer, or ask the operator.`
-                      : `${currentDeviceNoun().sentenceStart} can’t grant that access. Approve it from the Station’s own computer, or ask the operator.`}
+                    {request.requesterLogin &&
+                    request.deviceOwner === 'operator-required'
+                      ? pairingLoginCopy.answerElsewhere
+                      : delegation
+                        ? `${currentDeviceNoun().sentenceStart} can’t approve another Station. Approve it from the Station’s own computer, or ask the operator.`
+                        : `${currentDeviceNoun().sentenceStart} can’t grant that access. Approve it from the Station’s own computer, or ask the operator.`}
                   </span>
                 ) : null}
                 {denyError ? (

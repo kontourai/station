@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { expect, test, vi } from 'vitest';
 import {
@@ -13,6 +12,10 @@ import type {
   ProviderSessionStartInput,
 } from '../../../providers/adapter-shape.js';
 import type { createNativeOutputGrantAuthority } from '../../../runtime/native-output-turn-grant.js';
+import {
+  LOCAL_OPERATOR_PRINCIPAL_ID,
+  principalForRecordedSessionOwner,
+} from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -60,7 +63,7 @@ test('shutdown preserves an idle resumable room Session for an authorized reply 
     join(makeTempDir('room-restart-'), 'events.sqlite'),
   );
   const authority = sessionReadAuthorityFromRequest(
-    'owner-user',
+    LOCAL_OPERATOR_PRINCIPAL_ID,
     undefined,
     undefined,
   );
@@ -77,10 +80,10 @@ test('shutdown preserves an idle resumable room Session for an authorized reply 
       input: {
         threadId,
         provider: 'claude',
-        metadata: { userId: 'owner-user' },
+        metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
       },
     },
-    { userId: 'owner-user' },
+    { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     {
       roomExecutionBinding: { projectId: 'room-project', taskId: 'room-task' },
     },
@@ -93,7 +96,7 @@ test('shutdown preserves an idle resumable room Session for an authorized reply 
       threadId: 'another-active-thread',
       turnId: 'active-turn',
       adapterId: 'station-agent',
-      principal: humanPrincipal('test', 'owner-user', 'Owner'),
+      principal: principalForRecordedSessionOwner(LOCAL_OPERATOR_PRINCIPAL_ID),
       configurationLease: { revision: 1 },
     },
     { isCurrent: () => true },
@@ -110,7 +113,7 @@ test('shutdown preserves an idle resumable room Session for an authorized reply 
     threadId,
     sessionId: threadId,
     method: 'session.configured',
-    metadata: { userId: 'owner-user' },
+    metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     createdAt: new Date().toISOString(),
   });
   for (const method of ['turn.started', 'turn.completed'] as const)
@@ -164,7 +167,7 @@ test('shutdown preserves an idle resumable room Session for an authorized reply 
     await expect(
       restarted.dispatchWithReceipt(
         command,
-        { userId: 'owner-user' },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         {
           receiverExecutionAdmission: { recheck },
         },
@@ -174,7 +177,7 @@ test('shutdown preserves an idle resumable room Session for an authorized reply 
     recheck.mockImplementation(async () => {});
     await restarted.dispatchWithReceipt(
       command,
-      { userId: 'owner-user' },
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
       {
         receiverExecutionAdmission: { recheck },
       },
@@ -207,18 +210,20 @@ test.each(['binding', 'recovery'] as const)(
       eventStore: store,
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
-    await service.startSessionInternal(
+    const started = await service.startSessionInternal(
       {
         type: 'start-session',
         input: {
           threadId: 'shutdown-binding-failure',
           provider: 'claude',
-          metadata: { userId: 'owner-user' },
+          metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         },
       },
-      { userId: 'owner-user' },
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
       {},
     );
+    expect(started.status).toBe('accepted');
+    expect(adapter.sessions.has('shutdown-binding-failure')).toBe(true);
     const recovery: SessionRecoveryCoordinator = Reflect.get(
       service,
       'recoveryCoordinator',

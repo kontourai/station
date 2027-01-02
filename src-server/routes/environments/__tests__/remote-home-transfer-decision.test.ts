@@ -7,6 +7,7 @@ import type {
 } from '@kontourai/station-contracts/project-task-room';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { createPersonalHomeAuthorityDatabase } from '../../../runtime/bootstrap/personal-home-authority-database.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { prepareContinuityDirectory } from '../../../security/continuity-storage.js';
@@ -152,6 +153,7 @@ async function createRemoteHome(
     store = new EventStore(databasePath);
     runtime = new ProjectTaskRoomRuntime({
       taskGraph: graph,
+      authorOf: () => TEST_AUTHOR,
       projectForId: (id) =>
         id === projectId ? { id, slug: projectId } : undefined,
       history: (authority) =>

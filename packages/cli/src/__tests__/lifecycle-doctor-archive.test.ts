@@ -105,8 +105,20 @@ describe('doctor from a prebuilt archive (#2675)', () => {
         status: 'pass',
         detail: `v0.0.0 (aaaaaaaaaaaa, stable ring, stable channel) at ${codeRoot.root}; lifecycle state in ${join(stationRoot, 'state', 'stable')}`,
       },
-      { label: 'git', status: 'fail', detail: 'Not found' },
+      // An installed Station runs without git.
+      {
+        label: 'git',
+        status: 'warn',
+        detail:
+          "Not found. Chats, files and terminals work without it. Comparing and undoing an agent's changes, separate worktrees, and anything from a Git address need it.",
+      },
     ]);
+    expect(
+      report.fixCommands.find((fix) => fix.label === 'Install git'),
+    ).toMatchObject({
+      command: expect.not.stringContaining('--version'),
+      reason: 'Optional: only for what the git line above names.',
+    });
     const labels = report.checks.map((check) => check.label);
     for (const toolchain of ['npm', 'tsx', 'Kontour package pins', 'Rust']) {
       expect(labels).not.toContain(toolchain);

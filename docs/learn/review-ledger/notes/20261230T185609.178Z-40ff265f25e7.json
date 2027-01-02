@@ -1,0 +1,17 @@
+{
+  "revision": "670142347ac0626867b9d8ebe4c8fe31296473a3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the three agent defaults, override precedence, device threshold and lock screen patches, time zones and the local Show alerts control against the delivery settings, notification policy and toast planner. The guide now distinguishes the preview and device controls. No live push service or phone was used.","inputs":["docs/user/settings.md","src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Inbox walkthrough against the approval receipt, Show alerts, Try an alert and Change motion settings. The same actions remain available with the preview on.","inputs":["docs/user/getting-started.md","src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Compared the preview group with the toast planner, device delivery policy and linked decision receipt. The existing split between sounds, pop-ups and server delivery still applies.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the link to Settings for Coordinator in #general. Only the notification guidance changed and the channel setup still applies.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Settings guidance on enabling feature previews. The notification wording leaves preview access and agent permissions unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Notification inbox label, identifier and visibility gate against the preview list and Settings. The existing opt-in path and defaults still apply.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

@@ -1,5 +1,9 @@
 import { buildSessionInventoryViewModel } from '@kontourai/station-basis-pane/session-inventory-view';
-import type { LinkedPullRequestSnapshot } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type LinkedPullRequestSnapshot,
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { GitReadLocation, GitStatusResult } from '@kontourai/station-sdk';
 import { useGitStatusQuery } from '@kontourai/station-sdk';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
@@ -11,6 +15,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useInboxRowActionsPreview } from '../../hooks/useInboxRowActionsPreview';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts } from '../../views/home/work-facts';
@@ -21,6 +26,7 @@ import {
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { PULL_REQUEST_CHECKS_LABEL } from '../pull-requests/pull-request-checks-label';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -30,6 +36,7 @@ import {
   type InboxDetailsMenu,
 } from './InboxDetailsActions';
 import './ChatInboxHoverCard.css';
+import { branchLabel } from '../../utils/branchLabel';
 
 /** Hover-card geometry: fixed width, clamped into the viewport beside the row. */
 const CARD_WIDTH = 340;
@@ -57,13 +64,6 @@ const BASIS_GROUP_ORDER = [
   'inputs',
 ] as const;
 
-const checksLabels = {
-  passing: 'Checks passing',
-  failing: 'Checks failing',
-  pending: 'Checks pending',
-  'awaiting-approval': 'Checks need approval',
-};
-
 const reviewLabels = {
   approved: 'Approved',
   changes_requested: 'Changes requested',
@@ -75,7 +75,7 @@ function pullRequestStatusText(status: LinkedPullRequestSnapshot) {
   return [
     status.pullRequestState,
     status.isDraft ? 'Draft' : undefined,
-    status.checks ? checksLabels[status.checks] : undefined,
+    status.checks ? PULL_REQUEST_CHECKS_LABEL[status.checks] : undefined,
     status.reviewDecision ? reviewLabels[status.reviewDecision] : undefined,
     status.mergeability === 'conflicting' ? 'Merge conflict' : undefined,
     landing?.state === 'armed' ? 'Auto-merge armed' : undefined,
@@ -352,7 +352,7 @@ function ChatInboxCardBody({
   // that have Git. A checkout the endpoint positively reported as a non-repo
   // suppresses the section; "unknown yet" does not (explicit and Task-kept
   // links stay visible while git is still being read or has no local cwd).
-  const gitIsNonRepo = git.data != null && git.data.isRepo === false;
+  const gitIsNonRepo = git.data?.isRepo === false && !git.data.folderMissing;
   const cachedLinks = hostDetails ? facts?.pullRequests : undefined;
   const links = useQuery({
     queryKey: [
@@ -435,19 +435,20 @@ function ChatInboxCardBody({
     !gitIsNonRepo &&
     (prLinks.length > 0 ||
       (!cachedLinks && (links.isPending || !!links.error)));
+  const prList = pullRequestListWording(prLinks);
   const prSection = prSectionVisible ? (
     <section
       className="chat-dock-inbox-hover-card__section"
-      aria-label="Pull requests"
+      aria-label={prList.heading}
     >
-      <h4>Pull requests</h4>
+      <h4>{prList.heading}</h4>
       {!cachedLinks && links.isPending ? (
         <p className="chat-dock-inbox-hover-card__gap">
-          Reading pull requests…
+          Reading {prList.plural}…
         </p>
       ) : !cachedLinks && links.error ? (
         <p className="chat-dock-inbox-hover-card__gap">
-          Pull requests unavailable
+          {prList.heading} unavailable
         </p>
       ) : prLinks.length > 0 ? (
         <>
@@ -457,7 +458,7 @@ function ChatInboxCardBody({
                 key={`${link.source}:${link.host}/${link.repository.owner}/${link.repository.name}#${link.ref}`}
               >
                 <span className="chat-dock-inbox-hover-card__pr-ref">
-                  #{link.ref}
+                  {pullRequestWording(link).reference}
                 </span>
                 <span className="chat-dock-inbox-hover-card__pr-title">
                   <bdi>
@@ -477,7 +478,8 @@ function ChatInboxCardBody({
           </ul>
           {prLinks.length > PR_PREVIEW_LIMIT && (
             <p className="chat-dock-inbox-hover-card__more">
-              +{prLinks.length - PR_PREVIEW_LIMIT} more in Linked pull requests
+              +{prLinks.length - PR_PREVIEW_LIMIT} more in Linked{' '}
+              {prList.plural}
             </p>
           )}
         </>
@@ -606,28 +608,31 @@ function ChatInboxCardBody({
             <bdi>{identity.label}</bdi>
           </dd>
         </div>
-        <div>
-          <dt>Status</dt>
-          <dd className="chat-dock-inbox-hover-card__status">
-            {/* The row's own status line, from the same ladder call. */}
-            <span
-              className="chat-dock-inbox-hover-card__status-word"
-              data-tone={status.tone}
-            >
-              <InboxRowStatusGlyph
-                status={status}
-                animate={status.tone === 'active'}
-              />
-              {/* A failure's cause is the notice below, in full, not a
-                  second copy on this line. */}
-              {status.rung === 'failed' ? (
-                status.word
-              ) : (
-                <WorkStatusLineText status={status} />
-              )}
-            </span>
-          </dd>
-        </div>
+        {/* The sheet of an idle chat gives the time alone, as its row does. */}
+        {(showTitle || status.word !== WORK_STATUS_WORDS.idle) && (
+          <div>
+            <dt>Status</dt>
+            <dd className="chat-dock-inbox-hover-card__status">
+              {/* The row's own status line, from the same ladder call. */}
+              <span
+                className="chat-dock-inbox-hover-card__status-word"
+                data-tone={status.tone}
+              >
+                <InboxRowStatusGlyph
+                  status={status}
+                  animate={status.tone === 'active'}
+                />
+                {/* A failure's cause is the notice below, in full, not a
+                    second copy on this line. */}
+                {status.rung === 'failed' ? (
+                  status.word
+                ) : (
+                  <WorkStatusLineText status={status} />
+                )}
+              </span>
+            </dd>
+          </div>
+        )}
         {item.updatedAt > 0 && (
           <div>
             <dt>Updated</dt>
@@ -684,7 +689,7 @@ function GitFacts({
     <>
       <p className="chat-dock-inbox-hover-card__branch">
         <span className="chat-dock-inbox-hover-card__branch-name">
-          {git.branch}
+          {branchLabel(git)}
         </span>
         {dirty > 0 && (
           <span className="chat-dock-inbox-hover-card__dirty">

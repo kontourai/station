@@ -8,6 +8,7 @@ import {
   type StationStateScope,
   stationStateKey,
 } from '../connections/station-state';
+import { holdTabStreamsWhile } from '../lib/hiddenTabStreams';
 import { migrateSnoozeKeys } from '../utils/activity-snooze-store';
 import { newerConversationActivity } from '../utils/conversation-activity';
 import { migrateInboxDismissals } from '../utils/inbox-dismissal-store';
@@ -35,7 +36,6 @@ import {
   mergeChatUpdates,
   navigateHistoryDownState,
   navigateHistoryUpState,
-  QUEUED_MESSAGES_MAX_COUNT,
   removeQueuedMessageState,
   reorderQueuedMessageState,
   serializeActiveChats,
@@ -758,11 +758,11 @@ export class ActiveChatsStore {
     if (droppedQueuedMessages.length > 0) {
       this.appendSystemNotice(
         sessionId,
-        `This chat can hold ${QUEUED_MESSAGES_MAX_COUNT} queued follow-ups; the oldest ${
+        `There is no room for more waiting messages in this chat. The oldest ${
           droppedQueuedMessages.length === 1
             ? 'one was'
             : `${droppedQueuedMessages.length} were`
-        } removed to make room.\nRemoved: ${droppedQueuedMessages.join('\nRemoved: ')}`,
+        } removed.\nRemoved: ${droppedQueuedMessages.join('\nRemoved: ')}`,
       );
     }
     this.notify(shouldPersist);
@@ -894,12 +894,9 @@ export class ActiveChatsStore {
       action?: {
         label: string;
         handler: () => void;
-        /** Ask first with the shared unconfirmed-message discard. */
-        confirm?: 'unconfirmed-discard';
       };
       sendFailure?: boolean;
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-      queuedRetry?: boolean;
       childWorkKey?: string;
       extensionStatus?: 'compaction' | 'clear';
       backgroundTaskNotice?: BackgroundTaskNotice;
@@ -1037,3 +1034,9 @@ conversationsStore.setActiveConversationReader((key) =>
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   activeChatsStore.flushOnPageHide(window, document);
 }
+// This page sends a queued follow-up when the stream says the turn ended.
+holdTabStreamsWhile(() =>
+  Object.values(activeChatsStore.getSnapshot()).some(
+    (chat) => chat.queuedMessages?.length > 0,
+  ),
+);

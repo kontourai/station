@@ -1,0 +1,7 @@
+{
+  "revision": "ad233f58929b1222e6a599b39dda7ef6eb6ca857",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the frontend unsaved changes guidance. Task relationships now register the existing draft and retry guards without changing the guard contract.","inputs":["scripts/unsaved-guard-gate.mjs"]}
+  ]
+}

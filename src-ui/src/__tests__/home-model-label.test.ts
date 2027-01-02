@@ -96,7 +96,7 @@ describe('Home names a model the same way its sibling card does (station#3391)',
     const label = continueCardLabel('claude-opus-5[1m]', []);
     // Honest in both directions: it never claims a name the catalog did not
     // give, and it never hands the user the internal id it was derived from.
-    expect(label).toBe('Opus 5 (1M)');
+    expect(label).toBe('Claude Opus 5 (1M)');
     expect(label).not.toBe('claude-opus-5[1m]');
     // And the sibling card agrees about that case too — the point of the
     // shared derivation is that neither path has its own fallback.
@@ -109,13 +109,13 @@ describe('Home names a model the same way its sibling card does (station#3391)',
   });
 
   test('hyphenated version digits read as one version, a date stamp does not', () => {
-    expect(prettifyModelId('claude-opus-5-5')).toBe('Opus 5.5');
-    expect(prettifyModelId('claude-opus-5-5[1m]')).toBe('Opus 5.5 (1M)');
-    expect(prettifyModelId('claude-3-5-sonnet')).toBe('3.5 Sonnet');
+    expect(prettifyModelId('claude-opus-5-5')).toBe('Claude Opus 5.5');
+    expect(prettifyModelId('claude-opus-5-5[1m]')).toBe('Claude Opus 5.5 (1M)');
+    expect(prettifyModelId('claude-3-5-sonnet')).toBe('Claude 3.5 Sonnet');
     expect(prettifyModelId('claude-sonnet-4-5-20250929')).toBe(
-      'Sonnet 4.5 20250929',
+      'Claude Sonnet 4.5 20250929',
     );
-    expect(continueCardLabel('claude-opus-5-5', [])).toBe('Opus 5.5');
+    expect(continueCardLabel('claude-opus-5-5', [])).toBe('Claude Opus 5.5');
   });
 
   test('a session with no model at all says so rather than inventing one', () => {
@@ -133,11 +133,7 @@ describe('Home names a model the same way its sibling card does (station#3391)',
     const bedrock = 'us.anthropic.claude-sonnet-4-5-20250929-v1:0';
     expect(continueCardLabel(bedrock, [])).toBe(bedrock);
     expect(continueCardLabel('openai/gpt-5', [])).toBe('openai/gpt-5');
-    // 'claude-' prettifies to the empty string: prefix stripped, nothing left.
-    // Asserted on the PRETTIFIER ITSELF as well as through the card, because
-    // `modelDisplayLabel` carries its own `|| id` guard — going through the
-    // card alone passes with the prettifier's guard removed, so it proves the
-    // pair rather than either one (found by).
+    // A bare family prefix is not a model name.
     expect(prettifyModelId('claude-')).toBe('claude-');
     // A dot that is not a version number is still a qualifier.
     expect(prettifyModelId('gpt-5.mini')).toBe('gpt-5.mini');

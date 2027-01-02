@@ -20,6 +20,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { findDialogWithControl } from '../../../__tests__/fixtures/dialog-with-control';
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -514,8 +515,13 @@ describe('Device setup', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Open device setup' }),
     );
+    const { dialog } = await findDialogWithControl(
+      'Set up devices',
+      'button',
+      'Continue',
+    );
     expect(
-      await screen.findByRole('dialog', { name: 'Set up devices' }),
+      within(dialog).getByRole('list', { name: 'Setup steps' }),
     ).toBeTruthy();
   });
 
@@ -534,9 +540,11 @@ describe('Device setup', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Open device setup' }),
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Set up devices',
-    });
+    const { dialog } = await findDialogWithControl(
+      'Set up devices',
+      'button',
+      'Continue',
+    );
     expect(
       await within(dialog).findByText(
         'Ask the Station operator to set up devices.',

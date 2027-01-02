@@ -150,15 +150,36 @@ const PILLS = [
   'Switched to Code reviewer · Codex · GPT 5',
   'User switched to dark mode',
   'Scheduled check-back',
-  'Interrupted when Station restarted',
+  'Station restarted while this was running',
   'Continued after restart',
   'Continued after running out of memory',
-  'Interrupted when the agent exited',
+  'The agent stopped while this was running',
 ];
 
 const userMessageHook = APPEARANCE_HOOKS.find(
   (hook) => hook.id === 'user-message',
 )!.selector;
+
+/**
+ * Wait until every finite animation has ended, so a geometry read never sees a
+ * row part-way through its entry slide. Reduced motion only shortens such an
+ * animation: until its first frame has passed the row is still drawn at the
+ * start position.
+ */
+async function finishEntryAnimations(page: Page) {
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations !==
+            Number.POSITIVE_INFINITY,
+        )
+        .map((animation) => animation.finished),
+    );
+  });
+}
 
 /**
  * Mount the rows as the dock lists them. `virtual` wraps each in the
@@ -238,6 +259,7 @@ async function transcriptFixture(width: number, virtual = false) {
     });
   }
   await fixture.page.locator('.message.assistant p').last().waitFor();
+  await finishEntryAnimations(fixture.page);
   return fixture;
 }
 
@@ -310,6 +332,11 @@ function readRows(page: Page) {
         const marker = element.classList.contains('transcript-change');
         const pill = element.querySelector('.transcript-change__pill');
         const rule = element.querySelector('.transcript-change__rule');
+        const mark = pill?.querySelector('.transcript-change__station-mark');
+        const words = document.createRange();
+        if (pill) words.selectNodeContents(pill);
+        if (mark) words.setStartAfter(mark);
+        const lines = mark ? [...words.getClientRects()] : [];
         return {
           kind: marker
             ? /transcript-change--(\w+)/.exec(element.className)![1]!
@@ -319,6 +346,12 @@ function readRows(page: Page) {
           box: box(element),
           pill: pill ? box(pill) : undefined,
           pillText: pill?.textContent ?? undefined,
+          // Station's own pills: how many lines the words take, and how far
+          // from its mark the first one begins.
+          lines: new Set(lines.map(({ top }) => Math.round(top))).size,
+          markGap: mark
+            ? lines[0]!.left - mark.getBoundingClientRect().right
+            : undefined,
           rule: rule ? getComputedStyle(rule).visibility : undefined,
           stationMarks: element.querySelectorAll(
             '.transcript-change__pill > .transcript-change__station-mark',
@@ -420,11 +453,21 @@ test.each([390, 1440])(
             ),
             name,
           ).toBeLessThanOrEqual(1);
-          // One pill height, whatever leads the pill.
-          expect(pill.bottom - pill.top, name).toBeCloseTo(
-            markers[0]!.pill!.bottom - markers[0]!.pill!.top,
-            0,
-          );
+          // One pill height, whatever leads the pill. A sentence may take a
+          // second line where a phone is narrow or its text is wide, and
+          // Station's mark stays beside its first word.
+          const oneLine = markers[0]!.pill!.bottom - markers[0]!.pill!.top;
+          if (marker.lines < 2)
+            expect(pill.bottom - pill.top, name).toBeCloseTo(oneLine, 0);
+          else {
+            expect(width, name).toBe(390);
+            expect(marker.lines, name).toBe(2);
+            expect(pill.bottom - pill.top, name).toBeLessThan(2 * oneLine);
+          }
+          if (marker.markGap !== undefined) {
+            expect(marker.markGap, name).toBeGreaterThanOrEqual(2);
+            expect(marker.markGap, name).toBeLessThanOrEqual(8);
+          }
         }
 
         // No block overlaps the next one.

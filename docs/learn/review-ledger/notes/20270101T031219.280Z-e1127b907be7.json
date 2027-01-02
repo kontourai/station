@@ -1,0 +1,7 @@
+{
+  "revision": "3d113ebc68e08e17d5772495dcc4b5dc1aa0af73",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Work map disabled and incompatible view messages against the draft instructions. Choosing live Tasks still requires an explicit Project selection for a new review and never starts a routine.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]}
+  ]
+}

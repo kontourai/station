@@ -173,6 +173,23 @@ export class ConversationPullRequestLinkStore {
     );
   }
 
+  /** Drops the links of deleted chats. Safe to repeat. */
+  async forget(ids: readonly string[]): Promise<void> {
+    mkdirSync(dirname(this.filePath), { recursive: true });
+    const release = await acquireFileMutationLockAsync(
+      `${this.filePath}.mutation`,
+    );
+    try {
+      const document = validateDocument(this.store.read());
+      const linked = ids.filter((id) => document.conversations[id]);
+      for (const id of linked) delete document.conversations[id];
+      if (linked.length) this.store.write(document);
+      this.store.forgetPrevious();
+    } finally {
+      await release();
+    }
+  }
+
   private async mutate(
     conversationId: string,
     isCurrent: () => boolean,

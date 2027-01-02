@@ -1,0 +1,7 @@
+{
+  "revision": "9ff8d941da078618f5bffa9af9014777112592a2",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Projects and Automations rows with the changed specs. The edits fix the browser time zone in the schedule specs and press the workspace tiles by their words; no case was added, removed or renamed, so both rows still describe what runs.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts","tests/schedule-runs.spec.ts","tests/schedule.spec.ts"]}
+  ]
+}

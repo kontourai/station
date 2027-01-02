@@ -11,6 +11,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -40,6 +41,7 @@ import {
 import { ProjectBindingsStore } from '../../../services/projects/project-binding-store.js';
 import { ProjectIdentityService } from '../../../services/projects/project-identity-service.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
+import { ProjectPlaces } from '../../../services/projects/project-places.js';
 import { ProjectResourceResolver } from '../../../services/projects/project-resource-resolver.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
@@ -55,6 +57,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
+import { shortenHome } from '../../../utils/paths.js';
 import { createProjectRoutes } from '../projects.js';
 
 const roots: string[] = [];
@@ -111,7 +114,13 @@ async function fixture(
   const projectHome = join(root, 'project-home');
   mkdirSync(projectHome);
   const storage = new FileStorageAdapter(projectHome);
-  const projects = new ProjectService(storage);
+  const projects = new ProjectService(
+    storage,
+    undefined,
+    undefined,
+    undefined,
+    new ProjectPlaces(projectHome, () => storage.listProjects()),
+  );
   const bindings = new ProjectBindingsStore(projectHome);
   const manifests = new ProjectManifestStore(projectHome, storage, {
     bindings,
@@ -301,6 +310,55 @@ test("a delegation device cannot change a Project's folder, but still edits the 
   });
 });
 
+test("turning on the copying of other tools' chats takes the same authority; turning it off takes none", async () => {
+  const f = await fixture();
+  const created = await f.send(f.operator.credential, 'POST', '', {
+    name: 'Acme',
+    slug: 'acme',
+    workingDirectory: f.folderA,
+    copyEngineChats: false,
+  });
+  expect(created.status).toBe(201);
+  expect(f.stored('acme').copyEngineChats).toBe(false);
+  // What the follow service reads.
+  expect(f.storage.listProjects()[0]?.copyEngineChats).toBe(false);
+
+  const device = f.pair('delegation');
+  const refused = await f.send(device, 'PUT', '/acme', {
+    name: 'Acme renamed',
+    copyEngineChats: true,
+  });
+  expect(refused).toMatchObject({
+    status: 403,
+    body: { persisted: false, code: 'copy-engine-chats-not-granted' },
+  });
+  expect(f.stored('acme')).toMatchObject({
+    name: 'Acme',
+    copyEngineChats: false,
+  });
+  const agent = await f.sendInternally(true, 'PUT', '/acme', {
+    copyEngineChats: true,
+  });
+  expect(agent.status).toBe(403);
+  expect(f.stored('acme').copyEngineChats).toBe(false);
+
+  const allowed = await f.send(f.operator.credential, 'PUT', '/acme', {
+    copyEngineChats: true,
+  });
+  expect(allowed.status).toBe(200);
+  // On is what a Project without the field means, so nothing is stored.
+  expect(f.stored('acme')).not.toHaveProperty('copyEngineChats');
+
+  // The value it already has is no change, and off is always allowed.
+  expect(
+    (await f.send(device, 'PUT', '/acme', { copyEngineChats: true })).status,
+  ).toBe(200);
+  expect(
+    (await f.send(device, 'PUT', '/acme', { copyEngineChats: false })).status,
+  ).toBe(200);
+  expect(f.stored('acme').copyEngineChats).toBe(false);
+});
+
 test('the operator in person chooses a folder on create and update', async () => {
   const f = await fixture();
   expect(
@@ -320,6 +378,61 @@ test('the operator in person chooses a folder on create and update', async () =>
     ).status,
   ).toBe(200);
   expect(f.stored('acme').workingDirectory).toBe(f.folderB);
+});
+
+test('where a new Project goes is told to the operator only, and choosing it needs the folder grant', async () => {
+  const f = await fixture();
+  const ask = async (credential: string, parent?: string) =>
+    (
+      await f.send(
+        credential,
+        'GET',
+        `/creation-requests?${new URLSearchParams({
+          name: 'Harbor map',
+          ...(parent ? { parent } : {}),
+        })}`,
+        {},
+      )
+    ).body.data;
+  expect(await ask(f.operator.credential, f.folderA)).toEqual({
+    available: true,
+    folder: {
+      parent: shortenHome(f.folderA),
+      folder: shortenHome(join(f.folderA, 'harbor-map')),
+      usual: shortenHome(`${f.projectHome}-projects`),
+    },
+  });
+  expect(await ask(f.operator.credential, f.projectHome)).toMatchObject({
+    folder: { problem: 'inside-station' },
+  });
+  // A device that may even choose folders learns no names of this computer.
+  expect(
+    await ask(f.pair('standard', [PAIRING_SCOPE_CODING_EXEC]), f.folderA),
+  ).toEqual({ available: false });
+
+  const create = (credential: string, parentDirectory?: string) =>
+    f.send(credential, 'POST', '', {
+      name: 'Harbor map',
+      slug: `harbor-${randomUUID().slice(0, 8)}`,
+      ...(parentDirectory ? { parentDirectory } : {}),
+    });
+  const device = f.pair('delegation');
+  expect(await create(device, f.folderA)).toEqual({
+    status: 403,
+    body: REFUSAL,
+  });
+  expect(existsSync(join(f.folderA, 'harbor-map'))).toBe(false);
+  expect((await create(device)).body.data.workingDirectory).toBe(
+    join(`${f.projectHome}-projects`, 'harbor-map'),
+  );
+  const made = await create(f.operator.credential, f.folderA);
+  expect(made.body.data.workingDirectory).toBe(join(f.folderA, 'harbor-map'));
+  expect(made.body.data).not.toHaveProperty('parentDirectory');
+  const refused = await create(
+    f.operator.credential,
+    join(f.folderA, 'nowhere'),
+  );
+  expect(refused.status).toBe(400);
 });
 
 test('a device holding coding:exec chooses a folder on create and update', async () => {

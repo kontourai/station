@@ -29,6 +29,10 @@ import type { PluginLocalSourceStatus } from '@kontourai/station-contracts/plugi
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import {
+  type PairingScopeContextStore,
+  setGrantedPairingScope,
+} from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -83,7 +87,20 @@ const logger = {
   debug: vi.fn(),
 } as never;
 
-type Caller = 'operator' | 'member' | 'internal';
+type Caller =
+  | 'operator'
+  | 'member'
+  | 'internal'
+  // RD-2: the operator's own paired devices, narrowed by their scope.
+  | 'operator-display'
+  | 'operator-phone'
+  | 'operator-laptop';
+const OPERATOR_DEVICE_SCOPES: Partial<Record<Caller, string>> = {
+  'operator-display': 'orchestration:read',
+  'operator-phone': 'orchestration:read orchestration:operate',
+  'operator-laptop':
+    'orchestration:read orchestration:operate terminal:operate',
+};
 
 function writeManifest(dir: string, version: string, extra = {}) {
   writeFileSync(
@@ -139,14 +156,19 @@ function fixture() {
             authority: undefined,
             source: 'bearer',
           }
-        : caller === 'member'
+        : caller === 'member' || OPERATOR_DEVICE_SCOPES[caller]
           ? {
               kind: 'credential',
-              credential: 'member',
+              credential: caller,
               authority: 'device-credential',
-              deviceId: 'phone',
+              deviceId: caller,
               deviceKind: 'device',
               source: 'bearer',
+              // The auth boundary stamps owner standing on the operator's
+              // own device with a host shell.
+              ...(caller === 'operator-laptop'
+                ? { standing: 'owner-device' as const }
+                : {}),
             }
           : {
               kind: 'credential',
@@ -155,6 +177,12 @@ function fixture() {
               source: 'bearer',
             },
     );
+    const deviceScope = OPERATOR_DEVICE_SCOPES[caller];
+    if (deviceScope)
+      setGrantedPairingScope(
+        c as unknown as PairingScopeContextStore,
+        deviceScope,
+      );
     await next();
   });
   const proposals = new PluginLifecycleProposalService(home);
@@ -181,7 +209,11 @@ function fixture() {
             kind: 'human',
             display: 'Phone',
           };
-        if (caller === 'operator' || caller === 'internal')
+        if (
+          caller === 'operator' ||
+          caller === 'internal' ||
+          OPERATOR_DEVICE_SCOPES[caller]
+        )
           return {
             id: LOCAL_OPERATOR_PRINCIPAL_ID,
             kind: 'human',
@@ -383,6 +415,27 @@ describe('#2323 S4 GET /api/plugin-sources', () => {
     expect(response.status).toBe(404);
     expect(text).not.toContain('pulse');
     expect(observeTree).not.toHaveBeenCalled();
+  });
+
+  test('RD-1: the operator’s device sees it only with owner standing', async () => {
+    const f = fixture();
+    await f.previewAndInstall(f.source);
+    observeTree.mockClear();
+    // A read-only display is the operator narrowed to reading: the answer
+    // leads to a reinstall it could not make, so it is not shown.
+    const display = await f.statuses('operator-display');
+    expect(display.response.status).toBe(404);
+    expect(display.text).not.toContain('pulse');
+    expect(observeTree).not.toHaveBeenCalled();
+    // A phone paired without a host shell has the install scope but not the
+    // operator's standing (owner decision 2026-12-21): not shown either.
+    const phone = await f.statuses('operator-phone');
+    expect(phone.response.status).toBe(404);
+    expect(phone.text).not.toContain('pulse');
+    // The operator's own device with owner standing sees it as before.
+    const laptop = await f.statuses('operator-laptop');
+    expect(laptop.response.status).toBe(200);
+    expect(laptop.text).toContain('pulse');
   });
 
   test('Station’s internal agent caller gets 404: it walks nothing and changes no installation', async () => {

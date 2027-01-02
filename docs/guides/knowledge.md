@@ -334,9 +334,11 @@ Code) before writing the Project's first file into it. A scan with nothing to
 write registers nothing.
 
 Registering `code` makes indexed Project files retrievable, as indexing
-promises. In each chat turn of that Project, Station searches the Project's
-RAG namespaces for the user's message and adds the best-matching chunks
-(at most four, above a minimum score) to the turn's context. Unscoped and
+promises. In a private chat of the Station owner, Station searches the
+Project's RAG namespaces for the user's message and adds the best-matching chunks
+(at most four, above a minimum score) to the turn's context. Station leaves
+out Project rules and document matches in another person's chat or when
+others can read the answer. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
 adds files new to the namespace and reads again a file that changed since a
@@ -440,17 +442,9 @@ the Corpus adapter binding when opening a root and before cached reads, but does
 not pin that identity across a Station restart. Replacing the store directory can
 therefore cause a reopened registration to adopt a different store. Durable host
 binding is tracked in [corpus#61](https://github.com/kontourai/corpus/issues/61).
-Proposals submitted through this route are attributed to the operator; Corpus
-refuses that same person as an approver. Corpus permits the proposer to reject a
-proposal, but rejection retains its content. Proposal content remains in the
-store until erased through a separately authorized flow.
-With the preview enabled, open **Your knowledge → Look up a memory or
-proposal by ID**. Choose a proposal or enter an ID. The preview identifies
-the target. Affected claims are
-unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
-Corpus provides a cascade preview, but Station does not show it yet.
-Erasure remains unavailable until index cleanup and recovery are fenced
-([#4593](https://github.com/kontourai/station/issues/4593)).
+For candidates submitted through this route, the operator is the proposer
+and can reject the proposal but cannot approve it. Corpus keeps the content
+of rejected proposals. They no longer appear in **Your saved memories**.
 
 ### Choose what a chat remembers
 
@@ -509,6 +503,30 @@ Settings. Repeating an approved routine in a fresh message can offer
 **Draft skill** in **Your saved memories**. Review the name and instructions
 before choosing **Download SKILL.md**. The file is a separate copy.
 Downloading it neither installs the skill nor shares it with other people.
+
+### Delete a memory
+
+In **Settings → Your knowledge → Your saved memories**, choose **Delete** on a
+memory. Station first lists the memories that rest only on this one and go with
+it, and those that also rest on something else and stay. Those may repeat what
+you delete. If your memories change while the question is open, nothing is
+deleted and Station shows you the new list.
+
+If Station can’t confirm the result, choose **Delete** again to retry the
+same request. Once Station removes the selected private memory, you can’t
+restore it. New chats, search and recall no longer use that record. Station
+overwrites its text, search entries and review in its own files. If a file is
+in use, Station finishes cleanup later. A marker remains without the text.
+
+Deleting a saved memory leaves your chats in place. Deleting a chat or
+clearing its history removes its words from chat search. To remove a memory
+you saved separately, delete it in **Your saved memories**.
+
+Station can't take back what has already left the memory:
+
+- Chats that already used the memory keep what they wrote.
+- Backups can still hold a copy.
+- A connected Neo4j graph can still hold a copy.
 
 On an answer with a recorded context receipt, the lock indicates private
 memory and the folder indicates project sources. Expand **Added context**
@@ -607,7 +625,8 @@ Known limits:
   more, still marked as background.
 - **Other people's sessions.** The brief follows the person a session belongs
   to. A session another person started on this Station gets no brief from your
-  memory, and Station does not yet brief them from theirs.
+  memory, and Station does not yet brief them from theirs. Station also
+  leaves out your private memory when others can read the answer.
 - **Surface accumulation.** Station does not run Surface's projection (it needs
   custody records Station does not hold), so a conflict is found by comparing
   claims in the same subject and property. The Kit reports these as
@@ -739,6 +758,14 @@ This is what the [evals lane](https://github.com/kontourai/evals/blob/main/docs/
 needs for *defect escapes per human-review-minute*: review minutes per lineage
 (`reviewSeconds / 60` for its first human review, zero when never routed) and the
 routed set.
+
+## Check where the search index is stored
+
+Open **Customize → Knowledge → Advanced**. Station's built-in store needs no
+setup. If a saved vector store appears instead, you can edit its **Data
+directory**. **Test connection** checks the saved directory, so save an edit
+before testing it. Saving clears the earlier result. If a save fails, your edit
+stays in the field so you can choose **Save** again.
 
 ## `./station knowledge reindex` — (re)build the index
 
@@ -874,6 +901,16 @@ which model produced them, and a matching width is not proof. Each migrated
 root is rebuilt from its records with the current embedder, so a migration
 costs one embedding pass over the migrated documents.
 
+A folder under `projects/` without its `project.json` isn't a Project, so its
+documents aren't moved and stay as they are. The command names it, and moves the
+others:
+
+```
+Failed to migrate namespace acme-old/default: Knowledge namespace migration failed.
+```
+
+Put the `project.json` back from a backup and run the command again.
+
 ### The non-destructive guarantee
 
 Migration copies records into a project Knowledge store and builds its index.
@@ -974,7 +1011,7 @@ deleted. This means
 `./station knowledge search`/`search_knowledge` and the K3 index cover past conversations the same
 way they cover any other root: no separate "search my chat history" surface to learn.
 
-Two things make this root different from a personal or project store:
+Three things make this root different from a personal or project store:
 
 - **Read-only.** `root:conversations` is a derived projection, not somewhere you write new records.
   Every mutation (create/update/link/etc.) is rejected — the CLI/API surfaces this as an HTTP 405,
@@ -983,6 +1020,10 @@ Two things make this root different from a personal or project store:
   automatically appear in search results — run `./station knowledge reindex --root=root:conversations`
   (or a plain `./station knowledge reindex`, which covers every root) after conversations you want to
   find have happened.
+- **Deleting is not.** Deleting a chat, or clearing its history, also overwrites its title and words
+  in the index, whether the setting is on or off. If something else is using the index at that
+  moment, search no longer shows them, and Station removes them shortly after, or at its next start.
+  A connected Neo4j graph can still hold a copy.
 
 See [docs/design/knowledge-foundation.md](../design/knowledge-foundation.md)'s "Derived read-only
 roots" note for the implementation detail (canonical source, the `READ_ONLY` error code, and how
@@ -1014,13 +1055,14 @@ adapter instead of the create action.
 
 **Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
 you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
-offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
-checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
+offered until you have a writable personal store. Enter the vault's path, then choose **Check folder** before **Connect** becomes available. The check
+confirms that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
-(e.g. "storeRoot is an empty directory with no .obsidian/ vault marker"), never a generic "something
-went wrong" message and never silently creates a fresh store instead. Only once
-validation reports success does "Connect" register the vault as your personal knowledge store.
+(e.g. "This folder is empty. Choose your Obsidian vault."), never a generic "something
+went wrong" message and never silently creates a fresh store instead. The answer
+takes the place of the hint under the path. Only after a good check does **Connect** register the
+vault as your personal knowledge store.
 
 **Changing a registered store is not migration.** The current registry contract has separate
 create and deregister operations but no atomic replace operation. Settings therefore does not offer
@@ -1044,11 +1086,12 @@ For adapters without a validation hook, including the default adapter, a
 successful check does not confirm that the directory exists or contains
 readable records.
 
-To start without a folder, go to **Knowledge → Browse knowledge libraries →
-Create library**. This action appears when you can manage sources and the
-Project has no libraries or only read-only Markdown folders.
+To start without a folder, choose **Knowledge libraries → Create library**.
+This action appears when you can manage sources and the Project has no
+libraries or only read-only Markdown folders.
 
-Refresh rereads the registry. Registration does not prove successful indexing,
+**Refresh libraries** rereads the registry. If that read fails, the same button
+becomes **Retry libraries**. Registration does not prove successful indexing,
 live reads, or Agent access. **Disconnect** confirms the exact observed source
 and removes its registry entry while retaining files. If the source changed,
 refresh and review it before disconnecting again.
@@ -1078,6 +1121,32 @@ even under the same clock and path. Legacy registrations can omit it. This is no
 a record-content version or an execution grant; restoring metadata can retain
 its identifier.
 
+Deleting a Project removes its knowledge documents and their search index. A
+document that is still being uploaded at that moment isn't kept, and Station
+answers `Project not found`. Its registered libraries stay, with their files.
+**Customize > Knowledge** lists them under **Libraries of deleted Projects**,
+where the operator can disconnect them.
+
+Files in a repository or a folder you chose stay there. With **Write files** off,
+the only text of a document is in the search index, so it goes with the Project,
+and the question before Delete counts it. If the index folder is outside the
+Station home, other Stations may use it too: Delete then removes only this
+Project's documents from it.
+
+Delete also removes reviews, proposed changes, Factory runs, tool choices, agent
+teams, S3 connections, sign-ins made for this Project only, its Discord access,
+and open invitations. Tasks stay, with their files, plans and recordings, but the
+app shows only their title and status without the Project.
+
+Some other places keep traces of a deleted Project. An earlier Station could
+leave the search index of a Project behind; its words stay under `vectordb/` in
+Station's folder. Text that an earlier Station
+edited or deleted in a channel can remain in unused space of its files. Station's log files contain its
+name until they are removed by age. Its Tasks stay linked to their pull
+requests. An agent that was suspended or lost its maintainer stays on hold.
+Backups and exports made earlier still hold everything. Alerts already sent to
+a phone can't be called back.
+
 ### Import documents from your computer
 
 In **Files → Knowledge libraries → Import documents**, choose a registered default-format
@@ -1090,7 +1159,8 @@ No repository, host folder or embedding connection is required.
 
 The operator imports files into canonical raw records. Station retains exact
 original bytes and provenance under its home, independently of the generated
-record body. Importing does not rebuild the retrieval index. Agents with
+record body. Deleting a document from the library doesn't remove its original;
+deleting the Project does. Importing does not rebuild the retrieval index. Agents with
 authorized Knowledge tools can list and read the records without embeddings;
 registration and import alone do not establish a successful Agent answer.
 
@@ -1200,6 +1270,13 @@ files** choice before selecting **Save storage**. Clear the field and save
 to return to the default folder. A folder change leaves the old files in
 place. It does not move or copy them.
 
+With **Write files** off, the search file holds the only copy of the text.
+If that file is damaged, Station keeps every document it can still read. One
+it can't says **Text lost**: remove it, then add it again. Until none is
+missing, the damaged file stays beside the new one as `vectors.json.damaged`,
+under `vectordb/` in Station's folder. With **Write files** on, documents come
+back by themselves at the first search after a start.
+
 In **Rules & Steering**, **Save Rules** updates only `project-rules.md` or
 creates it if absent. Other files stay separate. If saving fails, the editor
 keeps your draft. For instructions that apply to new sessions, use **Project
@@ -1227,7 +1304,8 @@ Project's [Tool permissions](agent-configuration.md#shared-projects) and operato
 Defaults cannot broaden the Owner's selected source ceiling.
 
 The [Project Knowledge panel](../../src-ui/src/views/project-page/ProjectKnowledgeStores.tsx)
-detects connected libraries and offers **Create library** as described above. Expand a
+shows **Browse knowledge libraries** once the Project has a connected library.
+The Knowledge libraries section reports loading, failed and empty reads. Expand a
 store to browse its derived record graph; selecting a record reads it through
 the canonical store adapter. Detection never creates, imports, or migrates a
 store automatically, and records are not added wholesale to Agent prompts.
@@ -1270,7 +1348,7 @@ The plugin deliberately keeps the two-layer authority boundary visible:
 
 It shows personal roots plus roots for the active project only. Root choice stays explicit, so the
 surface does not invent an automatic recall-routing policy. If there is no relevant root, it links
-to `Settings → Knowledge` instead of showing an empty successful graph. A graph failure and a
+to `Settings → Your knowledge` instead of showing an empty successful graph. A graph failure and a
 canonical-record failure remain distinct visible errors.
 
 From the repository root, build and install it like the other examples:
@@ -1604,6 +1682,8 @@ Those require their own configured service or device observation.
 
 
 ## Reviewed learning lifecycle
+
+Lessons need a Station on Mac or Linux. On Windows, Station doesn't offer them.
 
 With **Learning lifecycle review** enabled, open a done Task and find
 **Lessons for the Project**. Choose **Review as learning** on a standing

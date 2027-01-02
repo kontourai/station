@@ -37,6 +37,9 @@ const loadMemberConversations = () =>
     (module) => ({ default: module.ProjectConversationList }),
   );
 
+const loadProjectAgentRoster = () =>
+  import('../../components/room/ProjectAgentRoster');
+
 type RequestScope = ReturnType<typeof useHostRequestAuthorityScope>;
 
 export function MemberProjectPage({
@@ -68,8 +71,13 @@ export function MemberProjectPage({
   const settings = canManageMembers && pathname.endsWith('/settings');
   const overview = destination === 'overview' && !settings;
   const tasks = destination === 'tasks' && !settings;
-  const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
+  // A link can name one shared Task (`?share=`). One that is no longer in the
+  // list opens nothing.
+  const [selectedShareId, setSelectedShareId] = useState(() =>
+    new URLSearchParams(window.location.search).get('share'),
+  );
   const [toolsProjectId, setToolsProjectId] = useState<string>();
+  const [rosterProjectId, setRosterProjectId] = useState<string>();
   const sharedWork = useScopedMemberProjectSharedTasksQuery(
     { id: project.id, slug: project.slug },
     requestScope,
@@ -184,6 +192,26 @@ export function MemberProjectPage({
                 ) : (
                   <Button onClick={() => setToolsProjectId(project.id)}>
                     Agents and tools
+                  </Button>
+                ))}
+              {/* Read only on request, like the tool library above. A relay
+                  connection cannot reach it, the same as published lessons. */}
+              {overview &&
+                supportsPublishedLessons &&
+                project.actions.includes('execute') &&
+                (rosterProjectId === project.id ? (
+                  <LazyBoundary
+                    load={loadProjectAgentRoster}
+                    componentProps={{
+                      scope: requestScope,
+                      projectSlug: project.slug,
+                      requested: true,
+                    }}
+                    pending={<SkeletonBlock label="Loading Project agents" />}
+                  />
+                ) : (
+                  <Button onClick={() => setRosterProjectId(project.id)}>
+                    Project agents
                   </Button>
                 ))}
               <div hidden={!tasks}>

@@ -10,10 +10,8 @@
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
-import {
-  SubagentTranscriptCard,
-  subagentSummaryPreview,
-} from '../components/chat/SubagentTranscriptCard';
+import { SubagentTranscriptCard } from '../components/chat/SubagentTranscriptCard';
+import { markdownPreviewLine } from '../utils/markdownPreviewLine';
 
 afterEach(cleanup);
 
@@ -68,13 +66,13 @@ describe('subagent card preview', () => {
   });
 
   test('a plain first line is shown as it reads', () => {
-    expect(subagentSummaryPreview('## Done\n\nAll **green**.')).toBe('Done');
-    expect(subagentSummaryPreview('```ts\nconst a = 1;\n```')).toBe(
+    expect(markdownPreviewLine('## Done\n\nAll **green**.')).toBe('Done');
+    expect(markdownPreviewLine('```ts\nconst a = 1;\n```')).toBe(
       'const a = 1;',
     );
-    expect(subagentSummaryPreview('Checked `a` and `b`.')).toBe(
+    expect(markdownPreviewLine('Checked `a` and `b`.')).toBe(
       'Checked a and b.',
     );
-    expect(subagentSummaryPreview('Notes:\n\nNo list follows.')).toBe('Notes:');
+    expect(markdownPreviewLine('Notes:\n\nNo list follows.')).toBe('Notes:');
   });
 });

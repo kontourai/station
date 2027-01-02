@@ -4,6 +4,10 @@ import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
+import {
+  settledAgentName,
+  startAgentProblem,
+} from '../../components/chat-start/start-agent-problem';
 import { Dialog } from '../../components/Dialog';
 import { InlineLink } from '../../components/InlineLink';
 import { ModelSelector } from '../../components/ModelSelector';
@@ -19,6 +23,7 @@ import {
   approvalModeLabel,
 } from '../../utils/approvalMode';
 import { runtimeCatalogVisibleModels } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import { ProjectEngineAccount } from '../project-page/ProjectDefaultsCard';
 import type { ProjectForm, SetProjectField } from './types';
 import { globalAgentsOnly } from './utils';
@@ -67,7 +72,7 @@ function AgentsOffered({
         }
       >
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={() => {
             setDraft(value);
             setOpen(true);
@@ -146,12 +151,19 @@ export default function ChatDefaultsSection({
   const stationAgentId = config?.newChatDefault?.agent;
   const stationAgent =
     agents.find((agent) => agent.slug === stationAgentId)?.name ??
-    stationAgentId;
+    (stationAgentId &&
+      (settledAgentName({ slug: stationAgentId, by: 'default' }) ??
+        stationAgentId));
+  // The Station's default is what counts here, and this Station has it no more.
+  const { settledAgent, defaultSelection } = selection;
+  const defaultGone =
+    !form.defaultAgent &&
+    settledAgent !== undefined &&
+    settledAgent.slug === stationAgentId &&
+    defaultSelection.settledGone;
   const providers = modelConnections.filter(
     (connection) =>
-      connection.kind === 'model' &&
-      connection.enabled &&
-      connection.status === 'ready',
+      connection.kind === 'model' && connectionMayStart(connection),
   );
   const modelProvider = providers.find(
     ({ id }) => id === form.defaultProviderId,
@@ -184,7 +196,11 @@ export default function ChatDefaultsSection({
     >
       <PageRow
         label={<label htmlFor={agentInput}>Agent</label>}
-        description={defaults.engineLabel && `Runs on ${defaults.engineLabel}.`}
+        description={
+          defaultGone
+            ? `${startAgentProblem(settledAgent, true)} Choose one here.`
+            : defaults.engineLabel && `Runs on ${defaults.engineLabel}.`
+        }
       >
         <Select
           id={agentInput}

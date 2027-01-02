@@ -11,6 +11,7 @@ import {
   startTauriShellFixture,
   type TauriShellFixtureOptions,
 } from './direct-webdriver.js';
+import { reportVisible } from './report-visible.js';
 
 const APP_IDENTIFIER = 'io.kontourai.station.webdriver';
 const KEYRING_SERVICE = 'io.kontourai.station.relay-proof';
@@ -60,19 +61,97 @@ async function readProof(
     seedRemoteProfile: false,
     seedRelayRoute: route,
     realCredentialStore: true,
+    onProcessStarted: () => console.log('[relay-proof] process started'),
   });
   try {
     const driver = fixture.driver;
+    console.log('[relay-proof] driver connected');
+    // Apply the visibility fixture to Station, never the initial blank page.
     await driver.waitUntil(
-      async () =>
-        driver.execute(
-          () =>
-            location.protocol === 'tauri:' &&
-            document.readyState === 'complete',
-        ),
-      { timeout: 60_000, timeoutMsg: 'Packaged WebView did not load.' },
+      () => driver.execute(() => location.protocol === 'tauri:'),
+      {
+        timeout: 60_000,
+        timeoutMsg: 'The packaged WebView did not open Station.',
+      },
     );
+    const visibility = await reportVisible(driver);
+    console.log(`[relay-proof] WebView ${visibility}`);
+    console.log('[relay-proof] waiting for Home');
+    try {
+      await driver.waitUntil(
+        async () => {
+          const state = await driver.execute(() => {
+            if (document.hidden) return 'hidden';
+            return location.protocol === 'tauri:' &&
+              document.querySelector('main .start-composer textarea')
+              ? 'home'
+              : 'waiting';
+          });
+          // A runner can lock after WebKit first reported a visible page.
+          if (state === 'hidden') {
+            await reportVisible(driver);
+            console.log('[relay-proof] WebView hidden');
+          }
+          return state === 'home' && driver.ownsSidecar(fixture.serverPort);
+        },
+        {
+          timeout: 60_000,
+          timeoutMsg: 'Packaged local Station did not reach Home.',
+        },
+      );
+    } catch (error) {
+      // Keep the original failure. Neither the response nor page text belongs
+      // in the public log, even on a fresh fixture.
+      const response = await fetch(
+        `http://127.0.0.1:${fixture.serverPort}/api/system/status`,
+        { signal: AbortSignal.timeout(3000), redirect: 'manual' },
+      ).catch(() => undefined);
+      console.log(
+        response
+          ? '[relay-proof] local server answered'
+          : '[relay-proof] local server unreachable',
+      );
+      await response?.body?.cancel().catch(() => {});
+      const sidecar = await driver
+        .sidecarState(fixture.serverPort)
+        .catch(() => 'unavailable');
+      console.log(`[relay-proof] sidecar ${sidecar}`);
+      const stage = await driver
+        .execute(() => {
+          if (document.querySelector('[data-access-checking]'))
+            return 'checking access';
+          if (document.querySelector('.desktop-setup__choices'))
+            return 'desktop setup';
+          if (document.querySelector('.station-preparing')) return 'preparing';
+          if (document.querySelector('.station-startup')) return 'startup';
+          if (document.querySelector('main .start-composer textarea'))
+            return 'home';
+          if (document.querySelector('main')) return 'main without composer';
+          return 'no main';
+        })
+        .catch(() => 'unavailable');
+      console.log(`[relay-proof] page ${stage}`);
+      throw error;
+    }
+    console.log('[relay-proof] opening saved routes');
     await driver.navigateApp('/connections/computers');
+    // The local Station stays active. Preparing a key must not select the route.
+    async function assertRouteNeedsSetup() {
+      const routes = await driver.execute(() =>
+        Array.from(
+          document.querySelectorAll(
+            'section[aria-label="Saved broker routes"] .connections-computers__row',
+          ),
+          (row) => ({
+            name: row.querySelector('.page-row__label')?.textContent?.trim(),
+            status: row
+              .querySelector('.connections-computers__state')
+              ?.textContent?.trim(),
+          }),
+        ),
+      );
+      assert.deepEqual(routes, [{ name: route.name, status: 'Setup needed' }]);
+    }
     let prepare: string | undefined;
     await driver.waitUntil(
       async () => {
@@ -87,6 +166,8 @@ async function readProof(
       },
     );
     assert.ok(prepare);
+    await assertRouteNeedsSetup();
+    console.log('[relay-proof] requesting metadata');
     await driver.clickElement(prepare);
     await driver.waitUntil(
       async () =>
@@ -119,6 +200,7 @@ async function readProof(
         ),
       );
     });
+    console.log('[relay-proof] verifying metadata and storage');
     assert.ok(metadata);
     assert.equal(metadata.App, APP_IDENTIFIER);
     assert.equal(metadata.Channel, 'dev');
@@ -137,13 +219,7 @@ async function readProof(
         document.querySelector('.relay-route-key-approval')?.textContent ?? '',
     );
     assert.match(trustStatus, /Station needs confirmation/u);
-    const routeStatus = await driver.execute(
-      () =>
-        document.querySelector(
-          'section[aria-label="Saved broker routes"] .connections-computers__state',
-        )?.textContent ?? '',
-    );
-    assert.equal(routeStatus.trim(), 'Setup needed');
+    await assertRouteNeedsSetup();
     return { publicKey, thumbprint: metadata['Key thumbprint'] };
   } finally {
     await fixture.stop();
@@ -153,6 +229,7 @@ async function readProof(
 async function main() {
   if (process.platform !== 'darwin')
     throw new Error('native relay keyring shell proof requires macOS');
+  console.log('[relay-proof] checking fixture ownership');
   const clientInstanceId = randomUUID();
   const account = proofAccount(clientInstanceId);
   const brokerPort = await findFreePortOutside(20_000, 8);
@@ -170,9 +247,12 @@ async function main() {
     'fixture proof account already exists',
   );
   try {
+    console.log('[relay-proof] preparing key');
     const prepared = await readProof(route);
     // A fresh WebView and home must recover the same install key from macOS.
+    console.log('[relay-proof] recovering key');
     assert.deepEqual(await readProof(route), prepared);
+    console.log('[relay-proof] checking cleanup');
   } finally {
     removeOwnedProofKey(account);
   }

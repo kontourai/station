@@ -50,3 +50,6 @@ export function deviceAccessProposalId(value: unknown): string | undefined {
     ? proposal.id
     : undefined;
 }
+
+/** The device access card's title, in every state. */
+export const DEVICE_ACCESS_TITLE = 'Device access request';

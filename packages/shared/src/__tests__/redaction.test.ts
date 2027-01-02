@@ -275,6 +275,25 @@ describe('shared free-text and Error sanitization', () => {
     );
   });
 
+  test('keeps the system error code behind a wrapped failure, and nothing that only looks like one', () => {
+    const full = Object.assign(new Error('write /private/path'), {
+      code: 'ENOSPC',
+    });
+    const wrapped = new Error('Storage is unavailable', { cause: full });
+    expect(sanitizeError(wrapped)).toMatchObject({
+      message: 'Storage is unavailable',
+      code: 'ENOSPC',
+    });
+    expect(JSON.stringify(sanitizeError(wrapped))).not.toContain('private');
+    for (const code of ['file_storage_unavailable', 'Every /private/path', 7])
+      expect(
+        sanitizeError(Object.assign(new Error('other'), { code })),
+      ).not.toHaveProperty('code');
+    const loop = new Error('loop');
+    loop.cause = loop;
+    expect(sanitizeError(loop)).not.toHaveProperty('code');
+  });
+
   test('removes unquoted POSIX and Windows stack paths while retaining function labels', () => {
     const error = new Error('engine failed');
     error.stack = [

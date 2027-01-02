@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import {
   copyFileSync,
@@ -6,7 +7,6 @@ import {
   lstatSync,
   realpathSync,
 } from 'node:fs';
-import os from 'node:os';
 import { join, resolve } from 'node:path';
 import type { SessionStartBoundaryClaim } from '@kontourai/monument/session-boundary';
 import {
@@ -44,7 +44,12 @@ import {
 import {
   type ClientOrigin,
   isClientOrigin,
+  withStorableClientOrigins,
 } from '@kontourai/station-contracts/client-origin';
+import {
+  ISOLATED_REPAIR_STOP_REASONS,
+  type IsolatedRepairStop,
+} from '@kontourai/station-contracts/isolated-repair';
 import { projectEffortApplies } from '@kontourai/station-contracts/project';
 import type {
   EngineId,
@@ -100,10 +105,18 @@ import type {
   AssignmentClaimService,
 } from '../evidence/assignment-claim-service.js';
 import type { WorkflowSidecarService } from '../evidence/workflow-sidecar-service.js';
-import { AgentCatalogRefreshingError } from '../execution-target/execution-target-resolver.js';
+import {
+  AgentCatalogRefreshingError,
+  resolveOnceAgentsAreRead,
+} from '../execution-target/execution-target-resolver.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import { captureExecutionWorkspaceBinding } from '../orchestration/execution-workspace-binding.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
+import type {
+  RecordedChangesStore,
+  RecordedPlace,
+  TaskChangeMark,
+} from '../orchestration/recorded-changes-store.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import { createIsolatedTaskSearch } from '../search/isolated-task-search.js';
 import { taskBelongsToProject } from './project-local-id.js';
@@ -115,6 +128,8 @@ import {
 } from './project-workspace-path.js';
 import { TaskContextAdmissionError } from './task-brief.js';
 import type { TaskBriefSource } from './task-brief-source.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import { type TaskChange, taskChanges } from './task-change-diff.js';
 import type {
   TaskDispatchAgentStart,
   TaskDispatchExecutionAuthority,
@@ -174,6 +189,12 @@ interface TaskGraphStoreData {
   /** Private mutation receipts for identity-only declared PR curation. */
   declaredPullRequestKeeps: PersistedDeclaredPullRequestKeep[];
   declaredPullRequestKeepTombstones: PersistedDeclaredPullRequestKeepTombstone[];
+  /**
+   * The number of each Task's last recorded change, saved with the change
+   * itself. After a stop it tells whether that change reached this file. Kept
+   * beside the Tasks, so no reader of a Task ever sees it.
+   */
+  lastChanges?: { taskId: string; taskCreatedAt: string; changeId: string }[];
 }
 
 type PersistedDeclaredPullRequestKeep = TaskKeptDeclaredPullRequest & {
@@ -219,6 +240,13 @@ export interface TaskReferenceCommitAuthorization {
 }
 
 export class TaskStatusNotFoundError extends Error {}
+
+/** A save that changes a Task without saying who does it. Nothing was saved. */
+export class TaskChangeAuthorMissingError extends Error {
+  constructor() {
+    super('A change to a Task must say who makes it.');
+  }
+}
 
 export class TaskStatusLockedError extends Error {
   constructor() {
@@ -384,7 +412,20 @@ interface TaskGraphServiceDeps {
    * Absent (most tests): nothing is treated as running.
    */
   isWorkspaceBusy?: (path: string) => boolean;
+  /**
+   * This Station's own id, for the claims it writes into a Project's folder.
+   * The assignment provider only compares it, to tell two computers apart.
+   */
+  stationId?: () => string | null;
   logger?: TaskGraphServiceLogger;
+  /**
+   * Where every change is recorded with its author. With it, a change that
+   * names no author is refused. Absent only in tests of this service alone.
+   */
+  recordedChanges?: {
+    readonly store: RecordedChangesStore;
+    stationId(): string;
+  };
   /** Injectable only to make cross-instance contention deterministic in tests. */
   acquireMutationLock?: FileMutationLock;
 }
@@ -529,6 +570,9 @@ function isNamespacedWorkItemRef(ref: string): boolean {
   return ref.includes(':');
 }
 
+/** Before Station has read its identity; its session id is still unique. */
+const UNIDENTIFIED_STATION = 'station';
+
 function toClaimActor(actor: AssignmentClaimActor) {
   return {
     runtime: actor.runtime,
@@ -584,6 +628,13 @@ function openTaskForWorkItem(
       task.status !== 'done' &&
       task.status !== 'canceled',
   );
+}
+
+export class TaskProposalProjectConflictError extends Error {
+  constructor() {
+    super('This proposal was already accepted in another Project');
+    this.name = 'TaskProposalProjectConflictError';
+  }
 }
 
 /**
@@ -760,6 +811,7 @@ const TASK_GRAPH_ROOT_ALLOWED_KEYS = [
   'answerNarrativePins',
   'declaredPullRequestKeeps',
   'declaredPullRequestKeepTombstones',
+  'lastChanges',
 ] as const;
 const TASK_RECORD_KEYS = [
   'parent',
@@ -791,6 +843,7 @@ const TASK_RECORD_KEYS = [
   'overviewReopenedAt',
   'pullRequestWatch',
   'pullRequestWatchHold',
+  'repairStop',
   'dispatchReservation',
 ] as const;
 const TASK_RESUME_RECORD_KEYS = [
@@ -1364,6 +1417,28 @@ function validateTaskGraphStoreData(
           `${at}.pullRequestWatchHold.at`,
           problems,
         );
+    }
+    if (task.repairStop !== undefined) {
+      const stop = task.repairStop as unknown;
+      const record =
+        stop && typeof stop === 'object' && !Array.isArray(stop)
+          ? (stop as Record<string, unknown>)
+          : undefined;
+      if (
+        !record ||
+        Object.keys(record).some(
+          (key) => !['ran', 'reason', 'detail', 'at'].includes(key),
+        ) ||
+        typeof record.ran !== 'boolean' ||
+        !(ISOLATED_REPAIR_STOP_REASONS as readonly unknown[]).includes(
+          record.reason,
+        ) ||
+        (record.detail !== undefined &&
+          (typeof record.detail !== 'string' || record.detail.length > 300))
+      )
+        problems.push(`${at}.repairStop: must say what stopped the repair`);
+      else
+        validateCanonicalTimestamp(record.at, `${at}.repairStop.at`, problems);
     }
     if (task.workspaceBinding === undefined) {
       problems.push(`${at}.workspaceBinding: required`);
@@ -2021,7 +2096,26 @@ function createTaskGraphStore(storePath: string, maxReadBytes?: number) {
       declaredPullRequestKeeps: [],
       declaredPullRequestKeepTombstones: [],
     },
-    { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes },
+    {
+      onCorruption: 'throw',
+      durableAtomicWrite: true,
+      maxReadBytes,
+      // An older Station refuses the whole graph for an origin it does not
+      // read; going back a version must never make every Task unreadable.
+      prepareForWrite: withStorableClientOrigins,
+    },
+  );
+}
+
+function mostRecentlyUpdatedFirst(a: TaskRecord, b: TaskRecord): number {
+  return b.updatedAt.localeCompare(a.updatedAt);
+}
+
+function isTaskTurnReferenceLink(link: RelationGraphLink): boolean {
+  return (
+    link.sourceType === 'task' &&
+    link.targetType === 'turn' &&
+    link.relationType === 'references_turn'
   );
 }
 
@@ -2034,7 +2128,7 @@ export function readTaskGraphForIsolatedSearch(
     createTaskGraphStore(storePath, maxReadBytes).read(),
     storePath,
   );
-  return data.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return data.tasks.sort(mostRecentlyUpdatedFirst);
 }
 
 // One serialized document plus its validated snapshot, at most 4 MiB of UTF-16 text.
@@ -2075,6 +2169,40 @@ function taskWorktreeProjection(
     },
   };
 }
+
+/** The chat a Task is made from. `current` is asked under the store's lock. */
+export interface NewTaskChat {
+  conversationId: string;
+  current(): boolean;
+}
+
+type TaskChangeFunction =
+  | 'createTask'
+  | 'createTaskForWorkItem'
+  | 'createTaskIdempotent'
+  | 'createChildTask'
+  | 'setTaskParent'
+  | 'setTaskWorkChat'
+  | 'startTaskRoomWork'
+  | 'updateTaskTitle'
+  | 'updateTaskStatus'
+  | 'blockTaskForRepairStop'
+  | 'setCloseOnMerge'
+  | 'reopenOnOverview'
+  | 'setPullRequestWatch'
+  | 'holdTaskForPullRequestWatch'
+  | 'completeTaskOnMerge'
+  | 'resumeTask'
+  | 'completeProposalAcceptance'
+  | 'createLink'
+  | 'createTaskReference'
+  | 'recordAutomationTaskRun'
+  | 'keepDeclaredPullRequest'
+  | 'deleteKeptDeclaredPullRequest'
+  | 'transferRoom';
+export type TaskChanges = Pick<TaskGraphService, TaskChangeFunction>;
+/** The Task store as the product sees it: to change a Task, say who does it. */
+export type AuthoredTaskGraph = Omit<TaskGraphService, TaskChangeFunction>;
 
 export class TaskGraphService {
   private readCache?: {
@@ -2125,6 +2253,9 @@ export class TaskGraphService {
   private readonly acquireMutationLock: FileMutationLock;
   private readonly projectService?: Pick<ProjectService, 'getProject'>;
   private readonly localProjectIdFor?: (identity: string) => string | undefined;
+  private readonly recordedChanges: TaskGraphServiceDeps['recordedChanges'];
+  /** Set only while a function reached through `by` runs. */
+  private readonly author = new AsyncLocalStorage<ChangeAuthor>();
   /**
    * archive#1501, seam S4. Captured with `projectService` at this
    * Module's construction seam, so the two can never answer differently about
@@ -2155,6 +2286,7 @@ export class TaskGraphService {
   /** #4507: Task-owned worktree records, kept out of the task store. */
   private readonly taskWorktrees: TaskWorktreeStore;
   private readonly isWorkspaceBusy?: (path: string) => boolean;
+  private readonly stationId: () => string | null;
   /** Tasks whose worktree finalization waits for a running turn to end. */
   private readonly deferredTaskWorktrees = new Set<string>();
   /** Whether deferrals recorded by an earlier process were read back yet. */
@@ -2168,6 +2300,7 @@ export class TaskGraphService {
       deps.acquireMutationLock,
     );
     this.isWorkspaceBusy = deps.isWorkspaceBusy;
+    this.stationId = deps.stationId ?? (() => null);
     this.orchestrationService = deps.orchestrationService;
     this.projectService = deps.projectService;
     this.localProjectIdFor = deps.localProjectIdFor;
@@ -2180,6 +2313,7 @@ export class TaskGraphService {
     this.resolveProjectWorkspace = deps.resolveProjectWorkspace;
     this.workflowSidecarReader = deps.workflowSidecarReader;
     this.logger = deps.logger;
+    this.recordedChanges = deps.recordedChanges;
     this.storePath = join(projectHomeDir, 'task-graph.json');
     this.factoryStorePath = join(projectHomeDir, 'open-factory', 'runs.json');
     this.store = createTaskGraphStore(this.storePath);
@@ -2254,18 +2388,17 @@ export class TaskGraphService {
   }
 
   /** Content equality reuses validation, never a filesystem or authorization decision. */
-  private loadStoreForRead(): TaskGraphStoreData {
+  private loadStoreForRead<T>(select: (data: TaskGraphStoreData) => T): T {
     let source: string | undefined;
-    let hit = false;
+    let hit: { snapshot: T } | undefined;
     let cloneFailed = false;
     try {
       const value = this.store.read((text) => {
         source = text;
         if (this.readCache?.text === text) {
           try {
-            const snapshot = structuredClone(this.readCache.data);
-            hit = true;
-            return snapshot;
+            hit = { snapshot: structuredClone(select(this.readCache.data)) };
+            return this.readCache.data;
           } catch {
             cloneFailed = true;
           }
@@ -2273,7 +2406,7 @@ export class TaskGraphService {
         this.readCache = undefined;
         return JSON.parse(text);
       });
-      if (hit) return value;
+      if (hit) return hit.snapshot;
       const data = validateTaskGraphStoreData(value, this.storePath);
       this.readCache = undefined;
       if (
@@ -2287,7 +2420,7 @@ export class TaskGraphService {
           // Valid JSON can exceed structuredClone's stack limit. Retention is optional.
         }
       }
-      return data;
+      return select(data);
     } catch (error) {
       this.readCache = undefined;
       throw error;
@@ -2337,8 +2470,11 @@ export class TaskGraphService {
     );
     try {
       this.readCache = undefined;
+      const author = this.author.getStore();
+      if (this.recordedChanges && !author)
+        throw new TaskChangeAuthorMissingError();
       const data = structuredClone(this.loadStore());
-      return await transferTaskGraph(
+      const result = await transferTaskGraph(
         data,
         input,
         () => {
@@ -2348,6 +2484,8 @@ export class TaskGraphService {
         },
         run,
       );
+      if (author) this.recordMoves(data, author);
+      return result;
     } finally {
       await release();
     }
@@ -2363,6 +2501,8 @@ export class TaskGraphService {
     transition: (data: TaskGraphStoreData) => {
       data: TaskGraphStoreData;
       result: T;
+      /** Who has the changed Task now, when the Task does not say it. */
+      heldByAgent?: string;
     },
   ): Promise<T> {
     const release = await this.acquireMutationLock(
@@ -2370,17 +2510,223 @@ export class TaskGraphService {
     );
     try {
       this.readCache = undefined;
-      const data = this.reconcileExpiredDispatchReservations(this.loadStore());
+      const loaded = this.loadStore();
+      const data = this.reconcileExpiredDispatchReservations(loaded);
       const next = transition(structuredClone(data));
       assertTransferFences(data, next.data);
-      validateTaskGraphStoreData(next.data, this.storePath);
-      if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
-        this.retainPreResumeSnapshot();
-      this.store.write(next.data);
+      this.saveRecorded(
+        next.data,
+        [
+          // Somebody else's save put these back. It is not that person's change.
+          [
+            taskChanges(loaded, data),
+            { kind: 'station', reason: 'expired_start' },
+          ],
+          [
+            taskChanges(data, next.data).map((change) =>
+              next.heldByAgent
+                ? { ...change, heldByAgent: next.heldByAgent }
+                : change,
+            ),
+            this.author.getStore(),
+          ],
+        ],
+        () => {
+          validateTaskGraphStoreData(next.data, this.storePath);
+          if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
+            this.retainPreResumeSnapshot();
+          this.store.write(next.data);
+        },
+      );
       return next.result;
     } finally {
       await release();
     }
+  }
+
+  /**
+   * Saves the Task file together with who changed what
+   * (`recorded-changes-store.ts` has the order). Runs under the store's lock.
+   */
+  private saveRecorded(
+    data: TaskGraphStoreData,
+    changes: readonly (readonly [TaskChange[], ChangeAuthor | undefined])[],
+    write: () => void,
+  ): void {
+    if (!this.recordedChanges) {
+      write();
+      return;
+    }
+    const { store, stationId } = this.recordedChanges;
+    const drafts = changes.flatMap(([list, author]) =>
+      list.map((change) => {
+        if (!author) throw new TaskChangeAuthorMissingError();
+        return {
+          ...change,
+          projectId: this.recordedProjectId(change.projectId),
+          author,
+        };
+      }),
+    );
+    if (drafts.length === 0) {
+      write();
+      return;
+    }
+    const station = stationId();
+    // The file on disk still carries the numbers of the last save.
+    store.settle(station, this.changeMarks(data));
+    const ids = store.begin(station, drafts);
+    // By both, because the id of a deleted Task can be used again.
+    const last = new Map(
+      (data.lastChanges ?? []).map((entry) => [
+        `${entry.taskCreatedAt}:${entry.taskId}`,
+        entry,
+      ]),
+    );
+    for (const [index, { task }] of drafts.entries())
+      last.set(`${task.createdAt}:${task.id}`, {
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        changeId: ids[index]!,
+      });
+    data.lastChanges = [...last.values()];
+    try {
+      write();
+    } catch (error) {
+      store.abandon(ids);
+      throw error;
+    }
+    try {
+      store.finish(ids);
+    } catch (error) {
+      // The change is saved and carries its number: the next save ends it.
+      this.logger?.warn('A recorded Task change is not marked done yet', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /**
+   * A Task moves by its fence, which is saved with it and names the operation.
+   * So the entry can follow it, also after a stop: only its author is lost then.
+   */
+  private recordMoves(data: TaskGraphStoreData, author: ChangeAuthor): void {
+    if (!this.recordedChanges) return;
+    const { store, stationId } = this.recordedChanges;
+    for (const fence of data.transferFences ?? []) {
+      const task = data.tasks.find((item) => item.id === fence.taskId);
+      // `target` is a copy that has not arrived yet.
+      if (!task || fence.phase === 'target') continue;
+      try {
+        store.add(stationId(), {
+          id: `move:${fence.operation}:${fence.phase}`,
+          at: new Date().toISOString(),
+          projectId: this.recordedProjectId(task.projectId),
+          task: { id: task.id, createdAt: task.createdAt },
+          texts: [
+            {
+              field: fence.phase === 'source' ? 'moving_away' : 'moved_here',
+            },
+          ],
+          author,
+        });
+      } catch (error) {
+        this.logger?.warn('A moved Task is not recorded yet', {
+          error: errorMessage(error),
+        });
+      }
+    }
+  }
+
+  /** Where another store records a change to this Task (its Plan). */
+  recordedPlace(taskId: string): RecordedPlace | undefined {
+    const task = this.recordedChanges && this.readTaskView(taskId);
+    return task
+      ? {
+          stationId: this.recordedChanges!.stationId(),
+          projectId: this.recordedProjectId(task.projectId),
+          task: { id: task.id, createdAt: task.createdAt },
+        }
+      : undefined;
+  }
+
+  /** An agent was given this Task's Plan: its history keeps what it read. */
+  planGiven(taskId: string): void {
+    const task = this.recordedChanges && this.readTaskView(taskId);
+    if (task)
+      this.recordedChanges!.store.planGiven({
+        id: task.id,
+        createdAt: task.createdAt,
+      });
+  }
+
+  private recordedProjectId(identity: string): string {
+    return this.localProjectIdFor?.(identity) ?? identity;
+  }
+
+  private changeMarks(data: TaskGraphStoreData): TaskChangeMark[] {
+    const numbers = new Map(
+      (data.lastChanges ?? []).map((entry) => [
+        `${entry.taskCreatedAt}:${entry.taskId}`,
+        entry.changeId,
+      ]),
+    );
+    const here = new Set(
+      data.tasks.map((task) => `${task.createdAt}:${task.id}`),
+    );
+    return [
+      ...data.tasks.map((task) => ({
+        task: { id: task.id, createdAt: task.createdAt },
+        projectId: this.recordedProjectId(task.projectId),
+        changeId: numbers.get(`${task.createdAt}:${task.id}`),
+      })),
+      // A deleted Task is gone from the file, its deletion is not.
+      ...(data.lastChanges ?? [])
+        .filter((entry) => !here.has(`${entry.taskCreatedAt}:${entry.taskId}`))
+        .map((entry) => ({
+          task: { id: entry.taskId, createdAt: entry.taskCreatedAt },
+          changeId: entry.changeId,
+        })),
+    ];
+  }
+
+  /** At the start: ends what a stop left open, and notices a restored backup. */
+  async settleRecordedChanges(): Promise<void> {
+    const recorded = this.recordedChanges;
+    if (!recorded) return;
+    const release = await this.acquireMutationLock(
+      `${this.storePath}.mutation`,
+    );
+    try {
+      const data = this.loadStore();
+      recorded.store.settle(recorded.stationId(), this.changeMarks(data));
+      this.recordMoves(data, { kind: 'not_recorded', reason: 'stopped' });
+    } finally {
+      await release();
+    }
+  }
+
+  /**
+   * The functions that change Tasks, done by `author`. The product only gets
+   * them here (`AuthoredTaskGraph`), so a caller that does not say who it is does not
+   * compile. The author holds for that one call and what it awaits. `undefined`
+   * is for a composition without sign-ins, in tests: a store that records
+   * refuses it.
+   */
+  by(author: ChangeAuthor | undefined): TaskChanges {
+    return new Proxy<TaskChanges>(this, {
+      get: (_graph, name) => {
+        const change: unknown = Reflect.get(this, name);
+        return typeof change === 'function'
+          ? (...input: unknown[]) =>
+              this.asAuthor(author, () => Reflect.apply(change, this, input))
+          : change;
+      },
+    });
+  }
+
+  private asAuthor<T>(author: ChangeAuthor | undefined, change: () => T): T {
+    return author ? this.author.run(author, change) : change();
   }
 
   /**
@@ -2414,19 +2760,42 @@ export class TaskGraphService {
   }
 
   private readStore(): TaskGraphStoreData {
-    return this.loadStoreForRead();
+    return this.loadStoreForRead((data) => data);
   }
 
   /** Read-only task lookup used by capability descriptors. */
   private readStoreView(): TaskGraphStoreData {
-    return this.loadStoreForRead();
+    return this.loadStoreForRead((data) => data);
   }
 
   listTasks(projectId?: string): TaskRecord[] {
-    const tasks = this.readStore().tasks;
-    return tasks
-      .filter((task) => !projectId || task.projectId === projectId)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const selected = this.loadStoreForRead(({ tasks }) =>
+      projectId ? tasks.filter((task) => task.projectId === projectId) : tasks,
+    );
+    return selected.sort(mostRecentlyUpdatedFirst);
+  }
+
+  /**
+   * Only rule out an empty reverse lookup. A match needs the entire recent
+   * Task window in list order: later Tasks can gain or lose links while
+   * the caller awaits authorization for an earlier one.
+   */
+  listRecentTaskIdsIfTurnReferenced(
+    matches: (targetId: string) => boolean,
+    limit: number,
+  ): string[] {
+    return this.loadStoreForRead(({ tasks, links }) => {
+      if (
+        !links.some(
+          (link) => isTaskTurnReferenceLink(link) && matches(link.targetId),
+        )
+      )
+        return [];
+      return [...tasks]
+        .sort(mostRecentlyUpdatedFirst)
+        .slice(0, limit)
+        .map((task) => task.id);
+    });
   }
 
   countProjectTasks(projectRefs: readonly string[]): number {
@@ -2465,26 +2834,25 @@ export class TaskGraphService {
 
   /** Cache derived roots only after the owner has read and validated current bytes. */
   listWorkspaceRoots(): readonly string[] {
-    const data = this.readStore();
+    const paths = this.loadStoreForRead(({ tasks }) => {
+      if (this.readCache?.workspaceRoots) return [];
+      return tasks.flatMap((task) => {
+        const binding = task.workspaceBinding;
+        return [
+          typeof binding?.workingDirectory === 'string'
+            ? resolve(expandTilde(binding.workingDirectory))
+            : undefined,
+          typeof binding?.repoRoot === 'string'
+            ? resolve(expandTilde(binding.repoRoot))
+            : undefined,
+          typeof binding?.worktreePath === 'string'
+            ? resolve(expandTilde(binding.worktreePath))
+            : undefined,
+        ].filter((path): path is string => typeof path === 'string');
+      });
+    });
     if (this.readCache?.workspaceRoots) return this.readCache.workspaceRoots;
-    const roots = Object.freeze([
-      ...new Set(
-        data.tasks.flatMap((task) => {
-          const binding = task.workspaceBinding;
-          return [
-            typeof binding?.workingDirectory === 'string'
-              ? resolve(expandTilde(binding.workingDirectory))
-              : undefined,
-            typeof binding?.repoRoot === 'string'
-              ? resolve(expandTilde(binding.repoRoot))
-              : undefined,
-            typeof binding?.worktreePath === 'string'
-              ? resolve(expandTilde(binding.worktreePath))
-              : undefined,
-          ].filter((path): path is string => typeof path === 'string');
-        }),
-      ),
-    ]);
+    const roots = Object.freeze([...new Set(paths)]);
     if (this.readCache) this.readCache.workspaceRoots = roots;
     return roots;
   }
@@ -2498,8 +2866,14 @@ export class TaskGraphService {
     return createIsolatedTaskSearch({ storePath: this.storePath, stationId });
   }
 
+  private readStoredTask(taskId: string): PersistedTaskRecord | null {
+    return this.loadStoreForRead(
+      (data) => data.tasks.find((task) => task.id === taskId) ?? null,
+    );
+  }
+
   readTask(taskId: string): TaskRecord | null {
-    return this.readStore().tasks.find((task) => task.id === taskId) ?? null;
+    return this.readStoredTask(taskId);
   }
 
   /**
@@ -2510,8 +2884,10 @@ export class TaskGraphService {
    */
   readTaskTurnReferenceScope(taskId: string): { projectId: string } | null {
     try {
-      const task = this.readStore().tasks.find((item) => item.id === taskId);
-      return task ? { projectId: task.projectId } : null;
+      return this.loadStoreForRead(({ tasks }) => {
+        const task = tasks.find((item) => item.id === taskId);
+        return task ? { projectId: task.projectId } : null;
+      });
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
       const raw = this.store.read() as unknown;
@@ -2535,13 +2911,11 @@ export class TaskGraphService {
 
   /** Non-persisting counterpart to `readTask` for capability intent binding. */
   readTaskView(taskId: string): TaskRecord | null {
-    return (
-      this.readStoreView().tasks.find((task) => task.id === taskId) ?? null
-    );
+    return this.readStoredTask(taskId);
   }
 
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
-    const stored = this.readStore().tasks.find((item) => item.id === taskId);
+    const stored = this.readStoredTask(taskId);
     if (!stored) return null;
     const { dispatchReservation, ...task } = stored;
     const status = dispatchReservation ? { statusLocked: true as const } : {};
@@ -2664,7 +3038,10 @@ export class TaskGraphService {
     clientOrigin?: ClientOrigin,
     taskId: string = crypto.randomUUID(),
     authorize?: () => boolean,
-    options: { workItemProvenance?: 'project-board' } = {},
+    options: {
+      workItemProvenance?: 'project-board';
+      chat?: NewTaskChat;
+    } = {},
   ): Promise<TaskRecord> {
     const created = await this.createTaskRecord(
       input,
@@ -2674,6 +3051,7 @@ export class TaskGraphService {
       options.workItemProvenance
         ? { provenance: options.workItemProvenance, onTaken: 'refuse' }
         : { onTaken: 'refuse' },
+      options.chat,
     );
     return created.task;
   }
@@ -3052,6 +3430,7 @@ export class TaskGraphService {
       /** An open Task for the ref: return it, or throw `TaskWorkItemTakenError`. */
       onTaken: 'return-existing' | 'refuse';
     },
+    chat?: NewTaskChat,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     const {
       task: preparedTask,
@@ -3094,9 +3473,7 @@ export class TaskGraphService {
         );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
-          throw new Error(
-            'This proposal was already accepted in another Project',
-          );
+          throw new TaskProposalProjectConflictError();
         return { data, result: { task: prior, existing: true } };
       }
       if (prior) {
@@ -3123,6 +3500,18 @@ export class TaskGraphService {
         data: {
           ...data,
           tasks: [...data.tasks, task],
+          // As linked by hand: it can be taken back, and binds nothing.
+          workChats: chat?.current()
+            ? [
+                ...data.workChats,
+                {
+                  task: { taskId: task.id, taskCreatedAt: task.createdAt },
+                  conversationId: chat.conversationId,
+                  linked: true,
+                  revision: 1,
+                },
+              ]
+            : data.workChats,
           links: input.shapingSource
             ? [
                 ...data.links,
@@ -3196,7 +3585,8 @@ export class TaskGraphService {
     if (
       existing.projectId !== input.projectId.trim() ||
       existing.title !== input.title.trim() ||
-      (existing.description ?? undefined) !==
+      // Stored as an empty text when none was given.
+      (existing.description || undefined) !==
         (normalizeText(input.description) || undefined) ||
       existing.priority !== (input.priority ?? 'normal') ||
       existing.agentId !== (normalizeText(input.agentId) || undefined)
@@ -3234,6 +3624,8 @@ export class TaskGraphService {
   async startTaskRoomWork(
     taskId: string,
     expectedCreatedAt: string,
+    /** The agent asked in the Task's chat. The Task itself does not name it. */
+    agent?: string,
   ): Promise<{ task: TaskRecord; changed: boolean }> {
     return this.mutateStore<{ task: TaskRecord; changed: boolean }>((data) => {
       const task = data.tasks.find((item) => item.id === taskId);
@@ -3254,6 +3646,7 @@ export class TaskGraphService {
           tasks: data.tasks.map((item) => (item.id === taskId ? next : item)),
         },
         result: { task: next, changed: true },
+        ...(agent ? { heldByAgent: agent } : {}),
       };
     });
   }
@@ -3321,8 +3714,12 @@ export class TaskGraphService {
       const ending =
         (status === 'done' || status === 'canceled') && task.status !== status;
       // #5066: the hold says why Station blocked the Task; any move
-      // settles it.
-      const { pullRequestWatchHold: _hold, ...unheld } = task;
+      // settles it. So does a stopped repair's reason.
+      const {
+        pullRequestWatchHold: _hold,
+        repairStop: _stop,
+        ...unheld
+      } = task;
       const nextTask: TaskRecord = {
         ...(status === task.status ? task : unheld),
         status,
@@ -3478,6 +3875,44 @@ export class TaskGraphService {
           pullRequest: input.hold.pullRequest.slice(0, 300),
           at: input.hold.at,
         },
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        data: {
+          ...data,
+          tasks: data.tasks.map((item) =>
+            item.id === input.taskId ? nextTask : item,
+          ),
+        },
+        result: true,
+      };
+    });
+  }
+
+  /**
+   * An isolated repair stopped: move its Task to `blocked` and keep why.
+   * Applies only to the Task the repair was created for (`createdAt`), in a
+   * status that may be blocked now. Returns whether the Task was changed.
+   */
+  async blockTaskForRepairStop(input: {
+    taskId: string;
+    createdAt: string;
+    stop: IsolatedRepairStop;
+  }): Promise<boolean> {
+    return this.mutateStore((data) => {
+      const task = data.tasks.find((item) => item.id === input.taskId);
+      if (
+        !task ||
+        task.createdAt !== input.createdAt ||
+        task.dispatchReservation ||
+        (task.status !== 'blocked' &&
+          !canTransitionTaskStatus(task.status, 'blocked'))
+      )
+        return { data, result: false };
+      const nextTask: PersistedTaskRecord = {
+        ...task,
+        status: 'blocked',
+        repairStop: input.stop,
         updatedAt: new Date().toISOString(),
       };
       return {
@@ -4406,17 +4841,15 @@ export class TaskGraphService {
    * runtime-route composition seam.
    */
   readTaskTurnReferenceLinks(taskId: string): RelationGraphLink[] | null {
-    let links: RelationGraphLink[];
+    let links: RelationGraphLink[] | null;
     try {
-      const data = this.readStore();
-      if (!data.tasks.some((task) => task.id === taskId)) return null;
-      links = data.links.filter(
-        (link) =>
-          link.sourceType === 'task' &&
-          link.sourceId === taskId &&
-          link.targetType === 'turn' &&
-          link.relationType === 'references_turn',
-      );
+      links = this.loadStoreForRead((data) => {
+        if (!data.tasks.some((task) => task.id === taskId)) return null;
+        return data.links.filter(
+          (link) => link.sourceId === taskId && isTaskTurnReferenceLink(link),
+        );
+      });
+      if (!links) return null;
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
       const raw = this.store.read() as unknown;
@@ -4888,10 +5321,8 @@ export class TaskGraphService {
         try {
           return {
             kind: 'reserved',
-            reservation: await this.reserveTaskDispatch(
-              taskId,
-              input,
-              agentStart,
+            reservation: await this.asAuthor(input.author, () =>
+              this.reserveTaskDispatch(taskId, input, agentStart),
             ),
           };
         } catch (error) {
@@ -4906,10 +5337,12 @@ export class TaskGraphService {
           reservation as TaskDispatchReservation,
         ),
       associate: (reservation, input, association) =>
-        this.associateTaskDispatch(
-          reservation as TaskDispatchReservation,
-          input,
-          association,
+        this.asAuthor(input.author, () =>
+          this.associateTaskDispatch(
+            reservation as TaskDispatchReservation,
+            input,
+            association,
+          ),
         ),
       markIndeterminate: (reservation) =>
         this.markDispatchReservationIndeterminate(
@@ -4917,7 +5350,11 @@ export class TaskGraphService {
         ),
       releaseReservation: async (reservation) => {
         const retained = reservation as TaskDispatchReservation;
-        const outcome = await this.releaseTaskDispatchReservation(retained);
+        // The start did not work out, and Station puts the Task back.
+        const outcome = await this.asAuthor(
+          { kind: 'station', reason: 'failed_start' },
+          () => this.releaseTaskDispatchReservation(retained),
+        );
         if (
           outcome.kind === 'released' &&
           retained.persisted.priorStatus === 'done'
@@ -5029,18 +5466,23 @@ export class TaskGraphService {
               ? { modelOptions: input.runtimeConfig.modelOptions }
               : {}),
           };
-          agentStart = await resolveAgentStart(startInput);
-          // #5068: the Project's Task model and effort, where the dispatch
-          // chose none and the Agent's engine takes them.
-          const withDefaults = withProjectTaskDefaults(
-            startInput,
-            agentStart.provider,
-            projectTaskDefaults?.(projectSlug),
-          );
-          if (withDefaults) agentStart = await resolveAgentStart(withDefaults);
+          agentStart = await resolveOnceAgentsAreRead(async () => {
+            const resolved = await resolveAgentStart(startInput);
+            // Recompute Project defaults for the current engine on each read.
+            const withDefaults = withProjectTaskDefaults(
+              startInput,
+              resolved.provider,
+              projectTaskDefaults?.(projectSlug),
+            );
+            return withDefaults ? resolveAgentStart(withDefaults) : resolved;
+          }, input.signal);
         } catch (error) {
           if (error instanceof AgentCatalogRefreshingError)
-            return { kind: 'unavailable' as const, reason: error.message };
+            return {
+              kind: 'unavailable' as const,
+              reason:
+                'The Agent catalog is still refreshing. Try dispatching the Task again.',
+            };
           return {
             kind: 'refused' as const,
             reason: `Agent '${agentId}' cannot start this Task: ${errorMessage(error)}`,
@@ -5789,7 +6231,11 @@ export class TaskGraphService {
     return {
       subjectId,
       artifactRoot: this.assignmentArtifactRoot(workspace),
-      actor: { runtime: 'station', session_id: sessionId, host: os.hostname() },
+      actor: {
+        runtime: 'station',
+        session_id: sessionId,
+        host: this.stationId() ?? UNIDENTIFIED_STATION,
+      },
     };
   }
 
@@ -6265,10 +6711,10 @@ export class TaskGraphService {
       const listed = this.taskWorktrees.listState();
       if (listed.state === 'listed') {
         this.deferredTaskWorktreesLoaded = true;
+        // Discovery is synchronous. Finalization rechecks each Task under custody.
+        const tasks = listed.entries.length ? this.readStore().tasks : [];
         for (const { taskId, entry } of listed.entries) {
-          const task = this.readStore().tasks.find(
-            (item) => item.id === taskId,
-          );
+          const task = tasks.find((item) => item.id === taskId);
           if (
             (entry.kept === undefined ||
               entry.kept.reason === 'session-running') &&

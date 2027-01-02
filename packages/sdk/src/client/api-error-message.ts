@@ -1,3 +1,4 @@
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import {
   PROVIDER_FAILURE_KINDS,
   PROVIDER_FAILURE_RETRYABLE,
@@ -84,6 +85,13 @@ export class StationHttpError extends Error {
    */
   readonly persisted?: false;
 
+  /**
+   * Whether the server marked this a refusal of the account session alone
+   * (`X-Station-Authentication-Failure: account`). The browser's own approval
+   * still holds, so a caller keeps saved data and leads to sign-in.
+   */
+  readonly accountFailure?: boolean;
+
   constructor(
     status: number,
     message?: string,
@@ -97,6 +105,7 @@ export class StationHttpError extends Error {
       settingsPath?: string;
       kind?: ProviderFailureKind;
       failurePhase?: 'refused' | 'failed' | 'indeterminate';
+      accountFailure?: boolean;
     },
   ) {
     super(message ?? `HTTP ${status}`);
@@ -130,6 +139,9 @@ export class StationHttpError extends Error {
     }
     if (options?.persisted === false) {
       this.persisted = false;
+    }
+    if (options?.accountFailure) {
+      this.accountFailure = true;
     }
     if (options?.details !== undefined) {
       this.details = options.details;
@@ -186,6 +198,8 @@ export interface EnvelopeFailure {
   retryAfterMs?: number;
   /** The write route's own `persisted: false`: it stored nothing. */
   persisted?: false;
+  /** The response marked this 401/429 as the account session's alone. */
+  accountFailure?: boolean;
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -354,6 +368,11 @@ export function readEnvelopeFailure(
       : null;
   const retryAfterMs = parseRetryAfterMs(retryAfter);
   if (retryAfterMs !== undefined) failure.retryAfterMs = retryAfterMs;
+  if (
+    typeof response.headers?.get === 'function' &&
+    response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER) === 'account'
+  )
+    failure.accountFailure = true;
   return failure;
 }
 
@@ -385,6 +404,20 @@ export function envelopeError(
     ...(details === undefined ? {} : { details }),
     ...(data === undefined ? {} : { data }),
   });
+}
+
+/**
+ * Whether a 401 is about the account session alone. This client's own approval
+ * still stands: nothing saved for it needs to go, and signing in again is
+ * enough. Any other 401 rejects the credential itself.
+ */
+export function isAccountRefusal(error: unknown): boolean {
+  return (
+    error instanceof StationHttpError &&
+    error.status === 401 &&
+    (error.accountFailure === true ||
+      !!error.code?.startsWith('account_authentication_'))
+  );
 }
 
 /**

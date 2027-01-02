@@ -1,3 +1,4 @@
+import { constants } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -16,7 +17,7 @@ import {
 } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { restoreApprovalDecisions } from '../../../../src-server/services/orchestration/approval-choices.js';
-import { describeApiError } from '../commands/core-api.js';
+import { describeApiError, streamSse } from '../commands/core-api.js';
 import {
   getProfileCredentialStore,
   setProfileCredentialStore,
@@ -24,6 +25,12 @@ import {
 import { upsertProfile } from '../commands/profile-store.js';
 import { consumeSseFrames } from '../commands/session-client.js';
 import { readBody } from './helpers/http-test-helpers.js';
+
+// Node freezes the real constants. Give these tests a local copy for small limits.
+vi.mock(import('node:buffer'), async (importOriginal) => {
+  const buffer = await importOriginal();
+  return { ...buffer, constants: { ...buffer.constants } };
+});
 
 function publishFixtureEvent(event: Record<string, unknown>) {
   if (event.method !== 'request.opened') return event;
@@ -758,7 +765,15 @@ describe('CLI core commands over HTTP', () => {
                 turnId: acceptedChatTurnId,
                 delta: 'CHILD_CONTEXT_OK',
               });
+              const stopped = /^trigger child stop: (.*)$/.exec(chatInputText);
               if (chatInputText === 'trigger child eof') stream.end();
+              else if (stopped)
+                emit({
+                  method: 'turn.aborted',
+                  threadId: acceptedChatSessionId,
+                  turnId: acceptedChatTurnId,
+                  reason: stopped[1],
+                });
               else
                 emit({
                   method: 'turn.completed',
@@ -1890,6 +1905,24 @@ describe('CLI core commands over HTTP', () => {
       finishReason: 'stop',
     });
     expect(orchestrationCommands).toHaveLength(1);
+    await chatEventsClosed;
+  });
+
+  test.each([
+    ['interrupted', 'Canceled'],
+    ['superseded', 'Replaced by a newer message'],
+    ['Quota reached.', 'Quota reached.'],
+  ])('says in words that a turn stopped with %s', async (reason, line) => {
+    const { runCli } = await import('../cli.js');
+    await expect(
+      runCli([
+        'chat',
+        'codex',
+        `trigger child stop: ${reason}`,
+        '--session=runtime-thread',
+        `--api-base=${apiBase}`,
+      ]),
+    ).rejects.toThrow(new Error(line));
     await chatEventsClosed;
   });
 
@@ -3358,23 +3391,60 @@ describe('CLI core commands over HTTP', () => {
     expect(JSON.stringify(stdoutWrite.mock.calls)).not.toContain(credential);
   }, 3000);
 
-  test('#168 consumeSseFrames extension: onSnapshot fires for the snapshot frame and threadId-scoped filtering is unchanged (regression for sendMessage/watchApprovalEvents callers)', async () => {
-    function sseResponse(frames: string[]): Response {
-      const encoder = new TextEncoder();
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          for (const frame of frames) {
-            controller.enqueue(encoder.encode(frame));
-          }
-          controller.close();
-        },
-      });
-      return new Response(stream);
-    }
+  function sseResponse(frames: (string | Uint8Array)[]): Response {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const frame of frames) {
+          controller.enqueue(
+            typeof frame === 'string' ? encoder.encode(frame) : frame,
+          );
+        }
+        controller.close();
+      },
+    });
+    return new Response(stream);
+  }
 
-    const snapshotFrame = `data: ${JSON.stringify({
-      sessions: [{ threadId: 'thread-a' }],
-    })}\n\n`;
+  test.for(['monitoring', 'session'])(
+    '%s rejects oversized SSE reads before dispatch and releases the reader',
+    async (reader, { onTestFinished }) => {
+      const original = constants.MAX_STRING_LENGTH;
+      onTestFinished(() => {
+        constants.MAX_STRING_LENGTH = original;
+      });
+      const frame = `data: {"value":"🙂"}${' '.repeat(1100)}\n\n`;
+      constants.MAX_STRING_LENGTH = frame.length;
+
+      // One exact-limit event, then another split across small reads up to
+      // the first LF. Either suffix exceeds the limit by one UTF-16 unit.
+      const bytes = new TextEncoder().encode(frame.slice(0, -1));
+      const prefix = Array.from(bytes, (byte) => Uint8Array.of(byte));
+      for (const suffix of ['xx', '\nx']) {
+        const response = sseResponse([...prefix, '\n', ...prefix, suffix]);
+        const onEvent = vi.fn();
+        const read =
+          reader === 'monitoring'
+            ? streamSse(response, onEvent)
+            : consumeSseFrames({
+                response,
+                signal: new AbortController().signal,
+                onFrame: onEvent,
+              });
+        await expect(read).rejects.toThrow(RangeError);
+        expect(onEvent.mock.calls).toEqual([[{ value: '🙂' }]]);
+        expect(response.body?.locked).toBe(false);
+      }
+    },
+  );
+
+  test('#168 consumeSseFrames extension: onSnapshot fires for the snapshot frame and threadId-scoped filtering is unchanged (regression for sendMessage/watchApprovalEvents callers)', async () => {
+    const session = { threadId: 'thread-a', title: `${'x'.repeat(2100)}🙂` };
+    const snapshotFrame = `event: orchestration:snapshot\ndata: ${JSON.stringify(
+      {
+        sessions: [session],
+      },
+    )}\n\n`;
     const threadAFrame = `data: ${JSON.stringify({
       threadId: 'thread-a',
       method: 'turn.started',
@@ -3404,9 +3474,16 @@ describe('CLI core commands over HTTP', () => {
     // threadId supplied AND onSnapshot supplied: the snapshot frame reaches
     // onSnapshot instead of onFrame; per-thread filtering is unchanged.
     const snapshots: Array<Array<Record<string, unknown>>> = [];
+    // Split the UTF-8 title and the frame delimiter across one-byte reads,
+    // then deliver both events in the same read. An unfinished tail is ignored.
+    const bytes = new TextEncoder().encode(snapshotFrame.slice(0, -1));
+    const response = sseResponse([
+      ...Array.from(bytes, (byte) => Uint8Array.of(byte)),
+      `\ndata: [DONE]\n\n${threadBFrame}${threadAFrame}data: {`,
+    ]);
     const scopedFramesWithSnapshot: Array<Record<string, unknown>> = [];
     await consumeSseFrames({
-      response: sseResponse([snapshotFrame, threadAFrame, threadBFrame]),
+      response,
       threadId: 'thread-a',
       signal: new AbortController().signal,
       onSnapshot: (sessions) => snapshots.push(sessions),
@@ -3415,7 +3492,8 @@ describe('CLI core commands over HTTP', () => {
         return undefined;
       },
     });
-    expect(snapshots).toEqual([[{ threadId: 'thread-a' }]]);
+    expect(response.body?.locked).toBe(false);
+    expect(snapshots).toEqual([[session]]);
     expect(scopedFramesWithSnapshot).toEqual([
       { threadId: 'thread-a', method: 'turn.started' },
     ]);

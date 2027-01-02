@@ -36,6 +36,7 @@ export function startRoomHost(
     member: async () => undefined,
     current: () => true,
     allows: () => true,
+    runsAgents: (_request, id) => id === owner.id,
     authority: () => ({
       current: async () => ({ principal: owner, verifiedEmails: [] }),
       operator: async () => {},
@@ -74,6 +75,7 @@ export function startRoomHost(
     },
     close,
     store: runtime.store,
+    projectId: host.project.id,
     open: () => service.open(request, host.project.slug),
     append: async (input: { intentId: string; text: string }) => {
       const { data } = await service.discover(request, host.project.slug);

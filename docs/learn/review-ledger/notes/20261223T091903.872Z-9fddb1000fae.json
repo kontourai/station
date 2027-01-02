@@ -1,0 +1,33 @@
+{
+  "revision": "8b28e37b7b07aaae2247b0315c375b8b5aba6948",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Kept model choices now send effort under its current name, and the phone bar shows title and Back while it loads. Read the kept-choice and phone bar passages: which model is kept, the size control and the menu contents are all as described.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts","src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The dock change swaps the empty placeholder of the phone bar for the title and Back. Searched this page for the phone bar and the chat header; it makes no claim about either, and pane ownership is untouched.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the Back to chats, Details and phone bar owner passages. The placeholder calls the same Back handler and no placement rule changed.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The dock's host ownership and its coding layout lookup, which this page lists, are unchanged; only the phone bar's placeholder and one model flag were added.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Read the chat switching and permission shortcuts. The dock change adds no shortcut and moves none.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The Inbox/Chat slot and its caller are the same; the change is what the phone bar draws while its file loads.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Added what the phone bar shows while it loads. Checked against PendingMobileHeader, its unit test and the browser test that compares positions and widths before and after. The order and presence of the controls still follow dockChromeActions.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The page names the dock as a chat consumer. It still is, and no request or response changed.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"No setting is read, added or renamed by the dock change.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read Restored conversation execution against the open controller. A kept choice is still unconfirmed and decided at Send; only its effort option's name is brought up to date.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The switching spec gains two phone bar tests and one for a reply that arrives before its receipt, and the shell helper announces a new Session as Station does. The 15 minute bound, the producers and the observations this page lists are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/daily-driver-switching.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Read the agent, engine and saved input passages. None describes the phone bar or the name of the effort option.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the phone Back to chats, chat header menu and model passages. Back leads to the same list, and the menu and its rows are unchanged once loaded.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Boards beside chat are unaffected; the page says nothing about the phone bar.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

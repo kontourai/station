@@ -845,6 +845,18 @@ describe('station-control authority table: declare_pull_request and Task close-o
     ]);
   });
 
+  test('declare_file answers the same rules on a leaf of its own', () => {
+    const { routes, ...rules } = STATION_CONTROL_TOOL_POLICY.declare_file;
+    const { routes: _, ...same } =
+      STATION_CONTROL_TOOL_POLICY.declare_pull_request;
+    expect(rules).toEqual(same);
+    const path = '/api/orchestration/station-control/declare-file';
+    expect(routes).toEqual([{ method: 'POST', path }]);
+    expect(matchStationControlRoute('POST', path)?.owners).toEqual([
+      'declare_file',
+    ]);
+  });
+
   test('declare_pull_request owns exactly its own leaf, and no other tool reaches it', () => {
     expect(STATION_CONTROL_TOOL_POLICY.declare_pull_request.routes).toEqual([
       { method: 'POST', path: LEAF },
@@ -1209,7 +1221,9 @@ describe('#4769: the tools a restricted session keeps', () => {
     'respond_to_task_request',
     'interrupt_task',
     'send_to_session',
+    'watch_pull_request',
     'watch_pull_request_status',
+    'watch_workflow_run',
     'cancel_coordination_subscription',
     'interrupt_session',
     'create_ssh_environment',
@@ -1296,5 +1310,46 @@ describe('the own-Task grant list (#4511)', () => {
         ).toEqual([name]);
       }
     }
+  });
+});
+
+describe('RD-1: an operator tool refused for a turn sent from a narrowed device says why', () => {
+  const operatorTool = Object.values(STATION_CONTROL_TOOL_POLICY).find(
+    (policy) =>
+      policy.role === 'operator' &&
+      !('enforcedBy' in policy && policy.enforcedBy === 'route'),
+  )!;
+  test('the operator’s own session, narrowed: refused, with the reason and the way back', () => {
+    const refusal = evaluateStationControlPolicy(operatorTool, {
+      caller: {
+        assurance: 'bound',
+        principal: { id: OPERATOR, elevationEligible: false, narrowed: true },
+      },
+    });
+    expect(refusal?.code).toBe('station_control_role_required');
+    expect(refusal?.message).toContain(
+      'This turn was sent from a device paired with limited access',
+    );
+  });
+  test('control: another person’s session keeps the ordinary refusal; the operator’s full turn passes', () => {
+    expect(
+      evaluateStationControlPolicy(operatorTool, {
+        caller: {
+          assurance: 'bound',
+          principal: {
+            id: 'human:local:someone-else',
+            elevationEligible: true,
+          },
+        },
+      })?.message,
+    ).not.toContain('limited access');
+    expect(
+      evaluateStationControlPolicy(operatorTool, {
+        caller: {
+          assurance: 'bound',
+          principal: { id: OPERATOR, elevationEligible: true },
+        },
+      }),
+    ).toBeUndefined();
   });
 });

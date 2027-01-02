@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   expectNoBlockingAccessibilityViolations,
   getBlockingAccessibilityViolations,
@@ -240,77 +240,73 @@ test.describe('core journey accessibility gate', () => {
     await expect(dialog).toBeVisible();
     await expectNoBlockingAccessibilityViolations(page, 'new-project-modal');
 
-    // Read focus once per keypress rather than polling, and press until a
-    // containment boundary is actually reached. Both halves are load-bearing;
-    // archive#1149 showed this test passing with focus containment removed from
-    // `ResponsiveDialogSurface` outright, and measured why:
-    //
-    //   - `expect.poll` re-samples, so it reports success for any escape a
-    //     background re-render happens to undo before the next sample. One
-    //     immediate read per press is the shape that observes the state the
-    //     user actually lands in. (This was archive#1149's stated cause and it was
-    //     NOT what masked this test — see below. It is still the right shape.)
-    //   - The old sequence never left the interior. This dialog opens with
-    //     focus on its working-directory input, which is the SECOND control;
-    //     the close button precedes it. A single Shift+Tab therefore just
-    //     steps from control 2 to control 1 — an ordinary move that stays
-    //     inside whether or not a trap exists. Measured with containment
-    //     disabled, every read of the old sequence returned "inside".
-    //
-    // A press-count replacement would inherit the same
-    // structural flaw: it would assume two Shift+Tabs reach control 0, and
-    // assert nothing about where focus actually was. Adding ONE ordinary
-    // button to the form — with containment removed entirely — makes it pass
-    // again (trajectory 2 -> 1 -> 0 -> 1, inside at every read, boundary never
-    // touched). A press COUNT is not a position.
-    //
-    // So walk to the boundary by measured index rather than by assumption, and
-    // fail loudly if the starting position drifts. `evaluate`, not
-    // `toBeFocused()` — that assertion auto-retries, which would smuggle the
-    // re-sampling semantics back into the one test that exists to avoid them.
-    const focusPosition = () =>
-      dialog.evaluate((panel) => {
-        const FOCUSABLE =
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])';
-        const controls = Array.from(
-          panel.querySelectorAll<HTMLElement>('*'),
-        ).filter((el) => el.matches(FOCUSABLE));
+    // Read once per keypress. A later render can pull escaped focus back
+    // before a retry sees it (archive#1149). Check actual destinations so
+    // the radio group is one stop and collapsed fields count for none.
+    const checkFocus = async (key: string, target: Locator, inside = true) => {
+      const state = await target.evaluateAll((matches) => {
+        const active = document.activeElement;
         return {
-          index: controls.indexOf(document.activeElement as HTMLElement),
-          count: controls.length,
+          focused: matches.length === 1 && matches[0] === active,
+          inside: !!active?.closest('[role="dialog"], dialog'),
         };
       });
+      console.log('New Project focus', key, target.toString(), state);
+      expect(state, `${key} to ${target}`).toEqual({ focused: true, inside });
+    };
+    const press = async (key: string, target: Locator) => {
+      await page.keyboard.press(key);
+      await checkFocus(key, target);
+    };
+    const button = (name: string | RegExp) =>
+      dialog.getByRole('button', { name });
+    const close = button('Close new project');
+    const cancel = button('Cancel');
+    const change = button('Change');
+    const more = dialog.locator('details > summary', {
+      hasText: 'More options',
+    });
+    const description = dialog.getByRole('textbox', { name: 'Description' });
+    const station = dialog.getByRole('combobox', { name: 'Runs on' });
 
-    let position = await focusPosition();
-    expect(
-      position.index,
-      'focus enters the dialog on a real control',
-    ).toBeGreaterThanOrEqual(0);
+    await checkFocus('Enter', dialog.getByRole('textbox', { name: 'Name' }));
+    await expect(button('Create project')).toBeDisabled();
+    await expect(description).toBeHidden();
+    await press('Shift+Tab', button(/^Choose project icon/));
+    await press(
+      'Shift+Tab',
+      dialog.getByRole('radio', { name: /^Start empty/, checked: true }),
+    );
+    await press('Shift+Tab', close);
 
-    for (let step = position.index; step > 0; step -= 1) {
-      await page.keyboard.press('Shift+Tab');
-      position = await focusPosition();
-    }
-    // The precondition the previous version assumed. Drift now fails here,
-    // naming itself, instead of quietly disarming the two assertions below.
-    expect(position.index, 'parked on the first control').toBe(0);
+    // Cross both boundaries with Create disabled. An escape to the shell
+    // or to the browser chrome must fail at the key that caused it.
+    await press('Shift+Tab', cancel);
+    await press('Tab', close);
+    await press('Shift+Tab', cancel);
 
-    await page.keyboard.press('Shift+Tab');
-    position = await focusPosition();
-    expect(
-      position.index,
-      'Shift+Tab off the first control wraps to the last',
-    ).toBe(position.count - 1);
-
-    await page.keyboard.press('Tab');
-    expect(
-      (await focusPosition()).index,
-      'Tab off the last control wraps to the first',
-    ).toBe(0);
+    await press('Shift+Tab', more);
+    await press('Shift+Tab', change);
+    await press('Tab', more);
+    await press('Tab', cancel);
+    await press('Shift+Tab', more);
+    await press('Enter', more);
+    await expect(description).toBeVisible();
+    await press('Tab', description);
+    await press('Tab', station);
+    await press('Tab', cancel);
+    await press('Tab', close);
+    await press('Shift+Tab', cancel);
+    await press('Shift+Tab', station);
+    await press('Shift+Tab', description);
+    await press('Shift+Tab', more);
+    await press('Shift+Tab', change);
+    await press('Tab', more);
 
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();
+    await checkFocus('Escape', trigger, false);
   });
 
   test('ConfirmModal traps focus, closes with Escape, and restores its trigger', async ({
@@ -482,44 +478,29 @@ test.describe('core journey accessibility gate', () => {
     }
   });
 
-  test('the .form-group placeholder token meets normal-text contrast in both themes', async ({
+  test('the message box placeholder meets normal-text contrast in light and dark themes', async ({
     page,
   }) => {
-    // Placeholders are content, not inactive chrome, so 1.4.3 applies.
-    //
-    // This asserts a *token contract* against the real stylesheet, and the
-    // markup is constructed on purpose: `--text-subtle` is consumed only by
-    // `.form-group input::placeholder`, and no `.form-group` input is reachable
-    // from this spec's flows — the New Project field is a bare input showing the
-    // browser default. A journey-shaped version of this test measured that
-    // default and passed against the exact value it was written to catch.
-    //
-    // It exists because archive#1062 nearly shipped a light `--text-subtle` of #bdbdbd
-    // (1.55:1 on the real input surface). The token had been shadowed by a later
-    // `:root` block since it was written, so its declared value had never once
-    // rendered and had never been looked at.
+    // A placeholder is content, not inactive chrome, so WCAG 1.4.3 applies.
     await mockCoreApp(page);
-    await page.goto(`/projects/${project.slug}`);
-    await expect(page.locator('.app-toolbar')).toBeVisible();
-
-    await page.evaluate(() => {
-      const group = document.createElement('div');
-      group.className = 'form-group';
-      const input = document.createElement('input');
-      input.setAttribute('data-testid', 'placeholder-contrast-probe');
-      input.placeholder = 'contrast probe';
-      group.appendChild(input);
-      document.body.appendChild(group);
+    await page.goto('/');
+    // Each iteration measures the theme it names, not a color on its way there.
+    await page.addStyleTag({
+      content: '*, *::before, *::after { transition: none !important; }',
     });
-    const probe = page.getByTestId('placeholder-contrast-probe');
-
+    const field = page
+      .getByRole('form', { name: 'Start work' })
+      .getByRole('textbox', { name: 'What would you like done?' });
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue('');
+    await expect(field).toHaveAttribute('placeholder', /\S/);
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => {
         document.documentElement.setAttribute('data-theme', value);
       }, theme);
       await expect
-        .poll(() => contrastRatio(probe, { pseudo: '::placeholder' }), {
-          message: `.form-group placeholder contrast in ${theme} theme`,
+        .poll(() => contrastRatio(field, { pseudo: '::placeholder' }), {
+          message: `placeholder contrast in the ${theme} theme`,
         })
         .toBeGreaterThanOrEqual(4.5);
     }

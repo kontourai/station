@@ -2,8 +2,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { openDesktopBackgroundTasks } from './helpers/chat-inventory';
 import { test } from './helpers/fixture-audit';
 import {
+  DEFAULT_CONVERSATION_LOOKUPS,
+  DEFAULT_CONVERSATIONS,
   emitMockOrchestrationEvent,
-  installMockOrchestrationConversationEventWindow,
   installMockOrchestrationSse,
   openChatRegion,
   seedActiveChats,
@@ -13,12 +14,12 @@ import {
 
 /**
  * #2459: the Agents pane renders child work from the provider-neutral
- * contract, for this conversation and for every conversation.
+ * contract, only for the open conversation.
  *
  * Events arrive through the named orchestration SSE fixture seam
  * (`emitMockOrchestrationEvent`); the session read model is a page-scoped
  * route. The journey is the user's: open the pane from the dock's own
- * "Background tasks" row, then switch scope with the pane's own buttons.
+ * Agents row and watch its children while other chats run.
  */
 
 const SESSION_ID = 'session-1';
@@ -59,13 +60,10 @@ const overlaps = (a: Box, b: Box) =>
  */
 async function expectActionsClearOfText(row: Locator) {
   const texts = row.locator(
-    '.child-work-row__title, .child-work-row__meta, .child-work-row__model, .child-work-activity, .child-work-row__provenance, .child-work-row__status, .work-status-pill, .background-tasks-sheet__title, .background-tasks-sheet__meta',
+    '.agent-line__body strong, .agent-line__meta, .agents-pane__result',
   );
-  // A row opens on a tap of the row itself; the only separate action is its
-  // Stop (a child-work row's, or a task row's footer).
-  const actions = row.locator(
-    '.child-work-row__stop button, .background-tasks-sheet__task-footer button',
-  );
+  // Stop is a separate target beside the button that opens the agent.
+  const actions = row.locator('button[aria-label^="Stop "]');
   const textBoxes = (await texts.evaluateAll((nodes) =>
     nodes.map((node) => {
       const rect = node.getBoundingClientRect();
@@ -81,14 +79,14 @@ async function expectActionsClearOfText(row: Locator) {
   for (const action of actionBoxes)
     for (const text of textBoxes) expect(overlaps(action, text)).toBe(false);
   const title = await row
-    .locator('.child-work-row__title, .background-tasks-sheet__title')
+    .locator('.agent-line__body strong')
     .first()
     .boundingBox();
   expect(title?.width ?? 0).toBeGreaterThan(120);
   // Every line stays inside the text column: a nowrap line that is not a
   // block of its own runs past the column, under the pill and the actions.
   const overflowing = await row
-    .locator('.child-work-row__text, .background-tasks-sheet__row-text')
+    .locator('.agent-line__body')
     .evaluateAll((columns) =>
       columns.flatMap((column) => {
         const edge = column.getBoundingClientRect().right + 1;
@@ -98,18 +96,10 @@ async function expectActionsClearOfText(row: Locator) {
       }),
     );
   expect(overflowing).toEqual([]);
-  // The latest tool's name ("Read") is shown whole, not cut to "R…".
-  const clipped = await row
-    .locator('.child-work-activity__name')
-    .evaluateAll(
-      (nodes) =>
-        nodes.filter(
-          (node) =>
-            (node as HTMLElement).scrollWidth >
-            (node as HTMLElement).clientWidth + 1,
-        ).length,
-    );
-  expect(clipped).toBe(0);
+  await expect(row.locator('.agent-line__state')).toBeVisible();
+  await expect(row.locator('.agent-line__meta')).toContainText(
+    /Sub-agent|Delegated chat/,
+  );
 }
 
 async function emit(page: Page, event: Record<string, unknown>) {
@@ -134,12 +124,22 @@ test.describe('Agents pane child work (#2459)', () => {
       },
     ]);
     await installMockOrchestrationSse(page);
-    await seedOrchestrationRoutes(page);
-    await installMockOrchestrationConversationEventWindow(
-      page,
-      (conversationId) =>
-        conversationId === CONVERSATION_ID ? [SESSION_ID] : [],
-    );
+    const delegate = {
+      id: 'del-ask',
+      title: 'Publish the release candidate',
+      agentSlug: 'owl',
+      currentSessionId: 'del-ask',
+    };
+    await seedOrchestrationRoutes(page, {
+      conversations: [
+        ...DEFAULT_CONVERSATIONS,
+        { ...DEFAULT_CONVERSATIONS[0], id: delegate.id, title: delegate.title },
+      ],
+      conversationLookups: {
+        ...DEFAULT_CONVERSATION_LOOKUPS,
+        [delegate.id]: delegate,
+      },
+    });
     await page.route('**/api/agents', (route) =>
       route.fulfill({
         json: {
@@ -198,12 +198,9 @@ test.describe('Agents pane child work (#2459)', () => {
     );
   });
 
-  test('per chat keeps Claude’s Stop; All shows a CLI delegate and a chatless subagent live, with provenance', async ({
+  test('Agents keeps Claude’s Stop and excludes unrelated live work even after a reload', async ({
     page,
   }, testInfo) => {
-    // Home, not the Coding layout: this journey hides the Chat DOCK to prove
-    // the pane alone keeps the read model fresh, and on a wide screen the
-    // Coding layout's Chat is its centre, not a dock (#928 coding stack).
     await page.goto(`/?chat=${encodeURIComponent(CONVERSATION_ID)}`);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
@@ -229,34 +226,15 @@ test.describe('Agents pane child work (#2459)', () => {
 
     await openDesktopBackgroundTasks(page);
 
-    const scopeChat = page.getByRole('tab', {
-      name: 'This chat',
-      exact: true,
-    });
-    const scopeAll = page.getByRole('tab', {
-      name: 'All chats',
-      exact: true,
-    });
-    await expect(scopeChat).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Investigate flaky test')).toBeVisible();
-    // Claude's subagent keeps exactly one Stop, with no duplicate. Since
-    // #2533 its `subagentControl` cell is wired and the child-work row
-    // carries it. WHICH row carries it is not observable from this count: a
-    // TaskRow bridge that failed to retire replaces the child-work row, so
-    // the total stays 1. AgentsWorkspacePane.childWork.test.tsx pins that.
-    await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(1);
-
-    await scopeAll.click();
-    await expect(scopeAll).toHaveAttribute('aria-selected', 'true');
-
-    // L1: with the Chat dock gone, the pane alone must keep the session read
-    // model fresh. Hide Chat and prove it is not mounted.
-    await page.getByRole('button', { name: 'Hide Chat', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Chat dock' })).toHaveCount(
-      0,
-    );
-    await expect(scopeAll).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText('Nightly audit')).toHaveCount(0);
+    const pane = page.locator('.agents-pane');
+    await expect(pane).toBeVisible();
+    await expect(pane.getByRole('tab')).toHaveCount(0);
+    const childRow = pane
+      .getByRole('listitem')
+      .filter({ hasText: 'Investigate flaky test' });
+    await expect(
+      childRow.getByRole('button', { name: /Stop Investigate flaky test/ }),
+    ).toHaveCount(1);
 
     // A CLI delegate starts now: the Station lists it, and its first turn
     // is a read-model fact on the stream.
@@ -268,36 +246,6 @@ test.describe('Agents pane child work (#2459)', () => {
       turnId: 'turn-cli-1',
       prompt: 'Nightly audit',
     });
-    await expect(page.getByText('Nightly audit')).toBeVisible();
-    await expect(page.getByText(/^Recorded origin: CLI/)).toBeVisible();
-    const delegateRow = page
-      .getByRole('listitem')
-      .filter({ hasText: 'Nightly audit' });
-    await expect(
-      delegateRow.getByRole('img', { name: 'Owl · Codex' }),
-    ).toContainText('🦉');
-    await expect(
-      delegateRow.locator(
-        '.child-work-identity__engine [data-brand-key="codex"]',
-      ),
-    ).toBeVisible();
-    await emit(page, {
-      provider: 'codex',
-      threadId: CLI_DELEGATE,
-      method: 'tool.started',
-      turnId: 'turn-cli-1',
-      itemId: 'cli-read',
-      toolCallId: 'cli-read',
-      toolName: 'Read',
-      arguments: {},
-    });
-    await expect(delegateRow.locator('.child-work-activity__name')).toHaveText(
-      'Read',
-    );
-    await delegateRow.screenshot({
-      path: testInfo.outputPath('agents-delegate-artwork-activity.png'),
-    });
-
     // A subagent reported by a session no chat has open arrives live.
     await emit(page, {
       provider: 'codex',
@@ -315,45 +263,35 @@ test.describe('Agents pane child work (#2459)', () => {
         },
       },
     });
-    await expect(page.getByText('Chatless survey')).toBeVisible();
-    await expect(page.getByText('Reading the manifest')).toBeVisible();
-
-    // Its end is not an outcome: it reads "No result", never Completed.
+    // A later event from this chat confirms that the stream caught up.
     await emit(page, {
-      provider: 'codex',
-      threadId: CHATLESS,
-      method: 'session.exited',
-      sessionId: CHATLESS,
+      provider: 'claude',
+      threadId: SESSION_ID,
+      method: 'child-work.updated',
+      delta: {
+        kind: 'upsert',
+        item: {
+          producer: 'engine-subagent',
+          reporterThreadId: SESSION_ID,
+          childId: 'second',
+          status: 'running',
+          title: 'Check migrations',
+        },
+      },
     });
-    await expect(page.getByText('No result')).toBeVisible();
-    await expect(page.getByText('Completed')).toHaveCount(0);
-
-    // In All, each running child that has a wired stop seam carries exactly
-    // one Stop: the delegate's Station interrupt, and (since #2533 wired
-    // Claude's `subagentControl` cell) Claude's subagent. The exited chatless
-    // subagent has none.
-    const runningRow = (title: string) =>
-      page.getByRole('listitem').filter({ hasText: title });
-    await expect(
-      runningRow('Nightly audit').getByRole('button', { name: 'Stop' }),
-    ).toHaveCount(1);
-    await expect(
-      runningRow('Investigate flaky test').getByRole('button', {
-        name: 'Stop',
-      }),
-    ).toHaveCount(1);
-    await expect(
-      runningRow('Chatless survey').getByRole('button', { name: 'Stop' }),
-    ).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(2);
-
-    const childRow = runningRow('Investigate flaky test');
+    await expect(pane.getByText('Check migrations')).toBeVisible();
+    await expect(pane.getByRole('listitem')).toHaveCount(2);
+    await expect(pane.getByText('Nightly audit')).toHaveCount(0);
+    await expect(pane.getByText('Chatless survey')).toHaveCount(0);
     await expectActionsClearOfText(childRow);
     await childRow.screenshot({
       path: testInfo.outputPath('agents-row-actions.png'),
     });
 
-    // The scope is remembered on this device.
+    // A saved scope from an earlier release must never broaden the pane.
+    await page.evaluate(() =>
+      localStorage.setItem('station.agents-pane.scope', 'all'),
+    );
     await page.reload();
     await openChatRegion(page);
     // The region keeps the Agents pane it showed; open it only if it did not.
@@ -362,18 +300,18 @@ test.describe('Agents pane child work (#2459)', () => {
       .waitFor({ state: 'visible', timeout: 5_000 })
       .catch(() => undefined);
     if (!(await agentsPane.isVisible())) await openDesktopBackgroundTasks(page);
-    await expect(
-      page.getByRole('tab', { name: 'All chats', exact: true }),
-    ).toHaveAttribute('aria-selected', 'true');
+    await expect(agentsPane).toBeVisible();
+    await expect(agentsPane.getByRole('tab')).toHaveCount(0);
+    await expect(agentsPane.getByText('Nightly audit')).toHaveCount(0);
   });
   /**
    * The owner's 2026-11-16 screenshot: a ~380px Agents pane with many
    * running Claude subagents, where the title collapsed to one letter and
    * "Open chat" / "Stop" sat on the model and elapsed time. Seeded with long
-   * titles, models and latest tools, plus tool calls from this chat and
+   * titles and models, plus tool calls from this chat and
    * another, then laid out at 380px and 600px in dark theme.
    */
-  test('running rows keep their text clear of actions at 380px and 600px, and All groups by chat', async ({
+  test('running rows keep their text clear of actions at 380px and 600px, and tool calls stay out', async ({
     page,
   }, testInfo) => {
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -445,13 +383,13 @@ test.describe('Agents pane child work (#2459)', () => {
       'call-telemetry',
       'Run telemetry tests after change',
     );
-    // Another chat's tool call: All lists it, under that chat.
+    // Another chat's tool call is outside the pane too.
     await tool('session-other', 'call-release', 'Build the release candidate');
 
     // Under load the control can re-render while it opens (its row detaches
     // mid-click); open it again until the pane is on screen. The pane, not
     // the control, is what this journey checks. `openDesktopBackgroundTasks`
-    // finds Background tasks wherever the dock puts it (#5076).
+    // finds Agents wherever the dock puts it (#5076).
     const pane = page.locator('.agents-pane');
     await expect(async () => {
       if (await pane.isVisible()) return;
@@ -485,16 +423,22 @@ test.describe('Agents pane child work (#2459)', () => {
           }
         }
       }, px);
+    await expect(pane.getByRole('listitem')).toHaveCount(3);
     await expect(
-      page.getByRole('heading', { name: 'Working · 3 agents · 2 tools' }),
+      pane.getByRole('button', { name: 'Active · 3', exact: true }),
     ).toBeVisible();
+    await expect(pane.getByText('Working', { exact: true })).toHaveCount(3);
+    await expect(pane.getByText('Run gate:for on paths to edit')).toHaveCount(
+      0,
+    );
+    await expect(pane.getByText('Build the release candidate')).toHaveCount(0);
 
     for (const width of [380, 600]) {
       await setPaneWidth(width);
       await expect
         .poll(() =>
           pane
-            .locator('.background-tasks-sheet__list')
+            .locator('.agents-pane__list')
             .first()
             .evaluate(
               (node) => (node as HTMLElement).getBoundingClientRect().right,
@@ -509,7 +453,7 @@ test.describe('Agents pane child work (#2459)', () => {
         );
       // Reachability: the subagent row opens on a tap and still carries its
       // Stop, so the check below meets the crowded case.
-      const crowded = page.getByRole('listitem').filter({
+      const crowded = pane.getByRole('listitem').filter({
         hasText: 'Inventory event-row readers for retention and replay',
       });
       await expect(
@@ -520,56 +464,351 @@ test.describe('Agents pane child work (#2459)', () => {
         }),
       ).toBeVisible();
       await expect(
-        crowded.locator('.child-work-row__stop').getByRole('button'),
+        crowded.getByRole('button', { name: /^Stop / }),
       ).toBeVisible();
       for (const title of [
         'Inventory event-row readers for retention and replay',
         'Reproduce the overwhelmed-server report under load',
-        'Run gate:for on paths to edit',
       ])
         await expectActionsClearOfText(
-          page.getByRole('listitem').filter({ hasText: title }),
+          pane.getByRole('listitem').filter({ hasText: title }),
         );
       await pane.screenshot({
         path: testInfo.outputPath(`agents-pane-chat-${width}-dark.png`),
       });
     }
 
-    await page.getByRole('tab', { name: 'All chats', exact: true }).click();
-    // This chat's group first, then the other chat's.
-    await expect(page.locator('.agents-pane__group')).toHaveCount(2);
-    await expect(
-      page
-        .locator('.agents-pane__group')
-        .first()
-        .locator('.agents-pane__group-meta'),
-    ).toContainText('This chat');
-    await expect(page.getByText('Build the release candidate')).toBeVisible();
-    for (const width of [600, 380]) {
-      await setPaneWidth(width);
-      await expectActionsClearOfText(
-        page.getByRole('listitem').filter({
-          hasText: 'Inventory event-row readers for retention and replay',
-        }),
-      );
-      await pane.screenshot({
-        path: testInfo.outputPath(`agents-pane-all-${width}-dark.png`),
-      });
-    }
     // The same list in light theme, for the record.
     await page.emulateMedia({ colorScheme: 'light' });
     for (const width of [600, 380]) {
       await setPaneWidth(width);
       await expectActionsClearOfText(
-        page.getByRole('listitem').filter({
+        pane.getByRole('listitem').filter({
           hasText: 'Inventory event-row readers for retention and replay',
         }),
       );
       await pane.screenshot({
-        path: testInfo.outputPath(`agents-pane-all-${width}-light.png`),
+        path: testInfo.outputPath(`agents-pane-chat-${width}-light.png`),
       });
     }
   });
+
+  /**
+   * #5780 and the rollup: delegates name their parent CONVERSATION while the
+   * dock keeps the chat under its session key, so "This chat" must resolve
+   * the one to the other. Many delegates back at once: the one waiting on the
+   * reader leads, and each says what it brought back.
+   */
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    for (const theme of ['dark', 'light'] as const) {
+      test.describe(`delegate rollup ${width} ${theme}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: width === 390 });
+        test('counts a chat’s delegates by state and leads with what needs the reader', async ({
+          page,
+        }, testInfo) => {
+          const start = Date.now() - 35 * 60_000;
+          const at = (minute: number) =>
+            new Date(start + minute * 60_000).toISOString();
+          const delegates = [
+            {
+              id: 'del-run-1',
+              title: 'Port the settings parser to the shared contract',
+              agent: 'dev-agent',
+            },
+            { id: 'del-run-2', title: 'Profile cold start', agent: 'owl' },
+            {
+              id: 'del-ask',
+              title: 'Publish the release candidate',
+              agent: 'owl',
+              facts: { lifecycleState: 'review_pending', pendingReview: true },
+              pullRequest: { ref: '6120', checks: 'passing' },
+            },
+            {
+              id: 'del-fail',
+              title: 'Migrate the event store schema',
+              agent: 'dev-agent',
+              end: 'runtime.error',
+              facts: {
+                lifecycleState: 'failed',
+                blockedReason: 'The sandbox refused to write the backup.',
+              },
+              pullRequest: { ref: '6118', checks: 'failing' },
+            },
+            ...[
+              'Audit the dependency licenses across every published package',
+              'Review the retry policy',
+              'Write the upgrade notes',
+              'Remove the retired adapters',
+              'Tighten the import boundaries',
+              'Check the Windows launcher',
+            ].map((title, index) => ({
+              id: `del-done-${index}`,
+              title,
+              agent: index % 2 ? 'owl' : 'dev-agent',
+              end: 'turn.completed',
+              facts: { lifecycleState: 'idle' },
+              reply:
+                index === 0
+                  ? '**All 212 packages** carry an approved license; two need their notice files updated before the next publish.'
+                  : `Finished: ${title.toLowerCase()}.`,
+              ...(index < 2
+                ? { pullRequest: { ref: `611${index}`, checks: 'pending' } }
+                : {}),
+            })),
+          ] as {
+            id: string;
+            title: string;
+            agent: string;
+            end?: string;
+            reply?: string;
+            facts?: Record<string, unknown>;
+            pullRequest?: { ref: string; checks: string };
+          }[];
+          await page.route(
+            '**/api/orchestration/sessions/read-model',
+            (route) =>
+              route.fulfill({
+                json: {
+                  success: true,
+                  data: [
+                    summary(SESSION_ID, { conversationId: CONVERSATION_ID }),
+                    ...delegates.map(({ id, title, agent, end, facts }) =>
+                      summary(id, {
+                        provider: 'codex',
+                        conversationId: id,
+                        assignedAgentSlug: agent,
+                        displayTitle: title,
+                        hasActiveTurn: !end,
+                        lastEventAt: at(30),
+                        ...facts,
+                      }),
+                    ),
+                  ],
+                },
+              }),
+          );
+          await page.route(/\/api\/conversations(?:\?[^/]*)?$/, (route) =>
+            route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  hasMore: false,
+                  items: [
+                    { id: CONVERSATION_ID, title: 'Release work' },
+                    ...delegates.map(({ id, title, pullRequest }) => ({
+                      id,
+                      title,
+                      ...(pullRequest
+                        ? {
+                            pullRequests: [
+                              {
+                                provider: 'github',
+                                host: 'github.com',
+                                repository: { owner: 'acme', name: 'widgets' },
+                                ref: pullRequest.ref,
+                                source: 'explicit',
+                                observedAt: at(30),
+                                status: {
+                                  state: 'current',
+                                  title,
+                                  pullRequestState: 'OPEN',
+                                  checks: pullRequest.checks,
+                                },
+                              },
+                            ],
+                          }
+                        : {}),
+                    })),
+                  ].map((item) => ({
+                    source: 'runtime',
+                    agentSlug:
+                      delegates.find(({ id }) => id === item.id)?.agent ??
+                      'dev-agent',
+                    createdAt: at(0),
+                    updatedAt: at(30),
+                    messageCount: 2,
+                    mutable: false,
+                    answerability: { answerable: true },
+                    ...item,
+                  })),
+                },
+              },
+            }),
+          );
+          for (const { id, end, reply } of delegates)
+            await page.route(
+              `**/api/orchestration/sessions/${id}/event-window**`,
+              (route) =>
+                route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      protocolVersion: 1,
+                      session: summary(id),
+                      hasMore: false,
+                      watermark: 2,
+                      latestTool: end
+                        ? null
+                        : { turnId: `${id}-turn`, name: 'Bash' },
+                      events: reply
+                        ? [
+                            {
+                              sequence: 1,
+                              event: {
+                                eventId: `${id}-text`,
+                                provider: 'codex',
+                                threadId: id,
+                                createdAt: at(20),
+                                method: 'content.text-delta',
+                                itemId: 'reply',
+                                delta: reply,
+                              },
+                            },
+                          ]
+                        : [],
+                    },
+                  },
+                }),
+            );
+
+          await page.emulateMedia({ colorScheme: theme });
+          const phone = width === 390;
+          await page.goto(
+            `${phone ? '/projects/dev/layouts/code' : '/'}?chat=${encodeURIComponent(CONVERSATION_ID)}`,
+          );
+          if (!phone) await openChatRegion(page);
+          await waitForMockOrchestrationSse(page);
+          for (const { id, title, end } of delegates) {
+            await emit(page, {
+              provider: 'codex',
+              threadId: id,
+              createdAt: at(1),
+              method: 'session.started',
+              sessionId: id,
+              metadata: {
+                taskId: id,
+                parentTaskId: CONVERSATION_ID,
+                delegationTitle: title,
+              },
+            });
+            if (end)
+              await emit(page, {
+                provider: 'codex',
+                threadId: id,
+                createdAt: at(20),
+                method: end,
+                turnId: `${id}-turn`,
+                ...(end === 'runtime.error' ? { message: 'refused' } : {}),
+              });
+          }
+
+          if (phone) {
+            await page
+              .getByRole('button', { name: 'Chat actions', exact: true })
+              .click();
+            // The dock's own count agrees with the list it opens.
+            await page
+              .getByRole('menuitem', {
+                name: 'Agents — 1 needs you · 2 running · 1 failed · 6 finished',
+                exact: true,
+              })
+              .click();
+          } else await openDesktopBackgroundTasks(page);
+          const pane = page.locator('.agents-pane');
+          await expect(pane).toBeVisible();
+          await expect(
+            pane.getByRole('button', {
+              name: 'Active · 3 1 needs you',
+              exact: true,
+            }),
+          ).toBeVisible();
+          await expect(
+            pane.getByRole('button', {
+              name: 'Finished · 7 1 failed',
+              exact: true,
+            }),
+          ).toBeVisible();
+          const rows = pane.getByRole('listitem');
+          await expect(rows).toHaveCount(6);
+          await pane.getByRole('button', { name: '4 older results' }).click();
+          await expect(rows).toHaveCount(delegates.length);
+          await expect(pane.getByText('Working', { exact: true })).toHaveCount(
+            2,
+          );
+          await expect(
+            pane.getByText('Run finished', { exact: true }),
+          ).toHaveCount(6);
+          await expect(rows.first()).toContainText('Publish the release');
+          await expect(rows.first()).toContainText('Needs approval');
+          await expect(rows.first()).toContainText('Checks passing');
+          await expect(
+            rows.filter({ hasText: 'Migrate the event store' }),
+          ).toContainText('Checks failing');
+          await expect(pane.getByText(/^All 212 packages carry/)).toBeVisible();
+          for (const title of [
+            'Publish the release candidate',
+            'Port the settings parser',
+            'Audit the dependency licenses',
+          ])
+            await expectActionsClearOfText(rows.filter({ hasText: title }));
+          // Nothing runs past the list's right edge, and it does not scroll
+          // sideways.
+          expect(
+            await pane.evaluate((node) => {
+              const edge = node.getBoundingClientRect().right + 1;
+              return [node, ...node.querySelectorAll('*')]
+                .filter(
+                  (box) =>
+                    box.getBoundingClientRect().right > edge ||
+                    (getComputedStyle(box).overflowX === 'auto' &&
+                      box.scrollWidth > box.clientWidth + 1),
+                )
+                .map(
+                  (box) =>
+                    `${box.tagName}.${box.getAttribute('class')} ${box.scrollWidth}/${box.clientWidth}`,
+                );
+            }),
+          ).toEqual([]);
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await page.screenshot({
+            path: testInfo.outputPath(`agents-rollup-${width}-${theme}.png`),
+            animations: 'disabled',
+          });
+          // Scroll the list itself: scrollIntoView also moves the boxes
+          // around it.
+          await page
+            .locator(phone ? '.chat-agents-sheet__body' : '.agents-pane')
+            .evaluate((node) => {
+              node.scrollTop = node.scrollHeight / 3;
+            });
+          await page.screenshot({
+            path: testInfo.outputPath(
+              `agents-rollup-results-${width}-${theme}.png`,
+            ),
+            animations: 'disabled',
+          });
+
+          await rows
+            .first()
+            .getByRole('button', {
+              name: /^Open Publish the release candidate/,
+            })
+            .click();
+          // A delegate has its own chat and composer.
+          await expect(page).toHaveURL(/(?:chat=|chats\/)del-ask/);
+          await expect(
+            page.getByRole('textbox', { name: 'Message' }),
+          ).toBeVisible();
+        });
+      });
+    }
+  }
 
   /** #2510: the real Chat action opens the retained-work sheet on a
    * bottom-only device, including a wide coarse-pointer device. */
@@ -612,15 +851,17 @@ test.describe('Agents pane child work (#2459)', () => {
             },
           });
 
-          // The wide dock shows Activity on the inline This chat card. Its
-          // More menu deliberately drops the duplicate background task row.
+          // #6791 retired the inline This chat card, so both widths reach
+          // Agents from the dock's menu: Chat actions on a phone,
+          // More dock actions on a wide dock. Escape returns to that trigger.
           const phone = width === 390;
           const trigger = phone
             ? page.getByRole('button', { name: 'Chat actions', exact: true })
-            : page.getByRole('button', {
-                name: /^Activity .*Background tasks — 1 running Open background tasks$/,
-              });
-          const activate = async (button: Locator) => {
+            : page.getByRole('button', { name: /^More dock actions/ });
+          const activate = async (
+            button: Locator,
+            key: 'Tab' | 'ArrowDown',
+          ) => {
             await expect(button).toBeVisible();
             await expect(button).toBeEnabled();
             for (
@@ -629,23 +870,23 @@ test.describe('Agents pane child work (#2459)', () => {
               !(await button.evaluate((el) => el === document.activeElement));
               i++
             ) {
-              await page.keyboard.press('Tab');
+              await page.keyboard.press(key);
             }
             await expect(button).toBeFocused();
             await page.keyboard.press('Enter');
           };
-          await activate(trigger);
+          await activate(trigger, 'Tab');
+          const row = page.getByRole('menuitem', {
+            name: 'Agents — 1 running',
+            exact: true,
+          });
+          await expect(row).toBeVisible();
           if (phone) {
-            const row = page.getByRole('menuitem', {
-              name: 'Background tasks — 1 running',
-              exact: true,
-            });
-            await expect(row).toBeVisible();
             const box = await row.boundingBox();
             expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-            await activate(row);
-            await expect(row).toBeHidden();
           }
+          await activate(row, phone ? 'Tab' : 'ArrowDown');
+          await expect(row).toBeHidden();
           // The sheet is the Agents pane itself, scoped to this chat.
           const sheet = page.getByRole('dialog', { name: 'Agents' });
           await expect(sheet).toBeVisible();
@@ -681,9 +922,10 @@ test.describe('Agents pane child work (#2459)', () => {
               }),
             )
             .toBe(true);
+          await expect(sheet.getByRole('tab')).toHaveCount(0);
           await expect(
-            sheet.getByRole('tab', { name: 'This chat', exact: true }),
-          ).toHaveAttribute('aria-selected', 'true');
+            sheet.getByRole('list', { name: 'Agents in this chat' }),
+          ).toBeVisible();
           await expect(page.locator('html')).toHaveAttribute(
             'data-theme',
             theme,

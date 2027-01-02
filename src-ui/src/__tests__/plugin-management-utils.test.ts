@@ -73,7 +73,7 @@ describe('plugin management utils', () => {
       {
         id: 'rejected:Legacy_Plugin',
         name: 'Legacy_Plugin',
-        subtitle: 'Rejected · Plugin name is not canonical.',
+        subtitle: 'Not working · Plugin name is not canonical.',
       },
     ]);
   });

@@ -29,6 +29,8 @@ export function projectRoomAgentExecution(deps: {
   authorityForOwner(ownerId: string): SessionReadAuthority;
   commandContext(ownerId: string): SessionCommandContext;
   assertExecutionRoot(capture: ProjectRoomAgentCapture): Promise<void>;
+  /** Whether anybody but the Station's owner may read this Project's channels. */
+  readByOthers(projectSlug: string): boolean;
 }): ProjectRoomAgentExecution {
   const definition = async (id: string, executionRoot: string) => {
     const spec = await deps.agents.getAgent(id);
@@ -108,7 +110,13 @@ export function projectRoomAgentExecution(deps: {
             },
           },
         },
-        { commandId: capture.correlationId, receiverExecutionAdmission },
+        {
+          commandId: capture.correlationId,
+          receiverExecutionAdmission,
+          ...(deps.readByOthers(capture.scope.localProjectSlug)
+            ? { readByOthers: true as const }
+            : {}),
+        },
       );
       if (outcome.status !== 'accepted')
         throw new Error('Project room agent launch unavailable');

@@ -1,6 +1,6 @@
 # Station
 
-**Code from anywhere. On your own, or with your team.**
+**Your coding agents, within reach.**
 
 [![Docs](https://img.shields.io/badge/docs-kontourai.github.io-blue)](https://kontourai.github.io/station/)
 [![Site](https://img.shields.io/badge/site-station.kontourai.io-blue)](https://station.kontourai.io)
@@ -22,8 +22,8 @@ Station is open source and has a public SDK for plugins.
 
 <table>
   <tr>
-    <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home, where you describe what you want done, choose an agent and a model, and start the work."><br>Start work from Home</td>
-    <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same request box and agent choice."><br>Continue on your phone</td>
+    <td align="center" valign="top"><img src="tests/screenshots.baseline/home.png" height="300" alt="Station Home on first start. It offers two coding agents and Station’s own engine, above the box where you describe what you want done."><br>Choose what does the work</td>
+    <td align="center" valign="top"><img src="tests/screenshots.baseline/mobile-home.png" height="300" alt="Station Home on a phone, with the same choice of what does the work."><br>The same Home on a phone</td>
     <td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="tests/screenshots.baseline/task-capabilities-dark-mobile.png"><source media="(prefers-color-scheme: light)" srcset="tests/screenshots.baseline/task-capabilities-light-mobile.png"><img src="tests/screenshots.baseline/task-capabilities-light-mobile.png" height="300" alt="A Station Task room on a phone, listing its plan, work chats, and artifacts and receipts."></picture><br>Check a Task from anywhere</td>
   </tr>
 </table>
@@ -65,13 +65,15 @@ speaks the Agent Client Protocol can be added. See the
 
 ## Inspect the receipt
 
-An agent can say “I’m done. Tests passed.” For recorded evidence, enable
-**Task review** and open **Overview → Verification evidence** on the Task.
+When an agent says “Tests passed,” choose **Keep**. Under **Overview → Ready to
+review**, select **Inspect evidence** beside the answer to see what supports it.
+For recorded gates and reviews, enable **Task review** and open **Details →
+Verification evidence**.
 
 | Open a recorded check | What you can inspect |
 | --- | --- |
 | Kept Flow gate | The original verdict and the standing of the evaluation and its evidence. A route-back can name the step to revisit. A blocked gate can require a human-accepted exception. |
-| Independent review | The exact base and HEAD commits reviewed. Zero findings with an unfinished reviewer displays **Review incomplete**. Findings are advisory. |
+| Independent review | Check the base and HEAD commits and whether requirements changed. **Review incomplete** means some reviewers did not finish. Findings are advisory. |
 
 Station’s own contributor checks also produce
 [verification receipts](docs/reference/verification-receipts.md) pinned to a
@@ -193,6 +195,22 @@ Station is in active development. Install the Nightly with one command, use a
 Nightly desktop build, or run from source. The first Stable release is in
 preparation; no Stable release is published yet.
 
+Working with agents:
+
+- **Works today:** you direct your own agents and continue from another device.
+  A new chat in a Project starts with the Project's goal and instructions, and
+  work on a Task with its decisions and open questions. A finished Task offers
+  the decisions recorded in it as lessons, and you choose which ones the Project
+  keeps. The Project needs a knowledge store for that.
+- **As a preview, off by default:** a [personal agent chat](docs/user/houston.md)
+  that tells you when your work needs you and can hand out work for you, and an
+  agent that teammates can ask in a shared Task.
+- **Not yet:** one lead of your own across all your Projects, and offering your
+  own agents to others. Today teammates can only ask agents of whoever runs the
+  Station. The
+  [constitution](docs/strategy/constitution.md#who-directs-which-agent) says
+  where this is going.
+
 ### Start alone. Bring someone in at the decision.
 
 Work privately with your coding agent. When you need a second opinion,
@@ -237,7 +255,7 @@ for supported extension contracts and deployment boundaries.
 | CLI | [CLI reference](docs/reference/cli.md) for target and credential setup; `npx @kontourai/station-cli@latest --help` shows the published client's help |
 | HTTP API and contracts | [API reference](docs/reference/api.md), [endpoint authorities](docs/reference/endpoints.md), [contracts](docs/reference/contracts.md) |
 | Integrating Station | [Integrating Station into your company or project](docs/guides/integrating-station.md) |
-| Architecture | [System overview and reading path](docs/architecture.md), [module interfaces and evidence](docs/architecture/module-map.md), [CONTEXT.md](CONTEXT.md), [design records](docs/design/README.md) |
+| Architecture | [System overview and reading path](docs/architecture.md), [module interfaces and evidence](docs/architecture/module-map.md), [domain map](CONTEXT-MAP.md), [design records](docs/design/README.md) |
 | Operating | [Deployment](docs/guides/deployment.md), [computer relationships](docs/guides/machine-relationships.md), [config reference](docs/reference/config.md) |
 | Releases | [Release rings](docs/guides/release-rings.md), [Nightly](docs/guides/nightly.md), [channel ports](docs/guides/release-channel-ports.md) |
 

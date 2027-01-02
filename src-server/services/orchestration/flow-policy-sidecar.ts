@@ -68,6 +68,7 @@ import {
   type FlowAttachWarning,
   resolveSessionFlowBinding,
   type SessionFlowBinding,
+  sessionHeldAtGate,
 } from '../flow/orchestration-flow-gate.js';
 // Type-only import back into the service module: erased at runtime, so no
 // import cycle exists.
@@ -511,6 +512,7 @@ export class FlowPolicySidecar {
       binding,
       provider: options.provider,
       threadId: options.threadId,
+      heldAtGate: sessionHeldAtGate(options.events, binding.runId),
       readinessBridge: this.readinessBridge,
       commandEvidenceBridge: this.commandEvidenceBridge,
       logger: this.deps.logger,

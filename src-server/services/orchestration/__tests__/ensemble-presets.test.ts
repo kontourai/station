@@ -21,6 +21,7 @@ import {
 } from '@kontourai/station-contracts/execution-target';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
+import { waitForNextFileTime } from '../../../__test-utils__/file-clock.js';
 import { GateTestAdapter } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -225,6 +226,11 @@ describe('Ensemble file preparation', () => {
         const read = file.read.bind(file);
         vi.spyOn(file, 'read').mockImplementationOnce(async (...readArgs) => {
           injected = true;
+          // The rewrite keeps the size, so only a later file time shows it.
+          waitForNextFileTime(
+            fixture.path,
+            join(fixture.directory, 'clock-probe'),
+          );
           await writeFile(
             fixture.path,
             fixture.json.replace('"name": "Team"', '"name": "Peer"'),

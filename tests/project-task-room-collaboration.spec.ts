@@ -48,9 +48,14 @@ interface HeldBatch {
   release(): void;
 }
 
+/** Holds the first request; every later one goes through. Settle the held
+ * route before taking the handler away: `unroute` lets it through. */
 async function installBatchHold(page: Page, pattern: string) {
   const held = deferred<HeldBatch>();
+  let holding = false;
   await page.route(pattern, async (route, request) => {
+    if (holding) return route.continue();
+    holding = true;
     const release = deferred<void>();
     held.resolve({
       route,
@@ -286,10 +291,10 @@ test.describe
         );
         await page.getByRole('tab', { name: 'Chat', exact: true }).click();
 
-        // On its own line below the header's controls, not among them.
+        // Hanging below the header's controls, not among them.
         const alert = page
-          .getByRole('alert')
-          .filter({ hasText: 'Presence could not join this Task.' });
+          .locator('.task-room-presence-notice')
+          .filter({ hasText: "Others can't see that you're here." });
         await expect(alert).toBeVisible();
         await expect(
           page.getByRole('button', {
@@ -523,14 +528,14 @@ test.describe
       const taskUrl = page.url();
       await page.getByRole('tab', { name: 'Plan', exact: true }).click();
       await page
-        .getByRole('button', { name: 'Edit brief', exact: true })
+        .getByRole('button', { name: 'Edit plan', exact: true })
         .click();
       const saveBrief = async (text: string) => {
         const saved = page.waitForResponse(
           `**/api/tasks/${encodeURIComponent(taskId)}/room/batches`,
         );
         await page
-          .getByRole('textbox', { name: 'Task brief', exact: true })
+          .getByRole('textbox', { name: 'Plan', exact: true })
           .fill(text);
         const response = await saved;
         expect(response.status()).toBe(200);
@@ -764,13 +769,12 @@ test.describe
           peer.getByRole('tab', { name: 'Plan', exact: true }).click(),
         ]);
         await Promise.all([
-          owner
-            .getByRole('button', { name: 'Edit brief', exact: true })
-            .click(),
-          peer.getByRole('button', { name: 'Edit brief', exact: true }).click(),
+          owner.getByRole('button', { name: 'Edit plan', exact: true }).click(),
+          peer.getByRole('button', { name: 'Edit plan', exact: true }).click(),
         ]);
         const ownerDocument = owner.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
+          exact: true,
         });
         await ownerDocument.fill('Owner and peer share this durable text.');
         const stoppedAfterEdit = await liveFixtureCommand(
@@ -784,7 +788,7 @@ test.describe
         ).toBeUndefined();
 
         await expect(
-          peer.getByRole('textbox', { name: 'Task brief' }),
+          peer.getByRole('textbox', { name: 'Plan', exact: true }),
         ).toHaveValue('Owner and peer share this durable text.');
         await liveFixtureCommand(owner, taskId, {
           command: 'follow',
@@ -799,7 +803,8 @@ test.describe
               .command === 'cursor',
         );
         const peerDocument = peer.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
+          exact: true,
         });
         await peerDocument.click();
         await peerDocument.press('ControlOrMeta+A');
@@ -811,7 +816,7 @@ test.describe
         await expect(
           owner.getByRole('complementary', { name: 'Remote selections' }),
         ).toContainText('selection 0–39');
-        await owner.getByRole('textbox', { name: 'Task brief' }).click();
+        await owner.getByRole('textbox', { name: 'Plan', exact: true }).click();
         const stoppedAfterInput = await liveFixtureCommand(
           owner,
           taskId,
@@ -885,13 +890,8 @@ test.describe
         await heldPeerBatch.route.fulfill({ response: peerServerResponse });
         heldPeerBatch.release();
         await expect(peerDocument).toHaveValue(converged);
-        await heldOwnerBatch.route.abort('connectionfailed');
-        heldOwnerBatch.release();
-        await expect(
-          owner.getByRole('button', { name: 'Retry edit' }),
-        ).toBeVisible();
-
-        await owner.unroute(batchPattern);
+        // The held response never arrives, so the editor repeats the same
+        // edit without being asked. Listen before the first one ends.
         const duplicateRequest = owner.waitForRequest(
           (request) =>
             request.method() === 'POST' &&
@@ -902,7 +902,11 @@ test.describe
             response.request().method() === 'POST' &&
             new URL(response.url()).pathname.endsWith('/room/batches'),
         );
-        await owner.getByRole('button', { name: 'Retry edit' }).click();
+        await heldOwnerBatch.route.abort('connectionfailed');
+        heldOwnerBatch.release();
+        // Only now: ending the hold sends every request still held to Station,
+        // the first one too, and lets the repeated one through.
+        await owner.unroute(batchPattern);
         expect((await duplicateRequest).postData()).toBe(heldOwnerBatch.body);
         const duplicateReceipt = await duplicateResponse;
         expect(duplicateReceipt.status()).toBe(200);
@@ -923,8 +927,9 @@ test.describe
         await expect(
           owner
             .getByRole('region', { name: 'Task room editor' })
-            .getByRole('status'),
-        ).toHaveText('Saved');
+            .getByRole('status')
+            .filter({ hasText: /^Saved$/ }),
+        ).toBeVisible();
         await expect(ownerDocument).toHaveValue(retryAuthoritative.text);
         await expect(ownerDocument).toHaveAttribute(
           'data-station-working-revision',
@@ -1012,10 +1017,10 @@ test.describe
           // A protected-tree remount starts the fresh editor in preview mode.
           // Prove the selected view displays the durable text before editing.
           const mode = panel.getByRole('button', {
-            name: /^(Edit|View) brief$/,
+            name: /^(Edit|View) plan$/,
           });
           await expect(mode).toBeVisible();
-          if ((await mode.textContent()) === 'Edit brief') {
+          if ((await mode.textContent()) === 'Edit plan') {
             await expect(
               panel
                 .getByText(agentText, { exact: true })
@@ -1066,7 +1071,7 @@ test.describe
         await peer.getByRole('tab', { name: 'Plan', exact: true }).click();
 
         const peerEditor = peer.getByRole('textbox', {
-          name: 'Task brief',
+          name: 'Plan',
           exact: true,
           includeHidden: true,
         });
@@ -1114,9 +1119,13 @@ test.describe
           path: testInfo.outputPath('project-task-room-revoked-peer.png'),
           fullPage: true,
         });
-        // Keep this browser's storage, but stop the revoked tab's background
-        // requests before they can consume the restarted host's 401 budget.
-        await peer.goto('about:blank');
+        // Leave the revoked tab open: it must stay locked and quiet while the
+        // Station restarts, without rejoining or retrying its old credential.
+        const lockedTabRequests: string[] = [];
+        peer.on('request', (request) => {
+          const { pathname } = new URL(request.url());
+          if (pathname.startsWith('/api/')) lockedTabRequests.push(pathname);
+        });
 
         await stopStation(live);
         await startStation(live, false);
@@ -1164,10 +1173,10 @@ test.describe
         expect(restartedPresence.panes).toEqual([]);
         await owner.getByRole('tab', { name: 'Plan', exact: true }).click();
         await owner
-          .getByRole('button', { name: 'Edit brief', exact: true })
+          .getByRole('button', { name: 'Edit plan', exact: true })
           .click();
         await expect(
-          owner.getByRole('textbox', { name: 'Task brief' }),
+          owner.getByRole('textbox', { name: 'Plan', exact: true }),
         ).toHaveValue(agentText);
         await expect(
           owner.getByRole('complementary', { name: 'Remote selections' }),
@@ -1180,6 +1189,11 @@ test.describe
           owner.getByRole('list', { name: 'Task room history' }),
         ).toContainText('Peer is working in the same Task room.');
 
+        expect(lockedTabRequests).toEqual([]);
+        await expect(
+          peer.getByRole('button', { name: 'Review Station', exact: true }),
+        ).toBeVisible();
+        await expect(peerEditor).toHaveCount(0);
         expect(await peerRoomStatus()).toBe(401);
         await peer.goto(taskUrl);
         await expect(

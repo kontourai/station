@@ -168,6 +168,28 @@ export interface ExpectedCredentialSelection {
  */
 export const EXECUTION_CREDENTIAL_CHANGED_CODE = 'execution_credential_changed';
 
+/** Nothing was sent: Station was reading its Agents again, and it took too long. */
+export const AGENTS_REFRESHING_CODE = 'agents_refreshing';
+
+/**
+ * On the read of one engine connection: a start needs it, so Station waits for
+ * that engine and leaves out its models and commands. On the read of the
+ * Station Assistant: Station first waits for the engine it will run on.
+ */
+export const READ_FOR_START_HEADER = 'x-station-read-for-start';
+
+/**
+ * Nothing was sent: the Agent's engine gave no answer while Station waited for
+ * it. Station goes on asking, so the same request can succeed later.
+ */
+export const ENGINE_NO_ANSWER_CODE = 'engine_no_answer';
+
+/**
+ * Nothing was sent: the Agent's engine answered that it can't run, or it is
+ * turned off. The error names what is missing; a person puts that right first.
+ */
+export const ENGINE_NOT_READY_CODE = 'engine_not_ready';
+
 /**
  * The request's `expectedEngine` did not match the engine the target
  * Environment resolved the Agent to. Nothing started; re-read the Agent and

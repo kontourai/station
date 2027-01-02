@@ -66,7 +66,14 @@ export function SkillCommandSection({
           {editable ? (
             <Toggle
               checked={form.commandEnabled}
-              onChange={(value) => onChange({ commandEnabled: value })}
+              // Turned on, it works in every chat at once: a ready-made agent
+              // has no list of skills to add it to. The switch below limits it.
+              onChange={(value) =>
+                onChange({
+                  commandEnabled: value,
+                  ...(value ? { commandGlobal: true } : {}),
+                })
+              }
               size="sm"
               label="Runnable as a slash command"
             />

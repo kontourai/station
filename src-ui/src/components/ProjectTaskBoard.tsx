@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   TASK_BOARD_SHELVES,
   TASK_DONE_SHELF_LIMIT,
@@ -11,8 +12,10 @@ import type { TaskListRecord } from '@kontourai/station-sdk';
 import {
   type FocusEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -20,25 +23,29 @@ import {
 } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { isPlainLeftClick } from '../utils/attentionOpen';
-import { parseEpochMs } from '../utils/parseEpochMs';
-import { relativeTime } from '../utils/relativeTime';
 import type { WorkFacts } from '../views/home/work-facts';
 import { TaskAgentLine } from '../views/project-page/TaskAgentLine';
 import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
 import { TaskPullRequestChip } from '../views/project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../views/project-page/taskStatusPresentation';
 import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
-import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
-import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
+import {
+  TaskMoveNotice,
+  TaskStatusMover,
+  type TaskStatusMoverHandle,
+  taskStatusMoves,
+  useTaskStatusMove,
+} from '../views/task-workspace/useTaskStatusMove';
 import { Button } from './Button';
+import { type ContextMenuAction } from './ContextMenu';
 import { Count } from './Count';
 import { DisclosureToggle } from './DisclosureToggle';
+import { useItemContextMenu } from './ItemContextMenu';
 import UnconfirmedDeliveryFlag from './inbox-row/UnconfirmedDeliveryFlag';
 import './InlineLink.css';
 import { Empty } from './state';
 import { Tag } from './Tag';
 import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
-import { WriteOutcome } from './WriteOutcome';
 import './ProjectTaskBoard.css';
 
 /** A focused element's place on a card, so focus returns to the same one. */
@@ -59,6 +66,8 @@ export interface ProjectTaskBoardProps
   delivery?: TaskBoardModel['delivery'];
   selectedLane?: TaskBoardLane;
   list?: boolean;
+  /** Only the Tasks that match are here, so none of them stays folded away. */
+  filtered?: boolean;
   projectBranch?: string;
   pendingTaskIds?: ReadonlySet<string>;
   startBlockedTaskIds?: ReadonlySet<string>;
@@ -80,6 +89,7 @@ export function ProjectTaskBoard({
   delivery,
   selectedLane,
   list = false,
+  filtered = false,
   projectBranch,
   pendingTaskIds,
   startBlockedTaskIds,
@@ -117,24 +127,68 @@ export function ProjectTaskBoard({
     revealLane(selectedLane, swipe);
   }, [list, revealLane, selectedLane, swipe]);
 
+  const readActiveLane = useEffectEvent(() => activeLane);
+  // A phone shows one lane, so turning the filter on goes to one with a match.
+  // After that the person chooses, also an empty one.
+  const showMatch = useEffectEvent(() => {
+    const held = partition.lanes.filter((lane) => lane.taskIds.length > 0);
+    if (!held[0] || held.some((lane) => lane.id === activeLane)) return;
+    setActiveLane(held[0].id);
+    revealLane(held[0].id, true);
+  });
   useEffect(() => {
-    if (!swipe || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find(
-          (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6,
-        );
-        if (!visible) return;
-        for (const [id, element] of laneElements.current) {
-          if (element === visible.target) setActiveLane(id);
+    if (filtered && swipe) showMatch();
+  }, [filtered, swipe]);
+
+  useEffect(() => {
+    const strip = laneStrip.current;
+    if (!swipe || !strip) return;
+    let stripWidth = strip.getBoundingClientRect().width;
+    let frame: number | undefined;
+    const measure = () => {
+      frame = undefined;
+      const bounds = strip.getBoundingClientRect();
+      const selected = readActiveLane();
+      // WebKit can clamp the old offset to the last lane on rotation.
+      // A scroll event can arrive before the resize notification.
+      if (bounds.width !== stripWidth) {
+        stripWidth = bounds.width;
+        if (stripWidth) revealLane(selected, true);
+        return;
+      }
+      let widest = 0;
+      let visible: TaskBoardLane | undefined;
+      for (const [id, lane] of laneElements.current) {
+        const box = lane.getBoundingClientRect();
+        const width =
+          Math.min(bounds.right, box.right) - Math.max(bounds.left, box.left);
+        // Keep the selected lane at the midpoint of a swipe.
+        if (
+          width > widest ||
+          (width === widest && width > 0 && id === selected)
+        ) {
+          widest = width;
+          visible = id;
         }
-      },
-      { root: laneStrip.current, threshold: 0.6 },
-    );
-    for (const section of laneElements.current.values())
-      observer.observe(section);
-    return () => observer.disconnect();
-  }, [swipe]);
+      }
+      if (visible) setActiveLane(visible);
+    };
+    function schedule() {
+      frame ??= requestAnimationFrame(measure);
+    }
+    strip.addEventListener('scroll', schedule);
+    const resize =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(schedule);
+    resize?.observe(strip);
+    schedule();
+    return () => {
+      strip.removeEventListener('scroll', schedule);
+      resize?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [revealLane, swipe]);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const focused = useRef<CardFocus | null>(null);
@@ -291,7 +345,8 @@ export function ProjectTaskBoard({
           const ids = partition.shelves[shelf];
           return (
             <TaskShelf
-              key={shelf}
+              key={`${shelf}:${filtered}`}
+              reveal={filtered}
               label={taskBoardGroupLabel(shelf)}
               count={ids.length}
               waiting={
@@ -318,26 +373,35 @@ function TaskShelf({
   label,
   count,
   waiting,
+  reveal,
   children,
 }: {
   label: string;
   count: number;
   waiting: number;
+  /** Open while it holds something, until the person folds it. */
+  reveal: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? (reveal && count > 0);
   const id = useId();
   return (
     <section className="project-task-board__shelf">
       <DisclosureToggle
         expanded={open}
-        onToggle={() => setOpen(!open)}
+        onToggle={() => setChosen(!open)}
         controls={id}
       >
-        {label} · <Count value={count} quiet />
+        {label} · {/* All of them waiting is one number, not two. */}
+        {(waiting === 0 || waiting < count) && (
+          <>
+            <Count value={count} quiet />
+            {waiting > 0 && ' · '}
+          </>
+        )}
         {waiting > 0 && (
           <>
-            {' · '}
             <span aria-hidden="true">
               <Count value={waiting} attention />
             </span>
@@ -381,7 +445,6 @@ function TaskCard({
   const titleId = `${id}-title`;
   const href = `/tasks/${encodeURIComponent(task.id)}`;
   const branch = task.taskWorktree?.branch;
-  const factTime = parseEpochMs(derivation.factTime);
   const action = derivation.nextAction;
   const plan = useTaskPlanProgress(derivation.evidence.sessionId, {
     running:
@@ -393,12 +456,103 @@ function TaskCard({
     event.preventDefault();
     onOpenTask(task.id);
   };
+  const markDone = useRef<HTMLButtonElement>(null);
+  const pullRequest = onOpenPullRequest && derivation.evidence.pullRequests[0];
+  const wording = pullRequest && pullRequestWording(pullRequest);
+  // The card's own buttons, and what its Task page offers: Move to, Copy link.
+  const nextAction: ContextMenuAction[] = list
+    ? []
+    : action.kind === 'mark-done'
+      ? [
+          {
+            key: 'mark-done',
+            label: 'Mark done',
+            // The card's own button, so its confirmation and its pending
+            // state are the menu's too.
+            disabled: markDone.current?.disabled,
+            onSelect: () => markDone.current?.click(),
+          },
+        ]
+      : action.kind !== 'open-task' || action.label !== 'Open Task'
+        ? [
+            {
+              key: 'action',
+              label: action.label,
+              disabled: pending || (startBlocked && action.kind === 'dispatch'),
+              onSelect: () => onAction(task.id, action),
+            },
+          ]
+        : [];
+  const mover = useRef<TaskStatusMoverHandle>(null);
+  const [menuUsed, setMenuUsed] = useState(false);
+  // Done is offered once: by the card's own Mark done where it has one.
+  const moves = taskStatusMoves(task).filter(
+    ({ status }) => status !== 'done' || nextAction[0]?.key !== 'mark-done',
+  );
+  const { gesture, menu } = useItemContextMenu({
+    label: `Actions for ${task.title}`,
+    path: href,
+    actions: [
+      { key: 'open', label: 'Open Task', onSelect: () => onOpenTask(task.id) },
+      ...nextAction,
+      ...(pullRequest && wording
+        ? [
+            {
+              key: 'pull-request',
+              label: `Open ${wording.abbreviation} ${wording.reference}`,
+              onSelect: () => onOpenPullRequest(pullRequest),
+            },
+          ]
+        : []),
+      ...moves.map(({ status, label }) => ({
+        key: `move-${status}`,
+        label,
+        group: 'Move to',
+        disabled: mover.current?.disabled,
+        onSelect: () => mover.current?.move(status),
+      })),
+    ],
+  });
+  // The write behind Move to is set up once a card's menu has been opened, not
+  // for every card on the board, and then stays to show how a move ended.
+  if (menu && !menuUsed) setMenuUsed(true);
+  // How a move ended stands in place of a line of the card: beside its button,
+  // its last line, or its status.
+  const hasButton =
+    !list && (action.kind !== 'open-task' || action.label !== 'Open Task');
+  const facts =
+    !list &&
+    ((branch && branch !== projectBranch) ||
+      task.taskWorktreeUnknown ||
+      task.taskWorktree?.kept ||
+      task.agentId);
+  const moveIn = hasButton || facts ? 'facts' : 'status';
+  const moved = (place: typeof moveIn, line: ReactNode) =>
+    menuUsed && place === moveIn ? (
+      <TaskStatusMover task={task} handleRef={mover}>
+        {line}
+      </TaskStatusMover>
+    ) : (
+      line
+    );
+  const line = moved(
+    'facts',
+    <p className="task-card__meta">
+      {branch && branch !== projectBranch && (
+        <Tag className="tag--wrap">{branch}</Tag>
+      )}
+      {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
+      {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
+      {task.agentId && <span>{task.agentId}</span>}
+    </p>,
+  );
 
   return (
     <article
       className="task-card"
       data-task-id={task.id}
       data-rung={derivation.rung}
+      {...gesture}
       onKeyDown={(event) => {
         if (
           list ||
@@ -424,12 +578,13 @@ function TaskCard({
       }}
     >
       {list ? (
-        <span className="task-card__title" id={titleId}>
+        <span className="task-card__title" id={titleId} data-notice-stops="">
           {task.title}
         </span>
       ) : (
         <a
           className="task-card__title"
+          data-item-link=""
           href={href}
           onClick={open}
           aria-describedby={turns?.length ? id : undefined}
@@ -438,7 +593,10 @@ function TaskCard({
           {task.title}
         </a>
       )}
-      <TaskAgentLine derivation={derivation} presentation={presentation} />
+      {moved(
+        'status',
+        <TaskAgentLine derivation={derivation} presentation={presentation} />,
+      )}
       {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (
         <span className="task-card__feedback">
@@ -465,6 +623,7 @@ function TaskCard({
       {list ? (
         <a
           className="inline-link"
+          data-item-link=""
           href={href}
           onClick={open}
           aria-label={`Open Task: ${task.title}`}
@@ -473,20 +632,14 @@ function TaskCard({
         </a>
       ) : (
         <div className="task-card__footer">
-          <p className="task-card__meta">
-            {branch && branch !== projectBranch && (
-              <Tag className="tag--wrap">{branch}</Tag>
-            )}
-            {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
-            {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
-            {task.agentId && <span>{task.agentId}</span>}
-            {factTime !== undefined && (
-              <span>{relativeTime(factTime, Date.now())}</span>
-            )}
-          </p>
           {action.kind === 'mark-done' ? (
-            <MarkTaskDone task={task} />
-          ) : action.kind !== 'open-task' || action.label !== 'Open Task' ? (
+            <MarkTaskDone task={task} buttonRef={markDone}>
+              {line}
+            </MarkTaskDone>
+          ) : (
+            line
+          )}
+          {action.kind !== 'mark-done' && hasButton ? (
             <span className="task-card__action">
               <Button
                 size="sm"
@@ -502,6 +655,7 @@ function TaskCard({
           ) : null}
         </div>
       )}
+      {menu}
     </article>
   );
 }
@@ -538,33 +692,33 @@ function useWaitingAnnouncement(
   return message;
 }
 
-function MarkTaskDone({ task }: { task: TaskListRecord }) {
-  const status = useTaskStatusWrite(task);
-  const terminal = useConfirmTerminalStatus();
-
+function MarkTaskDone({
+  task,
+  buttonRef,
+  children,
+}: {
+  task: TaskListRecord;
+  buttonRef: Ref<HTMLButtonElement>;
+  children: ReactNode;
+}) {
+  const { write: status, modal, move } = useTaskStatusMove(task);
   return (
-    <span className="task-card__action">
-      <Button
-        size="sm"
-        tabIndex={-1}
-        pending={status.pending}
-        disabled={status.state.kind === 'unconfirmed'}
-        aria-label={`Mark done ${task.title}`}
-        onClick={() =>
-          terminal.confirmStatusChange(
-            'done',
-            () => void status.run({ from: task.status, to: 'done' }),
-          )
-        }
-      >
-        Mark done
-      </Button>
-      <WriteOutcome
-        state={status.state}
-        onCheck={() => void status.check()}
-        onRetry={() => void status.retry()}
-      />
-      {terminal.modal}
-    </span>
+    <>
+      <TaskMoveNotice write={status}>{children}</TaskMoveNotice>
+      <span className="task-card__action">
+        <Button
+          ref={buttonRef}
+          size="sm"
+          tabIndex={-1}
+          pending={status.pending}
+          disabled={status.state.kind === 'unconfirmed'}
+          aria-label={`Mark done ${task.title}`}
+          onClick={() => move('done')}
+        >
+          Mark done
+        </Button>
+      </span>
+      {modal}
+    </>
   );
 }

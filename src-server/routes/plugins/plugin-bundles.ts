@@ -3,11 +3,16 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import type { SkillExperienceIdentityV1 } from '@kontourai/station-contracts/skill-experience';
-import { buildPlugin as buildPluginBundle } from '@kontourai/station-shared/build';
+import {
+  buildPlugin as buildPluginBundle,
+  type NpmRunner,
+} from '@kontourai/station-shared/build';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
 import { withPluginPermissionInvocation } from '../../services/plugins/plugin-permissions.js';
 import { capturePluginRuntimeArtifactAsync } from '../../services/plugins/plugin-runtime-artifact.js';
+import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import type { Logger } from '../../utils/logger.js';
+import { runInProcessGroup } from '../../utils/process-group-exec.js';
 import { errorMessage } from '../schemas/schemas.js';
 
 function containedRegularFile(root: string, candidate: string): string | null {
@@ -98,6 +103,27 @@ export async function readPluginBundle(
   }
 }
 
+/**
+ * npm in a process group of its own, so Station keeps answering while it works
+ * and takes it along, with whatever it started, when it stops.
+ */
+const npmBesideStation: NpmRunner = (args, { cwd, timeoutMs }) => {
+  // Windows starts npm through a script, which only its shell can run.
+  const [file, argv] =
+    process.platform === 'win32'
+      ? [
+          process.env.ComSpec ?? 'cmd.exe',
+          ['/d', '/s', '/c', ['npm', ...args].join(' ')],
+        ]
+      : ['npm', args];
+  return runInProcessGroup(file, argv, {
+    cwd,
+    env: childProcessEnvironment(),
+    timeout: timeoutMs,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+};
+
 /** Run plugin build if build script or entrypoint exists. */
 export async function buildPlugin(
   pluginDir: string,
@@ -106,7 +132,12 @@ export async function buildPlugin(
   manifest?: PluginManifest,
 ): Promise<void> {
   try {
-    const result = await buildPluginBundle(pluginDir, 'production', manifest);
+    const result = await buildPluginBundle(
+      pluginDir,
+      'production',
+      manifest,
+      npmBesideStation,
+    );
     for (const warning of result.warnings ?? []) {
       logger.warn(`Plugin ${name}: ${warning}`);
     }

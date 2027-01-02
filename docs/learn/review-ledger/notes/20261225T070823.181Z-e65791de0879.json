@@ -1,0 +1,59 @@
+{
+  "revision": "e719debe56baef18862b01f97f5fc1bb2655b88f",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Added the panel header on a desktop, and corrected the toggles: words of the tooltip, the three states of the glyph, the mark for a panel that needs the person, and pages that draw no toggles. Read against PanelHeader.tsx, panelTabActions.ts, RegionChromeBar.tsx, RegionToolbarControls.tsx and leave-panel.ts.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/components/header/RegionToolbarControls.tsx","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx","src-ui/src/components/header/useRegionSurfaceMenu.ts","src-ui/src/index.css","src-ui/src/workspace-panes/RegionChromeBar.tsx","src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The chevron paragraph now says that a desktop with Chat workspace on has no chevron and that the top bar's toggles show and hide a panel. Read against useOwnsPanelHeader in RegionChromeBar.tsx.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The header now passes on whether the page mounts panels, so Chats and a Chat layout draw no panel toggles. Checked every page and capture that cites it for claims about the toggles, the dock's bar and its arrow: none depends on this. The captures show the earlier bar at the foot of the window; the page around it is what they document.","inputs":["src-ui/src/components/header/Header.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"App tells the header whether the current page mounts panels. Checked the citing pages: preview settings before the first shell, the developer shortcut, the push notification caps and the main region's occupant are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"App tells the header whether the current page mounts panels. Checked the citing pages: preview settings before the first shell, the developer shortcut, the push notification caps and the main region's occupant are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"App tells the header whether the current page mounts panels. Checked the citing pages: preview settings before the first shell, the developer shortcut, the push notification caps and the main region's occupant are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"App tells the header whether the current page mounts panels. Checked the citing pages: preview settings before the first shell, the developer shortcut, the push notification caps and the main region's occupant are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The host hands tab marks, the open chat's title and its menu to the new panel header. Checked the citing pages: which region holds each tab, how a pane is placed and how related previews open are unchanged.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The host hands tab marks, the open chat's title and its menu to the new panel header. Checked the citing pages: which region holds each tab, how a pane is placed and how related previews open are unchanged.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The host hands tab marks, the open chat's title and its menu to the new panel header. Checked the citing pages: which region holds each tab, how a pane is placed and how related previews open are unchanged.","inputs":["src-ui/src/workspace-panes/RegionPaneHost.tsx"]}
+  ]
+}

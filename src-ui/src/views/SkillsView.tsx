@@ -1,7 +1,8 @@
-import type {
-  Skill,
-  SkillWriteRefusal,
-  SkillWriteRefusalReason,
+import {
+  SKILL_CHANGED_CODE,
+  type Skill,
+  type SkillWriteRefusal,
+  type SkillWriteRefusalReason,
 } from '@kontourai/station-contracts/catalog';
 import {
   resolveSkillCommandName,
@@ -29,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { agentPagePath } from '../app-shell/agent-routes';
 import {
   skillDetailPath,
   skillNameForSelection,
@@ -36,14 +38,17 @@ import {
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
+import { ChangedElsewhereLine } from '../components/ChangedElsewhere';
 import { DetailHeader } from '../components/DetailHeader';
 import { FilterChips } from '../components/FilterChips';
 import { InlineLink } from '../components/InlineLink';
-import { EngineGlyph } from '../components/icons/Glyph';
+import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { ImportSkillsModal } from '../components/modals/ImportSkillsModal';
+import { ReplaceNewerDialog } from '../components/modals/ReplaceNewerDialog';
 import { SkillRunModal } from '../components/modals/SkillRunModal';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
+import { destinationIcon } from '../components/project-sidebar/destination-icons';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { CodexPromptImportDialog } from '../components/setup/CodexPromptImportDialog';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -78,10 +83,14 @@ import {
   formatSkillDetailStats,
   formCommandWord,
   formVariables,
+  rebaseSkillForm,
+  SKILL_FIELD_LABEL,
   SKILLS_SUBTITLE,
   type SkillForm,
+  type SkillFormField,
   skillAddedAt,
   skillDetailToForm,
+  skillFieldText,
   skillSourceLabel,
 } from './skills/skill-view-utils';
 import './editor-layout.css';
@@ -162,6 +171,42 @@ function skillMutationRefusal(error: unknown): SkillWriteRefusal | undefined {
   };
 }
 
+// Use the list chip's origin. Writability alone conflates machine and
+// workspace Skills (#1582).
+function SkillSourceDetails({ skill }: { skill: Skill }) {
+  const app = skill.origin === 'plugin' ? skill.installedPluginName : undefined;
+  return (
+    <>
+      <div className="skill-detail__meta">
+        <span>{skillSourceLabel(skill.origin)}</span>
+        {app && (
+          <>
+            <span>
+              <bdi>{app}</bdi>
+            </span>
+            {skill.version && (
+              <span>
+                Version <bdi>{skill.version}</bdi>
+              </span>
+            )}
+            {skill.pluginAuthor && (
+              <span>
+                Listed author <bdi>{skill.pluginAuthor}</bdi>
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      {app && (
+        <p className="skill-detail__source-note">
+          Installed with this app. Removing the app removes its skills for all
+          agents.
+        </p>
+      )}
+    </>
+  );
+}
+
 const FILTERS: readonly { value: SkillFilter | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'written', label: 'Written by you' },
@@ -210,6 +255,15 @@ export function SkillsView({
   const [form, setForm] = useState<SkillForm>(EMPTY_SKILL_FORM);
   const formRef = useRef(form);
   formRef.current = form;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  // The saved version the draft started from, and the draft last sent.
+  const baseRef = useRef<{ name: string; form: SkillForm } | null>(null);
+  const submittedRef = useRef<SkillForm | undefined>(undefined);
+  const [changedElsewhere, setChangedElsewhere] = useState<{
+    fields: readonly SkillFormField[];
+    comparing: boolean;
+  } | null>(null);
   const selectionRef = useRef(rawSelectedId);
   selectionRef.current = rawSelectedId;
   const { navigate, pathname } = useNavigation();
@@ -234,6 +288,11 @@ export function SkillsView({
   const removalFrameRef = useRef<number | null>(null);
   const removalAttemptRef = useRef(0);
   const removalScopeRef = useRef({ rawSelectedId, pathname, apiBase, filter });
+  const [removal, setRemoval] = useState<{
+    scope: typeof removalScopeRef.current;
+    authority: typeof requestAuthorityScope;
+    trigger: HTMLElement;
+  } | null>(null);
   if (
     removalScopeRef.current.rawSelectedId !== rawSelectedId ||
     removalScopeRef.current.pathname !== pathname ||
@@ -369,7 +428,7 @@ export function SkillsView({
     }
     uninstallMutation.mutate(name, {
       onSuccess: () => {
-        showToast('Skill removed');
+        showToast('Skill removed', { tone: 'success' });
         if (
           removalAttemptRef.current !== attempt ||
           removalScopeRef.current !== scope ||
@@ -410,7 +469,7 @@ export function SkillsView({
             refusal,
           });
         }
-        showToast('The skill could not be removed.');
+        showToast('The skill could not be removed.', { tone: 'error' });
       },
     });
   }
@@ -441,10 +500,54 @@ export function SkillsView({
 
   useEffect(() => {
     if (isCreating) {
+      baseRef.current = null;
       setForm(newSkillForm);
       setDirty(false);
+      setChangedElsewhere(null);
       return;
     }
+    // A newer version of the skill being edited: another tab, person or agent
+    // saved it, or a run was counted. The draft stays.
+    const base = baseRef.current;
+    if (
+      selectedSkillDetail &&
+      dirtyRef.current &&
+      base !== null &&
+      base.name === selectedSkillName
+    ) {
+      const saved = skillDetailToForm(selectedSkillDetail);
+      const next = rebaseSkillForm({
+        base: base.form,
+        draft: formRef.current,
+        saved,
+        submitted: submittedRef.current,
+      });
+      baseRef.current = { name: base.name, form: saved };
+      setForm(next.form);
+      setDirty(next.dirty);
+      setChangedElsewhere((current) => {
+        // An earlier conflict stands until it is answered or disappears.
+        const fields = [
+          ...new Set([...(current?.fields ?? []), ...next.conflicts]),
+        ].filter(
+          (field) =>
+            JSON.stringify(next.form[field]) !== JSON.stringify(saved[field]),
+        );
+        return fields.length
+          ? { fields, comparing: current?.comparing ?? false }
+          : null;
+      });
+      return;
+    }
+    baseRef.current =
+      selectedSkillDetail && selectedSkillName
+        ? {
+            name: selectedSkillName,
+            form: skillDetailToForm(selectedSkillDetail),
+          }
+        : null;
+    submittedRef.current = undefined;
+    setChangedElsewhere(null);
     // No detail for the selected skill yet (in flight or failed): the
     // previously edited skill's form is NOT this skill's form, so it is
     // cleared rather than left standing under the new selection. When the
@@ -455,11 +558,16 @@ export function SkillsView({
         : EMPTY_SKILL_FORM,
     );
     setDirty(false);
-  }, [selectedSkillDetail, isCreating, newSkillForm]);
+  }, [selectedSkillDetail, selectedSkillName, isCreating, newSkillForm]);
 
-  async function handleSaveLocalSkill() {
+  async function handleSaveLocalSkill(replaceNewer = false) {
+    // Saving now would replace a version this person has not seen.
+    if (changedElsewhere && !replaceNewer) {
+      setChangedElsewhere({ ...changedElsewhere, comparing: true });
+      return;
+    }
     if (!form.name.trim() || !form.body.trim()) {
-      showToast('Name and body are required');
+      showToast('Name and body are required', { tone: 'warning' });
       return;
     }
     // archive#3737: the same rule the field shows and the HTTP schema
@@ -471,7 +579,7 @@ export function SkillsView({
         ? skillCommandNameError(commandWord)
         : null;
     if (commandWordError) {
-      showToast(commandWordError, 'warning');
+      showToast(commandWordError, { tone: 'warning' });
       return;
     }
     const payload = buildSkillPayload(form);
@@ -483,9 +591,13 @@ export function SkillsView({
       if (isCreating) {
         await createLocalMutation.mutateAsync(payload);
       } else {
-        await updateLocalMutation.mutateAsync(payload);
+        submittedRef.current = submittedForm;
+        await updateLocalMutation.mutateAsync({
+          ...payload,
+          expectedRevision: selectedSkillDetail?.revision,
+        });
       }
-      showToast('Skill saved');
+      showToast('Skill saved', { tone: 'success' });
       if (
         formRef.current !== submittedForm ||
         selectionRef.current !== submittedSelection
@@ -494,6 +606,18 @@ export function SkillsView({
       if (isCreating) setPendingCreatedSkill(payload.name);
       setDirty(false);
     } catch (error) {
+      submittedRef.current = undefined;
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === SKILL_CHANGED_CODE
+      ) {
+        // The version this form was not told about. Reading it brings the
+        // draft up to date and names what differs.
+        await refetchSkillDetail();
+        showToast('This skill was changed elsewhere. Your text is kept.');
+        return;
+      }
       const refusal = skillMutationRefusal(error);
       if (
         refusal &&
@@ -516,6 +640,7 @@ export function SkillsView({
             error.details !== undefined)
           ? userFacingErrorMessage(error)
           : 'The changes could not be saved.',
+        { tone: 'error' },
       );
     }
   }
@@ -532,12 +657,13 @@ export function SkillsView({
         command: { enabled: false },
       });
       select(copy);
-      showToast('Skill duplicated');
+      showToast('Skill duplicated', { tone: 'success' });
     } catch (error) {
       showToast(
         error instanceof Error
           ? userFacingErrorMessage(error)
           : 'Failed to duplicate skill',
+        { tone: 'error' },
       );
     }
   }
@@ -600,6 +726,7 @@ export function SkillsView({
         failed > 0
           ? `Imported ${result.imported} of ${result.results.length} — see the per-file results`
           : `Imported ${result.imported} skill${result.imported === 1 ? '' : 's'}`,
+        { tone: failed > 0 ? 'warning' : 'success' },
       );
     } catch (error) {
       setImportError(userFacingErrorMessage(error));
@@ -643,13 +770,6 @@ export function SkillsView({
   // that did not state the decision has not granted it.
   const editableLocal =
     isCreating || (selected?.installed && selected.writable === true);
-  // Same derivation as the list chip. It used to read `source === 'local'` and
-  // print "Workspace-authored skill" for anything writable, which called a
-  // machine-scoped skill a workspace one — the conflation #1582 D6 names. The
-  // editability sentence below is a separate fact and keeps its own predicate.
-  const sourceLabel = selected
-    ? skillSourceLabel(selected.origin)
-    : 'Source unrecorded';
   const writeRefusal = mutationRefusal ?? selected?.writeRefusal;
   const statsSummary =
     selected && selectedSkillDetail
@@ -661,6 +781,12 @@ export function SkillsView({
   const commandWord = selected ? resolveSkillCommandName(selected) : null;
   const savePending =
     createLocalMutation.isPending || updateLocalMutation.isPending;
+  const removeDisabled =
+    detailBusy ||
+    dirty ||
+    savePending ||
+    uninstallMutation.isPending ||
+    !requestAuthorityScope;
 
   function toggleEditing() {
     if (!isEditing) {
@@ -695,7 +821,7 @@ export function SkillsView({
         Use
       </Button>
     ) : null;
-  const attached = selected ? skillUsers(selected.name, agents) : [];
+  const attached = selected ? skillUsers(selected, agents) : [];
   const added = skillAddedAt(selected, selectedSkillDetail?.installedAt);
 
   return (
@@ -758,7 +884,7 @@ export function SkillsView({
           listEmptyDescription={
             filter ? undefined : 'Reusable instructions an agent can follow.'
           }
-          emptyIcon={<EngineGlyph />}
+          emptyIcon={destinationIcon('guidance')}
           emptyTitle="Select a skill"
           listIntro={
             <div className="skill-library__filters">
@@ -783,7 +909,21 @@ export function SkillsView({
                     ? 'New skill'
                     : form.name || selected?.name || 'Edit skill'
                 }
-                subtitle={statsSummary}
+                subtitle={
+                  changedElsewhere ? (
+                    <ChangedElsewhereLine
+                      thing="This skill"
+                      onCompare={() =>
+                        setChangedElsewhere({
+                          ...changedElsewhere,
+                          comparing: true,
+                        })
+                      }
+                    />
+                  ) : (
+                    statsSummary
+                  )
+                }
                 mobileFooter={
                   mobile && !showEditor ? (
                     <>
@@ -806,7 +946,7 @@ export function SkillsView({
                       <Button
                         size="sm"
                         variant="primary"
-                        onClick={handleSaveLocalSkill}
+                        onClick={() => void handleSaveLocalSkill()}
                         disabled={savePending || detailBusy}
                         pending={savePending}
                         pendingLabel="Saving…"
@@ -850,8 +990,16 @@ export function SkillsView({
                             key: 'remove',
                             label: 'Remove',
                             tone: 'danger' as const,
-                            disabled: detailBusy,
-                            onSelect: () => handleRemoveSkill(selected.name),
+                            disabled: removeDisabled,
+                            disabledReason: dirty
+                              ? 'Save or discard your changes first.'
+                              : undefined,
+                            onSelect: (trigger) =>
+                              setRemoval({
+                                scope: removalScopeRef.current,
+                                authority: requestAuthorityScope,
+                                trigger,
+                              }),
                           },
                         ]
                       : []
@@ -875,9 +1023,7 @@ export function SkillsView({
                 <>
                   {!isCreating && selected && (
                     <div className="agent-editor__section">
-                      <div className="skill-detail__meta">
-                        <span>{sourceLabel}</span>
-                      </div>
+                      <SkillSourceDetails skill={selected} />
                       {/* WHAT is wrong comes from the server verbatim; WHAT TO
                         DO is chosen by the reason code, because the remedies
                         genuinely differ — a plugin-served prompt has no registry
@@ -958,7 +1104,7 @@ export function SkillsView({
                                   {attached.map((agent) => (
                                     <li key={agent.slug}>
                                       <InlineLink
-                                        to={`/agents/${encodeURIComponent(agent.slug)}?tab=skills`}
+                                        to={agentPagePath(agent.slug, 'skills')}
                                       >
                                         {agent.name}
                                       </InlineLink>
@@ -1125,7 +1271,54 @@ export function SkillsView({
         onClose={() => setShowCodexImport(false)}
         existingSkillNames={skills.map((skill) => skill.name)}
       />
+      {removal &&
+        selected &&
+        removal.scope === removalScopeRef.current &&
+        removal.authority?.isCurrent() && (
+          <ConfirmModal
+            isOpen
+            title={`Remove ${selected.name}?`}
+            message="This permanently deletes the local skill and its files. Agents lose it in new chats."
+            variant="danger"
+            confirmLabel="Remove"
+            confirmDisabled={removeDisabled}
+            returnFocusTarget={removal.trigger}
+            onCancel={() => setRemoval(null)}
+            onConfirm={() => {
+              setRemoval(null);
+              if (removal.authority?.isCurrent())
+                handleRemoveSkill(selected.name);
+            }}
+          />
+        )}
       <DiscardModal />
+      {changedElsewhere?.comparing && selectedSkillDetail && (
+        <ReplaceNewerDialog
+          isOpen
+          what="skill"
+          newer={changedElsewhere.fields.map((field) => ({
+            label: SKILL_FIELD_LABEL[field],
+            yours: skillFieldText(form[field]),
+            text: skillFieldText(skillDetailToForm(selectedSkillDetail)[field]),
+          }))}
+          onReplace={() => {
+            setChangedElsewhere(null);
+            void handleSaveLocalSkill(true);
+          }}
+          onUseNewer={() => {
+            const saved = skillDetailToForm(selectedSkillDetail);
+            const next = { ...form };
+            for (const field of changedElsewhere.fields)
+              Object.assign(next, { [field]: saved[field] });
+            setForm(next);
+            setDirty(JSON.stringify(next) !== JSON.stringify(saved));
+            setChangedElsewhere(null);
+          }}
+          onGoBack={() =>
+            setChangedElsewhere({ ...changedElsewhere, comparing: false })
+          }
+        />
+      )}
     </div>
   );
 }

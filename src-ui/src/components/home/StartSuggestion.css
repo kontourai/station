@@ -1,0 +1,24 @@
+/* The field and the job each have their own tap target. */
+.start-composer__box .start-suggestion {
+  align-self: flex-start;
+  gap: var(--k-space-2);
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0 var(--k-space-2);
+  color: var(--k-text-muted);
+}
+.start-suggestion > svg {
+  flex: none;
+  color: var(--k-brand);
+}
+.start-suggestion > span {
+  font-size: var(--st-body);
+  font-weight: var(--st-w-regular);
+  line-height: var(--k-leading-tight);
+  text-align: start;
+  white-space: normal;
+  text-wrap: balance;
+}
+.start-suggestion__job {
+  color: var(--k-text);
+}

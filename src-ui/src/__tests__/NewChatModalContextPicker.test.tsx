@@ -104,6 +104,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
       setModelChoices,
       modelsForAgent: (agent: AgentData) => agent.modelOptions ?? [],
       executionModelsForAgent: (agent: AgentData) => agent.modelOptions ?? [],
+      stillAnsweringFor: () => [],
       modelChoiceKey: (agent: AgentData) => agent.slug,
       defaultEffectiveModelForAgent: (agent: AgentData) => ({
         id: agent.model,

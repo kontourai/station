@@ -1,4 +1,10 @@
-import { CONTINUATION_WORKSPACE_REFUSAL_CODES } from '@kontourai/station-contracts/execution-target';
+import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
+import {
+  AGENTS_REFRESHING_CODE,
+  CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
+} from '@kontourai/station-contracts/execution-target';
 import {
   CLIENT_TURN_IN_FLIGHT_CODE,
   MUSE_TURN_SLOT_RELEASING_CODE,
@@ -50,9 +56,23 @@ const PROVIDER_REJECTION_CODES: ReadonlySet<string> = new Set([
   CLIENT_TURN_IN_FLIGHT_CODE,
 ]);
 
+/**
+ * Station had waited already and says only "not now": the message keeps its
+ * place, and the drain goes on by itself for a while.
+ */
+const NOT_NOW_CODES: ReadonlySet<string> = new Set([
+  AGENTS_REFRESHING_CODE,
+  ENGINE_NO_ANSWER_CODE,
+]);
+
 const RETRYABLE_REJECTION_CODES: ReadonlySet<string> = new Set([
+  ...NOT_NOW_CODES,
+  // A person signs in or sets the engine up, and then sends it as it is.
+  ENGINE_NOT_READY_CODE,
   RESOURCE_ENGINE_START_CAPACITY_CODE,
   ADOPTION_CONTINUATION_IN_PROGRESS_CODE,
+  // Somebody else is signed in: these words stay with who wrote them.
+  WRITTEN_FOR_SOMEBODY_ELSE_CODE,
   // A direct conversation can be lazily bound when its queued follow-up is
   // retried. Dropping the message here discarded the only user-owned copy
   // before that binding could happen.
@@ -152,7 +172,11 @@ function scheduleProviderTurnRedrain(
               ? 'The session is still starting. Your message is still queued; retry to send it.'
               : code === CLIENT_TURN_IN_FLIGHT_CODE
                 ? 'An earlier attempt of this message has not finished. It is still queued; retry to send it.'
-                : 'The conversation is still busy. Your message is still queued; retry to send it.',
+                : code === ENGINE_NO_ANSWER_CODE
+                  ? 'The engine has not answered. Your message is still queued; retry to send it.'
+                  : code === AGENTS_REFRESHING_CODE
+                    ? 'Your agents aren’t ready yet. Your message is still queued; retry to send it.'
+                    : 'The conversation is still busy. Your message is still queued; retry to send it.',
           code,
           at: Date.now(),
         },
@@ -487,7 +511,8 @@ export async function dispatchQueuedMessage({
       if (
         code === PROVIDER_TURN_IN_PROGRESS_CODE ||
         code === PROVIDER_SESSION_STARTING_CODE ||
-        code === CLIENT_TURN_IN_FLIGHT_CODE
+        code === CLIENT_TURN_IN_FLIGHT_CODE ||
+        (code !== undefined && NOT_NOW_CODES.has(code))
       ) {
         chatStore.updateChat(threadId, {
           status: 'idle',

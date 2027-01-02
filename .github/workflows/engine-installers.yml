@@ -1,0 +1,50 @@
+name: "Weekly: Engine installers"
+
+# Do the install commands Station holds for each engine still work? Vendors
+# change their installers without telling anyone. Red means that one of them
+# did, or that its server didn't answer: main is not broken, and nothing waits
+# for this. docs/guides/testing.md says who looks and what to change.
+on:
+  schedule:
+    - cron: '41 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The installer jobs have no use for caches, even on the default branch.
+cache-mode: none
+
+concurrency:
+  group: engine-installers
+  cancel-in-progress: false
+
+jobs:
+  # They run vendors' installers, so only on GitHub's own machines, which are
+  # thrown away: the script refuses any other. No secret reaches these jobs and
+  # no sign-in is started.
+  installs:
+    name: Install every engine (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - run: npm run dependencies:ci
+      - name: Install every engine as Station does, and start it
+        run: node --import tsx scripts/engine-install-check.ts
+      - name: Fetch GitHub's tool as Station does, and start it
+        if: '!cancelled()'
+        timeout-minutes: 5
+        run: node --import tsx scripts/github-tool-check.ts

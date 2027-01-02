@@ -27,7 +27,12 @@ confirmed material announcement becomes visible and targetable.
 
 Explicit depart removes the participant and pauses follow/watch edges before a
 durable Adapter result. Withdraw immediately makes the participant private and
-pauses those edges. TTL also removes liveness immediately. An indeterminate
+pauses those edges. TTL also removes liveness immediately. A host may set
+`absenceMs` to hold back the closure of a published participant whose lease
+lapsed: they stay hidden, and a join or heartbeat before then shows them again
+under the same announcement. Otherwise the closure is recorded with the time the
+lease lapsed. When the room is full, the longest absence ends early. `endPresence`
+ends a participant whose access is gone, with no such wait. An indeterminate
 durable closure is retained independently and remains recoverable; replay never
 reconstructs presence. Typing and pane state are separately bounded and expire.
 

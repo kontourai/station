@@ -1,0 +1,9 @@
+{
+  "revision": "32da71175dc531bf70a4a41aab6520e0bcc996a0",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Same stop as install.sh, for upgrade and uninstall. The design's rows on services and uninstall and the commands in getting started were reread and stay true.","inputs":["install.ps1"]},
+
+    {"path":"docs/user/getting-started.md","note":"Same stop as install.sh, for upgrade and uninstall. The design's rows on services and uninstall and the commands in getting started were reread and stay true.","inputs":["install.ps1"]}
+  ]
+}

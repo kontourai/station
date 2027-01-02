@@ -92,10 +92,6 @@
 
     "src-ui/src/lib/starter-work-operation-store.ts",
 
-    "src-ui/src/pages/NotificationsPage.css",
-
-    "src-ui/src/pages/NotificationsPage.tsx",
-
     "src-ui/src/views/HomeView.tsx",
 
     "src-ui/src/views/page-layout.css",
@@ -148,9 +144,19 @@
 
     "src-ui/src/__tests__/task-team-invitation.browser.test.tsx",
 
+    "src-ui/src/views/task-workspace/TaskRelationships.tsx",
+
+    "src-ui/src/views/task-workspace/TaskOverview.css",
+
+    "src-ui/src/views/task-workspace/TaskRelationships.test.tsx",
+
     "src-ui/src/views/project-page/ProjectTasksSection.css",
 
-    "src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx"
+    "src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx",
+
+    "src-ui/src/components/notifications/bell-panel.ts",
+
+    "src-ui/src/pages/inbox/InboxPage.tsx"
   ],
 
   "checks": [

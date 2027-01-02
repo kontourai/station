@@ -12,6 +12,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 vi.mock('../ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -115,6 +116,7 @@ describe('focusing a chat while a pane is open over Chat', () => {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>
@@ -140,6 +142,7 @@ describe('focusing a chat while a pane is open over Chat', () => {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>

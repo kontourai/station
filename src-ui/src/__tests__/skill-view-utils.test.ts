@@ -145,7 +145,7 @@ describe('the skills list', () => {
   // label, and an origin the listing does not carry says so instead of being
   // absorbed into "This machine".
   test('names the root each skill was loaded from, and names the gap', () => {
-    expect(skillSourceLabel('package')).toBe('Built in');
+    expect(skillSourceLabel('package')).toBe('Package');
     expect(skillSourceLabel('user')).toBe('This machine');
     expect(skillSourceLabel('project')).toBe('This workspace');
     expect(skillSourceLabel('registry')).toBe('From a source');

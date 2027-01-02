@@ -163,6 +163,11 @@ export interface ServerLogQueryResult {
    * configured override) was exhausted before the scan would otherwise
    * have stopped. Always accompanies `truncated: true`. */
   scanBudgetExhausted: boolean;
+  /** Station writes no log now, because others could read the files. Absent
+   * when it does. */
+  notKept?: 'unprotected';
+  /** Windows refused this start record because the journal has another owner. */
+  journalOwnerMismatch?: true;
 }
 
 export interface ServerLogReader {
@@ -461,6 +466,12 @@ class FsServerLogReader implements ServerLogReader {
       oldestScannedDay,
       skippedMalformedLines,
       scanBudgetExhausted,
+      ...(sink?.directory === this.directory && sink.journalOwnerMismatch
+        ? { journalOwnerMismatch: true as const }
+        : {}),
+      ...(sink?.directory === this.directory && sink.unprotected
+        ? { notKept: 'unprotected' as const }
+        : {}),
     };
   }
 

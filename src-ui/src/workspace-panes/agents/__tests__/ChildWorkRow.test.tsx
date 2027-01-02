@@ -19,8 +19,12 @@ import {
 } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import { conversationConnection } from '../../../components/conversation/__tests__/fixtures';
-import { WarningGlyph } from '../../../components/icons/Glyph';
+import { InfoGlyph } from '../../../components/icons/Glyph';
 import type { StationConnection } from '../../../connections/station-connection';
 import type { ChildWorkRowModel } from '../childWorkSelectors';
 
@@ -143,9 +147,9 @@ test('a finished delegate whose latest reply was cut off reads Cut off, not Run 
   expect(statusColumn(cutOff.container)?.getAttribute('data-status')).toBe(
     'cut-off',
   );
-  // The warning mark itself beside the word, not any icon.
+  // The neutral mark itself beside the word, not any icon.
   expect(statusColumn(cutOff.container)?.querySelector('svg')?.outerHTML).toBe(
-    renderToStaticMarkup(<WarningGlyph />),
+    renderToStaticMarkup(<InfoGlyph />),
   );
   cleanup();
   const whole = mount(row(delegate));
@@ -156,8 +160,8 @@ test('a finished delegate whose latest reply was cut off reads Cut off, not Run 
 test('an unreported start and unreported usage render absent, not as zero', () => {
   const { container } = mount(row());
   const meta = container.querySelector('.child-work-row__meta')?.textContent;
-  // The model's absence is said once; the kind follows. No usage clause.
-  expect(meta).toBe('Model not reported · Subagent');
+  // The model's absence is said once, after the kind. No usage clause.
+  expect(meta).toBe('Subagent · Model not reported');
   // The status column carries the status alone: no start, so no elapsed.
   expect(statusColumn(container)?.textContent).toBe('Working');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
@@ -197,7 +201,7 @@ test('reported values print — including a reported zero', () => {
     100_000,
   );
   expect(container.querySelector('.child-work-row__meta')?.textContent).toBe(
-    'Model not reported · Explore',
+    'Explore · Model not reported',
   );
   // The elapsed time is the status column's, measured from the reported start.
   expect(statusColumn(container)?.textContent).toBe('Working1m 0s');
@@ -218,7 +222,7 @@ test('a settled child with no reported end shows no elapsed', () => {
     row({ status: 'completed' }, { startedAtMs: 40_000 }),
   );
   expect(container.querySelector('.child-work-row__meta')?.textContent).toBe(
-    'Model not reported · Subagent',
+    'Subagent · Model not reported',
   );
   expect(statusColumn(container)?.textContent).toBe('Run finished');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
@@ -292,6 +296,72 @@ test('a transcript-file handle gets no button; a session handle opens that sessi
   fireEvent.click(open);
   expect(onOpenSession).toHaveBeenCalledWith('d-1');
 });
+
+test.each([false, true])(
+  'the Work inspector shows the destination and only reads host activity with Chat workspace %s',
+  (enabled) => {
+    const work = (
+      model: Partial<ChildWorkRowModel>,
+      station?: StationConnection,
+    ) => (
+      <ChatWorkspacePreviewContext.Provider
+        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+      >
+        <ul>
+          <ChildWorkRow
+            surface="inspector"
+            stationName="Parent computer"
+            station={station}
+            row={row(
+              { producer: 'station-delegate', childId: 'shared-id' },
+              model,
+            )}
+            now={100_000}
+            showProvenance={false}
+            onOpenSession={onOpenSession}
+          />
+        </ul>
+      </ChatWorkspacePreviewContext.Provider>
+    );
+    const view = render(
+      work({ peerReceipt: true, remote: { kind: 'peer', name: 'Studio' } }),
+    );
+    expect(screen.getByText('Studio')).toBeTruthy();
+    expect(screen.getByText('Can’t stop here')).toBeTruthy();
+    expect(screen.queryByText('Parent computer')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Stop / })).toBeNull();
+    view.rerender(work({ peerReceipt: true }));
+    expect(screen.getByText('Paired Station')).toBeTruthy();
+    for (const station of [
+      conversationConnection('relay'),
+      { ...conversationConnection('host'), isCurrent: () => false },
+    ]) {
+      view.rerender(work({ stop: 'delegate-interrupt' }, station));
+      expect(
+        screen.getByRole('button', { name: /Survey the repo/ }),
+      ).toHaveProperty('disabled', true);
+      const stop = screen.getByRole('button', {
+        name: /^Open on .+ to stop this work$/,
+      });
+      expect(stop).toHaveProperty('disabled', true);
+    }
+    expect(useOrchestrationSessionActivityQuery).not.toHaveBeenCalled();
+    view.rerender(
+      work({
+        remote: { kind: 'ssh', name: 'Build server' },
+        stop: 'delegate-interrupt',
+      }),
+    );
+    expect(screen.getByText('Build server')).toBeTruthy();
+    expect(screen.queryByText('Parent computer')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Stop Survey the repo' }),
+    ).toHaveProperty('disabled', false);
+    expect(useOrchestrationSessionActivityQuery.mock.calls[0]?.[0]).toBe(
+      'shared-id',
+    );
+  },
+);
 
 test('a collapsed delegate polls one bounded turn, shows its own tool, and clears it on a new turn', async () => {
   vi.useFakeTimers();
@@ -797,12 +867,15 @@ const transcriptQuery = (overrides: Record<string, unknown> = {}) => ({
 test('#3163: an engine subagent shows its own reported model, with where it came from', () => {
   const { container } = mount(
     row({
+      kindLabel: 'general-purpose',
       model: { id: 'claude-sonnet-4-5-20250929', source: 'subagent-reply' },
     }),
   );
   const meta = container.querySelector('.child-work-row__meta');
-  // The model in the composer's words, then the kind — never the raw id.
-  expect(meta?.textContent).toBe('Sonnet 4.5 20250929 · Subagent');
+  // The agent name precedes the model in the composer's words.
+  expect(meta?.textContent).toBe(
+    'general-purpose · Claude Sonnet 4.5 20250929',
+  );
   expect(meta?.getAttribute('title')).toBe(
     "Reported on the subagent's own reply",
   );
@@ -812,7 +885,7 @@ test('#3163: an engine subagent shows its own reported model, with where it came
 test('#3163: an unreported model says so, and nothing else stands in for it', () => {
   const { container } = mount(row({ kindLabel: 'general-purpose' }));
   const meta = container.querySelector('.child-work-row__meta');
-  expect(meta?.textContent).toBe('Model not reported · general-purpose');
+  expect(meta?.textContent).toBe('general-purpose · Model not reported');
   // No provenance claimed for a model nobody reported.
   expect(meta?.getAttribute('title')).toBeNull();
 });

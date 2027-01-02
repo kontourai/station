@@ -13,13 +13,7 @@
  *   untouched, and keeps its socket, token, and lock through a home schema
  *   migration, since its run directory is beside the home.
  */
-import {
-  type ChildProcess,
-  execFile,
-  fork,
-  spawn,
-  spawnSync,
-} from 'node:child_process';
+import { type ChildProcess, execFile, fork, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -31,7 +25,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import http from 'node:http';
-import { createConnection, createServer } from 'node:net';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,12 +37,18 @@ import {
   stationHomeSchemaNeedsReset,
 } from '@kontourai/station-shared/station-home-schema';
 import {
+  HOME_LOCK_FILE,
+  homeIsLocked,
+} from '@kontourai/station-supervisor/home-lock';
+import {
   resolveControlEndpoint,
   type SupervisorStatus,
 } from '@kontourai/station-supervisor/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { spawnSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import {
   type ControlConnection,
   connectControl,
@@ -173,6 +173,7 @@ beforeAll(async () => {
     cwd: repoRoot,
     env: { ...process.env, STATION_BUILD_SERVER_DIR: buildDir },
     timeout: BUILD_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
   });
   expect(existsSync(SUPERVISOR)).toBe(true);
   expect(existsSync(CORE)).toBe(true);
@@ -760,17 +761,6 @@ afterEach(async () => {
   );
 });
 
-async function freeLoopbackPort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolveListen) =>
-    server.listen(0, '127.0.0.1', resolveListen),
-  );
-  const address = server.address();
-  await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
-  if (typeof address !== 'object' || !address) throw new Error('no port');
-  return address.port;
-}
-
 async function startSourceSupervisor(home: string) {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -788,7 +778,7 @@ async function startSourceSupervisor(home: string) {
       SOURCE_INSTANCE,
     ],
     {
-      env: { ...env, FAKE_CORE_PORT: String(await freeLoopbackPort()) },
+      env: { ...env, FAKE_CORE_PORT: String(await freeTestPort()) },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },
@@ -844,7 +834,8 @@ describe('the supervisor beside a Station home', () => {
     async () => {
       const home = join(makeSourceRoot(), 'home');
       const supervisor = await startSourceSupervisor(home);
-      expect(existsSync(home)).toBe(false);
+      // Its one lock, which the gate takes for nothing.
+      expect(readdirSync(home)).toEqual([HOME_LOCK_FILE]);
       expect(stationHomeSchemaNeedsReset(home)).toBe(false);
       ensureStationHomeSchemaSync(home);
       // Pinned beside the derivation it guards.
@@ -864,12 +855,8 @@ describe('the supervisor beside a Station home', () => {
       const supervisor = await startSourceSupervisor(home);
       ensureStationHomeSchemaSync(home);
       writeFileSync(join(home, 'data.json'), '{}');
-      const runDir = dirname(supervisor.endpoint.tokenPath);
       const token = readFileSync(supervisor.endpoint.tokenPath, 'utf8');
-      const locks = readdirSync(runDir).filter((name) =>
-        name.startsWith(`instance-${SOURCE_INSTANCE}.lock.`),
-      );
-      expect(locks.length).toBeGreaterThan(0);
+      expect(homeIsLocked(home)).toBe(true);
 
       // A real migration through the gate: copy aside, migrate, replace.
       ensureStationHomeSchemaSync(home, {
@@ -893,8 +880,6 @@ describe('the supervisor beside a Station home', () => {
         supervisor: { pid },
       });
       expect(readFileSync(supervisor.endpoint.tokenPath, 'utf8')).toBe(token);
-      for (const lock of locks)
-        expect(existsSync(join(runDir, lock))).toBe(true);
       // Past a self-check: it still holds its lock and socket, and serves.
       await new Promise((resolveDelay) =>
         setTimeout(resolveDelay, SELF_CHECK_WAIT_MS),
@@ -902,6 +887,8 @@ describe('the supervisor beside a Station home', () => {
       expect(supervisor.child.exitCode).toBeNull();
       expect((await supervisor.status()).state).toBe('serving');
       expect(supervisor.output()).not.toMatch(/re-binding|superseded/);
+      // The file it had locked went with the old home; it holds the new one.
+      expect(homeIsLocked(home)).toBe(true);
     },
     SERVING_TIMEOUT_MS * 2 + SELF_CHECK_WAIT_MS,
   );

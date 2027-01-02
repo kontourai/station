@@ -801,7 +801,7 @@ describe('current Workspace Pane catalog adapter', () => {
     expect(snapshot.descriptors).toHaveLength(1 + knownDescriptorCount);
   });
 
-  test('keeps Files and Diff disabled until the catalog receives authoritative workspace and Git facts', () => {
+  test('keeps Files and Changes closed until there is a workspace, and needs no repository for either', () => {
     const catalogSource = {
       listLayouts: () => [builtin],
       resolveForCatalog: (id: string) => resolved.get(id)!,
@@ -865,11 +865,7 @@ describe('current Workspace Pane catalog adapter', () => {
     expect(
       find(withoutGitRepository, WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR.id)
         .availability,
-    ).toMatchObject({
-      state: 'not-configured',
-      reason: { code: 'missing-git-repository', source: 'context' },
-      action: { type: 'setup', code: 'select-git-repository' },
-    });
+    ).toMatchObject({ state: 'available', reason: { code: 'ready' } });
 
     const ready = readCurrentWorkspacePaneCatalog(
       catalogSource,

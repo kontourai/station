@@ -9,10 +9,6 @@ import {
 } from '@kontourai/station-sdk/client';
 import { z } from 'zod';
 
-import {
-  pluginValidateResult,
-  refusePluginValidateSource,
-} from '../services/plugins/plugin-validate-source.js';
 import type { StationControlToolRegistry } from './station-control-mcp-server.js';
 import {
   api,
@@ -353,33 +349,22 @@ export function registerPlatformTools(server: StationControlToolRegistry) {
     // route returns diagnostics and a contribution summary and nothing an
     // install could consume as a decision (no content digest, no grant
     // revision), so this does not reopen the door `install_plugin` closes.
-    // It is auto-approved as read-only, so it takes LOCAL folders only: a git
-    // URL would make it a network fetch on an agent's say-so. The route
-    // refuses those too; refusing here as well means no request is made.
-    'Validate an absolute local plugin folder: manifest, Workspace Panes, prompt safety and installed conflicts. Returns diagnostics; no dependencies, install or build. Refuses git URLs/network paths. A person installs one from Apps › Library. Format: station-docs `plugin-authoring`.',
+    // Authority model v2: reading a folder on the host needs the operator in
+    // person or command authority, which an agent never has, so the agent
+    // sends the plugin.json text it wrote and the route reads nothing from
+    // the host. Folder checks happen when the operator previews the install.
+    'Validate the plugin.json text you wrote, passed as manifest; nothing is read from disk. Checks manifest, Workspace Panes and permissions; returns diagnostics, no install or build. A person installs from Apps › Library. Format: station-docs `plugin-authoring`.',
     {
-      source: z
-        .string()
-        .min(1)
-        .describe('Absolute plugin folder (plugin.json)'),
+      // The route's request schema caps its size.
+      manifest: z.string().min(1).describe('plugin.json text'),
     },
-    async ({ source }) => {
-      // The route's own refusal, applied here so a refused source makes no
-      // request at all; same codes and the same result shape either way.
-      // Trimmed first, as the route's request schema trims, so a padded
-      // source gets the route's code rather than a tool-only one.
-      const trimmed = source.trim();
-      const refused = refusePluginValidateSource(trimmed);
-      if (refused) {
-        return jsonToolResult(pluginValidateResult(trimmed, [refused]));
-      }
-      return jsonToolResult(
+    async ({ manifest }) =>
+      jsonToolResult(
         await api('/api/plugins/validate', {
           method: 'POST',
-          body: JSON.stringify({ source: trimmed }),
+          body: JSON.stringify({ manifest }),
         }),
-      );
-    },
+      ),
   );
 
   server.tool(

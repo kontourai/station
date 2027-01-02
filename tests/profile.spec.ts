@@ -91,6 +91,8 @@ const insights = {
   days: 14,
 };
 
+const LONG_APP_NAME = 'Northwind Identity and Access Portal';
+
 const sourceStates = new WeakMap<Page, { usage: UsageStats }>();
 
 async function setupRoutes(page: Page) {
@@ -180,6 +182,126 @@ test.describe('Profile retained usage', () => {
     ).toBeVisible();
   });
 
+  const pages = {
+    'the Profile page': {
+      card: '.profile-card',
+      name: '.profile-hero-title',
+      below: ['.profile-hero-subtitle', '.usage-stats-panel'],
+      settings: {},
+    },
+    'the new account page': {
+      card: '.account-identity',
+      name: '.account-person__shown h2',
+      below: ['.account-sign-in', '.account-links'],
+      settings: {
+        developerToolsEnabled: true,
+        experimentalAccountEnabled: true,
+      },
+    },
+  };
+  for (const [title, at, width] of Object.entries(pages).flatMap(
+    ([title, at]) => [1440, 390].map((width) => [title, at, width] as const),
+  ))
+    test(`an App that answers late for the sign-in holds nothing up and moves nothing on ${title} at ${width}px`, async ({
+      page,
+    }) => {
+      const wait = (status: 'checking' | 'no-answer') => ({
+        provider: LONG_APP_NAME,
+        status,
+        expiresAt: null,
+        message: '',
+        mayAskAgain: true,
+        user: null,
+      });
+      let answer: object = wait('checking');
+      // The page asks for it in its first read and again by itself.
+      await page.route(
+        (url) => url.pathname === '/api/boot',
+        async (route) => {
+          const response = await route.fetch();
+          const boot = await response.json();
+          boot.sections.auth = { data: answer };
+          await route.fulfill({ response, json: boot });
+        },
+      );
+      await page.route(
+        (url) => url.pathname === '/api/auth/status',
+        (route) => route.fulfill({ json: answer }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((values) => {
+        localStorage.setItem(
+          'station-device-settings-v1',
+          JSON.stringify({ version: 2, values }),
+        );
+      }, at.settings);
+
+      // Nothing else waits for it: a person can write what they came for.
+      await page.goto('/');
+      const box = page
+        .getByRole('form', { name: 'Start work' })
+        .getByRole('textbox', { name: 'What would you like done?' });
+      await box.fill('Written while the App is silent');
+      await expect(box).toHaveValue('Written while the App is silent');
+
+      await page.goto('/profile');
+      const name = page.locator(at.name);
+      const card = page.locator(at.card).first();
+      await expect(name).toHaveText('Checking your sign-in…');
+      await expect(page.locator(at.below.at(-1)!).first()).toBeVisible();
+      const seen = await name.evaluateHandle((node) => {
+        const words = [node.textContent];
+        new MutationObserver(() => {
+          if (node.textContent !== words.at(-1)) words.push(node.textContent);
+        }).observe(node, {
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+        return words;
+      });
+
+      const places = () =>
+        page.evaluate(
+          (all) =>
+            all.map((place) => {
+              const { y } = document
+                .querySelector(place)!
+                .getBoundingClientRect();
+              return [place, Math.round(y)];
+            }),
+          [at.name, ...at.below],
+        );
+      const before = await places();
+
+      answer = wait('no-answer');
+      await expect(name).toHaveText(`No answer from ${LONG_APP_NAME}`);
+      await expect(card).not.toContainText(/signed in|Casey/i);
+      expect(await places()).toEqual(before);
+
+      answer = {
+        provider: LONG_APP_NAME,
+        status: 'valid',
+        expiresAt: null,
+        message: 'OK',
+        user: {
+          alias: 'casey',
+          name: 'Casey Miller',
+          title: 'Engineer',
+          email: 'casey@example.test',
+        },
+      };
+      await card.getByRole('button', { name: 'Try again' }).click();
+      await expect(name).toContainText('Casey Miller');
+      await expect(card).toContainText(`${LONG_APP_NAME} · Signed in`);
+      expect(await places()).toEqual(before);
+      // "Try again" may say "Checking…" once more; the name comes only once.
+      expect(
+        (await seen.jsonValue()).filter((words) => words?.includes('Casey')),
+      ).toHaveLength(1);
+      expect((await seen.jsonValue()).at(-1)).toContain('Casey Miller');
+    });
+
   test('shows Station scope, retained totals and the populated recent chart', async ({
     page,
   }) => {
@@ -211,7 +333,7 @@ test.describe('Profile retained usage', () => {
     await expect(
       panel.getByText('Model and agent breakdowns · all time'),
     ).toBeVisible();
-    await expect(panel.getByRole('button', { name: /sonnet/ })).toContainText(
+    await expect(panel.getByRole('button', { name: /Sonnet/ })).toContainText(
       '30 msgs',
     );
   });
@@ -229,7 +351,7 @@ test.describe('Profile retained usage', () => {
     ).toBeVisible();
     await page
       .locator('.usage-stats-panel')
-      .getByRole('button', { name: /sonnet/ })
+      .getByRole('button', { name: /Sonnet/ })
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('40,000', { exact: true })).toBeVisible();
@@ -473,7 +595,7 @@ test.describe('Profile retained usage', () => {
       page.getByRole('button', { name: 'Rebuild usage' }),
     ).toBeEnabled();
     await expect(panel.getByText('43', { exact: true })).toBeVisible();
-    await expect(panel.getByRole('button', { name: /sonnet/ })).toContainText(
+    await expect(panel.getByRole('button', { name: /Sonnet/ })).toContainText(
       '31 msgs',
     );
   });

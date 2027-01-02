@@ -1,0 +1,25 @@
+{
+  "revision": "611db657fb048b88226f077c3ce444008b9b5367",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced Task room recovery to TaskGraphService.readTaskView. TaskGraph still owns the validated read and the room runtime still owns reconciliation.","inputs":["docs/architecture/module-map.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked readTaskView and loadStoreForRead against Read snapshots. Cache hits copy only the matching Task. The expanded cache test caught the old full copy and passed with detached nested data. Local probes confirmed recovery, corruption refusal and same-size edit visibility.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/__tests__/task-graph-cache.test.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked the resume decision against the narrower copy in readTaskView. The read leaves status, eligibility, operator approval and dispatch unchanged.","inputs":["docs/decisions/ended-task-resume.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the implementation section. Task views still expose the same validated record. Resume keeps its independent locked reload and authority checks.","inputs":["docs/design/ended-task-resume.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Task and work chat navigation. Reading one detached Task preserves the identity and status used by the room. Chat visibility and running counts have separate owners.","inputs":["docs/guides/starter-work.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Task room access and incarnation checks against the route and runtime. The view still reads current storage on each call. Focused principal tests passed with unchanged access checks.","inputs":["docs/reference/api.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked Task identity, relationships and publication fences. Copying the selected record preserves its fields, creation time and missing result. Locked mutations and shared contracts are unchanged.","inputs":["docs/reference/contracts.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the seeded Session and restart claims against the Task view change. Focused runtime and publication tests covered recovery. The seeded dispatch and browser fixture are unchanged. No browser run was used for this review.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed headless Task room access and publication. The server copies one Task after selection and still checks current identity. SDK credentials, request scope and transport are unchanged.","inputs":["docs/reference/sdk.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed Task workspace, chat and dispatch descriptions. The view still returns a detached Task without writing or dispatching. No operator steps change.","inputs":["docs/reference/station-docs.md","src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

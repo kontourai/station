@@ -38,6 +38,11 @@ test('the retired Coding address preserves the selected chat in Chats', () => {
     '/projects/docs/layouts/coding?chat=conv%3Aone',
   );
   expect(next).toBe('/chats/conv%3Aone?project=docs');
+  // And that address is the chat itself on the Chats page, not a new chat.
+  expect(resolveViewFromPath(next ?? '')).toMatchObject({
+    type: 'chats',
+    chatId: 'conv:one',
+  });
 });
 
 test.each(['%2f%2fexample.test', '%2e%2e', 'one%2ftwo'])(

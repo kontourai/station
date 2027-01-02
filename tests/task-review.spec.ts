@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,7 +11,7 @@ import {
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -28,6 +29,7 @@ import {
   createRepository,
   createTaskFromProject,
   type LiveStation,
+  pairBrowserDevice,
   prepareLiveStationBuild,
   startStation,
   stopStation,
@@ -41,16 +43,16 @@ const plan =
 async function writePlan(page: Page, desired: string) {
   await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Task room editor' });
-  await editor.getByRole('button', { name: 'Edit brief', exact: true }).click();
+  await editor.getByRole('button', { name: 'Edit plan', exact: true }).click();
   const input = editor.getByRole('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
     exact: true,
   });
   await expect(input).toBeEditable();
   await input.click();
   await input.fill(desired);
   await expect(input).toHaveValue(desired);
-  await editor.getByRole('button', { name: 'View brief', exact: true }).click();
+  await editor.getByRole('button', { name: 'View plan', exact: true }).click();
   await expect(
     editor.getByRole('status').filter({ hasText: /^Saved$/ }),
   ).toHaveText('Saved', {
@@ -86,17 +88,29 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       });
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const [reviewResponse] = await Promise.all([
+    const [reviewResponse, screenResponse] = await Promise.all([
       page.waitForResponse(
         (response) =>
           /\/api\/tasks\/[^/]+\/review$/.test(
             new URL(response.url()).pathname,
           ) && response.request().method() === 'GET',
       ),
+      prefix === 'screens'
+        ? page.waitForResponse(
+            (response) =>
+              /\/api\/tasks\/[^/]+\/review\/captures\/[^/]+\/content$/.test(
+                new URL(response.url()).pathname,
+              ) && response.request().method() === 'GET',
+          )
+        : undefined,
       page.goto(reviewUrl),
     ]);
     expect(reviewResponse.ok()).toBe(true);
     await reviewResponse.finished();
+    if (screenResponse) {
+      expect(screenResponse.ok()).toBe(true);
+      expect(await screenResponse.finished()).toBeNull();
+    }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByRole('article', { name: /^Thread \d+$/ }).first(),
@@ -157,7 +171,7 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       const probes = [
         ['Review tab', page.getByRole('tab', { name: 'Review', exact: true })],
         ['Share', page.getByRole('button', { name: 'Share', exact: true })],
-        ['Brief', page.getByRole('button', { name: 'Brief', exact: true })],
+        ['Summary', page.getByRole('button', { name: 'Summary', exact: true })],
         ...(await page
           .locator('.review-evidence .review-chip, .review-image .review-chip')
           .all()
@@ -261,7 +275,18 @@ async function clipShots(page: Page, testInfo: TestInfo, reviewUrl: string) {
       ]);
       expect(saved.ok()).toBe(true);
     }
-    await page.goto(reviewUrl);
+    // The Review list can arrive while the selected Plan is still loading.
+    const planPath = `/api${new URL(reviewUrl).pathname}/review/items/plan/`;
+    const [planResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname.startsWith(planPath),
+      ),
+      page.goto(reviewUrl),
+    ]);
+    expect(planResponse.ok()).toBe(true);
+    expect(await planResponse.finished()).toBeNull();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.locator('.task-review .review-document__markdown'),
@@ -387,6 +412,23 @@ async function timelineShots(page: Page, testInfo: TestInfo, empty = false) {
     }
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
+}
+
+/** The review as a person sees it at desktop and phone width. */
+async function reviewShots(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  thread = 1,
+) {
+  const desktop = page.viewportSize();
+  await page.screenshot({ path: testInfo.outputPath(`${name}-1440.png`) });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole('article', { name: `Thread ${thread}`, exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath(`${name}-390.png`) });
+  if (desktop) await page.setViewportSize(desktop);
 }
 
 test.describe
@@ -540,7 +582,7 @@ syncBuiltinESMExports();
         type: 'qualification',
         description: useClaude
           ? 'Live text-reply qualification runs in the next test.'
-          : 'NOT_QUALIFIED: text reply requires STATION_REVIEW_USE_CLAUDE=1 and signed-in Claude; the live-only test is explicitly skipped.',
+          : 'NOT_QUALIFIED: no signed-in Claude replies in a comment; that test waits for a decision on a reply-only tool.',
       });
       await card.hover();
       await card
@@ -640,15 +682,7 @@ syncBuiltinESMExports();
           ]),
         )
         .digest('hex');
-      const artifact = join(
-        live.home,
-        'projects',
-        'review-demo',
-        'walkthroughs',
-        '.task-clips',
-        key,
-        'clip-render',
-      );
+      const artifact = join(live.home, 'task-recordings', key, 'clip-render');
       mkdirSync(artifact, { recursive: true, mode: 0o700 });
       const recording = readFileSync('docs/learn/media/inspect-request.webm');
       writeFileSync(join(artifact, 'recording.webm'), recording, {
@@ -700,12 +734,241 @@ syncBuiltinESMExports();
       });
     });
 
+    test('an ordinary lead answers in Chat, and the comment says so and opens that answer', async ({
+      browser,
+      page,
+    }, testInfo) => {
+      testInfo.setTimeout(240_000);
+      await pairBrowser(page, {
+        root: process.cwd(),
+        instance: live.instance,
+        serverPort: live.serverPort,
+        uiOrigin: live.ui,
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const post = async (path: string, body: unknown, method = 'POST') =>
+        expect(
+          await apiJson(page, path, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+          path,
+        ).toMatchObject({ success: true });
+      await post('/api/feature-previews/task-review', { enabled: true }, 'PUT');
+      const repo = join(root, 'pricing');
+      await createRepository(repo, 'main');
+      await createProject(page, 'pricing', repo);
+      const task = await createTaskFromProject(
+        page,
+        live,
+        'pricing',
+        'Refresh the plan picker',
+        repo,
+        'main',
+      );
+      const record = join(root, 'chat-only.ndjson');
+      const hold = join(root, 'chat-only.hold');
+      const turns = () =>
+        existsSync(record)
+          ? readFileSync(record, 'utf8')
+              .trim()
+              .split('\n')
+              .map(
+                (line) =>
+                  JSON.parse(line) as { message: string; servers: string[] },
+              )
+          : [];
+      await post('/acp/connections', {
+        id: 'chat-only-lead',
+        name: 'Review lead',
+        command: process.execPath,
+        args: [
+          resolve('tests/fixtures/chat-only-lead-agent.mjs'),
+          '--record',
+          record,
+          '--hold',
+          hold,
+        ],
+      });
+      await post(`/api/tasks/${task}/dispatch`, {
+        agentId: 'chat-only-lead',
+        sourceSurface: 'review-journey',
+      });
+
+      const reviewUrl = `${live.ui}/tasks/${task}?taskView=review`;
+      await page.goto(reviewUrl);
+      await writePlan(
+        page,
+        '# Plan picker\n\nShow the current seat count.\n\nKeep the monthly price.\n\nMove the trial button up.',
+      );
+      const content = page.getByRole('article', {
+        name: 'Plan content',
+        exact: true,
+      });
+      const comment = async (anchor: string, body: string) => {
+        await content.getByText(anchor, { exact: true }).click();
+        await content.press('c');
+        const composer = page.getByRole('dialog', {
+          name: 'New review comment',
+        });
+        await composer.getByRole('textbox', { name: 'New comment' }).fill(body);
+        await composer
+          .getByRole('button', { name: 'Comment', exact: true })
+          .click();
+        await expect(composer).toBeHidden();
+      };
+      const card = (number: number) =>
+        page.getByRole('article', { name: `Thread ${number}`, exact: true });
+      const send = page.getByRole('button', { name: 'Send 1', exact: true });
+      const before =
+        "Review lead gets these comments but can't reply here. Look for its answer in Chat.";
+      const after = 'Review lead finished without replying here';
+
+      // Before sending, the person is told where the answer will be.
+      await comment(
+        'Show the current seat count.',
+        'Is this the count for the Team plan?',
+      );
+      await expect(page.getByText(before, { exact: true })).toBeVisible();
+      await reviewShots(page, testInfo, 'before-send');
+      await send.click();
+      await expect(page.getByText(before, { exact: true })).toHaveCount(0);
+      await expect(card(1).getByText(after)).toBeVisible({ timeout: 60_000 });
+      await expect(card(1).getByRole('button', { name: 'Retry' })).toHaveCount(
+        0,
+      );
+      // The Agent was asked for something it can do, and got no Station tools.
+      const asked = turns().at(-1)!;
+      expect(asked.servers).not.toContain('station-control');
+      expect(asked.message).toMatch(/^Comment #1$/m);
+      expect(asked.message).not.toContain('task_thread_');
+
+      // Sent while the lead is still running: nothing is claimed until its
+      // turn for this comment ends.
+      writeFileSync(hold, '');
+      await comment('Keep the monthly price.', 'Say it is billed monthly.');
+      await send.click();
+      await expect.poll(() => turns().length, { timeout: 30_000 }).toBe(2);
+      await comment('Move the trial button up.', 'Above the plan list?');
+      await send.click();
+      await expect(
+        card(3).locator('[data-delivery-state="received"]'),
+      ).toBeVisible();
+      for (const number of [2, 3]) {
+        await expect(card(number).getByText(after)).toHaveCount(0);
+        await expect(
+          card(number).getByText(/^Sent to Review lead (just|\d)/),
+        ).toBeVisible();
+      }
+      expect(turns()).toHaveLength(2);
+      await reviewShots(page, testInfo, 'sent', 3);
+      rmSync(hold);
+      for (const number of [2, 3])
+        await expect(card(number).getByText(after)).toBeVisible({
+          timeout: 60_000,
+        });
+
+      await page.reload();
+      for (const number of [1, 2, 3])
+        await expect(card(number).getByText(after)).toBeVisible();
+      await reviewShots(page, testInfo, 'finished');
+
+      // Newer answers follow it, so only an exact link shows the first one.
+      const opensFirstAnswer = async (view: Page) => {
+        await view
+          .getByRole('article', { name: 'Thread 1', exact: true })
+          .getByRole('button', { name: 'Open chat' })
+          .click();
+        const answer = view
+          .getByText('Comment #1: done, and checked at both widths.')
+          .last();
+        await expect(answer).toBeInViewport({ timeout: 30_000 });
+        await expect(
+          view
+            .getByText('Comment #3: done, and checked at both widths.')
+            .last(),
+        ).not.toBeInViewport();
+      };
+      await opensFirstAnswer(page);
+      await page.screenshot({ path: testInfo.outputPath('answer-1440.png') });
+
+      // A paired phone reads the same facts and reaches the same answer.
+      const { credential } = await pairBrowserDevice(
+        live,
+        readE2EOperatorCredential(live.home),
+        'iPhone · Safari',
+      );
+      const phone = await browser.newContext({
+        hasTouch: true,
+        isMobile: true,
+        viewport: { width: 390, height: 844 },
+        storageState: { cookies: [], origins: [] },
+      });
+      await phone.addCookies([
+        {
+          name: 'station-device',
+          value: credential,
+          url: live.ui,
+          httpOnly: true,
+          sameSite: 'Strict',
+        },
+      ]);
+      const device = await phone.newPage();
+      await device.goto(reviewUrl);
+      const phoneCard = device.getByRole('article', {
+        name: 'Thread 1',
+        exact: true,
+      });
+      await expect(phoneCard.getByText(after)).toBeVisible({ timeout: 30_000 });
+      await phoneCard.scrollIntoViewIfNeeded();
+      await device.screenshot({
+        path: testInfo.outputPath('finished-phone.png'),
+      });
+      // One row of buttons, one height.
+      const heights = await device
+        .locator('.review-rail__controls')
+        .getByRole('button')
+        .evaluateAll((buttons) => [
+          ...new Set(
+            buttons.map((button) =>
+              Math.round(button.getBoundingClientRect().height),
+            ),
+          ),
+        ]);
+      expect(heights).toEqual([44]);
+      await opensFirstAnswer(device);
+      await expect(
+        device
+          .getByText('Refresh the plan picker · review comments', {
+            exact: true,
+          })
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+      await device.screenshot({
+        path: testInfo.outputPath('answer-phone.png'),
+      });
+
+      // Having read it, the person closes the comment.
+      await device.goto(reviewUrl);
+      await phoneCard
+        .getByRole('button', { name: 'Resolve', exact: true })
+        .click();
+      await expect(phoneCard).toHaveCount(0);
+      await phone.close();
+      await page.goto(reviewUrl);
+      await expect(
+        page.getByRole('button', { name: /^Resolved 1$/ }),
+      ).toBeVisible();
+    });
+
     test('live Claude replies through its bound tool with verified commit evidence', async ({
       page,
     }, info) => {
       test.skip(
         !useClaude,
-        'NOT_QUALIFIED: live text reply requires STATION_REVIEW_USE_CLAUDE=1 and signed-in Claude. ACP delegated-custody fallback is unavailable (403).',
+        'NOT_QUALIFIED: an ordinary Agent has no Task review tools (#6104), so this lead answers in Chat. Waiting for the decision on a reply-only tool. An Agent that has the tools can reply on any engine, ACP included.',
       );
       info.setTimeout(240_000);
       await pairBrowser(page, {
@@ -845,9 +1108,23 @@ syncBuiltinESMExports();
       await expect(session.getByRole('option')).toHaveText(
         `127.0.0.1:${address.port}`,
       );
-      await capture
-        .getByRole('button', { name: 'Capture Screen', exact: true })
-        .click();
+      const captureScreen = async () => {
+        // Opening Appearance to photograph the Timeline cancels pending saves.
+        const [saved] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname ===
+                `/api/tasks/${taskId}/review/captures`,
+          ),
+          capture
+            .getByRole('button', { name: 'Capture Screen', exact: true })
+            .click(),
+        ]);
+        expect(saved.status()).toBe(201);
+        expect(await saved.finished()).toBeNull();
+      };
+      await captureScreen();
       const image = page
         .getByRole('region', { name: 'Screen review' })
         .getByRole('img');
@@ -901,9 +1178,7 @@ syncBuiltinESMExports();
           await page
             .getByRole('button', { name: 'Capture', exact: true })
             .click();
-          await capture
-            .getByRole('button', { name: 'Capture Screen', exact: true })
-            .click();
+          await captureScreen();
         }
         await timelineShots(page, info);
       }

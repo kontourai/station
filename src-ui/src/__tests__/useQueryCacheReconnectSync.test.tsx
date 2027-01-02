@@ -7,12 +7,18 @@
  * (same shared connection-status signal, no new offline detector).
  */
 import type { FetchSseConnection } from '@kontourai/station-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook } from '@testing-library/react';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  useQueries,
+} from '@tanstack/react-query';
+import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ensureOrchestrationEventStream as openOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
 import { PERSISTED_QUERY_KEY_PREFIXES } from '../lib/queryPersistence';
+import { followStationOnline } from '../lib/stationOnline';
 
 import { observeSseFixture, ownSseFixture } from './helpers/ownedSseFixture';
 
@@ -37,20 +43,31 @@ function ensureOrchestrationEventStream(
 
 const connectionStatus: {
   status: 'connected' | 'connecting' | 'error';
-  bootId: string;
+  id: string;
+  bootId: string | undefined;
+  reason?: 'unreachable';
+  failureStreak?: number;
 } = {
   status: 'connecting',
+  id: 'host',
   bootId: 'boot-a',
 };
 
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (load) => ({
+  connectionIndicatorState: (
+    await load<typeof import('@kontourai/station-connect')>()
+  ).connectionIndicatorState,
   useConnections: () => ({
-    activeConnection: { id: 'host', lastBootId: connectionStatus.bootId },
+    activeConnection: {
+      id: connectionStatus.id,
+      lastBootId: connectionStatus.bootId,
+    },
   }),
   useConnectionStatus: () => ({
     status: connectionStatus.status,
     checking: false,
-    reason: null,
+    reason: connectionStatus.reason ?? null,
+    failureStreak: connectionStatus.failureStreak ?? 0,
     blocked: false,
     recheck: vi.fn(),
   }),
@@ -61,6 +78,12 @@ vi.mock('../lib/serverHealth', () => ({
   probeServerConnection: vi.fn(),
 }));
 
+const recoverLazyBoundaries = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../components/recoverLazyBoundaries', () => ({
+  recoverLazyBoundaries,
+}));
+
+import { useStationOutage } from '../hooks/useOwnFailure';
 import { useQueryCacheReconnectSync } from '../hooks/useQueryCacheReconnectSync';
 
 function wrapper(queryClient: QueryClient) {
@@ -73,10 +96,140 @@ function wrapper(queryClient: QueryClient) {
 
 beforeEach(() => {
   connectionStatus.status = 'connecting';
+  connectionStatus.id = 'host';
   connectionStatus.bootId = 'boot-a';
+  connectionStatus.reason = undefined;
+  connectionStatus.failureStreak = undefined;
 });
 
 describe('useQueryCacheReconnectSync', () => {
+  it('tells an outage as the top bar does: not a short gap, and until the Station answers', () => {
+    followStationOnline();
+    const stop = onlineManager.subscribe(() => {});
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    window.dispatchEvent(new Event('offline'));
+    connectionStatus.status = 'connected';
+    const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+      wrapper: wrapper(new QueryClient()),
+    });
+    const { result } = renderHook(() => useStationOutage());
+    const failed = (failureStreak: number) => {
+      Object.assign(connectionStatus, {
+        status: 'error',
+        reason: 'unreachable',
+        failureStreak,
+      });
+      rerender();
+    };
+    failed(1);
+    failed(2);
+    expect(result.current.offline).toBe(false);
+    expect(onlineManager.isOnline()).toBe(true);
+    failed(3);
+    expect(result.current.offline).toBe(true);
+    expect(onlineManager.isOnline()).toBe(false);
+    // The next check runs; nobody has answered yet.
+    connectionStatus.status = 'connecting';
+    rerender();
+    expect(result.current.offline).toBe(true);
+    expect(onlineManager.isOnline()).toBe(false);
+    connectionStatus.status = 'connected';
+    rerender();
+    expect(result.current.offline).toBe(false);
+    expect(onlineManager.isOnline()).toBe(true);
+    expect(result.current.endedAt).toBeGreaterThan(0);
+    network.mockRestore();
+    stop();
+  });
+
+  it('recovers failed parts once per reconnect or new boot, and not on mount', async () => {
+    recoverLazyBoundaries.mockClear();
+    connectionStatus.status = 'connected';
+    const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+      wrapper: wrapper(new QueryClient()),
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
+    expect(recoverLazyBoundaries).not.toHaveBeenCalled();
+
+    connectionStatus.status = 'error';
+    rerender();
+    await settle();
+    expect(recoverLazyBoundaries).not.toHaveBeenCalled();
+    connectionStatus.status = 'connected';
+    rerender();
+    rerender();
+    await waitFor(() => expect(recoverLazyBoundaries).toHaveBeenCalled());
+    await settle();
+    expect(recoverLazyBoundaries).toHaveBeenCalledTimes(1);
+
+    // Down and up again between two checks: only the boot id shows it.
+    connectionStatus.bootId = 'boot-b';
+    rerender();
+    await waitFor(() => expect(recoverLazyBoundaries).toHaveBeenCalledTimes(2));
+  });
+
+  it.each(['reconnect', 'new boot'])(
+    'refreshes held scheduler rows, forecasts and history after %s',
+    async (transition) => {
+      connectionStatus.status = 'connected';
+      const client = new QueryClient({
+        defaultOptions: { queries: { staleTime: Infinity } },
+      });
+      const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+        wrapper: wrapper(client),
+      });
+      const keys = [
+        ['scheduler', 'jobs'],
+        ['scheduler', 'jobs', '2026-12-14', 'UTC'],
+        ['runs'],
+      ];
+      for (const key of keys) client.setQueryData(key, 'before');
+      const read = vi.fn(async () => 'after');
+      const { result } = renderHook(
+        () =>
+          useQueries({
+            queries: keys.map((queryKey) => ({ queryKey, queryFn: read })),
+          }).map((query) => query.data),
+        { wrapper: wrapper(client) },
+      );
+      expect(result.current).toEqual(['before', 'before', 'before']);
+      expect(read).not.toHaveBeenCalled();
+      if (transition === 'reconnect') {
+        connectionStatus.status = 'error';
+        rerender();
+        connectionStatus.status = 'connected';
+      } else connectionStatus.bootId = 'boot-b';
+      rerender();
+      await waitFor(() =>
+        expect(result.current).toEqual(['after', 'after', 'after']),
+      );
+      expect(read).toHaveBeenCalledTimes(keys.length);
+    },
+  );
+
+  it('keeps successful job reads on mount, initial boot discovery and a Station switch', () => {
+    connectionStatus.status = 'connected';
+    connectionStatus.bootId = undefined;
+    const client = new QueryClient();
+    const key = ['scheduler', 'jobs'];
+    client.setQueryData(key, ['current']);
+    const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+      wrapper: wrapper(client),
+    });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    connectionStatus.bootId = 'boot-a';
+    rerender();
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    connectionStatus.id = 'other';
+    connectionStatus.bootId = 'boot-b';
+    rerender();
+    expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+    connectionStatus.bootId = 'boot-c';
+    rerender();
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it('invalidates the automation capability on reconnect and a changed boot', () => {
     const queryClient = new QueryClient();
     const spy = vi.spyOn(queryClient, 'invalidateQueries');

@@ -5,6 +5,11 @@ const loadWorkMap = () => import('./WorkFollowUpEntry');
 
 export function LazyWorkMap(props: WorkScope) {
   return (
-    <LazyBoundary load={loadWorkMap} componentProps={props} pending={null} />
+    <LazyBoundary
+      load={loadWorkMap}
+      componentProps={props}
+      surface={{ id: 'work-map', label: 'the work map' }}
+      pending={null}
+    />
   );
 }

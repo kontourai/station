@@ -1,13 +1,17 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { stationPartitionKey } from '../../connections/station-state';
+import { navigationStore } from '../../contexts/NavigationContext';
 import {
   isSettledRequest,
   useHeldDuringCatchUp,
@@ -16,15 +20,17 @@ import type { ChatStreamStatus } from '../../hooks/orchestration/useChatStreamSt
 import { useStationOutlivesApp } from '../../hooks/useStationOutlivesApp';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { ChatSession } from '../../types';
+import type { ModelHold } from '../../utils/model-hold';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import {
   namedBackgroundWork,
   useChatBackgroundWork,
 } from '../chat/BackgroundTaskActivity';
+import { StandaloneChatPane } from '../chat/ChatInteractionContexts';
+import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary } from '../LazyBoundary';
+import { openRequestInInbox } from '../notifications/request-link';
 import {
-  claimApprovalThreads,
-  OPEN_APPROVAL_QUEUE_EVENT,
   type RevealApprovalDetail,
   revealApprovalCard,
 } from '../status/approvalReveal';
@@ -45,71 +51,22 @@ function ReportUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
 }
 
 /**
- * Whether the user can see this element now: connected, not inside a hidden
- * or inert subtree (a phone's Chats list, a New chat draft or a child chat
- * covers the retained chat that way), and laid out where the browser can say.
- */
-function shownToUser(element: HTMLElement): boolean {
-  if (!element.isConnected || element.closest('[hidden], [inert]'))
-    return false;
-  return (
-    typeof element.checkVisibility !== 'function' || element.checkVisibility()
-  );
-}
-
-/**
- * Tracks {@link shownToUser} for `element` while `watch` holds: covers toggle
- * `hidden`/`inert` on an ancestor, and a stylesheet can hide a pane, so both
- * attribute changes and intersection changes re-check it.
- */
-function useShownToUser(element: HTMLElement | null, watch: boolean): boolean {
-  const [shown, setShown] = useState(false);
-  useLayoutEffect(() => {
-    if (!element || !watch) {
-      setShown(false);
-      return;
-    }
-    const check = () => setShown(shownToUser(element));
-    check();
-    const attributes = new MutationObserver(check);
-    attributes.observe(document.documentElement, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['hidden', 'inert'],
-    });
-    const layout =
-      typeof IntersectionObserver === 'undefined'
-        ? undefined
-        : new IntersectionObserver(check);
-    layout?.observe(element);
-    return () => {
-      attributes.disconnect();
-      layout?.disconnect();
-    };
-  }, [element, watch]);
-  return shown;
-}
-
-/**
  * The chat pane's composer status pill, derived from the chat's own record
- * (`deriveChatStatus`). While the pill is actually visible to the user and
- * presenting this chat's approvals, it claims the chat's threads, so the
- * app-wide approval queue does not float a second copy of the same decision
- * over the pane. A pane that stays mounted under a cover (the phone's Chats
- * list) claims nothing, so the app-wide pill still shows the request.
+ * (`deriveChatStatus`).
  *
  * `statusInPill` says whether the host may leave the chat's status to the
  * pill: true while it loads and once it shows, false if its chunk could not
- * load — then the host keeps its inline status surfaces and nothing is
- * claimed, so the approval stays reachable from the transcript and the
- * app-wide pill.
+ * load — then the host keeps its inline status surfaces, so the approval stays
+ * reachable from the transcript.
  */
 export function useChatStatusPill({
   activeSession,
+  agentsRefreshing,
   sessionSummary,
   stopControl,
   streamStatus,
   turnLive,
+  stopping,
   enabled,
   windowRequests,
   observationUnavailable = false,
@@ -118,9 +75,12 @@ export function useChatStatusPill({
   onRecoveryFocus,
   catchingUp = false,
   apiBase,
+  modelHold,
+  onShowWaiting,
   onOpenAgents,
 }: {
   activeSession: ChatSession;
+  agentsRefreshing?: boolean;
   sessionSummary?: OrchestrationSessionSummary | null;
   stopControl?: ReactNode;
   /** The Station whose live tool record counts this chat's running tools. */
@@ -129,6 +89,7 @@ export function useChatStatusPill({
   catchingUp?: boolean;
   streamStatus: ChatStreamStatus | undefined;
   turnLive: boolean;
+  stopping?: ChatStatusInput['stopping'];
   enabled: boolean;
   windowRequests?: readonly (RevealApprovalDetail & {
     requestKind?: 'input' | 'approval';
@@ -139,6 +100,9 @@ export function useChatStatusPill({
   onResync?: () => void;
   /** Focus the recovered composer without changing its write permission. */
   onRecoveryFocus?: () => boolean;
+  /** Messages wait or weren't sent, and what opens their list. */
+  modelHold?: ModelHold;
+  onShowWaiting?: () => void;
   /** Opens this chat's Agents list (pane or phone sheet). */
   onOpenAgents?: () => void;
 }): {
@@ -150,7 +114,6 @@ export function useChatStatusPill({
   const [view, setView] = useState<'loading' | 'mounted' | 'unavailable'>(
     'loading',
   );
-  const [host, setHost] = useState<HTMLElement | null>(null);
   const onMounted = useCallback(() => setView('mounted'), []);
   const onUnavailable = useCallback(() => setView('unavailable'), []);
   // Requests still waiting on the user: open on the server and not yet
@@ -217,6 +180,7 @@ export function useChatStatusPill({
     inputCount,
     stream: streamStatus,
     turnLive,
+    stopping,
     // Not while a request is merely answered and unresolved: that waits on
     // the engine, not on the user.
     waitingOnUser:
@@ -226,50 +190,26 @@ export function useChatStatusPill({
     activityHint: activeSession.activityHint,
     turnStartedAt: activeSession.openTurnStartedAt,
     sendAwaitingTurnStart: activeSession.sendAwaitingTurnStart,
+    agentsRefreshing,
     stationHasSend: activeSession.pendingSendStationHasIt,
     stationOutlivesApp,
     // The same work the chat's background strip counts.
     ...(backgroundWork ? { backgroundWork } : {}),
+    ...(modelHold ? { modelHold } : {}),
   };
   useEffect(() => {
     if (enabled) void loadChatStatusPillView().catch(() => undefined);
   }, [enabled]);
 
-  const threadIds = useMemo(
-    () =>
-      [
-        activeSession.id,
-        activeSession.conversationId,
-        activeSession.currentSessionId,
-        activeSession.conversationActivity?.openTurn?.threadId,
-      ].filter((id): id is string => Boolean(id)),
-    [
-      activeSession.id,
-      activeSession.conversationId,
-      activeSession.currentSessionId,
-      activeSession.conversationActivity?.openTurn?.threadId,
-    ],
-  );
   const showingConversationStatus =
     enabled &&
     view === 'mounted' &&
     streamStatus?.kind !== 'blocked' &&
     streamStatus?.kind !== 'reconnecting' &&
     streamStatus?.kind !== 'catching-up';
-  const hasApprovalToPresent =
-    showingConversationStatus &&
-    pendingApprovals.length > 0 &&
-    !observationUnavailable;
-  const presentingApproval =
-    useShownToUser(host, hasApprovalToPresent) && hasApprovalToPresent;
-  useEffect(() => {
-    if (!presentingApproval) return;
-    return claimApprovalThreads(threadIds);
-  }, [presentingApproval, threadIds]);
-
   // Each tap goes to the next of this chat's requests, so every one of them
   // is reachable from the pill; one that cannot be brought on screen opens
-  // the queue, which then lists every request.
+  // the Inbox at its row.
   const next = useRef(0);
   const requestKey = pendingApprovals.join('\u0000');
   const latestRequests = useRef(pendingApprovals);
@@ -280,6 +220,46 @@ export function useChatStatusPill({
     activeSession.currentSessionId ?? activeSession.id,
   );
   latestThreadId.current = activeSession.currentSessionId ?? activeSession.id;
+  const pane = useContext(StandaloneChatPane);
+  const connection = useOptionalConversationConnection();
+  const focusOnBack =
+    enabled &&
+    pane &&
+    connection?.requestScope?.isCurrent() &&
+    (pane.id === activeSession.conversationId || pane.id === activeSession.id)
+      ? JSON.stringify([
+          'chat-request',
+          stationPartitionKey(connection.station ?? connection.apiBase),
+          connection.requestScope.authorityKey,
+          pane.id,
+        ])
+      : undefined;
+  // Review is gone after an answer. Start Tab at this chat's named
+  // section without opening the soft keyboard or scrolling the transcript.
+  useEffect(() => {
+    const root = pane?.root.current;
+    if (!root || !focusOnBack || !navigationStore.takeBackFocus(focusOnBack))
+      return;
+    if (
+      document.querySelector(
+        '[aria-modal="true"], [role="alertdialog"], dialog[open]',
+      ) ||
+      root.closest('[inert], [hidden], [aria-hidden="true"]') ||
+      root.checkVisibility?.() === false
+    )
+      return;
+    const active = document.activeElement;
+    if (active === document.body) root.focus({ preventScroll: true });
+    // When the unanswered Inbox row disappears, its fallback may still
+    // hold focus. Only the shared helper can recognize its own substitute.
+    else if (
+      active &&
+      active !== document.documentElement &&
+      active.contains(root)
+    )
+      applyReturnFocus([root]);
+  }, [focusOnBack, pane]);
+
   const revealing = useRef<AbortController>(undefined);
   const threadId = latestThreadId.current;
   useLayoutEffect(() => {
@@ -298,23 +278,23 @@ export function useChatStatusPill({
     const reference = latestWindowRequests.current?.find(
       (request) => request.requestId === requestId,
     );
+    const request = reference ?? {
+      requestId,
+      threadId: latestThreadId.current,
+    };
     const controller = new AbortController();
     revealing.current = controller;
     let shown: boolean | undefined;
     try {
-      shown = await revealApprovalCard(
-        reference ?? { requestId, threadId: latestThreadId.current },
-        document,
-        controller.signal,
-      );
+      shown = await revealApprovalCard(request, document, controller.signal);
     } catch {
       shown = false;
     } finally {
       if (revealing.current === controller) revealing.current = undefined;
     }
     if (shown === false && !controller.signal.aborted)
-      window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
-  }, []);
+      openRequestInInbox(focusOnBack ? { ...request, focusOnBack } : request);
+  }, [focusOnBack]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new request set restarts the cycle.
   useEffect(() => {
     next.current = 0;
@@ -331,7 +311,8 @@ export function useChatStatusPill({
     statusInPill: view !== 'unavailable',
     resyncInPill:
       showingConversationStatus && observationUnavailable && !!onResync,
-    stopInPill: !!stopControl && view === 'mounted',
+    // A question can hide its own status. Keep Stop in the composer.
+    stopInPill: !!stopControl && inputCount === 0 && view === 'mounted',
     pill: (
       <LazyBoundary
         key={activeSession.id}
@@ -342,14 +323,14 @@ export function useChatStatusPill({
         componentProps={{
           input,
           sessionSummary,
-          stopControl,
+          stopControl: inputCount === 0 ? stopControl : undefined,
           onRevealApproval,
+          onShowWaiting,
           onRepair: () => openConnectionsModal({ mode: 'request-access' }),
           onResync,
           onRecoveryFocus,
           onMounted,
           onOpenAgents,
-          onHost: setHost,
         }}
       />
     ),

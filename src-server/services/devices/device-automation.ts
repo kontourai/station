@@ -61,6 +61,8 @@ interface DeviceAutomationHost {
 interface DeviceAutomationDeps extends DeviceAutomationHost {
   surfaces: Pick<LiveSurfaceRegistry, 'get'>;
   agentActionsEnabled?: () => boolean;
+  /** Whether an agent's Session is replying, silent, or deleted. */
+  chatState?: (agentSessionId: string) => 'replying' | 'idle' | 'gone';
   artifacts?: DeviceArtifactStaging;
   projectRoot?: (projectId: string) => string | undefined;
   installApp?: (input: {
@@ -81,7 +83,36 @@ const ownerKey = (authority: DeviceAgentAuthority) =>
     authority.projectId,
     authority.conversationId,
   ]);
+/** Say plainly that a person has the device, when that is why it stopped. */
+function byPerson<T extends object>(
+  result: T,
+  entry: { lease: { snapshot(): { holder?: { kind: string } | null } } },
+): T {
+  if (
+    !('ok' in result) ||
+    result.ok !== false ||
+    entry.lease.snapshot().holder?.kind !== 'human'
+  )
+    return result;
+  return {
+    ...result,
+    message:
+      'A person took over this device, so the action stopped. Do not retry: ask them, or wait until they hand it back.',
+  };
+}
+const sameDevice = (a: MobileDeviceTarget, b: MobileDeviceTarget) =>
+  a.hostId === b.hostId &&
+  a.platform === b.platform &&
+  a.deviceId === b.deviceId;
 const refused = (code: string) => ({ ok: false as const, code });
+/**
+ * How long a device stays with the chat that last used it. The input lease
+ * covers one call; between two, an agent thinks, builds or waits. While its
+ * reply runs the device waits for it longer.
+ */
+const KEPT_AFTER_USE_MS = 5 * 60_000;
+const KEPT_WHILE_REPLYING_MS = 30 * 60_000;
+const FREE_DEVICES_NAMED = 5;
 
 /** Holds are scoped to one tool call; refuse unbalanced input before any send. */
 function completeGestures(events: readonly LiveSurfaceInput[]): boolean {
@@ -115,6 +146,11 @@ export class DeviceAutomation {
     }
   >();
   private readonly owners = new Map<string, string>();
+  /** The chat that last used each device session, and when. */
+  private readonly lastUse = new Map<
+    string,
+    { chat: string; agentSessionId: string; at: number }
+  >();
   private readonly inputBatches = createKeyedSerialQueue();
   private readonly inFlight = new Map<
     string,
@@ -146,6 +182,75 @@ export class DeviceAutomation {
     return reveals;
   }
 
+  private noteUse(id: string, authority: DeviceAgentAuthority): void {
+    this.lastUse.set(id, {
+      chat: ownerKey(authority),
+      agentSessionId: authority.sessionId,
+      at: Date.now(),
+    });
+  }
+
+  /** How long another chat may still keep this session; undefined when free. */
+  private keptByAnotherChat(
+    id: string,
+    authority: DeviceAgentAuthority,
+  ): { ms: number; replying: boolean } | undefined {
+    const use = this.lastUse.get(id);
+    if (!use || use.chat === ownerKey(authority)) return undefined;
+    const state = this.deps.chatState?.(use.agentSessionId) ?? 'idle';
+    const replying = state === 'replying';
+    const ms =
+      state === 'gone'
+        ? 0
+        : use.at +
+          (replying ? KEPT_WHILE_REPLYING_MS : KEPT_AFTER_USE_MS) -
+          Date.now();
+    if (ms > 0) return { ms, replying };
+    this.lastUse.delete(id);
+    return undefined;
+  }
+
+  /**
+   * Another chat has the device. Says how long that may last and what else is
+   * free, so the agent has something better to do than try again; never which
+   * chat it is.
+   */
+  private async inUse(
+    access: DeviceAgentAccessDeps,
+    authority: DeviceAgentAuthority,
+    kept: { ms: number; replying: boolean },
+  ) {
+    const minutes = Math.ceil(kept.ms / 60_000);
+    const time = `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    const listed = await this.list(access, authority);
+    const freeDevices =
+      'devices' in listed
+        ? listed.devices
+            .filter((device) => !device.inUseByAnotherChat)
+            .slice(0, FREE_DEVICES_NAMED)
+            .map(({ hostId, platform, deviceId, name }) => ({
+              hostId,
+              platform,
+              deviceId,
+              name,
+            }))
+        : [];
+    return {
+      ...refused('device-in-use'),
+      freeWithinMinutes: minutes,
+      freeDevices,
+      message: `This device is in use by another chat. ${
+        kept.replying
+          ? `Its reply is still running, so it may keep the device for up to ${time}.`
+          : `It is free in ${time} unless that chat uses it again.`
+      } Do not retry until then: ${
+        freeDevices.length > 0
+          ? 'open one of freeDevices, or go on without a device.'
+          : 'no other device is free, so go on without one or tell the person.'
+      }`,
+    };
+  }
+
   private hostServices(hostId: string): DeviceAutomationHost | undefined {
     return hostId === 'local' ? this.deps : this.deps.remoteHost?.(hostId);
   }
@@ -175,9 +280,11 @@ export class DeviceAutomation {
         access.shares.list(authority.projectId).length === 0)
     )
       return refused('not-authorized');
-    for (const id of this.owners.keys())
-      if (!this.sessionServices(id)) this.owners.delete(id);
-    const devices: MobileDeviceSummary[] = [];
+    for (const uses of [this.owners, this.lastUse])
+      for (const id of uses.keys())
+        if (!this.sessionServices(id)) uses.delete(id);
+    const devices: Array<MobileDeviceSummary & { inUseByAnotherChat?: true }> =
+      [];
     const sessions = [];
     const hosts: Array<{ hostId: string; state: string }> = [];
     for (const hostId of ['local', ...(this.deps.remoteHostIds?.() ?? [])]) {
@@ -204,17 +311,23 @@ export class DeviceAutomation {
       }
       if (standing.actor.kind === 'operator' || visible.length > 0)
         hosts.push({ hostId, state: inventory.state });
-      devices.push(...visible);
+      const taken = services.sessions
+        .list()
+        .filter(({ sessionId }) =>
+          this.keptByAnotherChat(sessionId, authority),
+        );
+      devices.push(
+        ...visible.map((device) =>
+          taken.some((session) => sameDevice(session, device))
+            ? { ...device, inUseByAnotherChat: true as const }
+            : device,
+        ),
+      );
       for (const session of services.sessions.list()) {
         if (
           session.hostId === hostId &&
           this.owners.get(session.sessionId) === ownerKey(authority) &&
-          visible.some(
-            (device) =>
-              device.hostId === session.hostId &&
-              device.platform === session.platform &&
-              device.deviceId === session.deviceId,
-          )
+          visible.some((device) => sameDevice(session, device))
         ) {
           sessions.push({
             ...session,
@@ -243,6 +356,12 @@ export class DeviceAutomation {
       return refused('not-authorized');
     const services = this.hostServices(target.hostId);
     if (!services) return refused('host-unavailable');
+    const open = services.sessions
+      .list()
+      .find((session) => sameDevice(session, target));
+    const keptBefore =
+      open && this.keptByAnotherChat(open.sessionId, authority);
+    if (keptBefore) return this.inUse(access, authority, keptBefore);
     const started = await services.sessions.start(target, () =>
       deviceAgentMayAccess(access, authority, target),
     );
@@ -257,6 +376,10 @@ export class DeviceAutomation {
       return refused('host-unavailable');
     if (!(await deviceAgentMayAccess(access, authority, session)))
       return refused('not-authorized');
+    // Two chats can open it in the same moment; the first one has it.
+    const kept = this.keptByAnotherChat(session.sessionId, authority);
+    if (kept) return this.inUse(access, authority, kept);
+    this.noteUse(session.sessionId, authority);
     services.sessions.noteAgentActivity(session.sessionId);
     if (reveal) {
       const key = JSON.stringify([ownerKey(authority), session.sessionId]);
@@ -358,7 +481,7 @@ export class DeviceAutomation {
           )
             this.publishActivity(selected, action);
         }
-        return result;
+        return byPerson(result, selected.entry);
       } catch (error) {
         if (action)
           selected.services.sessions.noteAction(
@@ -374,6 +497,9 @@ export class DeviceAutomation {
         throw error;
       }
     } finally {
+      // A long step, such as an install, counts from its end.
+      if (group.releases.size > 0 && this.lastUse.has(id))
+        this.noteUse(id, authority);
       if (--group.active === 0) {
         this.inFlight.delete(key);
         // Old fences cannot release a human or a newer controller's lease.
@@ -397,6 +523,8 @@ export class DeviceAutomation {
       return refused('not-authorized');
     const entry = this.deps.surfaces.get(session.surfaceId);
     if (!entry) return refused('unknown-session');
+    const kept = this.keptByAnotherChat(id, authority);
+    if (kept) return this.inUse(access, authority, kept);
     const agent = {
       kind: 'agent' as const,
       principal: authority.principalId,
@@ -422,7 +550,8 @@ export class DeviceAutomation {
       authority.principalId,
       context,
     );
-    if (!claim.ok) return claim;
+    if (!claim.ok) return byPerson(claim, entry);
+    this.noteUse(id, authority);
     resolved.services.sessions.noteAgentActivity(id);
     return {
       ok: true as const,
@@ -1026,6 +1155,7 @@ export class DeviceAutomation {
           return refused('interrupted');
         await selected.services.sessions.close(id);
         this.owners.delete(id);
+        this.lastUse.delete(id);
         return { ok: true, shutdown: false };
       },
     );

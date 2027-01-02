@@ -7,6 +7,7 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { Tag } from '../../components/Tag';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   runtimeCatalogSourceLabel,
   runtimeCatalogVisibleModels,
@@ -31,7 +32,8 @@ export function EngineModels({
 }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
-  const refresh = useTestAgentConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const refresh = useTestAgentConnectionMutation({ requestScope });
   const catalogModels = runtimeCatalogVisibleModels(connection);
   const models = catalogModels.length
     ? catalogModels
@@ -52,8 +54,10 @@ export function EngineModels({
             size="sm"
             variant="secondary"
             pending={refresh.isPending}
-            disabled={!engineOn || disabled}
-            onClick={() => refresh.mutate(connection.id)}
+            disabled={!requestScope || !engineOn || disabled}
+            onClick={() => {
+              if (requestScope?.isCurrent()) refresh.mutate(connection.id);
+            }}
           >
             Refresh
           </Button>

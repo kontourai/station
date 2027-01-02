@@ -2,14 +2,18 @@ import type {
   ConversationPullRequestLinkObservation,
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
-import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type PullRequestListWording,
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
 import {
   useCheckoutPullRequestPages,
   usePullRequestContextQuery,
   usePullRequestsQuery,
 } from '@kontourai/station-sdk';
-import { Input, Select } from '@kontourai/ui/react';
+import { Input } from '@kontourai/ui/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
@@ -127,14 +131,21 @@ function rowGroup(
   return 'Repository';
 }
 
-function ListSkeleton({ compact }: { compact: boolean }) {
+function ListSkeleton({
+  compact,
+  plural,
+}: {
+  compact: boolean;
+  /** The checkout's list name, `merge requests` on GitLab (#4834). */
+  plural: string;
+}) {
   return (
     <div
       className={
         compact ? 'pull-requests-panel pull-requests-panel--preview' : undefined
       }
     >
-      <SkeletonList count={3} label="Loading pull requests" />
+      <SkeletonList count={3} label={`Loading ${plural}`} />
     </div>
   );
 }
@@ -143,8 +154,9 @@ function useCheckoutPullRequests(
   project: string,
   workingDirectory: string | undefined,
   state: StateFilter,
+  thread: string | undefined,
 ) {
-  const scope = { project, workingDirectory };
+  const scope = { project, workingDirectory, thread };
   const context = usePullRequestContextQuery(scope, {
     list: state,
     staleTime: 20_000,
@@ -179,11 +191,14 @@ function useCheckoutPullRequests(
 export function PullRequestsPanel({
   projectSlug,
   activeRepoRoot,
+  thread,
   onOpenLinkedAsPane,
   initialSelected = null,
 }: {
   projectSlug: string;
   activeRepoRoot?: string | null;
+  /** The Session whose separate copy `activeRepoRoot` is in, if it is. */
+  thread?: string;
   /**
    * Where a LINKED pull request opens when this panel is a dock pane's rather
    * than a coding layout's (#2049): as its own dock tab, beside the
@@ -237,10 +252,19 @@ export function PullRequestsPanel({
     query: pullRequests,
     result,
     lastKnown,
-  } = useCheckoutPullRequests(projectSlug, activeRepoRoot ?? undefined, filter);
+  } = useCheckoutPullRequests(
+    projectSlug,
+    activeRepoRoot ?? undefined,
+    filter,
+    thread,
+  );
+  // What this checkout's forge calls its list ("Merge requests" on GitLab),
+  // and, once the chat's links from other forges join it, the whole panel.
+  const checkoutList = pullRequestListWording(identity ? [identity] : []);
   const paginationKey = JSON.stringify([
     projectSlug,
     activeRepoRoot,
+    thread,
     filter,
     identity?.provider,
     identity?.host,
@@ -257,7 +281,11 @@ export function PullRequestsPanel({
   const cursors =
     !lastKnown && pagination.key === paginationKey ? pagination.cursors : [];
   const pages = useCheckoutPullRequestPages(
-    { project: projectSlug, workingDirectory: activeRepoRoot ?? undefined },
+    {
+      project: projectSlug,
+      workingDirectory: activeRepoRoot ?? undefined,
+      thread,
+    },
     filter,
     cursors,
     paginationKey,
@@ -356,7 +384,7 @@ export function PullRequestsPanel({
     !keepReview &&
     (context.isLoading || (context.isPending && !context.data))
   )
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton compact={compact} plural={checkoutList.plural} />;
   if (!keepReview && context.error && !context.data) {
     return (
       <Note
@@ -430,7 +458,7 @@ export function PullRequestsPanel({
   ) : null;
   if (review && !compact) return review;
   if (!review && pullRequests.isLoading)
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton compact={compact} plural={checkoutList.plural} />;
   if (!review && pullRequests.error && !lastKnown) {
     return (
       <Note
@@ -445,7 +473,7 @@ export function PullRequestsPanel({
     return (
       <Note
         tone="error"
-        text={result?.reason ?? 'Pull requests could not be read'}
+        text={result?.reason ?? `${checkoutList.heading} could not be read`}
         onRetry={() => void pullRequests.refetch()}
       />
     );
@@ -481,6 +509,10 @@ export function PullRequestsPanel({
     ),
   );
   const elsewhere = links.filter((link) => !listedKeys.has(linkKey(link)));
+  const panelList = pullRequestListWording([
+    ...(identity ? [identity] : []),
+    ...elsewhere,
+  ]);
   const explicitByKey = new Map(
     links
       .filter((link) => link.source === 'explicit')
@@ -634,58 +666,42 @@ export function PullRequestsPanel({
       ),
     };
   });
+  const stateFilter = (
+    <fieldset className="pull-requests-panel__filter">
+      <legend className="sr-only">Pull request state</legend>
+      {FILTERS.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className="pull-requests-panel__filter-option"
+          aria-pressed={filter === option.value}
+          onClick={() => setFilter(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
+  );
   const list = (
     <section
       className={`pull-requests-panel${compact ? ' pull-requests-panel--preview' : ''}`}
-      aria-label="Pull requests"
+      aria-label={panelList.heading}
     >
       <div className="pull-requests-panel__bar">
         {compact ? (
-          <div className="filter-toolbar pull-requests-panel__search">
-            <Input
-              type="search"
-              aria-label="Search loaded pull requests"
-              placeholder="Search pull requests"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <Select
-              aria-label="Pull request state"
-              value={filter}
-              onChange={(event) => {
-                const next = FILTERS.find(
-                  ({ value }) => value === event.target.value,
-                );
-                if (next) setFilter(next.value);
-              }}
-            >
-              {FILTERS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <Input
+            type="search"
+            aria-label={`Search loaded ${panelList.plural}`}
+            placeholder="Search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         ) : (
-          <fieldset className="pull-requests-panel__filter">
-            <legend className="sr-only">Pull request state</legend>
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className="pull-requests-panel__filter-option"
-                aria-pressed={filter === option.value}
-                onClick={() => setFilter(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </fieldset>
+          stateFilter
         )}
         <div className="pull-requests-panel__tools">
           {activeChat && chatLinks.canWrite && (
             <IconButton
-              className="pull-requests-panel__icon"
               aria-label="Link a pull request"
               title="Link a pull request to this chat"
               aria-expanded={linking}
@@ -696,7 +712,6 @@ export function PullRequestsPanel({
             </IconButton>
           )}
           <IconButton
-            className="pull-requests-panel__icon"
             aria-label="Refresh"
             title="Refresh"
             disabled={pullRequests.isFetching}
@@ -709,6 +724,7 @@ export function PullRequestsPanel({
           </IconButton>
         </div>
       </div>
+      {compact && stateFilter}
       {lastKnown && identity && (
         <p className="pull-requests-panel__note" role="status">
           Last known for {identity.repository.owner}/{identity.repository.name}{' '}
@@ -737,6 +753,7 @@ export function PullRequestsPanel({
           rows={[...linkedRows, ...listedRows]}
           search={search}
           onClear={() => setSearch('')}
+          list={panelList}
         />
       ) : (
         <>
@@ -754,8 +771,8 @@ export function PullRequestsPanel({
             <Note
               text={
                 filter === 'ALL'
-                  ? 'No pull requests'
-                  : `No ${filter.toLowerCase()} pull requests`
+                  ? `No ${checkoutList.plural}`
+                  : `No ${filter.toLowerCase()} ${checkoutList.plural}`
               }
             />
           ) : (
@@ -769,7 +786,8 @@ export function PullRequestsPanel({
         <Note
           tone="error"
           text={
-            pageResults.at(-1)?.reason ?? 'More pull requests could not be read'
+            pageResults.at(-1)?.reason ??
+            `More ${checkoutList.plural} could not be read`
           }
           onRetry={() => void lastPage.refetch()}
         />
@@ -823,7 +841,7 @@ export function PullRequestsPanel({
     >
       <nav
         ref={rail}
-        aria-label="Pull request navigation"
+        aria-label={`${checkoutList.headingNoun} navigation`}
         className="pull-requests-workspace__list"
         onKeyDown={(event) => {
           if (
@@ -849,7 +867,7 @@ export function PullRequestsPanel({
         }}
       >
         {context.isLoading || pullRequests.isLoading ? (
-          <ListSkeleton compact />
+          <ListSkeleton compact plural={checkoutList.plural} />
         ) : !identity ? (
           <Note
             tone="error"
@@ -859,7 +877,7 @@ export function PullRequestsPanel({
         ) : !result?.available || (pullRequests.error && !lastKnown) ? (
           <Note
             tone="error"
-            text={result?.reason ?? 'Pull requests could not be read'}
+            text={result?.reason ?? `${checkoutList.heading} could not be read`}
             onRetry={() => void pullRequests.refetch()}
           />
         ) : (
@@ -874,20 +892,22 @@ function CompactList({
   rows,
   search,
   onClear,
+  list,
 }: {
   rows: { group: ListGroup; row: ReactNode }[];
   search: string;
   onClear: () => void;
+  list: PullRequestListWording;
 }) {
   if (rows.length === 0)
     return search.trim() ? (
       <FilteredEmpty
         query={search}
-        noun="loaded pull requests"
+        noun={`loaded ${list.plural}`}
         onClear={onClear}
       />
     ) : (
-      <Empty variant="compact" label="Pull requests will appear here" />
+      <Empty variant="compact" label={`${list.heading} will appear here`} />
     );
   return LIST_GROUPS.map((group) => {
     const members = rows.filter((item) => item.group === group);
@@ -945,16 +965,19 @@ function Note({
 export function CurrentBranchPullRequestLine({
   projectSlug,
   activeRepoRoot,
+  thread,
   onOpen,
 }: {
   projectSlug: string;
   activeRepoRoot?: string | null;
+  thread?: string;
   onOpen: (pullRequest: PullRequestLinkIdentity) => void;
 }) {
   const { identity, result, lastKnown } = useCheckoutPullRequests(
     projectSlug,
     activeRepoRoot ?? undefined,
     'OPEN',
+    thread,
   );
   const pullRequest =
     !lastKnown && result?.available

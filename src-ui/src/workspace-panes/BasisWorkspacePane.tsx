@@ -5,7 +5,8 @@ import {
   type WorkspaceBasisMcpPaneOccurrence,
 } from '@kontourai/station-basis-pane/workspace-basis-mcp-pane';
 import { isCanonicalBasisWorkspacePaneInstance } from '@kontourai/station-basis-pane/workspace-basis-pane';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/state';
 import type { BasisPaneHostScope } from './BasisPaneLauncher';
 import type { BuiltinWorkspacePaneProps } from './builtinWorkspacePaneRegistry';
@@ -13,11 +14,16 @@ import { ConnectedStationBasisPane } from './ConnectedStationBasisPane';
 import { useWorkspacePaneHostOpenAction } from './WorkspacePaneHostOpenContext';
 import { describeWorkspacePaneOpenRefusal } from './workspacePaneHostOpenOutcome';
 
-const LazyConnectedSessionInventory = lazy(() =>
-  import('./ConnectedSessionInventory').then(
-    ({ ConnectedSessionInventory }) => ({
-      default: ConnectedSessionInventory,
-    }),
+const LazyConnectedSessionInventory = latePart(
+  () =>
+    import('./ConnectedSessionInventory').then(
+      ({ ConnectedSessionInventory }) => ({
+        default: ConnectedSessionInventory,
+      }),
+    ),
+  inItsPlace(
+    'the chat inventory',
+    <SkeletonBlock count={3} label="Loading Chat inventory" />,
   ),
 );
 
@@ -98,14 +104,10 @@ export function BasisWorkspacePane({
         </div>
       ) : null}
       {scope.kind === 'session-inventory' ? (
-        <Suspense
-          fallback={<SkeletonBlock count={3} label="Loading Chat inventory" />}
-        >
-          <LazyConnectedSessionInventory
-            sessionId={scope.sessionId}
-            currentProjectId={context?.projectId}
-          />
-        </Suspense>
+        <LazyConnectedSessionInventory
+          sessionId={scope.sessionId}
+          currentProjectId={context?.projectId}
+        />
       ) : (
         <ConnectedStationBasisPane
           scope={scope}

@@ -1,4 +1,9 @@
 import type { ManagedAvailabilityDiagnosis } from '../../runtime/plugins/runtime-provider-resolution.js';
+import {
+  remainingStartMs,
+  START_REMAINING_HEADER,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 /** Registry-backed enriched Agent catalog routes. */
 
 import {
@@ -14,6 +19,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
@@ -26,6 +32,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { selectEngineAgentAdoption } from '../../domain/agent-registry.js';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
 import { agentDefinitionFingerprint } from '../../services/agents/agent-definition-fingerprint.js';
 import {
@@ -39,6 +46,7 @@ import { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execu
 export { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
 
 import { sessionAgentStartUnavailableReason } from '../../services/orchestration/session-agent-resolution.js';
+import { sharedRequestsIssue } from '../../services/projects/task-room-shared-agent.js';
 import type { Logger } from '../../utils/logger.js';
 import { sleep } from '../../utils/sleep.js';
 import { errorMessage, param } from '../schemas/schemas.js';
@@ -51,6 +59,8 @@ export interface RuntimeConnectionSummary {
   name: string;
   description?: string;
   status: string;
+  /** Set: `status` says nothing, the engine has not answered yet. */
+  readiness?: EnrichedAgentProjection['readiness'];
   enabled: boolean;
   defaultModel?: string;
   engineId?: EngineId;
@@ -71,6 +81,8 @@ export interface RuntimeConnectionSummary {
    * do not project it get the level-only refusal decision.
    */
   summaryNamesFailure?: boolean;
+  /** The engine refused a message because its login no longer works. */
+  signInRefused?: boolean;
 }
 
 /** A connection's static engine identity; see `getEngineConnectionIdentities`. */
@@ -106,14 +118,15 @@ type UnavailableFix = NonNullable<EnrichedAgentProjection['unavailableFix']>;
  */
 function evidenceSummaryNamesFailure(evidence: {
   level?: ConnectionEvidenceLevel;
-  smoke?: Pick<ConnectionSmokeEvidence, 'status' | 'freshness'>;
+  smoke?: Pick<ConnectionSmokeEvidence, 'status' | 'freshness' | 'reasonCode'>;
   check?: Pick<ConnectionCheckEvidence, 'status'> | null;
 }): boolean {
   if (
     evidence.smoke?.status === 'failed' &&
     evidence.smoke.freshness === 'fresh'
   ) {
-    return true;
+    // It answered, if not as asked: that refuses nobody a chat.
+    return evidence.smoke.reasonCode !== 'unexpected-response';
   }
   const spoken = evidence.level === 'smoke-passed' ? null : evidence.check;
   return (
@@ -130,6 +143,7 @@ export function runtimeConnectionSummary(connection: {
   enabled: boolean;
   status: string;
   config: Record<string, unknown>;
+  readiness?: EnrichedAgentProjection['readiness'];
   readinessEvidence?: {
     summary?: string;
     level?: ConnectionEvidenceLevel;
@@ -148,6 +162,7 @@ export function runtimeConnectionSummary(connection: {
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     // Connection config is an untyped bag, so narrow the engine id before
     // projecting it onto registry-backed Agent rows.
     engineId: connection.parseEngineId(connection.config.engineId),
@@ -160,6 +175,9 @@ export function runtimeConnectionSummary(connection: {
     summaryNamesFailure: evidenceSummaryNamesFailure(
       connection.readinessEvidence ?? {},
     ),
+    ...(connection.config.signInRefused === true
+      ? { signInRefused: true }
+      : {}),
     stateReason:
       typeof connection.config.readinessReason === 'string' &&
       connection.config.readinessReason.trim()
@@ -179,12 +197,16 @@ export interface EnrichedAgentDeps {
    */
   loadAgent: (slug: string) => Promise<AgentSpec>;
   /** Registry-aware catalog (`AgentService.listAgents`). Same projection. */
-  listAgents?: () => Promise<AgentMetadata[]>;
+  listAgents?: (slugFilter?: string) => Promise<AgentMetadata[]>;
   /** Exact public ids owned by the registry. Runtime wiring must provide this. */
   getDefaultAgentIds?: () => Promise<ReadonlySet<string>>;
   defaultModel: string;
   defaultTools: { mcpServers: string[]; autoApprove: string[] };
   getRuntimeConnections: () => Promise<RuntimeConnectionSummary[]>;
+  /** No engine is chosen for the Assistant yet, and one still may be. */
+  assistantEngineUndecided?: () => boolean;
+  /** Looks for that engine now, or joins the look; it may end undecided. */
+  settleAssistantEngine?: () => Promise<void>;
   /**
    * #3355: each configured connection's engine, from its record and Adapter
    * alone (`ConnectionService.listEngineConnectionIdentities`). Engine
@@ -201,11 +223,15 @@ export interface EnrichedAgentDeps {
   resolveAvailability?: (
     spec: AgentSpec,
   ) => ManagedAvailabilityDiagnosis | null;
+  /** #6397: why a suspended or unmaintained Agent takes no work. */
+  holdReason?: (slug: string) => string | undefined;
   /** Why a repeatedly-failed activation was abandoned, per slug. */
   getActivationFailure?: (
     slug: string,
   ) => { reason: string; at: string } | undefined;
   listProjectSlugs?: () => string[] | Promise<string[]>;
+  /** The stored connections, for Agents with a saved shared Task list. */
+  listProviderConnections?: IStorageAdapter['listProviderConnections'];
 }
 
 export function isExternalEngineConnection(
@@ -226,7 +252,7 @@ export function isHonestlyAvailableConnectedAgent(
   const connection = runtimeConnectionsById.get(agentConnectionId);
   return Boolean(
     connection?.enabled &&
-      connection.status === 'ready' &&
+      (connection.status === 'ready' || connection.signInRefused) &&
       isExternalEngineConnection(connection),
   );
 }
@@ -260,25 +286,29 @@ function isProvenChatEvidence(connection: RuntimeConnectionSummary): boolean {
 }
 
 /**
- * The refusal for a connection whose evidence has not proven a chat turn:
- * name the missing proof, the engine's own observation, and the supported
- * action — for an ACP engine the free handshake retry, since a billable smoke
- * does not flip its probe gate. The sentence names both paths to it: the
- * connection's setup page in Station (where the Reconnect action lives) and
- * the equivalent CLI command for callers reading this through the SDK rather
- * than the UI.
+ * What a connected (ACP) engine's own check recorded names the command Station
+ * ran, with its path, and may quote the program's last line. That belongs on
+ * the engine's page, where `unavailableFix` leads: here one plain sentence
+ * stands for it, whatever the check said and also when none has run yet.
  */
-function unprovenEngineRefusal(connection: RuntimeConnectionSummary): string {
-  const engine = connection.name?.trim() || 'This agent\u2019s engine';
-  const detail = connection.stateReason?.trim();
-  const observed = detail
-    ? `Last engine observation: ${detail}`
-    : 'No live engine observation is available.';
-  const action =
-    connection.type === 'acp'
-      ? `Reconnect the engine from its page in Station's Customize → Engines (or run: station acp connections reconnect ${connection.id}), then retry.`
-      : 'Run the connection\u2019s explicit smoke, then retry.';
-  return `${engine} has not yet proved it can complete a chat turn. ${observed} ${action}`;
+function connectedEngineNotReady(engine: string): string {
+  return `${engine} isn\u2019t ready. Customize \u203a Engines says why, and can check it again.`;
+}
+
+/**
+ * The refusal for a connection whose evidence has not proven a chat turn.
+ * Station words the state of its built-in engines itself, so that is the
+ * reason, alone: it already says what to do.
+ */
+function unprovenEngineRefusal(
+  connection: RuntimeConnectionSummary,
+  engine: string,
+): string {
+  if (connection.type === 'acp') return connectedEngineNotReady(engine);
+  return (
+    connection.stateReason?.trim() ||
+    `${engine} has not completed a chat yet. Run its connection check in Customize \u203a Engines.`
+  );
 }
 
 /**
@@ -331,7 +361,7 @@ export function externalEngineUnavailable(
       reason:
         isObservationOnlyEvidenceLevel(connection.readinessLevel) &&
         !connection.summaryNamesFailure
-          ? unprovenEngineRefusal(connection)
+          ? unprovenEngineRefusal(connection, engine)
           : connection.readinessReason,
       fix: {
         kind:
@@ -344,7 +374,10 @@ export function externalEngineUnavailable(
   }
   if (connection.status !== 'ready' && connection.stateReason) {
     return {
-      reason: connection.stateReason,
+      reason:
+        connection.type === 'acp'
+          ? connectedEngineNotReady(engine)
+          : connection.stateReason,
       fix: {
         kind:
           connection.status === 'missing_prerequisites'
@@ -418,20 +451,23 @@ const CATALOG_RETRY_DELAY_MS = 150;
  */
 export function agentCatalogReadSeam(agentService: {
   getAgent: (slug: string) => Promise<AgentSpec>;
-  listAgents: () => Promise<AgentMetadata[]>;
+  listAgents: (slugFilter?: string) => Promise<AgentMetadata[]>;
 }): Pick<EnrichedAgentDeps, 'loadAgent' | 'listAgents'> {
   return {
     loadAgent: (slug) => agentService.getAgent(slug),
-    listAgents: () => agentService.listAgents(),
+    listAgents: (slugFilter) => agentService.listAgents(slugFilter),
   };
 }
+
+/** Below the 25 seconds a start waits for an engine; the look has 12. */
+const ASSISTANT_ENGINE_WAIT_MS = 20_000;
 
 export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   const app = new Hono();
 
-  async function listMetadata(): Promise<AgentMetadata[]> {
+  async function listMetadata(slugFilter?: string): Promise<AgentMetadata[]> {
     return deps.listAgents
-      ? deps.listAgents()
+      ? deps.listAgents(slugFilter)
       : Array.from(deps.agentMetadataMap.values());
   }
 
@@ -524,6 +560,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         spec.delegation?.blockedTools,
       ),
       skills: spec.skills,
+      skillBindings: spec.skillBindings,
       ...(spec.provenance ? { provenance: spec.provenance } : {}),
       ...(activationFailure ? { activationFailure } : {}),
       updatedAt: metadata.updatedAt,
@@ -675,7 +712,18 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     // itself in round 1, which is precisely what left `/:slug/binding` and the
     // save-response validation reading the raw record.
 
+    const connection = spec.execution?.agentConnectionId
+      ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
+      : undefined;
     const payload = {
+      ...(connection?.enabled && connection.signInRefused
+        ? {
+            signInExpired: {
+              engineConnectionId: connection.id,
+              reason: `${connection.name}\u2019s sign-in has expired.`,
+            },
+          }
+        : {}),
       ...buildAgentPayload(
         metadata,
         spec,
@@ -695,9 +743,6 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
           }
         : {}),
     };
-    const connection = spec.execution?.agentConnectionId
-      ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
-      : undefined;
     const sessionAgentUnavailableReason = sessionAgentStartUnavailableReason({
       agentSlug: metadata.slug,
       // A successfully loaded authored spec and the narrow runtime-owned
@@ -731,6 +776,23 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    const held = deps.holdReason?.(metadata.slug);
+    if (held)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: held,
+        unavailableFix: { kind: 'agent-configuration' },
+      };
+    // Neither usable nor unavailable: nobody has answered for it yet. A row
+    // that is loaded and running needs no answer.
+    const unconfirmed =
+      isStationAgentIdentity(metadata.slug) && deps.assistantEngineUndecided?.()
+        ? 'checking'
+        : connection?.enabled && !isActive(metadata.slug)
+          ? connection.readiness
+          : undefined;
+    if (unconfirmed) return { ...payload, readiness: unconfirmed };
     if (sessionAgentUnavailableReason) {
       // The missing-authored-Agent refusal is independent of connection
       // health, but its repair is not: a ready engine can be materialized,
@@ -786,6 +848,20 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     ) {
       return payload;
     }
+    // What kept it from loading comes first: what follows looks at the
+    // engine and the model only.
+    if (payload.activationFailure)
+      return {
+        ...payload,
+        available: false,
+        unavailableReason: payload.activationFailure.reason,
+        unavailableFix: {
+          kind:
+            metadata.slug === 'station'
+              ? 'model-connection'
+              : 'agent-configuration',
+        },
+      };
     const externalConnectionUnavailable =
       runtimeConnectionAttributionAvailable &&
       spec.execution?.agentConnectionId &&
@@ -908,7 +984,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       engineIdentities,
       knownProjectSlugs,
     ] = await Promise.all([
-      listMetadata(),
+      listMetadata(options.slugFilter),
       defaultAgentIds(),
       safeRuntimeConnections(options.attributionTimeoutMs),
       safeEngineIdentities(),
@@ -953,6 +1029,38 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       revision: expectedRuntimeConfigurationRevision,
       slugKnown: options.slugFilter === undefined || selected.length > 0,
     };
+  }
+
+  /**
+   * Say why a saved shared Task list can't be served. Decided for the response,
+   * not the cached catalog, because it follows the connections. One read serves
+   * every Agent, and only when one has a list. An unreadable file must not hide
+   * the catalog, which is also how an operator turns the list off.
+   */
+  function withSharedRequestIssues(agents: CatalogEntry[]): CatalogEntry[] {
+    if (
+      !deps.listProviderConnections ||
+      !agents.some((agent) => agent.execution?.sharedTurns)
+    )
+      return agents;
+    let connections: ReturnType<
+      IStorageAdapter['listProviderConnections']
+    > | null = null;
+    try {
+      connections = deps.listProviderConnections();
+    } catch (error: unknown) {
+      deps.logger.warn('Failed to read connections for shared Task models', {
+        error: errorMessage(error),
+      });
+    }
+    return agents.map((agent) => {
+      const issue = sharedRequestsIssue(connections, {
+        name: agent.name,
+        prompt: agent.prompt ?? '',
+        execution: agent.execution,
+      });
+      return issue ? { ...agent, sharedRequestsIssue: issue } : agent;
+    });
   }
 
   function cacheEntriesFor(slugFilter?: string): CatalogEntry[] | null {
@@ -1036,7 +1144,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       // delegated-child denial catalog remains on GET /:slug, where the user
       // explicitly asks for one Agent's details. Keeping it out of every list
       // row also avoids implying these patterns are tools the Agent owns.
-      const catalogAgents = agents.map(
+      const catalogAgents = withSharedRequestIssues(agents).map(
         ({
           deniedCommandCatalog: _denials,
           stationTools: _stationTools,
@@ -1062,11 +1170,38 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   app.get('/:slug', async (c) => {
     const slug = param(c, 'slug');
     try {
+      // Until its engine is found the Assistant only stands on a stopgap, so a
+      // start on it waits for the look.
+      if (
+        c.req.header(READ_FOR_START_HEADER) !== undefined &&
+        isStationAgentIdentity(slug) &&
+        deps.assistantEngineUndecided?.()
+      ) {
+        const left = remainingStartMs(
+          startDeadline(c.req.header(START_REMAINING_HEADER)),
+        );
+        if (left) {
+          const waited = new AbortController();
+          try {
+            await Promise.race([
+              deps.settleAssistantEngine?.(),
+              sleep(
+                Math.min(ASSISTANT_ENGINE_WAIT_MS, left),
+                AbortSignal.any([waited.signal, c.req.raw.signal]),
+              ),
+            ]);
+          } finally {
+            waited.abort();
+          }
+        }
+      }
       const { agents, stable, catalogAsOf } = await readCatalogWithRetry({
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,
         slugFilter: slug,
       });
-      const payload = agents.find((agent) => agent.slug === slug);
+      const payload = withSharedRequestIssues(agents).find(
+        (agent) => agent.slug === slug,
+      );
       if (!payload) {
         return c.json({ success: false, error: 'Agent not found' }, 404);
       }
@@ -1085,7 +1220,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     const slug = param(c, 'slug');
     try {
       const [metadata, defaults] = await Promise.all([
-        listMetadata(),
+        listMetadata(slug),
         defaultAgentIds(),
       ]);
       const selected = metadata.find((agent) => agent.slug === slug);

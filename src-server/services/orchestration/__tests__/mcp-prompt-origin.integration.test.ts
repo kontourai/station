@@ -9,11 +9,14 @@ import {
   readMcpPromptOriginRelay,
 } from '../../../runtime/conversation/authorized-turn-correlation.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
 const makeTempDir = trackTempDirs();
+// The person at their own Station: a coding engine starts for its owner.
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 
 test('an admitted prompt origin reaches the exact Station-agent relay', async () => {
   const home = makeTempDir('station-prompt-origin-');
@@ -58,7 +61,7 @@ test('an admitted prompt origin reaches the exact Station-agent relay', async ()
           metadata: { agentId: 'reviewer', agentSlug: 'reviewer' },
         },
       },
-      { userId: 'account-a' },
+      { userId: OWNER },
       {
         conversationIdentity: {
           conversationId: 'session',
@@ -73,7 +76,7 @@ test('an admitted prompt origin reaches the exact Station-agent relay', async ()
       createdAt: new Date().toISOString(),
       method: 'session.configured',
       sessionId: 'session',
-      metadata: { userId: 'account-a', agentId: 'reviewer' },
+      metadata: { userId: OWNER, agentId: 'reviewer' },
     } as CanonicalRuntimeEvent);
     await service.dispatch(
       {
@@ -84,10 +87,10 @@ test('an admitted prompt origin reaches the exact Station-agent relay', async ()
           clientTurnId: 'client-turn',
         },
       },
-      { userId: 'account-a' },
+      { userId: OWNER },
       {
         nativeMemoryReadAuthority: sessionReadAuthorityFromRequest(
-          'account-a',
+          OWNER,
           undefined,
           undefined,
         ),

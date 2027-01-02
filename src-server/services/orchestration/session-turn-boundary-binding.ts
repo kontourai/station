@@ -14,7 +14,7 @@ import {
   type SessionStartBoundaryClaim,
   SHUTDOWN_RETAINED_BOUNDARIES,
 } from '@kontourai/monument/session-boundary';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { isRelayPreEffectRefusalCode } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailure,
@@ -56,7 +56,7 @@ function terminalFromEvent(
   // Settlement owns this refusal. The diagnostic cannot retire an invocation.
   if (
     event.method === 'runtime.error' &&
-    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    isRelayPreEffectRefusalCode(event.code) &&
     event.failurePhase === 'refused'
   )
     return;

@@ -31,6 +31,20 @@ export function windowsSystemUtilityPath(utility, env = process.env) {
   }
 }
 
+/**
+ * A program for Windows PowerShell that loads only the modules Windows ships.
+ *
+ * A process started from PowerShell 7 inherits its `PSModulePath`, where
+ * Windows PowerShell finds modules it cannot load, so commands such as
+ * `Get-Acl` or `ConvertFrom-Json` can fail. The first statement points the
+ * path at the shell's own folder. It changes that one process, whoever starts
+ * it, and never the caller's environment or a person's own shell. It also
+ * keeps a module in the person's folders from standing in for a built-in one.
+ */
+export function windowsPowerShellProgram(program) {
+  return `$env:PSModulePath = $PSHOME + '\\Modules'; ${program}`;
+}
+
 function localAbsoluteDirectory(value) {
   return typeof value === 'string' &&
     win32.isAbsolute(value) &&
@@ -70,4 +84,25 @@ export function windowsPowerShell7Path(
     }
   }
   return 'pwsh.exe';
+}
+
+/**
+ * The output of a program that ended well, whoever else still holds it.
+ *
+ * On Windows a process that another thread starts at the same moment can
+ * inherit the program's output and keep it open. Node then waits until the
+ * limit and reports a timeout, although the program has long ended and the
+ * error carries all it wrote. `options` therefore needs a `timeout`; without
+ * one Node waits for good.
+ *
+ * The caller checks the text as one whole answer, so half of one stays none.
+ */
+export function outputDespiteHolder(exec, command, args, options) {
+  try {
+    return exec(command, args, options);
+  } catch (error) {
+    if (error?.code === 'ETIMEDOUT' && error.status === 0)
+      return String(error.stdout ?? '');
+    throw error;
+  }
 }

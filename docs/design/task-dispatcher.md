@@ -47,6 +47,12 @@ start records the same Environment and Agent binding as `/chat`, so the Session
 takes `/chat` follow-ups and conversation-inbox entries. It keeps its native
 transcript, and runs where the Project's workspace isolation says (below).
 
+If Station is still reading the Agent catalog after a configuration change,
+dispatch waits within its deadline and resolves the Agent and Project defaults
+again. This happens before worktree preparation or reservation. A refresh that
+outlasts the start window returns retryable `unavailable` unless the caller's
+own cancellation or deadline wins first. No provider start is retried.
+
 An engine start naming no Agent, an unknown or unavailable Agent, an engine
 that is not ready, a model that cannot launch, a provider other than the
 Agent's engine, a directory other than the Project's, or a Task worktree that
@@ -135,8 +141,7 @@ snapshots read from it. The opened Task shows the worktree in its existing
 per-Task queue, so concurrent dispatches of one Task share one checkout, and
 Task worktree creation runs one at a time per repository, so dispatches of
 different Tasks do not refuse each other on git's shared state. Foreground
-worktree chats provision through a separate, unqueued service, and another
-Station process on the same home is not serialized with this one; both rely
+worktree chats provision through a separate, unqueued service; both rely
 on git refusing a second checkout of the same branch or path. The record is
 written when provisioning finishes, not when the dispatch stops waiting: a
 dispatch that times out or is aborted during provisioning returns `aborted`,
@@ -157,7 +162,9 @@ true), the worktree and its branch are removed only when nothing would be
 lost:
 
 - no Session in the worktree has a running turn;
-- the checkout has no uncommitted or untracked change;
+- the checkout has no uncommitted or untracked change, and no other file that
+  only it has, such as an ignored `.env` or a report that an agent named in its
+  chat ([what counts](isolated-agent-runs.md));
 - the branch has no commit that no remote-tracking ref or other local branch
   reaches. A squash merge leaves the branch's own commits off the base, so
   "merged" is not the test; being pushed is.

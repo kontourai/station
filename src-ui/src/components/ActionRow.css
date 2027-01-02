@@ -25,3 +25,8 @@
   display: inline-flex;
   align-items: center;
 }
+
+.action-row[data-align="end"] {
+  display: flex;
+  justify-content: flex-end;
+}

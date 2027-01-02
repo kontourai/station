@@ -1,0 +1,7 @@
+{
+  "revision": "87d0816b07f43edbdd49f3e32de61c09f21a0d66",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-checked testing.md claims referencing run-vitest-corpus.mjs (vitest-corpus diagnostic receipts, CANCELLED vs FAIL reporting, --exclude-quarantined diagnostic exclusion, qualification failure manifest schema). All existing claims hold; bounded single-retry flake classification (MAX_FLAKY_RETRY_FILES=5, --retry-flaky-files / qualification mode) preserves the exact group manifest schema, keeps deterministic failures red, and emits explicit flake warnings/summary/JSON. testing.md prose untouched per parallel lane ownership. Verified with scripts/__tests__/run-vitest-corpus.test.ts (57/57) and qualification-failure-manifest.test.ts (41/41).","inputs":["docs/guides/testing.md","scripts/__tests__/run-vitest-corpus.test.ts","scripts/run-vitest-corpus.mjs"]}
+  ]
+}

@@ -11,6 +11,15 @@
   min-width: 0;
 }
 
+/* Lanes under each other: more room above a lane's heading than below it. */
+.project-task-board__lanes {
+  row-gap: var(--k-space-5);
+}
+
+.project-task-board__lane > .empty {
+  padding: 0;
+}
+
 .project-task-board[data-layout="board"] .project-task-board__lanes {
   grid-template-columns: repeat(4, minmax(240px, 1fr));
   overflow-x: auto;
@@ -51,6 +60,15 @@
   margin: 0;
   padding-block: var(--k-space-2);
   border-bottom: 1px solid var(--st-line);
+}
+
+.project-task-board__lane-header,
+.project-task-board__shelf > .disclosure-toggle {
+  font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
+}
+
+/* A shelf's name reads as the columns' names do. */
+.project-task-board__shelf .disclosure-toggle__label {
   font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
 }
 
@@ -110,10 +128,74 @@
   width: 100%;
 }
 
+.task-card__footer:has(> .task-card__meta:only-child:empty) {
+  display: none;
+}
+
 .task-card__meta {
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+/* How a move ended, in place of one of the card's lines. It has that line's
+   middle; a second line takes the room down to the card's edge, then goes up. */
+.task-move-notice.attached-notice--line {
+  /* From the line's middle to the card's edge. */
+  --task-move-below: calc(0.5lh + var(--k-space-2) - var(--k-border-thin));
+  --attached-notice-line: calc(6 * var(--k-space-1));
+  align-self: stretch;
+  inline-size: 100%;
+  min-block-size: 0;
+}
+.task-card__footer > .task-move-notice.attached-notice--line {
+  flex: 1 1 0;
+}
+/* A two-line refusal can extend above the button. Keep it clear of the
+   preceding control before and after a move. */
+.task-card__footer:has(> .task-card__action) {
+  margin-block-start: var(--k-space-1);
+}
+/* Beside a small button it is as tall as that. A card moved from its menu has
+   one notice in another. */
+.task-card__footer:has(> .task-card__action)
+  .task-move-notice.attached-notice--line {
+  --task-move-below: calc(13px + var(--k-space-2) - var(--k-border-thin));
+  --attached-notice-line: 26px;
+}
+.project-task-board[data-phone]
+  .task-card__footer:has(> .task-card__action)
+  .task-move-notice.attached-notice--line {
+  --task-move-below: calc(22px + var(--k-space-2) - var(--k-border-thin));
+  --attached-notice-line: 44px;
+}
+/* A status that says nothing gets no space of its own. */
+.task-move-notice.attached-notice--line:has(> .attached-notice__rest:empty) {
+  margin-block-start: calc(-1 * var(--k-space-1));
+}
+.task-move-notice.attached-notice--line > .attached-notice__strip {
+  inset-block-start: 50%;
+  translate: 0
+    calc(
+      min(100% - var(--attached-notice-line) / 2, var(--task-move-below)) -
+      100%
+    );
+}
+.task-move-notice.attached-notice--line
+  > .attached-notice__strip[data-tone="warning"] {
+  cursor: pointer;
+}
+/* Give the message the full remaining width beside a card action. */
+.task-card__footer:has(> .task-card__action)
+  .task-move-notice.attached-notice--line
+  .attached-notice__icon {
+  display: none;
+}
+/* Two lines of it have to end under the line above. */
+.task-move-notice.attached-notice--line
+  > .attached-notice__strip
+  > .attached-notice__text {
+  padding-block: calc(var(--k-space-1) - var(--k-border-thin));
 }
 
 .task-card > .inline-link {

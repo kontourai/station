@@ -8,6 +8,7 @@ import { PageSectionGroup } from '../../components/PageSection';
 import { DictationDestination } from '../../components/voice/DictationDestination';
 import { SpeechServiceSelect } from '../../components/voice/SpeechServiceSelect';
 import { speechRecipient } from '../../components/voice/speechRecipient';
+import { VoiceDiagnostics } from '../../components/voice/VoiceDiagnostics';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
@@ -113,6 +114,9 @@ export function VoiceFeaturesSection({
             </InlineLink>
           )}
         </div>
+        <div {...settingsRow('voice-tests')} tabIndex={-1}>
+          <VoiceDiagnostics />
+        </div>
       </PageSectionGroup>
 
       <ReadAloud stationVoice={stationVoice} />
@@ -188,6 +192,10 @@ export function NotificationsSection() {
         <LazyBoundary
           load={loadNotificationDeliverySettings}
           componentProps={{}}
+          surface={{
+            id: 'notification-settings',
+            label: 'notification settings',
+          }}
           pending={null}
         />
         <NotificationSoundSettings />

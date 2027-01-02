@@ -11,7 +11,8 @@
  * second Station process on the same home never writes a stale view back
  * (which could resurrect a revoked token). Reads follow the file: a change
  * another process made is seen on the next lookup. Revoked and expired
- * records are dropped on every write.
+ * records are dropped on every write. An entry this version can't read opens
+ * nothing and is written back as it stands: another version may know it.
  */
 import {
   createHash,
@@ -34,6 +35,7 @@ import {
 import { join } from 'node:path';
 import type { DevicePrincipalBinding } from '@kontourai/station-contracts/environment-security';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../identity/principal-resolver.js';
 
 export const PERSONAL_TOKENS_FILE = 'personal-tokens.json';
 const RECORD_VERSION = 1;
@@ -43,18 +45,37 @@ export interface StoredPersonalToken {
   id: string;
   name: string;
   ownerPrincipalId: string;
-  binding: DevicePrincipalBinding;
+  /**
+   * Who the owner is tied to by a login or an account. Absent on a token of
+   * the operator's own: `ownerPrincipalId` is the operator then.
+   */
+  binding?: DevicePrincipalBinding;
   scope: string;
   credentialHash: string;
   createdAt: number;
   expiresAt: number | null;
   lastUsedAt: number | null;
   revokedAt: number | null;
+  /**
+   * The paired device that made this token, and whose device it was then:
+   * the token ends with that device or when its owner changes. Absent on a
+   * token that is `settled`, and on records from before it was kept (maker
+   * unknown).
+   */
+  madeByDevice?: { deviceId: string; owner: string; generation?: number };
+  /**
+   * Why no device stands behind it: the operator made it in person, Station
+   * recorded it as theirs because nobody else ever had access here, or they
+   * were asked and kept it.
+   */
+  settled?: 'in-person' | 'alone' | 'kept';
+  /** Only the operator can settle it: what Station knew of devices was lost. */
+  askOwner?: true;
 }
 
 interface StoredTokens {
   version: typeof RECORD_VERSION;
-  tokens: StoredPersonalToken[];
+  tokens: unknown[];
 }
 
 const SECRET_PATTERN = /^stp_[A-Za-z0-9_-]{43}$/;
@@ -87,9 +108,11 @@ function isRecord(value: unknown): value is StoredPersonalToken {
     (token.expiresAt === null || typeof token.expiresAt === 'number') &&
     (token.lastUsedAt === null || typeof token.lastUsedAt === 'number') &&
     (token.revokedAt === null || typeof token.revokedAt === 'number') &&
-    !!binding &&
-    typeof binding === 'object' &&
-    typeof binding.subject === 'string'
+    (binding === undefined
+      ? token.ownerPrincipalId === LOCAL_OPERATOR_PRINCIPAL_ID
+      : !!binding &&
+        typeof binding === 'object' &&
+        typeof binding.subject === 'string')
   );
 }
 
@@ -104,6 +127,8 @@ interface LoadedTokens {
   /** False when the file is unsafe or unreadable: nothing authenticates. */
   usable: boolean;
   tokens: StoredPersonalToken[];
+  /** Entries this version can't read, kept for one that can. */
+  unread: unknown[];
 }
 
 export class PersonalTokenStore {
@@ -152,9 +177,11 @@ export class PersonalTokenStore {
     input: {
       name: string;
       ownerPrincipalId: string;
-      binding: DevicePrincipalBinding;
+      binding?: DevicePrincipalBinding;
       scope: string;
       expiresAt: number | null;
+      madeByDevice?: { deviceId: string; owner: string; generation?: number };
+      settled?: 'in-person';
     },
     maxPerOwner: number,
     assertCurrent?: () => void,
@@ -164,13 +191,17 @@ export class PersonalTokenStore {
       id: randomUUID(),
       name: input.name,
       ownerPrincipalId: input.ownerPrincipalId,
-      binding: structuredClone(input.binding),
+      ...(input.binding ? { binding: structuredClone(input.binding) } : {}),
       scope: input.scope,
       credentialHash: digest(secret).toString('base64url'),
       createdAt: this.#now(),
       expiresAt: input.expiresAt,
       lastUsedAt: null,
       revokedAt: null,
+      ...(input.madeByDevice
+        ? { madeByDevice: { ...input.madeByDevice } }
+        : {}),
+      ...(input.settled ? { settled: input.settled } : {}),
     };
     let full = false;
     await this.#mutate((tokens) => {
@@ -182,6 +213,23 @@ export class PersonalTokenStore {
       return full ? tokens : [...tokens, token];
     });
     return full ? undefined : { token: structuredClone(token), secret };
+  }
+
+  /**
+   * Changes the active tokens under the lock, from a fresh read: `edit`
+   * answers the token as it is to be, itself for no change, or `null` for one
+   * that has ended. Writes only when something changed.
+   */
+  async edit(
+    edit: (token: StoredPersonalToken) => StoredPersonalToken | null,
+  ): Promise<void> {
+    await this.#mutate((tokens) => {
+      const next = tokens.flatMap((token) => edit(token) ?? []);
+      return next.length === tokens.length &&
+        next.every((token, index) => token === tokens[index])
+        ? undefined
+        : next;
+    });
   }
 
   /** Revokes one token; `false` when it is unknown or no longer active. */
@@ -242,7 +290,7 @@ export class PersonalTokenStore {
       const status = statSync(this.#path);
       key = `${status.ino}:${status.size}:${status.mtimeMs}:${status.ctimeMs}`;
     } catch {
-      return { usable: !existsSync(this.#path), tokens: [] };
+      return { usable: !existsSync(this.#path), tokens: [], unread: [] };
     }
     if (this.#cache?.key === key) return this.#cache.loaded;
     const loaded = this.#load();
@@ -251,7 +299,9 @@ export class PersonalTokenStore {
   }
 
   #load(): LoadedTokens {
-    if (!existsSync(this.#path)) return { usable: true, tokens: [] };
+    if (!existsSync(this.#path))
+      return { usable: true, tokens: [], unread: [] };
+    const unusable = { usable: false, tokens: [], unread: [] };
     try {
       const status = lstatSync(this.#path);
       if (
@@ -261,25 +311,32 @@ export class PersonalTokenStore {
           (status.mode & 0o777) !== PRIVATE_FILE_MODE)
       )
         // Fail closed: an unsafe file authenticates nobody.
-        return { usable: false, tokens: [] };
+        return unusable;
       const parsed = JSON.parse(readFileSync(this.#path, 'utf8')) as {
         version?: unknown;
         tokens?: unknown;
       };
       if (parsed.version !== RECORD_VERSION || !Array.isArray(parsed.tokens))
-        return { usable: false, tokens: [] };
-      return { usable: true, tokens: parsed.tokens.filter(isRecord) };
+        return unusable;
+      return {
+        usable: true,
+        tokens: parsed.tokens.filter(isRecord),
+        unread: parsed.tokens.filter((entry) => !isRecord(entry)),
+      };
     } catch {
-      return { usable: false, tokens: [] };
+      return unusable;
     }
   }
 
   /**
    * Applies `update` to a fresh read under the cross-process lock. Refuses
    * to write over a file it cannot trust, which would discard its records.
+   * `undefined` from `update` writes nothing.
    */
   async #mutate(
-    update: (tokens: StoredPersonalToken[]) => StoredPersonalToken[],
+    update: (
+      tokens: StoredPersonalToken[],
+    ) => StoredPersonalToken[] | undefined,
   ): Promise<void> {
     const release = await acquireFileMutationLockAsync(
       `${this.#path}.mutation`,
@@ -287,15 +344,19 @@ export class PersonalTokenStore {
     try {
       const loaded = this.#load();
       if (!loaded.usable) throw new PersonalTokenUnavailableError();
-      this.#write(this.#active(update(loaded.tokens)));
+      const tokens = update(loaded.tokens);
+      if (tokens) this.#write(this.#active(tokens), loaded.unread);
     } finally {
       await release();
       this.#cache = undefined;
     }
   }
 
-  #write(tokens: StoredPersonalToken[]): void {
-    const record: StoredTokens = { version: RECORD_VERSION, tokens };
+  #write(tokens: StoredPersonalToken[], unread: unknown[] = []): void {
+    const record: StoredTokens = {
+      version: RECORD_VERSION,
+      tokens: [...tokens, ...unread],
+    };
     const candidate = `${this.#path}.${randomUUID()}.tmp`;
     let descriptor: number | undefined;
     try {

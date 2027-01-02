@@ -11,7 +11,10 @@ import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localLabEnvironment } from '../lib/local-collaboration-process.mjs';
+import {
+  labFailureLocations,
+  localLabEnvironment,
+} from '../lib/local-collaboration-process.mjs';
 import {
   captureOwnedProcessOutput,
   executeOwnedCommand,
@@ -213,6 +216,31 @@ describe('free local collaboration security lab', () => {
       await new Promise<void>((resolve) => unrelated.close(() => resolve()));
     }
   }, 260000);
+
+  it('says where a failure happened without repeating any message', () => {
+    const quoted = 'words only the message holds';
+    const refused = Object.assign(new Error(`connect refused ${quoted}`), {
+      code: 'ECONNREFUSED',
+    });
+    const outer = new AggregateError(
+      [refused, new TypeError(`expected ${quoted}\n    at ${quoted}`)],
+      `lab command failed ${quoted}`,
+      { cause: new Error(quoted) },
+    );
+    const lines = labFailureLocations(outer);
+    expect(lines).toHaveLength(4);
+    expect(lines.join('\n')).not.toContain(quoted);
+    expect(lines.map((line) => line.split(' at ')[0])).toEqual([
+      'AggregateError',
+      'Error',
+      'Error ECONNREFUSED',
+      'TypeError',
+    ]);
+    for (const line of lines)
+      expect(line).toMatch(
+        / at scripts\/__tests__\/local-collaboration-lab\.test\.ts:\d+/,
+      );
+  });
 
   it('requires an explicit scope before allocating homes or starting processes', async () => {
     const { root, result } = await run([]);

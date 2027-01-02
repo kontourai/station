@@ -1,0 +1,17 @@
+{
+  "path": "examples/task-updates/private-handoff.md",
+
+  "kind": "fixture",
+
+  "state": "classified",
+
+  "summary": "Optional Markdown Skill for a private handoff that leads with the next check.",
+
+  "limits": "The preview fills in user-supplied facts. Instructions cannot enforce tool permissions or verify claims.",
+
+  "sources": [
+    "src-server/routes/agents/__tests__/task-update-skills.test.ts"
+  ],
+
+  "checks": []
+}

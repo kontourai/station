@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { STTProvider } from '@kontourai/station-sdk';
+import * as sdk from '@kontourai/station-sdk';
 import {
   type ForegroundMessageInput,
   setClientCredentialResolver,
@@ -43,32 +44,47 @@ import userEvent from '@testing-library/user-event';
 import { type ComponentProps, useEffect } from 'react';
 import {
   afterEach,
+  beforeAll,
   beforeEach,
+  describe,
   expect,
   onTestFinished,
   test,
   vi,
 } from 'vitest';
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import {
   durableMentionAuthority,
   mentionToken,
 } from '../components/chat/composer-mentions';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
+import { readStartChatSelection } from '../components/chat-start/startChatSelection';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
+import type { AgentData } from '../contexts/AgentsContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import * as configContext from '../contexts/ConfigContext';
 import { ConversationsProvider } from '../contexts/ConversationsContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { MessageContextContext } from '../contexts/MessageContextContext';
+import * as modelsContext from '../contexts/ModelsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import {
+  RegionModelProvider,
+  type RegionModelValue,
+  useRegionModel,
+} from '../contexts/RegionModelContext';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { resetStartChoicesForTests } from '../hooks/useStartSelection';
+import { dispatchBackgroundStart } from '../lib/background-start';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { discardMessage } from '../lib/messageDeliveryActions';
 import {
   dispatchNewChatIntent,
@@ -81,8 +97,16 @@ import {
   noteCurrentStation,
   outboundDispatch,
 } from '../lib/outboundQueue';
+import { toRegionArrangementRecord } from '../regions/region-arrangement-record';
+import {
+  DEFAULT_DEVICE_REGION_ARRANGEMENT,
+  updateRegion,
+} from '../regions/region-model';
+import { flushHistoryTraversals } from './fixtures/history-traversals';
 
 const fixture = vi.hoisted(() => ({
+  projectError: null as Error | null,
+  refreshTasks: vi.fn(),
   preview: true,
   workspacePreview: false,
   sendAnother: false,
@@ -234,7 +258,11 @@ vi.mock('../contexts/ModelsContext', () => ({
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [fixture.project] }),
-  useScopedProjectsQuery: () => ({ data: [fixture.project], isSuccess: true }),
+  useScopedProjectsQuery: () => ({
+    data: [fixture.project],
+    isSuccess: !fixture.projectError,
+    error: fixture.projectError,
+  }),
   useScopedProjectQuery: (slug: string) => ({
     data: slug ? fixture.project : undefined,
     isSuccess: true,
@@ -336,7 +364,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     status: 'success',
     isPending: false,
     isError: false,
-    refetch: () => {},
+    refetch: fixture.refreshTasks,
   }),
   useRemoteSessionsQuery: () => ({
     data: { environments: [] },
@@ -446,6 +474,30 @@ function answer(
   );
 }
 
+// The dock loads these when it first opens a chat or sends a start. Reading
+// them from a busy disk is not what the tests below wait for.
+beforeAll(async () => {
+  await Promise.all([
+    import('../components/chat-dock/ChatDockBody'),
+    import('../components/chat-dock/ChatDockInboxPanel'),
+    import('../components/chat-dock/ChatDockWorkspaceControls'),
+    import('../components/chat-dock/ChatWorkspaceHeader'),
+    import('../components/chat-dock/ChatsSplit'),
+    import('../components/chat-dock/DockStartComposer'),
+    import('../components/chat-dock/conversationOpenController'),
+    import('../components/chat-dock/reportDraftStart'),
+    import('../components/chat-dock/severalModelStart'),
+    import('../components/chat/ComposerAttachmentStrip'),
+    import('../components/badges/ComposerModeSheet'),
+    import('../hooks/composer-file-selection'),
+    import('../lib/attachment-staging-queue'),
+    import('../lib/composerForegroundDispatch'),
+    import('../lib/deliveryLookup'),
+    import('../lib/outboundQueue'),
+    import('../platform/native/pinnedUpload'),
+  ]);
+});
+
 beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
@@ -463,6 +515,8 @@ beforeEach(() => {
     addListener: () => {},
     removeListener: () => {},
   }));
+  fixture.projectError = null;
+  fixture.refreshTasks.mockClear();
   fixture.preview = true;
   fixture.workspacePreview = false;
   fixture.sendAnother = false;
@@ -583,20 +637,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openDraft({
-  context = 'sample',
-  initialFiles,
-  intent,
-  runSetup = true,
+/** The dock's region, for tests that mount the dock with its region model. */
+let regionModel: RegionModelValue | undefined;
+function CaptureRegionModel() {
+  regionModel = useRegionModel();
+  return null;
+}
+
+function mountDock({
+  withRegions = false,
+  observation = null,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 }: {
-  context?: string;
-  initialFiles?: File[];
-  intent?: Partial<NewChatIntent>;
-  runSetup?: boolean;
+  withRegions?: boolean;
+  observation?: ReturnType<typeof phoneObservation> | null;
+  client?: QueryClient;
 } = {}) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+  // Built per render, so a refresh reaches the dock.
+  const dock = () => (
+    <DockShell>
+      {(shellChrome) => (
+        <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+      )}
+    </DockShell>
+  );
   const tree = () => (
     <QueryClientProvider client={client}>
       <AccountPreferencesContext.Provider
@@ -617,8 +681,8 @@ async function openDraft({
         <AuthorityPersistenceContext.Provider
           value={{
             status: 'verified',
-            namespace: 'sample-operator',
-            observation: null,
+            namespace: observation?.principal.id ?? 'sample-operator',
+            observation,
           }}
         >
           <ActiveChatsProvider>
@@ -627,14 +691,14 @@ async function openDraft({
                 <KeyboardShortcutsProvider>
                   <MessageContextContext>
                     <NavigationProvider>
-                      <DockShell>
-                        {(shellChrome) => (
-                          <ChatWorkspacePane
-                            placement="dock"
-                            shellChrome={shellChrome}
-                          />
-                        )}
-                      </DockShell>
+                      {withRegions ? (
+                        <RegionModelProvider>
+                          <CaptureRegionModel />
+                          {dock()}
+                        </RegionModelProvider>
+                      ) : (
+                        dock()
+                      )}
                     </NavigationProvider>
                   </MessageContextContext>
                 </KeyboardShortcutsProvider>
@@ -646,8 +710,192 @@ async function openDraft({
     </QueryClientProvider>
   );
   const mounted = render(tree());
-  await showDraft(context, initialFiles, intent, runSetup);
   return () => mounted.rerender(tree());
+}
+
+// Exercise the same QueryClient as the draft, including a failed read retained
+// after its last enabled observer unmounted.
+async function mountForPrincipal(
+  principalId: string,
+  retainedFailures: string[] = [],
+) {
+  sdk._setApiBase(fixture.scope.apiBase);
+  onTestFinished(() => sdk._setApiBase(''));
+  const actual = await vi.importActual<typeof sdk>('@kontourai/station-sdk');
+  const config = await vi.importActual<typeof configContext>(
+    '../contexts/ConfigContext',
+  );
+  const models = await vi.importActual<typeof modelsContext>(
+    '../contexts/ModelsContext',
+  );
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(configContext, 'useConfig').mockImplementation(config.useConfig);
+  vi.spyOn(modelsContext, 'useModelsCatalog').mockImplementation(
+    models.useModelsCatalog,
+  );
+  vi.spyOn(sdk, 'useACPConnectionsQuery').mockImplementation(
+    actual.useACPConnectionsQuery,
+  );
+  vi.spyOn(sdk, 'useModelPickerCatalogQuery').mockImplementation(
+    actual.useModelPickerCatalogQuery,
+  );
+  vi.spyOn(sdk, 'useEngineConnectionsQuery').mockImplementation(
+    actual.useEngineConnectionsQuery,
+  );
+  vi.spyOn(sdk, 'useConversationInventoryQuery').mockImplementation(
+    actual.useConversationInventoryQuery,
+  );
+  vi.spyOn(sdk, 'useSkillExperienceInventoryQuery').mockImplementation(
+    actual.useSkillExperienceInventoryQuery,
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  for (const key of retainedFailures) {
+    await expect(
+      client.fetchQuery({
+        queryKey: [key],
+        queryFn: async () => {
+          throw new Error('station_owner_only');
+        },
+      }),
+    ).rejects.toThrow('station_owner_only');
+  }
+  deviceSettingsStore.set('inboxOpen', true);
+  onTestFinished(() => deviceSettingsStore.reset('inboxOpen'));
+  mountDock({ client, observation: phoneObservation(principalId) });
+}
+
+const guest = 'human:tailscale-serve:guest@example.test';
+const owner = 'human:local:operator';
+const loadingChats = { name: 'Loading chats and tasks' };
+
+function observeOwnerReads(inventory?: Promise<Response>) {
+  const reads: string[] = [];
+  const other = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(
+        input instanceof Request ? input.url : String(input),
+        fixture.scope.apiBase,
+      ).pathname;
+      if (
+        ![
+          '/api/conversations',
+          '/api/connections/agents',
+          '/api/connections/models',
+          '/acp/connections',
+          '/config/app',
+          '/api/models',
+          '/api/environments/ssh',
+          '/api/environments/peers',
+          '/api/skills/experiences',
+        ].includes(path)
+      )
+        return other(input, init);
+      reads.push(path);
+      if (path === '/api/conversations' && inventory)
+        return (await inventory).clone();
+      return Response.json(
+        {
+          success: false,
+          code: 'station_owner_only',
+          error: 'station_owner_only',
+        },
+        { status: 403 },
+      );
+    },
+  );
+  return reads;
+}
+
+test('an empty guest dock settles without waiting for the owner’s chats', async () => {
+  const reads = observeOwnerReads();
+  await mountForPrincipal(guest);
+  const inbox = within(
+    await screen.findByRole('complementary', { name: 'Chats' }),
+  );
+  expect(await inbox.findByText('No chats yet')).toBeTruthy();
+  expect(inbox.queryByRole('status', loadingChats)).toBeNull();
+  expect(reads).not.toContain('/api/conversations');
+});
+
+test('a guest can refresh chats despite a retained inventory refusal', async () => {
+  const reads = observeOwnerReads();
+  await mountForPrincipal(guest, ['conversation-inventory']);
+  expect(await screen.findByText('No chats yet')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'More dock actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Refresh chats' }));
+  await waitFor(() => expect(fixture.refreshTasks).toHaveBeenCalled());
+  expect(reads).not.toContain('/api/conversations');
+  expect(screen.getByText('No chats yet')).toBeTruthy();
+});
+
+test('the owner sees loading rows until the conversation inventory answers', async () => {
+  let finish!: (response: Response) => void;
+  const reads = observeOwnerReads(
+    new Promise<Response>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  await mountForPrincipal(owner);
+  const inbox = within(
+    await screen.findByRole('complementary', { name: 'Chats' }),
+  );
+  expect(await inbox.findByRole('status', loadingChats)).toBeTruthy();
+  expect(reads).toContain('/api/conversations');
+  expect(inbox.queryByText('No chats yet')).toBeNull();
+  finish(Response.json({ success: true, data: { items: [], hasMore: false } }));
+  expect(await inbox.findByText('No chats yet')).toBeTruthy();
+  expect(inbox.queryByRole('status', loadingChats)).toBeNull();
+});
+
+test('a guest draft ignores retained owner failures and makes no owner reads', async () => {
+  const reads = observeOwnerReads();
+  await mountForPrincipal(guest, ['model-picker-catalog', 'acp-connections']);
+  await showDraft(GLOBAL_CONTEXT, undefined, undefined, false);
+  expect(await screen.findByDisplayValue(message)).toBeTruthy();
+  expect.soft(screen.queryByRole('alert')).toBeNull();
+  expect.soft(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(reads).toEqual([]);
+});
+
+test.each([
+  ['owner connection', owner],
+  ['guest Project', guest],
+])(
+  'a failed %s read still offers recovery in the draft',
+  async (_, principalId) => {
+    const reads = observeOwnerReads();
+    if (principalId === guest)
+      fixture.projectError = new Error('Projects unavailable');
+    await mountForPrincipal(principalId);
+    await showDraft(GLOBAL_CONTEXT, undefined, undefined, false);
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByRole('button', { name: 'Retry' })).toBeTruthy();
+    if (principalId === owner)
+      expect(reads).toContain('/api/connections/agents');
+    else expect(reads).toEqual([]);
+  },
+);
+
+async function openDraft({
+  context = 'sample',
+  initialFiles,
+  intent,
+  runSetup = true,
+}: {
+  context?: string;
+  initialFiles?: File[];
+  intent?: Partial<NewChatIntent>;
+  runSetup?: boolean;
+} = {}) {
+  const refresh = mountDock();
+  await showDraft(context, initialFiles, intent, runSetup);
+  return refresh;
 }
 
 async function showDraft(
@@ -761,7 +1009,7 @@ test.each(['worktree', 'refused'] as const)(
         ).toBe(true);
       } else {
         expect(notice?.message).toMatch(
-          /separate folder.*text is in the chat draft/i,
+          /separate copy.*text is in the chat draft/i,
         );
         expect(
           notice?.actions?.some((action) => action.label === 'Open chat'),
@@ -961,12 +1209,10 @@ async function holdFileStart(background: boolean) {
       name: background ? 'Send and start another' : 'Start',
     }),
   );
-  await waitFor(
-    () =>
-      expect(finishFileRead, attachmentRequests.join(', ')).toBeTypeOf(
-        'function',
-      ),
-    { timeout: 5000 },
+  await waitFor(() =>
+    expect(finishFileRead, attachmentRequests.join(', ')).toBeTypeOf(
+      'function',
+    ),
   );
   const chatId = Object.keys(activeChatsStore.getSnapshot())[0];
   if (background) await openReceivingChat(chatId);
@@ -1136,7 +1382,10 @@ test('an upload failure leaves a newer receiving draft intact without sending', 
   });
   expect(starts).toHaveLength(0);
   expect(field.value).toBe('A newer draft.');
-  expect(screen.getByText(/Original message \(not sent\):/)).toBeTruthy();
+  // The toast comes first; the notice in the chat may render after it.
+  expect(
+    await screen.findByText(/Original message \(not sent\):/),
+  ).toBeTruthy();
 });
 
 test('ordinary Start waits through a connection change during upload and sends the file once', async () => {
@@ -1359,7 +1608,7 @@ test.each(['refused', 'unconfirmed'] as const)(
     );
     await screen.findByText(
       outcome === 'refused'
-        ? /couldn.t set up a separate folder/i
+        ? /couldn.t make a separate copy/i
         : /start was not confirmed/i,
     );
     expect(draftField().value).toBe(message);
@@ -1405,7 +1654,7 @@ test.each([true, false])(
       ),
     );
     const result = stationAnswer
-      ? /couldn.t set up a separate folder/i
+      ? /couldn.t make a separate copy/i
       : /start was not confirmed/i;
     expect(await screen.findByText(result)).toBeTruthy();
     expect(draftField().value).toBe(message);
@@ -1623,12 +1872,123 @@ test('leaving for another chat works while a start sends in the background', asy
   expect(navigationStore.getSnapshot().activeChat).toBe('existing-chat');
 });
 
+describe('a start handed over by a page the person has left', () => {
+  // The dock listens once the first view is there.
+  beforeEach(markHomeStartPainted);
+  const agent = () =>
+    ({ slug: 'sample-agent', name: 'Sample Agent' }) as unknown as AgentData;
+  const handOver = async (onOpened: () => void) => {
+    // The preview for starting another chat is off: this is no part of it.
+    fixture.sendAnother = false;
+    await openDraft({ runSetup: false });
+    fireEvent.change(draftField(), { target: { value: 'Something else' } });
+    act(() => navigationStore.setDockState(false, false));
+    const before = navigationStore.getSnapshot();
+    await waitFor(() => {
+      expect(
+        dispatchBackgroundStart({
+          draftText: message,
+          sender: { isCurrent: () => false, onResult: () => {}, onOpened },
+          start: {
+            label: 'A',
+            selection: {
+              ...readStartChatSelection([
+                agent(),
+                'sample',
+                'Sample',
+                message,
+                'model-a',
+                'session override',
+              ]),
+              sendInitialMessage: true,
+            },
+          },
+        }),
+      ).toBe(true);
+    });
+    return before;
+  };
+
+  test('sends once, opens nothing and names the chat', async () => {
+    const onOpened = vi.fn();
+    const before = await handOver(onOpened);
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject({
+      message,
+      target: { agent: 'sample-agent', model: { override: 'model-a' } },
+    });
+    expect(onOpened).toHaveBeenCalledOnce();
+    await act(async () => answer(0, 'worktree'));
+    await waitFor(() =>
+      expect(toastStore.getSnapshot()).toEqual([
+        expect.objectContaining({
+          message: `Started “${message}”`,
+          actions: [expect.objectContaining({ label: 'Open chat' })],
+        }),
+      ]),
+    );
+    // One press, one request, one chat.
+    expect(starts).toHaveLength(1);
+    expect(Object.keys(activeChatsStore.getSnapshot())).toHaveLength(1);
+    const after = navigationStore.getSnapshot();
+    expect(after.isDockOpen).toBe(before.isDockOpen);
+    expect(after.activeChat).toBe(before.activeChat);
+    // The dock's own draft is somebody else's text.
+    act(() => navigationStore.setDockState(true, false));
+    expect(draftField().value).toBe('Something else');
+  });
+
+  test('a refusal leaves the message in that chat, with a way to it', async () => {
+    await handOver(vi.fn());
+    await waitFor(() => expect(starts).toHaveLength(1));
+    await act(async () => answer(0, 'refused'));
+    await waitFor(() =>
+      expect(toastStore.getSnapshot()).toEqual([
+        expect.objectContaining({
+          type: 'warning',
+          message: expect.stringContaining('Your text is in the chat draft.'),
+          actions: [expect.objectContaining({ label: 'Open chat' })],
+        }),
+      ]),
+    );
+    expect(
+      Object.values(activeChatsStore.getSnapshot()).map(({ input }) => input),
+    ).toContain(message);
+  });
+
+  test('without a Station to start on, the page gets its message back', async () => {
+    const onResult = vi.fn();
+    await openDraft({ runSetup: false });
+    fixture.authorityCurrent = false;
+    await waitFor(() => {
+      const taken = dispatchBackgroundStart({
+        draftText: message,
+        sender: { isCurrent: () => true, onResult },
+        start: {
+          label: 'A',
+          selection: readStartChatSelection([
+            agent(),
+            'sample',
+            'Sample',
+            message,
+          ]),
+        },
+      });
+      expect(taken).toBe(true);
+    });
+    await waitFor(() => expect(onResult).toHaveBeenCalledOnce());
+    expect(onResult.mock.calls[0][0]).toBe('not-sent');
+    expect(starts).toHaveLength(0);
+    fixture.authorityCurrent = true;
+  });
+});
+
 test('the phone menu starts a chat by keyboard and waits for a tap to focus the fresh prompt', async () => {
   fixture.sendAnother = true;
   fixture.mobile = true;
   const keyboard = userEvent.setup();
   await openDraft({ runSetup: false });
-  const trigger = screen.getByRole('button', { name: 'More start options' });
+  const trigger = screen.getByRole('button', { name: 'Composer actions' });
   trigger.focus();
   await keyboard.keyboard('{Enter}');
   const action = await screen.findByRole('menuitem', {
@@ -1638,7 +1998,9 @@ test('the phone menu starts a chat by keyboard and waits for a tap to focus the 
   expect(action.getAttribute('aria-keyshortcuts')).toBe(
     mac ? 'Meta+Shift+Enter' : 'Control+Shift+Enter',
   );
-  if (document.activeElement !== action) await keyboard.keyboard('{ArrowDown}');
+  const attach = screen.getByRole('menuitem', { name: 'Attach files' });
+  expect(document.activeElement).toBe(attach);
+  await keyboard.keyboard('{ArrowDown}');
   expect(document.activeElement).toBe(action);
   await keyboard.keyboard('{Enter}');
   await waitFor(() => expect(starts).toHaveLength(1));
@@ -1980,7 +2342,7 @@ test('continues past a definite middle refusal', async () => {
 });
 
 test.each([
-  ['worktree', 'started in its own worktree', 2],
+  ['worktree', 'started in its own separate copy', 2],
   ['shared', 'started in the shared Project folder', 2],
   ['refused', 'did not start', 1],
 ] as const)(
@@ -2048,7 +2410,7 @@ test('a first-chat timeout waits for its late receipt and skips the other model'
     await act(async () => answer(0, 'worktree'));
     expect(
       screen.getByText(
-        /Model A started in its own worktree.*Model B.*did not start/i,
+        /Model A started in its own separate copy.*Model B.*did not start/i,
       ),
     ).toBeTruthy();
     expect(starts).toHaveLength(1);
@@ -2075,7 +2437,7 @@ test('a timed-out request is still checking and the next model is skipped', asyn
     await act(async () => answer(1, 'worktree'));
     expect(
       screen.getByText(
-        /Model B.*started in its own worktree.*Model C.*did not start/i,
+        /Model B.*started in its own separate copy.*Model C.*did not start/i,
       ),
     ).toBeTruthy();
     expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
@@ -2300,7 +2662,8 @@ test('the compact draft shows a full model name and opens Add model from Run set
   await openDraft({ runSetup: false });
   const draft = screen.getByRole('form', { name: 'Start work' });
   const trigger = within(draft).getByTestId('run-setup-trigger');
-  expect(within(trigger).getByText('Model A · Preview')).toBeTruthy();
+  // This Agent is one a person made, so its name comes first.
+  expect(within(trigger).getByText(/Model A · Preview$/)).toBeTruthy();
   fireEvent.click(trigger);
   expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
   await openAddModel();
@@ -2319,22 +2682,23 @@ test.each([false, true])(
       };
     await openDraft({ runSetup: false });
     const form = screen.getByRole('form', { name: 'Start work' });
-    const chip = within(form).queryByRole('combobox', { name: 'Workspace' });
     if (enabled) {
-      fireEvent.change(
-        within(form).getByRole('combobox', { name: 'Workspace' }),
-        {
-          target: { value: 'shared' },
-        },
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'Workspace, Separate copy' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitemradio', {
+          name: 'The folder',
+          checked: false,
+        }),
       );
       expect(
-        within(form).getByRole('option', {
-          name: 'Current checkout',
-          selected: true,
-        }),
+        within(form).getByRole('button', { name: 'Workspace, The folder' }),
       ).toBeTruthy();
     } else {
-      expect(chip).toBeNull();
+      expect(
+        within(form).queryByRole('button', { name: /^Workspace,/ }),
+      ).toBeNull();
     }
     fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(starts).toHaveLength(1));
@@ -2357,13 +2721,24 @@ test('starts a new worktree from a shared-default Project and offers Add model a
     worktreeBase: 'commit',
   };
   await openDraft({ runSetup: false });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), {
-    target: { value: 'worktree' },
-  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Workspace, The folder' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', {
+      name: 'Separate copy',
+      checked: false,
+    }),
+  );
   expect(
-    screen.getByRole('option', { name: 'New worktree', selected: true }),
+    screen.getByRole('button', { name: 'Workspace, Separate copy' }),
   ).toBeTruthy();
-  expect(screen.getByText('Runs in a new worktree')).toBeTruthy();
+  // The choice says it; nothing beside it repeats it or names the folder.
+  expect(
+    document.querySelector(
+      '.start-composer__folder:not(.start-composer__model)',
+    ),
+  ).toBeNull();
   await openAddModel();
   expect(await screen.findByRole('button', { name: /^Model B/ })).toBeTruthy();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -2374,9 +2749,10 @@ test('starts a new worktree from a shared-default Project and offers Add model a
 });
 
 test.each([
-  ['not-git', false, 'A new worktree requires a Git repository.'],
-  ['no-commits', false, 'Make a first commit to start in a new worktree.'],
-  ['commit', true, 'Workspace is managed by your organization.'],
+  ['not-git', false, 'needs a Git repository'],
+  ['no-commits', false, 'needs a first commit'],
+  ['jj', false, 'not with jj yet'],
+  ['commit', true, ''],
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
   async (worktreeBase, locked, reason) => {
@@ -2384,19 +2760,41 @@ test.each([
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
-    const chip = screen.getByRole('combobox', { name: 'Workspace' });
+    const chip = screen.getByRole('button', { name: 'Workspace, The folder' });
     expect(chip).toHaveProperty('disabled', locked);
-    expect(
-      within(chip).getByRole('option', {
-        name: 'Current checkout',
-        selected: true,
-      }),
-    ).toBeTruthy();
-    expect(
-      within(chip).getByRole('option', { name: 'New worktree' }),
-    ).toHaveProperty('disabled', !locked);
+    fireEvent.click(chip);
+    if (locked) {
+      expect(
+        screen.queryByRole('menuitemradio', { name: 'Separate copy' }),
+      ).toBeNull();
+    } else {
+      const copy = await screen.findByRole('menuitemradio', {
+        name: 'Separate copy',
+        checked: false,
+      });
+      expect(copy.getAttribute('aria-disabled')).toBe('true');
+      expect(copy.getAttribute('aria-describedby')).toBe(
+        within(copy).getByText(reason).id,
+      );
+      fireEvent.click(copy);
+      expect(
+        screen.getByRole('menuitemradio', {
+          name: 'The folder',
+          checked: true,
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('menuitemradio', { name: 'The folder' }),
+      );
+    }
+    // Nothing is wrong while the folder is the choice: only the menu says it.
     expect(chip.getAttribute('aria-describedby')).toBe(
-      screen.getByText(reason).id,
+      locked
+        ? screen.getByText('Workspace is managed by your organization.').id
+        : null,
+    );
+    expect(document.querySelector('.start-composer__reason') !== null).toBe(
+      locked,
     );
     openRunSettings();
     expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
@@ -2436,7 +2834,11 @@ test('blocks Start for a worktree-default Project in a non-Git folder', async ()
   const reason = document.getElementById(
     start.getAttribute('aria-describedby') ?? '',
   );
-  expect(reason?.textContent).toBe('A new worktree requires a Git repository.');
+  expect(reason?.textContent).toBe('A separate copy needs a Git repository.');
+  // Once, not again under the box.
+  expect(
+    screen.getAllByText('A separate copy needs a Git repository.'),
+  ).toHaveLength(1);
   expect(fixture.dispatchStart).toBeDefined();
   await act(async () => fixture.dispatchStart!());
   expect(starts).toHaveLength(0);
@@ -2456,11 +2858,12 @@ test('describes why the workspace choice is disabled during a pending start', as
     screen.getByRole('button', { name: 'Send and start another' }),
   );
   await waitFor(() => expect(starts).toHaveLength(1));
-  const chip = screen.getByRole('combobox', { name: 'Workspace' });
+  const chip = screen.getByRole('button', { name: 'Workspace, Separate copy' });
   expect(chip).toHaveProperty('disabled', true);
+  fireEvent.click(chip);
   expect(
-    within(chip).getByRole('option', { name: 'New worktree', selected: true }),
-  ).toBeTruthy();
+    screen.queryByRole('menuitemradio', { name: 'The folder' }),
+  ).toBeNull();
   const reason = screen.getByText(
     'Starting this chat. Wait before editing the draft.',
   );
@@ -2878,3 +3281,166 @@ test.each([false, true])(
     expect(verdict).toHaveBeenCalledExactlyOnceWith('verified');
   },
 );
+
+/**
+ * The dock's own start box (#5592: an open dock with no chat) and the pages
+ * beside it. The dock is open either because the address says so (`dock=open`)
+ * or only because this device remembers it (the stored region arrangement),
+ * which the address then never mentions.
+ */
+const OPEN_BY = ['the address', 'this device alone'] as const;
+
+async function openDockWithoutChat(openBy: (typeof OPEN_BY)[number]) {
+  onTestFinished(async () => {
+    cleanup();
+    await flushHistoryTraversals();
+    regionModel = undefined;
+    deviceSettingsStore.reset('regionArrangement');
+    deviceSettingsStore.reset('chatDockProjectSlug');
+  });
+  if (openBy === 'this device alone') {
+    navigationStore.navigate('/', { dock: null, maximize: null, chat: null });
+    deviceSettingsStore.set(
+      'regionArrangement',
+      toRegionArrangementRecord(
+        updateRegion(
+          structuredClone(DEFAULT_DEVICE_REGION_ARRANGEMENT),
+          'bottom',
+          { visible: true },
+        ),
+      ),
+    );
+  }
+  mountDock({ withRegions: true });
+  await flushHistoryTraversals();
+  expect(dockIsOpen()).toBe(true);
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(
+    openBy === 'the address',
+  );
+}
+
+function dockIsOpen() {
+  return regionModel!.regions.bottom.visible;
+}
+
+async function goTo(pathname: string) {
+  act(() => navigationStore.navigate(pathname));
+  await flushHistoryTraversals();
+}
+
+async function writeInStartBox() {
+  await screen.findByRole('form', { name: 'Start work' });
+  fireEvent.change(draftField(), {
+    target: { value: 'Round the tide times' },
+  });
+  fireEvent.paste(draftField(), {
+    clipboardData: {
+      files: [new File(['image'], 'tide-table.png', { type: 'image/png' })],
+      items: [],
+    },
+  });
+  await screen.findByText('tide-table.png');
+  return draftField();
+}
+
+function expectStartBoxKept(field: HTMLTextAreaElement) {
+  // The same field, not a new box that was given the kept text.
+  expect(draftField()).toBe(field);
+  expect(field.value).toBe('Round the tide times');
+  expect(screen.getByText('tide-table.png')).toBeTruthy();
+  expect(dockIsOpen()).toBe(true);
+}
+
+test.each(OPEN_BY)(
+  'going from page to page keeps the dock open by %s, with its own start box, text and file',
+  async (openBy) => {
+    await openDockWithoutChat(openBy);
+    const field = await writeInStartBox();
+
+    await goTo('/projects/sample/files');
+    expectStartBoxKept(field);
+    await goTo('/projects/sample');
+    expectStartBoxKept(field);
+    await goTo('/');
+    expectStartBoxKept(field);
+    expect(starts).toHaveLength(0);
+  },
+);
+
+test.each(OPEN_BY)(
+  'Back to the page before keeps the start box of a dock open by %s',
+  async (openBy) => {
+    await openDockWithoutChat(openBy);
+    const field = await writeInStartBox();
+    await goTo('/projects/sample');
+
+    act(() => window.history.back());
+    await flushHistoryTraversals();
+
+    expect(navigationStore.getSnapshot().pathname).toBe('/');
+    expectStartBoxKept(field);
+  },
+);
+
+test.each(
+  OPEN_BY.flatMap((openBy) => [
+    [openBy, 'on the page it opened on', []] as const,
+    [openBy, 'after a page change', ['/projects/sample']] as const,
+  ]),
+)(
+  'Escape folds a dock open by %s, %s, and it stays folded',
+  async (openBy, _when, pages) => {
+    await openDockWithoutChat(openBy);
+    await screen.findByRole('form', { name: 'Start work' });
+    for (const page of pages) await goTo(page);
+
+    fireEvent.keyDown(draftField(), { key: 'Escape' });
+    await flushHistoryTraversals();
+
+    expect(dockIsOpen()).toBe(false);
+    expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+
+    // Opened again, it has a start box again, not an empty area.
+    act(() => regionModel!.setRegion('bottom', { visible: true }));
+    expect(
+      await screen.findByRole('form', { name: 'Start work' }),
+    ).toBeTruthy();
+  },
+);
+
+test('a New chat someone opened is still dismissed by a page change', async () => {
+  await openDockWithoutChat('the address');
+  const onClosed = vi.fn();
+  await showDraft('sample', undefined, { onClosed }, false);
+
+  await goTo('/projects/sample');
+
+  expect(onClosed).toHaveBeenCalledExactlyOnceWith('dismissed', message);
+});
+
+test('a phone shows Chats, not a start box, and a page change folds its dock', async () => {
+  fixture.mobile = true;
+  await openDockWithoutChat('the address');
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+
+  await goTo('/projects/sample');
+
+  expect(dockIsOpen()).toBe(false);
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(false);
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+});
+
+test('a New chat opened on a phone is dismissed by a page change, and the dock is as it was before', async () => {
+  fixture.mobile = true;
+  await openDockWithoutChat('the address');
+  const onClosed = vi.fn();
+  await showDraft('sample', undefined, { onClosed }, false);
+
+  await goTo('/projects/sample');
+
+  expect(onClosed).toHaveBeenCalledExactlyOnceWith('dismissed', message);
+  // It was open, with Chats, before New chat took it to full height.
+  expect(dockIsOpen()).toBe(true);
+  expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+});

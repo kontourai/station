@@ -14,7 +14,7 @@ import { isObjectRecord } from './record-guard.js';
 /**
  * Station#1369 Wave 1 — the versioned Workspace Pane descriptor/instance
  * contract. Data-only: no renderer execution, installation, authorization, or
- * availability claims. See docs/contexts/workspace-surfaces/CONTEXT.md for
+ * availability claims. See docs/architecture/modules/workspace-surfaces.md for
  * the vocabulary and the baseline `LayoutComponentRef` adapter boundary
  * this reuses rather than replaces.
  */
@@ -626,6 +626,8 @@ export interface WorkspacePaneDescriptor {
    * See {@link isBoundedWorkspacePanePreviewImage}.
    */
   previewImage?: string;
+  /** Opt in to a separately authenticated HTTPS app on a paired Station host. */
+  companionPort?: number;
   rendererId: WorkspacePaneRendererId;
   renderer: WorkspacePaneRendererRef;
   requiredRendererCapabilities?: WorkspacePaneRendererCapability[];
@@ -1259,6 +1261,19 @@ export function parseWorkspacePaneDescriptor(
   if (descriptorInput.icon !== undefined) {
     if (!isNonEmptyTrimmedString(descriptorInput.icon)) return null;
     descriptor.icon = descriptorInput.icon;
+  }
+  const port = descriptorInput.companionPort;
+  if (port !== undefined) {
+    if (
+      provenance.origin !== 'plugin' ||
+      renderer.kind !== 'plugin-component' ||
+      typeof port !== 'number' ||
+      !Number.isInteger(port) ||
+      port < 1024 ||
+      port > 65535
+    )
+      return null;
+    descriptor.companionPort = port;
   }
   if (descriptorInput.previewImage !== undefined) {
     if (!isBoundedWorkspacePanePreviewImage(descriptorInput.previewImage)) {

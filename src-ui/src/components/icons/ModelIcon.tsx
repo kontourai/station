@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SelectableModel } from '../../utils/modelCapabilities';
-import { BrandIcon, type BrandKey } from './BrandIcon';
+import { BrandIcon, type BrandKey, resolveBrandKey } from './BrandIcon';
 
 function brandForProvider(value: string | undefined): BrandKey | undefined {
   if (!value) return undefined;
@@ -75,10 +75,15 @@ export function resolveModelBrandKey(
 export function ModelIcon({
   model,
   size = 24,
+  adjacentEngineId,
+  adjacentIcons,
   fallback,
 }: {
   model: SelectableModel;
   size?: number;
+  /** With the engine mark already beside it, use the model glyph for a matching brand. */
+  adjacentEngineId?: string;
+  adjacentIcons?: readonly (string | undefined)[];
   /**
    * Shown when no brand mark resolves, in place of the name's initials. A
    * labelled control (a picker row) passes a glyph: initials are visible text
@@ -86,7 +91,12 @@ export function ModelIcon({
    */
   fallback?: ReactNode;
 }) {
-  const brand = resolveModelBrandKey(model);
+  const key = resolveModelBrandKey(model);
+  const brand =
+    (adjacentEngineId && key === resolveBrandKey(adjacentEngineId)) ||
+    (key && adjacentIcons?.includes(`brand:${key}`))
+      ? undefined
+      : key;
   return (
     <BrandIcon
       name={model.name}

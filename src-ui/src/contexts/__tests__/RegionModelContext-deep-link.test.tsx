@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { KeyboardShortcutsProvider } from '../KeyboardShortcutsContext';
 import { NavigationProvider } from '../NavigationContext';
 import { navigationStore } from '../navigation-store';
@@ -24,6 +26,7 @@ test.each(['activity', 'chat'])(
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>

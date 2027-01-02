@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
+import { StandaloneChatPane } from '../chat/ChatInteractionContexts';
 
 type ChatPaneFileDropBoundaryProps = Omit<
   ComponentPropsWithoutRef<'section'>,
@@ -17,6 +18,7 @@ type ChatPaneFileDropBoundaryProps = Omit<
   | 'onWheel'
 > & {
   children: ReactNode;
+  standaloneChatId?: string | null;
   enabled: boolean;
   /** Records passive activity on the dock without turning it into an action. */
   onActivity: () => void;
@@ -43,6 +45,7 @@ export function isChatPaneFileDropEnabled({
 /** The one production chat-pane root that owns external file drag and drop. */
 export function ChatPaneFileDropBoundary({
   children,
+  standaloneChatId,
   enabled,
   onActivity,
   onFocusWithinChange,
@@ -52,6 +55,10 @@ export function ChatPaneFileDropBoundary({
   ...sectionProps
 }: ChatPaneFileDropBoundaryProps) {
   const rootRef = useRef<HTMLElement | null>(null);
+  const standalone = useMemo(
+    () => (standaloneChatId ? { id: standaloneChatId, root: rootRef } : null),
+    [standaloneChatId],
+  );
   const drop = useChatPaneFileDrop({
     rootRef,
     enabled,
@@ -64,6 +71,7 @@ export function ChatPaneFileDropBoundary({
       {...sectionProps}
       aria-label="Chat dock"
       ref={rootRef}
+      tabIndex={standalone ? -1 : sectionProps.tabIndex}
       onMouseEnter={onActivity}
       onFocusCapture={() => {
         onFocusWithinChange(true);
@@ -93,7 +101,9 @@ export function ChatPaneFileDropBoundary({
           attach
         </div>
       )}
-      {children}
+      <StandaloneChatPane.Provider value={standalone}>
+        {children}
+      </StandaloneChatPane.Provider>
     </section>
   );
 }

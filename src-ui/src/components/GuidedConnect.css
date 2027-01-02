@@ -25,6 +25,16 @@
   margin: 0 auto;
 }
 
+.guided-connect__sign-out {
+  position: relative;
+  width: 100%;
+  padding-block-end: var(--k-space-1);
+}
+
+.guided-connect__sign-out > .button {
+  min-height: 44px;
+}
+
 .guided-connect__relay {
   width: 100%;
   text-align: start;

@@ -500,6 +500,7 @@ describe('BuiltinScheduler', () => {
     expect(schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({ body: reason }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -582,21 +583,22 @@ describe('BuiltinScheduler', () => {
     restarted.start();
     restarted.stop();
 
-    const failed = events.find((event) => event.event === 'job.failed');
-    expect(failed).toMatchObject({
+    expect(events.map(({ event }) => event)).not.toContain('job.failed');
+    const told = events.find((event) => event.event === 'job.interrupted');
+    expect(told).toMatchObject({
       job: 'abandoned',
       id: `${claimed.receipt.id}-1`,
-      error:
-        'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+      error: 'Station restarted while this was running.',
     });
     expect(schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({
-        category: 'job-failure',
+        category: 'job-interrupted',
         // Read when the recovered run is announced: the name people read.
-        title: 'Job "Abandoned check" failed',
-        body: 'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+        title: 'Abandoned check',
+        body: 'Station restarted while this was running.',
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -668,7 +670,8 @@ describe('BuiltinScheduler', () => {
     return {
       scheduler,
       schedule,
-      failures: () => events.filter((event) => event.event === 'job.failed'),
+      failures: () =>
+        events.filter((event) => event.event === 'job.interrupted'),
     };
   }
 
@@ -710,15 +713,15 @@ describe('BuiltinScheduler', () => {
     expect(booted.failures()[0]).toMatchObject({
       job: 'crashed-before-announcing',
       id: runId,
-      error:
-        'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+      error: 'Station restarted while this was running.',
     });
     expect(booted.schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({
-        category: 'job-failure',
-        title: 'Job "crashed-before-announcing" failed',
+        category: 'job-interrupted',
+        title: 'crashed-before-announcing',
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -2243,6 +2246,28 @@ describe('SchedulerService', () => {
     const providers = service.listProviders();
     expect(providers.length).toBeGreaterThanOrEqual(1);
     expect(providers.find((p) => p.id === 'built-in')).toBeDefined();
+  });
+
+  test('the weekly forecast omits a held Project schedule without disabling it', () => {
+    const [held, active] = service.projectWeek(
+      ['unavailable', undefined].map((hold) => ({
+        provider: 'built-in',
+        name: hold ?? 'active',
+        enabled: true,
+        prompt: 'brief',
+        projectId: 'atlas',
+        cron: '0 9 * * 1',
+        ...(hold ? { projectHold: 'unavailable' as const } : {}),
+      })),
+      '2026-12-14',
+    );
+    expect(active?.weekOccurrences?.times).toEqual([
+      '2026-12-14T09:00:00.000Z',
+    ]);
+    expect(held).toMatchObject({
+      enabled: true,
+      weekOccurrences: { times: [], truncated: false },
+    });
   });
 
   test('addJob and listJobs round-trip', async () => {

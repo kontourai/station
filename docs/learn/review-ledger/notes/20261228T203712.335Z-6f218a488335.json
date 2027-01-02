@@ -1,0 +1,17 @@
+{
+  "revision": "45f1d990078ee92ce9af30568f3bce360ff0f4bc",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared the start bar's narrow-row paragraph with StartComposer.css: the seven-digit floor and the 44px targets stay, the label and tooltip are unchanged, and a narrow model slot now takes the same 4px gaps with either pointer. The floor is given in digit widths instead of a pixel count, which depends on the font. The reading-place paragraphs still hold: a chat opens at the message somebody was reading, and a list that is too short for a moment no longer ends that search, while a reader who scrolls stays where they went. The run page's test now presses the row on a phone; the page's text about runs is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat/TranscriptVirtualizer.tsx","tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Viewed at full size after the narrow-row gap change. It shows an earlier version on purpose and stays.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Viewed at full size after the narrow-row gap change. The touch bar already shows the full model name with the same 4px gaps, so the picture still holds.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Home, Projects and Automations rows against the changed specs. Home now names the case without Station Assistant. Projects only waits longer for Station's first opening, and Automations presses the whole run row on a phone; what both cover is unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts","tests/project-lifecycle.spec.ts","tests/schedule-runs.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the paragraphs about task-first-home and its fixture. The outage cases, widths and themes are unchanged; the fixture can now list Station Assistant and answers the saved keys, which the guide doesn't describe.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"A dated review. sidebar-geometry only waits longer for Station's first opening; its cases and assertions, which the review counts, are unchanged.","inputs":["docs/reviews/workspace-map-20261015/README.md","tests/sidebar-geometry.spec.ts"]}
+  ]
+}

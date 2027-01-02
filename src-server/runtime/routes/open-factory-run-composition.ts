@@ -18,16 +18,13 @@ import type {
   OpenFactoryRunService,
   OpenFactoryTaskPort,
 } from '../../services/open-factory/open-factory-run-service.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import type { Logger } from '../../utils/logger.js';
 import { expandTilde } from '../../utils/paths.js';
 
 /** TaskGraph, as the run service uses it: idempotent create, read, status. */
 export function openFactoryTaskPort(
-  taskGraph: Pick<
-    TaskGraphService,
-    'createTaskIdempotent' | 'readTaskView' | 'updateTaskStatus'
-  >,
+  taskGraph: Pick<AuthoredTaskGraph, 'by' | 'readTaskView'>,
 ): OpenFactoryTaskPort {
   const record = (task: {
     id: string;
@@ -51,15 +48,23 @@ export function openFactoryTaskPort(
     workItemRef: task.workItemRef,
   });
   return {
-    async createTaskIdempotent(input, namespace, operationId, authorize) {
+    async createTaskIdempotent(
+      input,
+      namespace,
+      operationId,
+      startedBy,
+      authorize,
+    ) {
       return record(
-        await taskGraph.createTaskIdempotent(
-          input,
-          namespace,
-          operationId,
-          undefined,
-          authorize,
-        ),
+        await taskGraph
+          .by({ kind: 'person', person: { id: startedBy } })
+          .createTaskIdempotent(
+            input,
+            namespace,
+            operationId,
+            undefined,
+            authorize,
+          ),
       );
     },
     readTask(taskId) {
@@ -67,7 +72,10 @@ export function openFactoryTaskPort(
       return task ? record(task) : null;
     },
     async updateTaskStatus(taskId, status) {
-      await taskGraph.updateTaskStatus(taskId, status);
+      // The run moves its Task along; no person does.
+      await taskGraph
+        .by({ kind: 'station', reason: 'factory_run' })
+        .updateTaskStatus(taskId, status);
     },
   };
 }
@@ -103,7 +111,7 @@ export function composeOpenFactoryRunService(input: {
   homeDir: string;
   projects: Parameters<typeof openFactoryProjectPort>[0];
   taskGraph: Parameters<typeof openFactoryTaskPort>[0] &
-    Pick<TaskGraphService, 'bindFactoryAdmission'>;
+    Pick<AuthoredTaskGraph, 'bindFactoryAdmission'>;
   enabled: () => boolean;
   logger: Pick<Logger, 'warn'>;
   git?: OpenFactoryGitReader;

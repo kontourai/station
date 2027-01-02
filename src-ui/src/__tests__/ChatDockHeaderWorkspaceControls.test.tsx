@@ -68,7 +68,7 @@ function renderHeader(
       unreadCount: 0,
       focusSession: vi.fn(),
       onNewChat: vi.fn(),
-      setShowChatSettings: vi.fn(),
+      onOpenDetails: vi.fn(),
     },
     // The region's controls (placement, maximize, visibility) left this
     // header for the region bar with #2046 2b; only the pane's own toolbar
@@ -157,9 +157,7 @@ describe('header inbox toggle (from #1064 AC1/AC2)', () => {
     expect(screen.queryByRole('button', { name: 'Hide chats' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Show chats' })).toBeNull();
     // Its neighbours are still there, so an empty menu cannot pass this.
-    expect(
-      screen.getByRole('menuitem', { name: 'Background tasks' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Agents' })).toBeTruthy();
   });
 });
 
@@ -170,7 +168,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     openMoreMenu();
 
     const row = await screen.findByRole('menuitem', {
-      name: 'Background tasks',
+      name: 'Agents',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     expect(row.getAttribute('aria-expanded')).toBe('true');
@@ -195,7 +193,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     openMoreMenu();
 
     const row = await screen.findByRole('menuitem', {
-      name: 'Background tasks',
+      name: 'Agents',
     });
     expect(row.getAttribute('aria-haspopup')).toBeNull();
     expect(row.getAttribute('aria-expanded')).toBeNull();
@@ -213,7 +211,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
 
     expect(
       await screen.findByRole('menuitem', {
-        name: 'Background tasks — 3 running',
+        name: 'Agents — 3 running',
       }),
     ).toBeTruthy();
   });
@@ -233,7 +231,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     });
 
     const trigger = screen.getByRole('button', {
-      name: 'More dock actions — 3 background tasks running',
+      name: 'More dock actions — 3 agents running',
     });
     expect(trigger.querySelector('.chat-dock__more-badge')?.textContent).toBe(
       '3',
@@ -250,7 +248,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
     });
     expect(
       screen.getByRole('button', {
-        name: 'More dock actions — 1 background task running',
+        name: 'More dock actions — 1 agent running',
       }),
     ).toBeTruthy();
     unmount();
@@ -261,37 +259,17 @@ describe('header background tasks button (from #1064 AC3)', () => {
     expect(trigger.querySelector('.chat-dock__more-badge')).toBeNull();
   });
 
-  /**
-   * M1: the inventory's host arrives with a lazily loaded chunk and can fail to
-   * arrive at all. `toggleSessionInventoryOccurrence` refuses without its
-   * registration, and the header used to discard that boolean — so the row
-   * looked pressable and silently did nothing. It is disabled until the
-   * registration exists, derived from the registration itself.
-   */
-  test('the session inventory row refuses to look pressable before its host registers', () => {
+  test('the header keeps Browse turns as an action for a recorded chat', () => {
     renderHeader({
       workspaceControls: workspaceControls({
-        sessionInventory: {
-          hostId: 'session-inventory:test',
-          chatStoreId: 'chat-1',
-          executionId: 'exec-1',
-          executionRead: 'present',
-          mountRef: createRef<HTMLDivElement>(),
-          dockMode: 'bottom',
-          fullscreen: false,
-        },
+        sessionInventory: { chatStoreId: 'chat-1' },
       }),
     });
     openMoreMenu();
-
-    // The label says why, rather than leaving a dead row to guess at. The host
-    // never registers here: this suite's `useHostRequestAuthorityScope` stub
-    // returns undefined, which is also the real "no authority yet" case.
-    const row = screen.getByRole('menuitem', {
-      name: 'Chat inventory — loading',
-    });
-    expect(row.textContent).toContain('loading');
-    expect(row.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('menuitem', { name: 'Browse turns' })).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: /^Chat inventory/ }),
+    ).toBeNull();
   });
 
   /**
@@ -367,13 +345,13 @@ describe('one-bar rule (#3309)', () => {
     expect(
       screen.queryByRole('button', { name: /^More dock actions/ }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole('menuitemcheckbox', { name: 'Hide chats' }),
     ).toBeNull();
-    expect(
-      screen.queryByRole('menuitem', { name: 'Background tasks' }),
-    ).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Agents' })).toBeNull();
   });
 
   /**
@@ -390,7 +368,7 @@ describe('one-bar rule (#3309)', () => {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -402,7 +380,7 @@ describe('one-bar rule (#3309)', () => {
         unreadCount: 0,
         focusSession: vi.fn(),
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
     });
     expect(document.querySelector('.chat-dock__counter')).toBeNull();
@@ -430,7 +408,9 @@ describe('one-bar rule (#3309)', () => {
     // is closed, which leaves Chat settings as the only folded command.
     rerender(<ChatDockHeader {...props} workspaceControls={undefined} />);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
 
     // And back. Nothing pressed the trigger, so nothing should be open.
     rerender(<ChatDockHeader {...props} workspaceControls={controls} />);
@@ -470,14 +450,14 @@ describe('one-bar rule (#3309)', () => {
       // region bar (`RegionChromeBar.test.tsx` pins them there).
       'Hide chats',
       // Chat settings came back out of the menu as the bar's one gear.
-      'Chat settings',
+      'Open chat details',
       'More dock actions',
     ]);
     expect(screen.queryByLabelText('Hide Chat')).toBeNull();
     // Chat settings is the bar's gear, and so not also a row of the menu.
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     expect(
-      screen.queryByRole('menuitem', { name: 'Chat settings' }),
+      screen.queryByRole('menuitem', { name: 'Open chat details' }),
     ).toBeNull();
   });
 
@@ -518,7 +498,7 @@ describe('New chat on an open bar follows what the pane holds', () => {
     focusSession: vi.fn(),
     onNewChat: vi.fn(),
     showing,
-    setShowChatSettings: vi.fn(),
+    onOpenDetails: vi.fn(),
   });
   test.each([
     ['a chat', 'chat', true],
@@ -560,22 +540,23 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
         unreadCount,
         focusSession,
         onNewChat: vi.fn(),
-        setShowChatSettings: vi.fn(),
+        onOpenDetails: vi.fn(),
       },
       workspaceControls: workspaceControls(controls),
     });
     return { focusSession };
   }
 
-  test('the inbox toggle shows the working count and names it', async () => {
+  test('the closed list’s toggle says all in words, and draws one mark for what matters most', async () => {
     renderWorking({ isInboxOpen: false, inboxNeedsYouCount: 1 }, 2);
     const toggle = await screen.findByRole('button', {
       name: 'Show chats, 2 working, 1 needs you, 2 unread',
     });
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '2',
-    );
-    expect(toggle.hasAttribute('data-unread')).toBe(true);
+    expect(toggle.textContent).toBe('Chats');
+    const marks = [...toggle.querySelectorAll('.chats-mark')];
+    expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual([
+      'needs-you',
+    ]);
     // The bar's old "N chats working" dropdown and unread pill are gone.
     expect(
       screen.queryByRole('button', { name: /chats? working$/ }),
@@ -598,29 +579,22 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     expect(focusSession).toHaveBeenCalledWith('b');
   });
 
-  test('the toggle’s number is the inbox’s Running rows when the dock has them, not the open tabs', async () => {
+  test('the open list’s name counts the inbox’s Running rows, not the open tabs, and its words are just “Chats”', async () => {
     renderWorking({ isInboxOpen: true, inboxWorkingCount: 3 });
     const toggle = await screen.findByRole('button', {
       name: 'Hide chats, 3 working',
     });
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '3',
-    );
+    expect(toggle.textContent).toBe('Chats');
   });
 
-  test('beside a numbered toggle the background-task count is a dot, not a second number', async () => {
+  test('the background-task count is a number on the menu, beside the open list’s name', async () => {
     renderWorking({ backgroundTasksRunningCount: 1 });
     const trigger = await screen.findByRole('button', {
-      name: 'More dock actions — 1 background task running',
+      name: 'More dock actions — 1 agent running',
     });
-    expect(trigger.querySelector('.chat-dock__more-badge')).toBeNull();
-    expect(
-      trigger.querySelector('.action-overflow__status-dot'),
-    ).not.toBeNull();
-    // The toggle keeps its number.
-    expect(
-      document.querySelector('.chat-dock__inbox-working')?.textContent,
-    ).toBe('2');
+    expect(trigger.querySelector('.chat-dock__more-badge')?.textContent).toBe(
+      '1',
+    );
   });
 
   test('without an inbox toggle the More trigger carries the counts', async () => {
@@ -667,7 +641,7 @@ describe('the region’s commands fold into the More menu', () => {
             unreadCount: 0,
             focusSession: vi.fn(),
             onNewChat: vi.fn(),
-            setShowChatSettings: vi.fn(),
+            onOpenDetails: vi.fn(),
           }}
           workspaceControls={workspaceControls()}
           regionVisible
@@ -700,7 +674,7 @@ describe('ChatDockHeader More menu groups', () => {
       moreActions: [
         {
           key: 'turn-into-task',
-          label: 'New Task from this',
+          label: 'Make this a Task',
           onSelect: vi.fn(),
         },
       ],
@@ -708,14 +682,14 @@ describe('ChatDockHeader More menu groups', () => {
     expect(controls.backgroundTasksTriggerRef.current).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     const menu = screen.getByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: /Agents/ })).toBeNull();
     expect(
-      within(menu).queryByRole('menuitem', { name: /Background tasks/ }),
-    ).toBeNull();
-    expect(
-      within(menu).queryByRole('menuitem', { name: 'Chat settings' }),
+      within(menu).queryByRole('menuitem', { name: 'Open chat details' }),
     ).toBeNull();
     // Chat settings is the bar's gear instead, one press.
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
   });
 
   test('rows render by group — switch, this chat, copy, about — with one separator per boundary', () => {
@@ -745,7 +719,7 @@ describe('ChatDockHeader More menu groups', () => {
         },
         {
           key: 'turn-into-task',
-          label: 'New Task from this',
+          label: 'Make this a Task',
           onSelect: vi.fn(),
         },
       ],
@@ -761,8 +735,8 @@ describe('ChatDockHeader More menu groups', () => {
       expect.stringMatching(/^Open chat…/),
       '—',
       'Changed files',
-      'New Task from this',
-      'Background tasks',
+      'Make this a Task',
+      'Agents',
       '—',
       'Copy chat ID',
       '—',

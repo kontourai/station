@@ -23,6 +23,27 @@ let mutationError: Error | null = null;
 let projectDefaultEnvironment: { kind: 'saved'; id: string } | undefined;
 let environmentsFailure = false;
 let environmentsLoading = false;
+let sshIds = ['media'];
+let sshPath: string;
+function sshInventory() {
+  return {
+    data:
+      environmentsFailure || environmentsLoading
+        ? undefined
+        : sshIds.map((id) => ({
+            profile: {
+              id,
+              name: 'Home Media',
+              environmentId: 'env-media',
+              verifiedProjectPath: sshPath,
+            },
+            state: { phase: 'disconnected' },
+          })),
+    isSuccess: !environmentsFailure && !environmentsLoading,
+    isError: environmentsFailure,
+  };
+}
+
 let projectLoading = false;
 let projectFailure = false;
 // The selected Project record's LOCAL incarnation id (#480 identity
@@ -246,23 +267,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       };
     },
     useSshEnvironmentsQuery: () => ({
-      data:
-        environmentsFailure || environmentsLoading
-          ? undefined
-          : [
-              {
-                profile: {
-                  id: 'media',
-                  name: 'Home Media',
-                  environmentId: 'env-media',
-                  verifiedProjectPath:
-                    '/home/user/dev/github/kontourai/station',
-                },
-                state: { phase: 'disconnected' },
-              },
-            ],
-      isSuccess: !environmentsFailure && !environmentsLoading,
-      isError: environmentsFailure,
+      ...sshInventory(),
+      refetch: async () => sshInventory(),
     }),
     // #790: an `access:manage`-gated read — undefined data models the 403 a
     // non-operator browser session receives.
@@ -294,6 +300,8 @@ describe('DelegationLauncher', () => {
     mutationError = null;
     environmentsFailure = false;
     environmentsLoading = false;
+    sshIds = ['media'];
+    sshPath = '/home/user/dev/github/kontourai/station';
     projectLoading = false;
     projectFailure = false;
     projectId = 'project:station';
@@ -598,6 +606,29 @@ describe('DelegationLauncher', () => {
         requestScope: INVOCATION_SCOPE,
       }),
     );
+  });
+
+  test('clears the missing default warning when the user chooses a different Station', () => {
+    projectDefaultEnvironment = { kind: 'saved', id: 'deleted-environment' };
+    peerCredentials = [];
+    render(
+      <DelegationLauncher
+        isOpen
+        apiBase="http://station.test"
+        projectSlug="station"
+        initialPrompt="Keep this draft"
+        onClose={vi.fn()}
+        onDelegated={vi.fn()}
+      />,
+    );
+    const warning = /Your saved Station is still selected but unavailable/;
+    expect(screen.getByText(warning)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change routing' }));
+    const station = screen.getByLabelText('Station');
+    fireEvent.change(station, { target: { value: 'current' } });
+    expect(station).toHaveProperty('value', 'current');
+    expect(screen.queryByText(warning)).toBeNull();
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 
   test('keeps the configured remote while inventory loads', async () => {
@@ -985,6 +1016,98 @@ describe('DelegationLauncher', () => {
     expect(sent.input).not.toHaveProperty('requestScope');
     expect(sent.input).not.toHaveProperty('apiBase');
     expect(screen.getByText(/Offer not verified from here/)).toBeTruthy();
+  });
+
+  test.each(['removed', 'replaced', 'duplicate', 'failed', 'loading', 'peer'])(
+    'an SSH task without a Project keeps its draft and blocks a %s destination despite cached workers',
+    async (change) => {
+      peerCredentials = [];
+      const launcher = () => (
+        <DelegationLauncher
+          isOpen
+          routingExpanded
+          apiBase={INVOCATION_API_BASE}
+          initialEnvironmentId="env-media"
+          initialPrompt="Keep my draft"
+          onClose={vi.fn()}
+          onDelegated={vi.fn()}
+        />
+      );
+      const view = render(launcher());
+      const submit = screen.getByRole('button', { name: 'Delegate' });
+      expect(submit).toHaveProperty('disabled', false);
+      if (change === 'removed' || change === 'peer') sshIds = [];
+      if (change === 'replaced') sshIds = ['replacement'];
+      if (change === 'duplicate') sshIds.push('second-folder');
+      environmentsFailure = change === 'failed';
+      environmentsLoading = change === 'loading';
+      if (change === 'peer')
+        peerCredentials = [
+          {
+            environmentId: 'env-media',
+            apiBase: 'https://replacement.test',
+            scope: 'orchestration:operate',
+            label: 'Replacement',
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ];
+      view.rerender(launcher());
+      expect(submit).toHaveProperty('disabled', true);
+      fireEvent.submit(screen.getByLabelText('Task').closest('form')!);
+      expect(mutateAsync).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Task')).toHaveProperty(
+        'value',
+        'Keep my draft',
+      );
+      expect(screen.getByLabelText('Station')).toHaveProperty(
+        'value',
+        'env-media',
+      );
+      if (change === 'failed' || change === 'loading') {
+        environmentsLoading = false;
+        environmentsFailure = false;
+        view.rerender(launcher());
+        fireEvent.click(submit);
+        await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+        expect(mutateAsync.mock.calls[0][0].input.target.environment).toEqual({
+          kind: 'saved',
+          id: 'env-media',
+        });
+        return;
+      }
+      fireEvent.change(screen.getByLabelText('Station'), {
+        target: { value: 'current' },
+      });
+      fireEvent.click(submit);
+      expect(mutateAsync).toHaveBeenCalledOnce();
+      expect(mutateAsync.mock.calls[0][0].input.target.environment).toEqual({
+        kind: 'current',
+      });
+    },
+  );
+
+  test('rechecks the saved SSH folder at send time even without an inventory update in the browser', async () => {
+    render(
+      <DelegationLauncher
+        isOpen
+        apiBase={INVOCATION_API_BASE}
+        initialEnvironmentId="env-media"
+        initialPrompt="Review the intended checkout"
+        onClose={vi.fn()}
+        onDelegated={vi.fn()}
+      />,
+    );
+    const submit = screen.getByRole('button', { name: 'Delegate' });
+    expect(submit).toHaveProperty('disabled', false);
+    sshPath = '/home/user/dev/github/another/project';
+    fireEvent.click(submit);
+    await screen.findByText('This destination could not be confirmed.');
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Task')).toHaveProperty(
+      'value',
+      'Review the intended checkout',
+    );
   });
 
   test('an edited task cannot follow a replaced saved peer, even after changing the model', () => {

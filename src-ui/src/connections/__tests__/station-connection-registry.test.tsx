@@ -339,6 +339,11 @@ describe('Station connection registry', () => {
     expect(lease.connection.capabilities.liveEvents.state).toBe('allowed');
     expect(lease.connection.capabilities.folderSelect.state).toBe('denied');
     expect(lease.connection.capabilities.fullAccess.state).toBe('denied');
+    expect(lease.connection.capabilities.checkpointRead.state).toBe('allowed');
+    expect(lease.connection.capabilities.checkpointRestore).toEqual({
+      state: 'denied',
+      reason: 'direct-connection-required',
+    });
     const binding = lease.connection.binding;
     lineage = 'receiver-principal-two';
     const recovered = await resolveStationConnection({
@@ -402,6 +407,34 @@ describe('Station connection registry', () => {
       (active.lastSuccessAt ?? 0) + 10_000,
     );
     expect(after.station).toBe(before.station);
+  });
+
+  it('names the other saved Stations, never the one in use, and says when one was added', () => {
+    const seen: MountedConnections[] = [];
+    render(
+      <RegistryTree
+        client={new QueryClient()}
+        namespace="source-authority"
+        capture={(value) => seen.push(value)}
+      />,
+    );
+    const alone = seen.at(-1)!;
+    const active = alone.profiles.activeConnection!;
+    const others = (value: MountedConnections) =>
+      value.station.otherStations().map(({ id, name }) => {
+        expect(id).not.toBe(active.id);
+        return name;
+      });
+    // Earlier tests of this file saved some.
+    const before = others(alone);
+    expect(before).toHaveLength(alone.profiles.connections.length - 1);
+    act(() => {
+      alone.profiles.addConnection('Studio', 'https://studio.test');
+    });
+    const joined = seen.at(-1)!;
+    // A new value: whoever only reads this context draws again.
+    expect(joined.station).not.toBe(alone.station);
+    expect(others(joined)).toEqual([...before, 'Studio']);
   });
 
   it('retires pending direct verification before it can publish after source replacement', async () => {

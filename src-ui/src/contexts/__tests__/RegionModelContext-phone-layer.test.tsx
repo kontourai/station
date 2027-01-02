@@ -20,6 +20,7 @@ import {
   flushHistoryTraversals,
   reportHistoryPositions,
 } from '../../__tests__/fixtures/history-traversals';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { useChatDockOverlays } from '../../components/chat-dock/useChatDockOverlays';
 import {
   DIALOG_HISTORY_KEY,
@@ -89,6 +90,7 @@ async function mount(children?: React.ReactNode) {
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Probe />
           {children}
         </RegionModelProvider>
@@ -279,6 +281,7 @@ describe('a pane opened on a phone opens over Chat', () => {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>
@@ -397,6 +400,7 @@ describe('a pane opened on a phone opens over Chat', () => {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>
@@ -433,6 +437,7 @@ describe('a pane opened on a phone opens over Chat', () => {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>
@@ -474,6 +479,7 @@ describe('a pane opened on a phone opens over Chat', () => {
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <Probe />
           </RegionModelProvider>
         </NavigationProvider>
@@ -1000,7 +1006,6 @@ function SectionPush() {
   const { navigateToSection } = useSectionNavigation(
     ['workspace', 'layouts'],
     'workspace',
-    { scrollOnNavigate: false },
   );
   return (
     <>

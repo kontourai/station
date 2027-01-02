@@ -1,4 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useListedChats } from '../../components/chat-dock/listed-chats';
+import { useWorkDone } from '../../components/chat-dock/useWorkDone';
 import {
   useChangeWorkSnooze,
   useWorkSnoozes,
@@ -32,6 +34,17 @@ export interface HomeWorkLanes {
   recentlyFinished: HomeLaneItem[];
   snoozed: HomeLaneItem[];
   settled: HomeLaneItem[];
+  /**
+   * Chats the person marked done, out of the lanes above until they are
+   * reopened. One that is running or needs the person stays in its lane.
+   * Present only when non-empty, like `drafts`.
+   */
+  done?: HomeLaneItem[];
+  /**
+   * Chats asked in a channel or a Task, which are in no lane
+   * (`useListedChats`). Present only when non-empty.
+   */
+  askedElsewhere?: HomeWorkItem[];
   snoozedUntil: ReadonlyMap<string, number>;
   now: number;
   isWoken: (id: string) => boolean;
@@ -68,6 +81,12 @@ export function useHomeWorkLanes(
   const { namespace } = useAuthorityPersistence();
   const now = useCoarseNow();
   const snoozeMap = useWorkSnoozes(items, now, workFacts);
+  const listed = useListedChats(items, now, workFacts);
+  const askedElsewhere = useMemo(() => {
+    const inList = new Set(listed);
+    return items.filter((item) => !inList.has(item));
+  }, [items, listed]);
+  const isDone = useWorkDone(workFacts);
   const changeSnooze = useChangeWorkSnooze();
   const update = (id: string, until: number | null) => {
     const item = items.find((item) => item.id === id);
@@ -96,7 +115,9 @@ export function useHomeWorkLanes(
   // `laneItems[i].id` may differ from `items[i].id` in a future render even
   // for "the same" row (conversationId promotion, task correlation forming);
   // `.stableId` is what stays constant.
-  const laneItems = withStableIds(items, identityAliasRef.current);
+  // Rows held before this render: one that returns is not a late load.
+  const seen = new Set(identityAliasRef.current.values());
+  const laneItems = withStableIds(listed, identityAliasRef.current);
   const presentIds = new Set(laneItems.map((item) => item.id));
 
   const partition = partitionHomeWorkItems({
@@ -105,6 +126,21 @@ export function useHomeWorkLanes(
     now,
     snoozedUntil,
   });
+
+  const done: HomeLaneItem[] = [];
+  for (const lane of [
+    'idle',
+    'recentlyFinished',
+    'settled',
+    'external',
+  ] as const) {
+    const items = partition[lane] ?? [];
+    const marked = items.filter(isDone);
+    if (marked.length) {
+      done.push(...marked);
+      partition[lane] = items.filter((item) => !isDone(item));
+    }
+  }
 
   // "Woke from snooze" pill: any id that was in the snoozed lane last time
   // this hook ran and is not this time (natural lapse or an explicit
@@ -129,11 +165,11 @@ export function useHomeWorkLanes(
   // One order over the union of the live lanes, then filtered per lane: a
   // row keeps its place among its lane peers across status churn, and a
   // Running -> Idle transition does not re-enter it as "new" at the top.
-  orderRef.current = computeStableActiveOrder(orderRef.current, [
-    ...partition.needsYou,
-    ...partition.running,
-    ...partition.idle,
-  ]);
+  orderRef.current = computeStableActiveOrder(
+    orderRef.current,
+    [...partition.needsYou, ...partition.running, ...partition.idle],
+    seen,
+  );
   const needsYou = orderItemsByKeys(partition.needsYou, orderRef.current);
   const running = orderItemsByKeys(partition.running, orderRef.current);
   const idle = orderItemsByKeys(partition.idle, orderRef.current);
@@ -151,6 +187,8 @@ export function useHomeWorkLanes(
     recentlyFinished,
     snoozed,
     settled,
+    ...(done.length ? { done: sortSettledTail(done) } : {}),
+    ...(askedElsewhere.length ? { askedElsewhere } : {}),
     snoozedUntil,
     now,
     isWoken: (id: string) => wokeAtRef.current.has(id),

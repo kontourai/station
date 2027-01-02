@@ -1,0 +1,7 @@
+{
+  "revision": "8cff253e33fad9d704e4dbbc964acc8bb09d846d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the naming passage against modelListLabels: two routes to one model now show the route, two that differ in more show the whole id. The sentence says so; the rest of the passage is unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/utils/modelCapabilities.ts"]}
+  ]
+}

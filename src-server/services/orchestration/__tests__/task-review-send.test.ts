@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { deriveThreadState } from '@kontourai/station-contracts/task-review';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
@@ -16,18 +17,22 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { derivedConversationTitle } from '../conversation-title.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../session-lifecycle-service.js';
 import { TURN_DEDUP_MAX_ENTRIES } from '../station-turn-dedup-bindings.js';
 import { createTaskLeadReader } from '../task-question-wake.js';
+import { TaskReviewLeadReader } from '../task-review-lead.js';
 import { TaskReviewSend } from '../task-review-send.js';
 import { ThreadInboxDelivery } from '../thread-inbox.js';
 
 const makeTempDir = trackTempDirs();
 const LEAD = 'review-lead';
-const OWNER = 'human:local:owner';
+/** The lead's recorded owner: the Station's owner, who leads the Task. */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const write = {
   taskId: 'task-review',
   taskCreatedAt: '2026-10-25T00:00:00.000Z',
@@ -48,6 +53,8 @@ class CountingAdapter extends GateTestAdapter {
     return { threadId: input.threadId, turnId: `turn-${sends.length}` };
   }
 }
+/** Whether the lead has Station's review tools, as the runtime reads it. */
+let canReply = true;
 interface World {
   store: EventStore;
   service: OrchestrationService;
@@ -102,7 +109,10 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
       service.inspectTurnDelivery(id, key, INTERNAL_SESSION_READ_SCOPE),
     start: async (placement) => {
       if (indeterminate === 'refused')
-        throw new Error('Start refused before effect');
+        // A refusal with a known reason: one without is tried again first.
+        throw Object.assign(new Error('Start refused before effect'), {
+          code: SESSION_ENDED_REJECTION_CODE,
+        });
       if (indeterminate) return { outcome: 'indeterminate' };
       // Production's start port (#4512 dispatch origin included); only the
       // foreground execution behind it is this direct dispatch.
@@ -140,16 +150,29 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
   const task = {
     id: write.taskId,
     projectId: write.projectId,
+    title: 'Refresh the plan picker',
     createdAt: write.taskCreatedAt,
     status: 'in_progress',
     sessionId: LEAD,
   } as TaskRecord;
   const committedAtSubmit: string[][] = [];
+  const leadReader = new TaskReviewLeadReader({
+    eventStore: store,
+    startedEngine: () => 'claude',
+    startedMetadata: () => undefined,
+    callerRecord: () => undefined,
+    target: () => undefined,
+    isOperatorPrincipal: () => false,
+  });
   const send = new TaskReviewSend({
     store: store.taskReviewStore(),
     readTask: () => task,
     readLead: createTaskLeadReader({ eventStore: store, service }),
     conversationOf: (id) => id,
+    leadCanReply: () => canReply,
+    readTurn: (sessionId, turnId) => leadReader.turn(sessionId, turnId),
+    startedTurn: (conversationId, key) =>
+      leadReader.startedTurn(conversationId, key),
     inbox: {
       entry: (...args) => inbox.entry(...args),
       nonDeliveryReason: (...args) => inbox.nonDeliveryReason(...args),
@@ -217,10 +240,11 @@ async function emit(
     ).toBe(true),
   );
 }
+/** Started as a Task dispatch starts its lead: the owner in `metadata.userId`. */
 async function lead(w: ReturnType<typeof boot>) {
   await w.service.dispatch({
     type: 'startSession',
-    input: { threadId: LEAD, provider: 'claude' },
+    input: { threadId: LEAD, provider: 'claude', metadata: { userId: OWNER } },
   });
   await emit(w, 'session.started', {
     sessionId: LEAD,
@@ -261,6 +285,7 @@ const read = (w: ReturnType<typeof boot>, threadId: string) =>
 afterEach(async () => {
   for (const w of [...open]) await close(w);
   sends = [];
+  canReply = true;
 });
 
 describe('Task review send over the durable inbox', () => {
@@ -309,7 +334,7 @@ describe('Task review send over the durable inbox', () => {
       '> Also cover CRLF.',
       'task_thread_reply',
       'task_thread_resolve',
-      'Commit your changes before claiming a commit.',
+      'Commit only the files you changed, before claiming a commit.',
     ])
       expect(text).toContain(value);
     expect(w.committedAtSubmit).toEqual([['comment', 'reply', 'sent']]);
@@ -317,6 +342,84 @@ describe('Task review send over the durable inbox', () => {
       w.store.threadInboxStore().list(LEAD)[0]!.payload,
     );
     expect(payload.actor.userId).toBe(OWNER);
+  });
+  test('a lead without the review tools is asked to answer in its chat, by comment number, and is never told of them', async () => {
+    canReply = false;
+    const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));
+    await lead(w);
+    const first = thread(w);
+    const second = thread(w, 'second');
+    expect(
+      await w.send.send(write, {
+        threadIds: [first, second],
+        operationId: 'send',
+        mode: 'send',
+      }),
+    ).toMatchObject({ success: true, data: { status: 'queued' } });
+    await w.inbox.idle();
+    const text = sends[0]!.input;
+    expect(text).toContain('Answer in this chat.');
+    // The chat this opens is named after the Task, not after the instruction.
+    expect(derivedConversationTitle(text)).toBe(
+      'Refresh the plan picker · review comments',
+    );
+    expect(text).toMatch(/^Comment #1$/m);
+    expect(text).toMatch(/^Comment #2$/m);
+    expect(text).toContain('> Please fix the quoted section.');
+    for (const value of ['task_thread_', 'Delivery key', first, second])
+      expect(text).not.toContain(value);
+  });
+  test('an unanswered comment reads as finished after its turn, survives a restart, and can be sent again', async () => {
+    const path = join(makeTempDir('review-send-'), 'events.sqlite');
+    const first = boot(path);
+    await lead(first);
+    const id = thread(first);
+    const sent = await send(first, id);
+    if (!sent.success) throw new Error(sent.error);
+    const key = sent.data.deliveryKey;
+    await first.inbox.idle();
+    await emit(first, 'turn.started', {
+      turnId: 'turn-1',
+      prompt: 'review',
+      invocationId: sends[0]?.invocationId,
+    });
+    expect(first.send.leadTurn(id, key)).toMatchObject({
+      sessionId: LEAD,
+      turnId: 'turn-1',
+      state: 'working',
+    });
+    // While it works, the same unchanged comment is still one delivery.
+    expect(await send(first, id, 'again')).toEqual(sent);
+    await emit(first, 'turn.completed', {
+      turnId: 'turn-1',
+      invocationId: sends[0]?.invocationId,
+    });
+    await close(first, true);
+
+    const second = boot(path);
+    expect(second.send.leadTurn(id, key)?.state).toBe('finished');
+    // The inbox forgets a settled entry after a week. The comment does not.
+    vi.spyOn(second.inbox, 'entry').mockReturnValue(undefined);
+    expect(second.send.leadTurn(id, key)?.state).toBe('finished');
+    expect(second.send.deliveryStatusFor(id, key)).toBe('confirmed');
+    vi.mocked(second.inbox.entry).mockRestore();
+    // A replay of the original request still answers for the original send.
+    expect(await send(second, id)).toEqual(sent);
+    expect(read(second, id).events.map((e) => e.kind)).toEqual([
+      'comment',
+      'sent',
+    ]);
+    const retried = await send(second, id, 'retry');
+    if (!retried.success) throw new Error(retried.error);
+    expect(retried.data.deliveryKey).not.toBe(key);
+    await second.inbox.idle();
+    await vi.waitFor(() => expect(sends).toHaveLength(2));
+    expect(read(second, id).events.map((e) => e.kind)).toEqual([
+      'comment',
+      'sent',
+      'send-failed',
+      'sent',
+    ]);
   });
   test('a busy lead queues until turn.completed and is never steered; the same selection twice has one inbox entry', async () => {
     const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));
@@ -414,10 +517,11 @@ describe('Task review send over the durable inbox', () => {
   });
   test('a lead without a recorded owner is unavailable before Sent', async () => {
     const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));
-    await w.service.dispatch({
-      type: 'startSession',
-      input: { threadId: LEAD, provider: 'claude' },
-    });
+    // The owner starts it, but the engine's start record names nobody.
+    await w.service.dispatch(
+      { type: 'startSession', input: { threadId: LEAD, provider: 'claude' } },
+      { userId: OWNER },
+    );
     await emit(w, 'session.started', { sessionId: LEAD, metadata: {} });
     const id = thread(w);
     expect(await send(w, id)).toMatchObject({
@@ -615,7 +719,10 @@ describe('Task review send over the durable inbox', () => {
     const ids = ['large-one', 'large-two', 'large-three'].map((op) =>
       thread(w, op),
     );
-    for (const id of ids) {
+    // Fit the budget exactly halfway through a round of removals. The final
+    // replies include a surrogate pair and differ by one UTF-16 code unit.
+    for (const [index, id] of ids.entries()) {
+      const latest = `LATEST🦊${'x'.repeat(497 + index)}`;
       for (let n = 0; n < 151; n++) {
         expect(
           w.store.taskReviewStore().appendReviewEvent({
@@ -623,7 +730,7 @@ describe('Task review send over the durable inbox', () => {
             threadId: id,
             event: {
               kind: 'reply',
-              body: `${n === 150 ? 'LATEST' : `older-${n}`}\n${'x\n'.repeat(396)}`,
+              body: n === 150 ? latest : `older-${n}\n${'x\n'.repeat(396)}`,
               operationId: `reply-${n}`,
             },
           }).success,
@@ -660,8 +767,23 @@ describe('Task review send over the durable inbox', () => {
     expect(messages[0]).not.toContain('earlier replies omitted');
     for (let n = 0; n < 150; n++)
       expect(messages[0]).toContain(`> older-${n}\n`);
-    expect(messages[1]).toMatch(/earlier replies omitted, [1-9][0-9]*/);
-    expect(messages[1]).not.toContain('> older-0');
+    expect(messages[1]).toHaveLength(CHAT_INPUT_MAX_CHARS - 10_000);
+    const sections = messages[1]!.split('\nThread ').slice(1);
+    expect(sections).toHaveLength(2);
+    for (const [index, omitted] of [42, 41].entries()) {
+      const section = sections[index]!;
+      expect(section).toContain(JSON.stringify(ids[index + 1]));
+      expect(section).toContain(
+        `> Please fix the quoted section.\n[earlier replies omitted, ${omitted}]`,
+      );
+      expect(section.match(/^> older-\d+$/gm)).toEqual(
+        Array.from(
+          { length: 150 - omitted },
+          (_, n) => `> older-${n + omitted}`,
+        ),
+      );
+      expect(section).toContain('> LATEST🦊');
+    }
     expect(read(w, ids[1]!).events).toHaveLength(153);
   });
   test('a selection whose minimal opening and latest comments cannot fit is refused before Sent with an actionable next step', async () => {

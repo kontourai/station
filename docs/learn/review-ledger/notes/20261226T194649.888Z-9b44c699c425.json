@@ -1,0 +1,27 @@
+{
+  "revision": "c3515cd1c7b20d48a1ea5835d48114ef2269f042",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Only names the device workspace's live view and links to its guide; a sharper picture of a Browser page at rest changes nothing it says. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/README.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Historical record with a link to the glossary; the Browser pane is still a stream from a server-side Chromium. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Frames still travel as one view-scoped binary fetch stream and a stale one is dropped; the sharp still is one more frame on that same stream. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"D1 still holds: a server-side Chromium streams frames to every client. The still comes from the same producer. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The map links to Shared live surface, where I described the still; the owner and its files are the same. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/architecture/module-map.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Historical research with a link to the current pages; nothing in it depends on the picture's pixels. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/design/browser-preview-host-spike.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Historical 1.0 design with a link to the current pages; unaffected. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/glossary.md","note":"Live surface: one producer's frames fanned out to viewers, input and a control lease. Still true with a still, which is a frame. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/glossary.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the inline view, Float and the link to viewing a live surface: hiding a viewer still ends its subscription. The sharpness is described behind that link. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/guides/browser-workspace.md","src-server/services/browser/chromium-screencast-producer.ts"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Added Sharpness (Browser): checked against STILL_AFTER_MS, STILL_MAX_BYTES, the saving quality and the recorders, which don't ask for stills. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/reference/browser-and-devices.md"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Devices get no stills: only the Browser's producer takes them, and a fitted view keeps the frame's size. Checked again: only how long the producer waits after a new size changed.","inputs":["docs/guides/mobile-device-workspace.md","src-server/services/browser/chromium-screencast-producer.ts"]}
+  ]
+}

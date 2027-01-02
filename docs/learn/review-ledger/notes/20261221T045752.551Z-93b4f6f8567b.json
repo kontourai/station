@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Authority model v2 follow-up source review of task-room-shared-agent.ts: any person member is held to the shared Agent rule, not only deployment accounts. Searched this page for claims about who may open preapproved or delegation pairing offers, conversation context, fork, summary and stats ownership, devices paired before every device had a principal, relay management standing, plugin operator answers, unresolvable principals and the peer Project catalogue, the Task board list, the remote Station principal's spelling for older peers, and shared Agent and learning reads; contradicting claims were updated in this change and this page's cited claims are otherwise unaffected. Not a full re-read of unrelated sections.","inputs":["src-server/services/projects/task-room-shared-agent.ts"]}
+  ]
+}

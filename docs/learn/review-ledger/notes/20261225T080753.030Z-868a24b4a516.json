@@ -1,0 +1,41 @@
+{
+  "revision": "c60b3071615f0b55bffee76752bca427bc5dd306",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Corrected: only the connection's own environment can hold a login, an account's cannot. Checked against validateCredentialProfileEnv in connection-env.ts.","inputs":["docs/guides/connections.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The layers of a Claude run's environment are the same and in the same order; on Windows a later layer now replaces every spelling of a name. The citing pages describe the order, which holds.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"One clause was corrected. The citing pages do not describe it.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"One clause was corrected. The citing pages do not describe it.","inputs":["docs/guides/connections.md"]}
+  ]
+}

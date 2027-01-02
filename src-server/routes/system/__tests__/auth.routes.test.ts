@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import {
   bindRuntimeLocalOperator,
@@ -8,14 +9,21 @@ import {
 vi.mock('../../../telemetry/metrics.js', () => ({
   authOps: { add: vi.fn() },
 }));
+const app = vi.hoisted(() => ({
+  getStatus: async (): Promise<unknown> => ({
+    authenticated: true,
+    method: 'sso',
+  }),
+  renew: async () => ({ success: true, message: 'Renewed' }),
+}));
+const identity = vi.hoisted(() => ({
+  getIdentity: async () => ({ alias: 'testuser', name: 'Test User' }),
+}));
+const current = vi.hoisted(() => ({ identity: undefined as unknown }));
 vi.mock('../../../providers/registries/registry.js', () => ({
-  getAuthProvider: () => ({
-    getStatus: async () => ({ authenticated: true, method: 'sso' }),
-    renew: async () => ({ success: true, message: 'Renewed' }),
-  }),
-  getUserIdentityProvider: () => ({
-    getIdentity: async () => ({ alias: 'testuser', name: 'Test User' }),
-  }),
+  authProviderSource: () => 'acme-login',
+  getAuthProvider: () => app,
+  getUserIdentityProvider: () => current.identity ?? identity,
   getUserDirectoryProvider: () => ({
     searchPeople: async (q: string) => [{ alias: q, name: q }],
     lookupPerson: async (alias: string) => ({ alias, name: alias }),
@@ -30,6 +38,100 @@ describe('Auth Routes', () => {
     const body = await json(await app.request('/status'));
     expect(body.authenticated).toBe(true);
     expect(body.user).toEqual({ alias: 'testuser', name: 'Test User' });
+  });
+
+  test('while the App is silent, nobody is named and nobody is signed in', async () => {
+    const answers = app.getStatus;
+    app.getStatus = () => new Promise(() => undefined);
+    try {
+      const routes = createAuthRoutes(undefined, (id) =>
+        id === 'acme-login' ? 'Acme' : undefined,
+      );
+      expect(await json(await routes.request('/status'))).toEqual({
+        provider: 'Acme',
+        status: 'checking',
+        expiresAt: null,
+        message: '',
+        user: null,
+      });
+      // Only who runs this Station can see to it that the App answers.
+      expect(
+        await json(await withOperatorPrincipal(routes).request('/status')),
+      ).toMatchObject({
+        status: 'checking',
+        mayAskAgain: true,
+        user: null,
+      });
+    } finally {
+      app.getStatus = answers;
+    }
+  });
+
+  describe('who the person is', () => {
+    const answers = identity.getIdentity;
+    const signIn = { provider: 'acme', status: 'valid' };
+    // A person once known is remembered for the process: each test gets a copy.
+    const status = async () => {
+      vi.resetModules();
+      const { createAuthRoutes: fresh } = await import('../auth.js');
+      const routes = fresh();
+      return async () => json(await routes.request('/status'));
+    };
+    beforeEach(() => {
+      app.getStatus = async () => signIn;
+    });
+    afterEach(() => {
+      identity.getIdentity = answers;
+      app.getStatus = async () => ({ authenticated: true, method: 'sso' });
+    });
+
+    test('silence holds the first screen for a second, and names nobody', async () => {
+      const asked = vi.fn(() => new Promise<never>(() => undefined));
+      identity.getIdentity = asked;
+      const read = await status();
+      const startedAt = performance.now();
+      const both = await Promise.all([read(), read()]);
+      expect(performance.now() - startedAt).toBeLessThan(2_500);
+      // Not the name of whoever runs this computer either.
+      expect(both).toEqual([
+        { ...signIn, user: null },
+        { ...signIn, user: null },
+      ]);
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    test('an error there leaves the sign-in as it was answered', async () => {
+      identity.getIdentity = async () => {
+        throw new Error('down');
+      };
+      expect(await (await status())()).toEqual({ ...signIn, user: null });
+    });
+
+    test('an App replaced while it was asked does not name anybody later', async () => {
+      let known!: (user: { alias: string; name: string }) => void;
+      identity.getIdentity = () => new Promise((resolve) => (known = resolve));
+      const read = await status();
+      expect((await read()).user).toBeNull();
+      current.identity = {
+        getIdentity: async () => ({ alias: 'next', name: 'Next' }),
+      };
+      try {
+        known({ alias: 'removed', name: 'Removed' });
+        await new Promise((later) => setTimeout(later, 0));
+        expect((await read()).user).toMatchObject({ name: 'Next' });
+      } finally {
+        current.identity = undefined;
+      }
+    });
+
+    test('once it is known, the next read has the name', async () => {
+      let known!: (user: { alias: string; name: string }) => void;
+      identity.getIdentity = () => new Promise((resolve) => (known = resolve));
+      const read = await status();
+      expect((await read()).user).toBeNull();
+      known({ alias: 'later', name: 'Later' });
+      expect((await read()).user).toMatchObject({ name: 'Later' });
+    });
   });
 
   test('POST /renew returns success', async () => {

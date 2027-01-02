@@ -40,11 +40,43 @@
  * Station's agent tools cannot perform these verbs; their path is a proposal
  * a person completes.
  */
+
+import { pairingScopeIncludes } from '@kontourai/station-contracts/environment-security';
 import type { Context, MiddlewareHandler } from 'hono';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
+import {
+  grantedPairingScope,
+  type PairingScopeContextStore,
+  requiredPairingScope,
+} from '../../security/pairing-route-scopes.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 
 /** The refusal code, shared by the routes and the tools that read it. */
 export const PLUGIN_PERSON_APPROVAL_REQUIRED = 'person-approval-required';
+
+/**
+ * RD-2: every unbound device is the operator narrowed by its pairing scope,
+ * so an answer kept for the operator also needs the scope of the change it
+ * leads to: the operator's plugin asks and source statuses lead to an
+ * install, so a device that could not install (a read-only grant) is not
+ * shown them. A request with no device scope (the operator's credential or
+ * session) holds every scope.
+ */
+export function holdsPluginChangeScope(c: Context): boolean {
+  // RD-1: a narrowed device has lost plugin management, so it is not shown
+  // what leads to it either (an install needs owner standing).
+  if (isNarrowedDeviceRequest(c.req.raw)) return false;
+  // Read-only view of the request's variables in the shape the scope
+  // accessor reads; this check never writes one.
+  const variables: PairingScopeContextStore = {
+    get: (key) => (c.var as Record<string, unknown>)[key],
+    set: () => {},
+  };
+  const presented = grantedPairingScope(variables);
+  if (presented === undefined) return true;
+  const required = requiredPairingScope('POST', '/api/plugins/install');
+  return required !== undefined && pairingScopeIncludes(presented, required);
+}
 
 /**
  * Whether this request came from Station's own internal caller class, the
@@ -94,9 +126,10 @@ function personApprovalRequiredBody(what: string) {
 export function refuseInternalControlCaller(
   c: Context,
   what: string,
+  refusal?: { persisted: false },
 ): Response | null {
   if (!isNonPersonCaller(c.req.raw)) return null;
-  return c.json(personApprovalRequiredBody(what), 403);
+  return c.json({ ...personApprovalRequiredBody(what), ...refusal }, 403);
 }
 
 /**

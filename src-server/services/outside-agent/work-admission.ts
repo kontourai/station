@@ -5,6 +5,7 @@ import {
   sameScope,
 } from '../../tools/station-control-policy.js';
 import type { AutomationChatHoldReader } from '../automation/automation-chat-hold.js';
+import { sameOwner } from '../identity/operator-owner.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import { SESSION_LOCAL_PROJECT_ID_METADATA_KEY } from '../orchestration/session-project-identity.js';
@@ -45,7 +46,7 @@ export function createOutsideWorkAdmission(
     if (
       !target ||
       target.remote ||
-      target.ownerId !== caller.delegatingPrincipalId ||
+      !sameOwner(target.ownerId, caller.delegatingPrincipalId) ||
       !sameScope(scope, target.scope) ||
       (scope.kind === 'project' && target.ownerHoldsAction !== true)
     )

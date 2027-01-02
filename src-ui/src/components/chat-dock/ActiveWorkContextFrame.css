@@ -1,0 +1,184 @@
+.active-work-frame {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 34vw);
+  min-width: 240px;
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--border-primary);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.active-work-frame__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.active-work-frame__header h2,
+.active-work-frame__attachments h3 {
+  margin: 2px 0 0;
+  font-size: var(--st-body);
+}
+
+/* The header's title has no eyebrow above it to leave room for. */
+.active-work-frame__header h2 {
+  margin: 0;
+}
+
+.active-work-frame__files,
+.active-work-frame__attachments ul {
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+}
+
+.active-work-frame__file {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--k-text-sm);
+  text-align: left;
+}
+
+.active-work-frame__file span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.active-work-frame__file:hover,
+.active-work-frame__file:focus-visible {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  outline: 1px solid var(--accent-primary);
+}
+
+.active-work-frame__file:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.active-work-frame__file-status {
+  color: var(--warning-text);
+  font-weight: 700;
+}
+
+.active-work-frame__attachments p {
+  margin: 0;
+  padding: 16px;
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.active-work-frame__context {
+  padding: 12px;
+  overflow: auto;
+}
+
+.active-work-frame__facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.active-work-frame__facts > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.active-work-frame__facts dt {
+  color: var(--text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.active-work-frame__facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+
+.active-work-frame__attachments {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-primary);
+}
+
+.active-work-frame__attachments ul,
+.active-work-frame__attachments p {
+  padding: 8px 0;
+}
+
+.active-work-frame__attachments li {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+
+.active-work-frame__project-link {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.active-work-frame__overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.active-work-frame__sheet {
+  width: 100%;
+  max-height: min(72dvh, 640px);
+  /* The overlay recipe; a bottom sheet rounds only its top corners. */
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card) var(--st-radius-card) 0 0;
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
+}
+
+.active-work-frame__sheet .active-work-frame {
+  width: 100%;
+  min-width: 0;
+  max-height: inherit;
+  border-right: 0;
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .active-work-frame__file {
+    min-height: 44px;
+  }
+
+  .active-work-frame__overlay {
+    padding-bottom: 0;
+  }
+}
+
+/* Room for what happened to a file, in a word. */
+.active-work-frame__files .active-work-frame__file {
+  grid-template-columns: 8ch minmax(0, 1fr);
+}

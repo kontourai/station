@@ -440,6 +440,28 @@ describe('Notification Routes', () => {
     });
     app.route('/', inner);
 
+    // A chat with somebody else's part: the card says why, and stays open.
+    let approvesNothing = true;
+    approvalRegistry.setHostedAuthorization({
+      isHosted: () => false,
+      resolveSessionTenant: () => undefined,
+      canReadSession: () => true,
+      approvesNothing: () => approvesNothing,
+    });
+    const theirs = await app.request(`/${notification.id}/action/accept`, {
+      method: 'POST',
+    });
+    expect(theirs.status).toBe(403);
+    expect(await json(theirs)).toEqual({
+      success: false,
+      code: 'chat-part-somebody-elses',
+      error:
+        'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+    });
+    expect(approvalRegistry.has('approval-route-origin')).toBe(true);
+    expect(resolutions).toHaveLength(0);
+    approvesNothing = false;
+
     const response = await app.request(`/${notification.id}/action/accept`, {
       method: 'POST',
       headers: { 'X-Station-Client-Origin': '1;mobile;1.2.3' },
@@ -452,7 +474,12 @@ describe('Notification Routes', () => {
         approvalId: 'approval-route-origin',
         clientOrigin: {
           version: 1,
-          actor: { kind: 'device', deviceId: 'authenticated-device-42' },
+          // A device without owner standing answers with a narrowed standing.
+          actor: {
+            kind: 'device',
+            deviceId: 'authenticated-device-42',
+            standing: 'narrowed',
+          },
           reported: { version: 1, surface: 'mobile', build: '1.2.3' },
         },
       }),
@@ -1036,6 +1063,90 @@ describe('Notification Routes', () => {
     ]);
     expect((await list('bravo')).data).toEqual([]);
   });
+
+  test.each([
+    ['job-failure', 'An automation failed'],
+    ['job-interrupted', 'An automation was interrupted'],
+  ])(
+    'a %s notice names its automation only in the Inbox of someone who may open that run',
+    async (category, generic) => {
+      const bus = new EventBus();
+      await svc.shutdown();
+      svc = new NotificationService(bus, dir, 999_999);
+      const deliveries: unknown[] = [];
+      bus.subscribe((frame) => {
+        if (frame.event === SERVER_EVENTS.NOTIFICATION_DELIVERED)
+          deliveries.push(frame.data);
+      });
+      const link = '/automations?job=opening-hours&run=run-1';
+      await svc.schedule('scheduler', {
+        category,
+        title: 'Opening hours',
+        body: 'The model is overloaded.',
+        actions: [{ id: 'view-scheduler', label: 'View automation' }],
+        metadata: { jobName: 'opening-hours', runId: 'run-1', link },
+      });
+      // Ada owns the automation; Ben may use this Station, but not open it.
+      app = createNotificationRoutes(svc, {
+        automationRunReader: async (c) => (run) =>
+          c.req.header('x-person') === 'ada' &&
+          run.jobName === 'opening-hours' &&
+          run.runId === 'run-1',
+      });
+      const read = async (path: string, person: string) =>
+        (
+          await json(
+            await app.request(path, { headers: { 'x-person': person } }),
+          )
+        ).data as Notification[];
+      expect(await read('/?inbox=1', 'ada')).toEqual([
+        expect.objectContaining({
+          title: 'Opening hours',
+          body: 'The model is overloaded.',
+          metadata: { link },
+          completionRevision: expect.any(Number),
+        }),
+      ]);
+      // While the scheduler can't be read, the notice stays, without a name.
+      const unread = createNotificationRoutes(svc, {
+        automationRunReader: async () => {
+          throw new Error('scheduler storage unavailable');
+        },
+      });
+      const listed = await unread.request('/?inbox=1', {
+        headers: { 'x-person': 'ada' },
+      });
+      expect(listed.status).toBe(200);
+      const [unnamed, ...others] = (await json(listed)).data as Notification[];
+      expect(others).toEqual([]);
+      expect(JSON.stringify(unnamed)).not.toContain('Opening hours');
+      // One that waits for its owner's decision is under Needs you instead.
+      await svc.schedule('scheduler', {
+        category: 'job-failure',
+        title: 'Opening hours',
+        body: 'Stopped: it wanted to run a command.',
+        metadata: {
+          jobName: 'opening-hours',
+          runId: 'run-1',
+          failureCode: 'tool_not_allowed',
+          link,
+        },
+      });
+      expect(await read('/?inbox=1', 'ada')).toHaveLength(1);
+      // Neither what Ben reads nor what is delivered to everybody names it.
+      for (const rows of [
+        await read('/?inbox=1', 'ben'),
+        await read('/', 'ada'),
+        deliveries,
+      ]) {
+        expect(rows).toEqual([
+          expect.objectContaining({ title: generic }),
+          expect.objectContaining({ title: 'An automation failed' }),
+        ]);
+        expect(JSON.stringify(rows)).not.toMatch(/opening|overloaded|run-1/i);
+      }
+    },
+  );
 
   test('two runs in one chat, a before-turn refusal, and a fatigue notice stay independently redacted in list and delivery', async () => {
     const bus = new EventBus();

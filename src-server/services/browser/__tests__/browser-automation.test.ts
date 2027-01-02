@@ -316,6 +316,10 @@ async function harness(
   options: {
     stepDeadlineMs?: number;
     humanHoldMs?: number;
+    /** Page zoom and appearance, which are a Feature Preview. */
+    experience?: boolean;
+    /** The home of an earlier harness: Station started again. */
+    stationHome?: string;
     /** The lease's clock. Tests that lapse a hold drive it by hand. */
     leaseNow?: () => number;
     networkFor?: (
@@ -333,13 +337,15 @@ async function harness(
     >;
   } = {},
 ) {
-  const stationHome = mkdtempSync(join(tmpdir(), 'station-browser-auto-'));
-  homes.push(stationHome);
+  const stationHome =
+    options.stationHome ?? mkdtempSync(join(tmpdir(), 'station-browser-auto-'));
+  if (!options.stationHome) homes.push(stationHome);
   const fake = fakeHost();
   let ids = 0;
   const sessions = new BrowserSessionRegistry({
     stationHome,
     hostResolver: createLocalBrowserHostResolver(() => fake.host),
+    ...(options.experience ? { experienceEnabled: () => true } : {}),
     newId: () =>
       `bs_00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
   });
@@ -362,41 +368,55 @@ async function harness(
     authorizeProject: async () => ({ kind: 'operator' }),
   });
   const settings = new BrowserProjectSettingsStore(stationHome);
-  const automation = new BrowserAutomation({
-    sessions,
-    surfaces,
-    surfaceIdFor: (id) => binder.surfaceIdFor(id),
-    agentActionsEnabled: () => true,
-    dialogWaitingForPerson: (id) => binder.pendingDialogFor(id) !== undefined,
-    settings,
-    ...(options.networkFor
-      ? { networkFor: options.networkFor, networkPreviewEnabled: () => true }
-      : {}),
-    locatorEngine: async () => undefined,
-    sleep: async () => {},
-    ...(options.stepDeadlineMs
-      ? { stepDeadlineMs: options.stepDeadlineMs }
-      : {}),
-  });
-  const open = (
+  /** The tools' own memory ends with Station; the pages do not. */
+  const again = () =>
+    new BrowserAutomation({
+      sessions,
+      surfaces,
+      surfaceIdFor: (id) => binder.surfaceIdFor(id),
+      agentActionsEnabled: () => true,
+      dialogWaitingForPerson: (id) => binder.pendingDialogFor(id) !== undefined,
+      personPane: (id) => binder.fit.newestPane(id),
+      settings,
+      ...(options.networkFor
+        ? { networkFor: options.networkFor, networkPreviewEnabled: () => true }
+        : {}),
+      locatorEngine: async () => undefined,
+      sleep: async () => {},
+      ...(options.stepDeadlineMs
+        ? { stepDeadlineMs: options.stepDeadlineMs }
+        : {}),
+    });
+  const automation = again();
+  const open = async (
     actor: BrowserSessionActor = { kind: 'operator' },
     projectId = 'alpha',
-  ) =>
-    sessions.createSession({
+    /** The chat it belongs to: the default caller's, or none. */
+    threadId: string | null = 'agent-session-1',
+  ) => {
+    const session = await sessions.createSession({
       projectId,
       projectSlug: projectId,
+      ...(threadId ? { threadId } : {}),
       url: 'about:blank',
       actor,
     });
+    // As an agent does before it uses a page a person opened: until it has
+    // seen the size, a position is refused once.
+    await automation.status(await authorityFor());
+    return session;
+  };
   const entryOf = (browserSessionId: string) =>
     surfaces.get(binder.surfaceIdFor(browserSessionId)!)!;
   return {
+    stationHome,
     fake,
     sessions,
     surfaces,
     binder,
     settings,
     automation,
+    again,
     open,
     entryOf,
   };
@@ -1706,7 +1726,12 @@ describe('BrowserAutomation: refs belong to the agent session that took them (N4
     scriptButton(h.fake);
     const session = await h.open();
     const mine = await authorityFor();
-    const other = await authorityFor(caller({ sessionId: 'agent-session-2' }));
+    const other = await authorityFor(
+      caller({
+        sessionId: 'agent-session-2',
+        conversationId: 'agent-session-1',
+      }),
+    );
     await h.automation.snapshot(mine, session.browserSessionId);
     expect(
       await h.automation.click(other, session.browserSessionId, { ref: 'e1' }),
@@ -2098,19 +2123,6 @@ describe('BrowserAutomation: sessions belong to the conversation acting in them'
     expect(
       h.sessions.getSession(opened.session.browserSessionId)?.threadId,
     ).toBe('conv-42');
-    // Another conversation of the same person reusing it takes it over.
-    const later = await authorityFor(
-      caller({ conversationId: 'conv-43', sessionId: 'agent-session-9' }),
-    );
-    const reused = (await h.automation.open(later, {
-      browserSessionId: opened.session.browserSessionId,
-      projectSlug: 'alpha',
-    })) as { reused: boolean; session: { threadId?: string } };
-    expect(reused).toMatchObject({ reused: true });
-    expect(reused.session.threadId).toBe('conv-43');
-    expect(
-      h.sessions.getSession(opened.session.browserSessionId)?.threadId,
-    ).toBe('conv-43');
     // Without a conversation, the agent session itself is the thread.
     const bare = await authorityFor(caller({ sessionId: 'agent-solo' }));
     const solo = (await h.automation.open(bare, {
@@ -2123,63 +2135,437 @@ describe('BrowserAutomation: sessions belong to the conversation acting in them'
   });
 });
 
-describe('BrowserAutomation: thread adoption is limited and recorded (N-c)', () => {
-  test('a session a person opened is reused without being moved to the agent conversation', async () => {
-    const h = await harness();
-    const human = await h.open();
-    const agent = await authorityFor(caller({ conversationId: 'conv-1' }));
-    const reused = (await h.automation.open(agent, {
-      browserSessionId: human.browserSessionId,
-      projectSlug: 'alpha',
-    })) as { reused: boolean; session: { threadId?: string } };
-    expect(reused.reused).toBe(true);
-    expect(reused.session.threadId).toBeUndefined();
-    expect(h.sessions.getSession(human.browserSessionId)?.threadId).toBe(
-      undefined,
+describe('BrowserAutomation: a browser session belongs to one chat', () => {
+  const chat = (conversationId: string) =>
+    authorityFor(
+      caller({ conversationId, sessionId: `session-of-${conversationId}` }),
     );
-  });
-
-  test('an agent-opened session a person is driving is not moved; otherwise the move is recorded as the agent', async () => {
-    const h = await harness();
-    const first = await authorityFor(caller({ conversationId: 'conv-1' }));
-    const opened = (await h.automation.open(first, {
+  const openFrom = async (
+    h: Awaited<ReturnType<typeof harness>>,
+    authority: Awaited<ReturnType<typeof chat>>,
+  ) =>
+    (await h.automation.open(authority, {
       url: 'about:blank',
       projectSlug: 'alpha',
-    })) as { session: { browserSessionId: string } };
-    const id = opened.session.browserSessionId;
-    claimHumanControl(h.entryOf(id), HUMAN);
-    const second = await authorityFor(
-      caller({ conversationId: 'conv-2', sessionId: 'agent-session-2' }),
+    })) as {
+      reused: boolean;
+      session: { browserSessionId: string; threadId?: string };
+    };
+  const listed = async (
+    h: Awaited<ReturnType<typeof harness>>,
+    authority: Awaited<ReturnType<typeof chat>>,
+  ) =>
+    statusSessions(await h.automation.status(authority)).map(
+      (session) => session.browserSessionId,
     );
-    await h.automation.open(second, {
-      browserSessionId: id,
-      projectSlug: 'alpha',
+  const notFound = { ok: false, code: 'session-not-found' };
+
+  test('another chat of the same person neither finds, reads, reopens, takes over nor closes it', async () => {
+    const h = await harness();
+    const mine = await chat('conv-1');
+    const other = await chat('conv-2');
+    const { session } = await openFrom(h, mine);
+    const id = session.browserSessionId;
+
+    expect(await listed(h, mine)).toEqual([id]);
+    expect(await listed(h, other)).toEqual([]);
+    expect(await h.automation.snapshot(other, id)).toMatchObject(notFound);
+    expect(
+      await h.automation.navigate(other, id, { action: 'reload' }),
+    ).toMatchObject(notFound);
+    expect(
+      await h.automation.open(other, {
+        browserSessionId: id,
+        projectSlug: 'alpha',
+      }),
+    ).toMatchObject(notFound);
+    expect(await h.automation.close(other, id)).toMatchObject(notFound);
+    // The same address is a session of its own, not this one.
+    const theirs = await openFrom(h, other);
+    expect(theirs.reused).toBe(false);
+    expect(theirs.session.browserSessionId).not.toBe(id);
+    expect(h.sessions.getSession(id)).toMatchObject({
+      state: 'live',
+      threadId: 'conv-1',
     });
-    expect(h.sessions.getSession(id)?.threadId).toBe('conv-1');
-    releaseHuman(h, id);
-    await h.automation.open(second, {
-      browserSessionId: id,
-      projectSlug: 'alpha',
+    expect((await openFrom(h, mine)).session.browserSessionId).toBe(id);
+  });
+
+  test('one a person opened is no agent’s until they let a chat use it, and again after they take it back', async () => {
+    const h = await harness();
+    const id = (await h.open(undefined, undefined, null)).browserSessionId;
+    const mine = await chat('conv-1');
+    const other = await chat('conv-2');
+    expect(await listed(h, mine)).toEqual([]);
+    expect(await h.automation.snapshot(mine, id)).toMatchObject(notFound);
+
+    h.sessions.setSessionChat(id, 'conv-1', { kind: 'operator' });
+    expect(await listed(h, mine)).toEqual([id]);
+    expect(await listed(h, other)).toEqual([]);
+
+    h.sessions.setSessionChat(id, null, { kind: 'operator' });
+    expect(await listed(h, mine)).toEqual([]);
+    expect(
+      h.sessions
+        .getSession(id)!
+        .history.entries.slice(-2)
+        .map(({ kind, actor }) => `${actor.kind} ${kind}`),
+    ).toEqual(['operator chat-allowed', 'operator chat-removed']);
+  });
+
+  /** Take the session back the moment the browser is asked for `method`. */
+  const takeBackAt = (
+    h: Awaited<ReturnType<typeof harness>>,
+    id: string,
+    method: string,
+    when: (params: Record<string, unknown>) => boolean = () => true,
+  ) => {
+    let sentBefore = -1;
+    h.fake.onSend((sent, params) => {
+      if (sentBefore < 0 && sent === method && when(params)) {
+        sentBefore = h.fake.sent.length;
+        h.sessions.setSessionChat(id, null, { kind: 'operator' });
+      }
+      return undefined;
     });
-    expect(h.sessions.getSession(id)?.threadId).toBe('conv-2');
-    const adopted = h.sessions
-      .getSession(id)!
-      .history.entries.filter((e) => e.kind === 'thread-adopted');
-    expect(adopted).toHaveLength(1);
-    expect(adopted[0]!.actor).toMatchObject({
-      kind: 'agent',
-      sessionId: 'agent-session-2',
+    /** What still reached the page after it was taken back. */
+    return () => {
+      expect(sentBefore, `${method} was never sent`).toBeGreaterThan(-1);
+      return h.fake.sent
+        .slice(sentBefore)
+        .filter((call) => call.method !== 'Runtime.releaseObjectGroup');
+    };
+  };
+
+  test('what an agent was reading when the person took it back is not given to it', async () => {
+    const h = await harness();
+    scriptButton(h.fake, 'Private words');
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    expect(JSON.stringify(await h.automation.snapshot(mine, id))).toContain(
+      'Private words',
+    );
+    const sentSince = takeBackAt(h, id, 'Accessibility.getRootAXNode');
+    const answer = await h.automation.snapshot(mine, id);
+    sentSince();
+    expect(answer).toMatchObject(notFound);
+    expect(JSON.stringify(answer)).not.toContain('Private words');
+  });
+
+  test('a read that fails after it was taken back says only that there is no such session', async () => {
+    const h = await harness();
+    scriptButton(h.fake);
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    h.fake.handle('Accessibility.getRootAXNode', () => {
+      throw new CdpProtocolError(
+        'Accessibility.getRootAXNode',
+        -32000,
+        'words from the page',
+      );
+    });
+    expect(await h.automation.snapshot(mine, id)).toMatchObject({
+      ok: false,
+      code: 'browser-error',
+    });
+    const sentSince = takeBackAt(h, id, 'Accessibility.getRootAXNode');
+    const answer = await h.automation.snapshot(mine, id);
+    sentSince();
+    expect(answer).toMatchObject(notFound);
+    expect(JSON.stringify(answer)).not.toContain('words from the page');
+  });
+
+  test('an action stops at its next step once it was taken back', async () => {
+    const h = await harness();
+    scriptButton(h.fake);
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    await h.automation.snapshot(mine, id);
+    const sentSince = takeBackAt(h, id, 'DOM.getContentQuads');
+    expect(await h.automation.click(mine, id, { ref: 'e1' })).toMatchObject(
+      notFound,
+    );
+    expect(sentSince()).toEqual([]);
+    expect(h.fake.inputs()).toEqual([]);
+    expect(kindsOf(h, id)).not.toContain('clicked');
+  });
+
+  test('an action asks whose session it is at every step, also while its hold still stands', async () => {
+    const h = await harness();
+    scriptButton(h.fake);
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    await h.automation.snapshot(mine, id);
+    // Only what the record says changes; nothing ends the hold.
+    const read = h.sessions.getSession.bind(h.sessions);
+    let sentAtChange = -1;
+    vi.spyOn(h.sessions, 'getSession').mockImplementation((wanted) => {
+      const record = read(wanted);
+      if (record && sentAtChange >= 0) record.threadId = 'conv-2';
+      return record;
+    });
+    h.fake.onSend((method) => {
+      if (method === 'DOM.getContentQuads' && sentAtChange < 0) {
+        expect(h.entryOf(id).lease.snapshot().holder?.kind).toBe('agent');
+        sentAtChange = h.fake.sent.length;
+      }
+      return undefined;
+    });
+    expect(await h.automation.click(mine, id, { ref: 'e1' })).toMatchObject(
+      notFound,
+    );
+    expect(sentAtChange).toBeGreaterThan(-1);
+    expect(h.fake.inputs()).toEqual([]);
+  });
+
+  test.each([
+    ['at the press', 'mousePressed', 1],
+    ['on the way', 'mouseMoved', 3],
+  ])(
+    'a drag taken back %s gets no further, and Station releases the button outside the page',
+    async (_when, type, nth) => {
+      const h = await harness();
+      pageBasics(h.fake);
+      const mine = await chat('conv-1');
+      const id = (await openFrom(h, mine)).session.browserSessionId;
+      let seen = 0;
+      const sentSince = takeBackAt(
+        h,
+        id,
+        'Input.dispatchMouseEvent',
+        (params) => params.type === type && ++seen === nth,
+      );
+      expect(
+        await h.automation.drag(mine, id, { x: 100, y: 50 }, { x: 200, y: 90 }),
+      ).toMatchObject(notFound);
+      // Only Station's own two: the pointer leaves the page with the button
+      // down, and the button is released out there.
+      await vi.waitFor(() => expect(sentSince()).toHaveLength(2));
+      expect(sentSince().map((call) => [call.method, call.params])).toEqual([
+        [
+          'Input.dispatchMouseEvent',
+          expect.objectContaining({ type: 'mouseMoved', buttons: 1 }),
+        ],
+        [
+          'Input.dispatchMouseEvent',
+          expect.objectContaining({
+            type: 'mouseReleased',
+            button: 'left',
+            buttons: 0,
+          }),
+        ],
+      ]);
+      for (const { params } of sentSince()) {
+        expect(Number(params.x)).toBeLessThan(0);
+        expect(Number(params.y)).toBeLessThan(0);
+      }
+      const entry = h.entryOf(id);
+      expect(entry.lease.snapshot().holder).toBeNull();
+      expect(kindsOf(h, id)).not.toContain('dragged');
+      // The person can go on at once, with no button down.
+      expect(claimHumanControl(entry, HUMAN).ok).toBe(true);
+      expect(
+        await dispatchHumanInput(entry, HUMAN, entry.lease.snapshot().epoch, [
+          { kind: 'pointer', type: 'move', x: 5, y: 5 },
+        ]),
+      ).toMatchObject({ ok: true });
+      expect(h.fake.mouse().at(-1)).toMatchObject({
+        type: 'mouseMoved',
+        buttons: 0,
+      });
+    },
+  );
+
+  test('a key press is not sent, whatever moment before it the session is taken back at', async () => {
+    let refused = 0;
+    let pressed = 0;
+    let finished = false;
+    for (let step = 0; !finished; step += 1) {
+      expect(step, 'the key press never ends').toBeLessThan(1_000);
+      const h = await harness();
+      pageBasics(h.fake);
+      const mine = await chat('conv-1');
+      const id = (await openFrom(h, mine)).session.browserSessionId;
+      const keys = () =>
+        h.fake.sent.filter(
+          (call) =>
+            call.method === 'Input.dispatchKeyEvent' &&
+            call.params.type !== 'keyUp',
+        ).length;
+      const pressing = h.automation.press(mine, id, 'Enter').finally(() => {
+        finished = true;
+      });
+      // As many turns of the queue as there are steps before the key is sent.
+      for (let turn = 0; turn < step; turn += 1) await Promise.resolve();
+      if (finished) break;
+      const before = keys();
+      h.sessions.setSessionChat(id, null, { kind: 'operator' });
+      const answer = await pressing;
+      finished = false;
+      expect(keys(), `keys sent after ${step} turns`).toBe(before);
+      // Once the key was sent, the answer may already be on its way.
+      if (before > 0) pressed += 1;
+      else {
+        refused += 1;
+        expect(answer, `after ${step} turns`).toMatchObject(notFound);
+      }
+      await h.binder.dispose();
+    }
+    // The turns reached from before the claim to after the key.
+    expect(refused).toBeGreaterThan(3);
+    expect(pressed).toBeGreaterThan(0);
+  });
+
+  test.each(['back', 'forward'] as const)(
+    'going %s stops when the session is taken back while the history is read',
+    async (action) => {
+      const h = await harness();
+      h.fake.handle('Page.getNavigationHistory', () => ({
+        currentIndex: 1,
+        entries: [1, 2, 3].map((n) => ({ id: n, url: `https://e.test/${n}` })),
+      }));
+      const mine = await chat('conv-1');
+      const id = (await openFrom(h, mine)).session.browserSessionId;
+      expect(await h.automation.navigate(mine, id, { action })).toMatchObject({
+        ok: true,
+      });
+      const sentSince = takeBackAt(h, id, 'Page.getNavigationHistory');
+      expect(await h.automation.navigate(mine, id, { action })).toMatchObject(
+        notFound,
+      );
+      expect(sentSince()).toEqual([]);
+    },
+  );
+
+  test('a resize that is taken back halfway leaves the page the size it had', async () => {
+    const h = await harness();
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    const { width, height } = h.sessions.getSession(id)!.viewport;
+    const sentSince = takeBackAt(
+      h,
+      id,
+      'Emulation.setDeviceMetricsOverride',
+      (params) => params.width === 400,
+    );
+    expect(
+      await h.automation.resize(mine, id, {
+        width: 400,
+        height: 800,
+        deviceScaleFactor: 1,
+      }),
+    ).toMatchObject(notFound);
+    expect(
+      sentSince()
+        .filter((call) => call.method === 'Emulation.setDeviceMetricsOverride')
+        .map(({ params }) => [params.width, params.height]),
+    ).toEqual([[width, height]]);
+    expect(h.sessions.getSession(id)?.viewport).toMatchObject({
+      width,
+      height,
     });
   });
-});
 
-function releaseHuman(h: Awaited<ReturnType<typeof harness>>, id: string) {
-  const entry = h.entryOf(id);
-  const lease = entry.lease.snapshot();
-  expect(releaseHumanControl(entry, HUMAN, lease.epoch as number).ok).toBe(
-    true,
+  test('giving a session to another chat leaves a person who is driving it alone', async () => {
+    const h = await harness();
+    const id = (await h.open(undefined, undefined, 'conv-1')).browserSessionId;
+    const entry = h.entryOf(id);
+    expect(claimHumanControl(entry, HUMAN).ok).toBe(true);
+    h.sessions.setSessionChat(id, 'conv-2', { kind: 'operator' });
+    expect(entry.lease.snapshot().holder).toMatchObject(HUMAN);
+  });
+
+  test('waiting for a page ends when it is taken back, not when its time runs out', async () => {
+    const h = await harness();
+    pageBasics(h.fake);
+    h.fake.handle('Runtime.evaluate', () => ({ result: { value: false } }));
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    let looks = 0;
+    const sentSince = takeBackAt(
+      h,
+      id,
+      'Runtime.evaluate',
+      (params) => params.contextId !== undefined && ++looks === 2,
+    );
+    // Short: if it went on, it must end by itself for the reads to be counted.
+    expect(
+      await h.automation.waitFor(mine, id, { text: 'x', timeoutMs: 200 }),
+    ).toMatchObject(notFound);
+    expect(sentSince().length, 'reads after it was taken back').toBe(0);
+  });
+
+  test('opening an existing one is refused if it was taken back while the call waited its turn', async () => {
+    const h = await harness();
+    scriptButton(h.fake);
+    const mine = await chat('conv-1');
+    const id = (await openFrom(h, mine)).session.browserSessionId;
+    const sentSince = takeBackAt(h, id, 'Accessibility.getRootAXNode');
+    const reading = h.automation.snapshot(mine, id);
+    const opening = h.automation.open(mine, {
+      browserSessionId: id,
+      projectSlug: 'alpha',
+    });
+    expect(await reading).toMatchObject(notFound);
+    expect(await opening).toMatchObject(notFound);
+    sentSince();
+  });
+
+  test('after Station started again, a chat’s agent reopens its own and one it was let into, and no other', async () => {
+    const h = await harness();
+    const own = (await openFrom(h, await chat('conv-1'))).session
+      .browserSessionId;
+    const lent = (await h.open(undefined, undefined, null)).browserSessionId;
+    h.sessions.setSessionChat(lent, 'conv-1', { kind: 'operator' });
+    const kept = (await h.open(undefined, undefined, null)).browserSessionId;
+    await h.sessions.shutdown();
+
+    const again = await harness({ stationHome: h.stationHome });
+    const mine = await chat('conv-1');
+    const reopen = (who: typeof mine, browserSessionId: string) =>
+      again.automation.open(who, { browserSessionId, projectSlug: 'alpha' });
+    for (const id of [own, lent]) {
+      expect(again.sessions.getSession(id)?.state).toBe('needs-reopen');
+      expect(await reopen(await chat('conv-2'), id)).toMatchObject(notFound);
+      expect(again.sessions.getSession(id)?.state).toBe('needs-reopen');
+      expect(await reopen(mine, id)).toMatchObject({
+        ok: true,
+        session: { browserSessionId: id, state: 'live', threadId: 'conv-1' },
+      });
+    }
+    expect(await reopen(mine, kept)).toMatchObject(notFound);
+    expect(again.sessions.getSession(kept)?.state).toBe('needs-reopen');
+  });
+
+  test.each(['while it waited', 'while it reopened'])(
+    'one that needs reopening and is taken back %s is not handed over',
+    async (when) => {
+      const h = await harness();
+      const mine = await chat('conv-1');
+      const id = (await openFrom(h, mine)).session.browserSessionId;
+      const read = h.sessions.getSession.bind(h.sessions);
+      vi.spyOn(h.sessions, 'getSession').mockImplementation((wanted) => {
+        const record = read(wanted);
+        return record && { ...record, state: 'needs-reopen' as const };
+      });
+      const takeBack = () =>
+        h.sessions.setSessionChat(id, null, { kind: 'operator' });
+      const reopen = vi
+        .spyOn(h.sessions, 'reopenSession')
+        .mockImplementation(async () => {
+          if (when === 'while it reopened') takeBack();
+          return read(id)!;
+        });
+      const opening = h.automation.open(mine, {
+        browserSessionId: id,
+        projectSlug: 'alpha',
+      });
+      if (when === 'while it waited') takeBack();
+      expect(await opening).toMatchObject(notFound);
+      expect(reopen).toHaveBeenCalledTimes(when === 'while it waited' ? 0 : 1);
+    },
   );
-}
+});
 
 /** A flat-tree provider for the pure renderer. */
 function fromFlat(nodes: AXNode[]) {
@@ -2608,4 +2994,345 @@ test('system media request clears the override rather than forcing a host-specif
     { features: [{ name: 'prefers-color-scheme', value: 'dark' }] },
     { features: [{ name: 'prefers-color-scheme', value: '' }] },
   ]);
+});
+
+describe('BrowserAutomation: the page’s size between a person and an agent', () => {
+  const pane = { width: 390, height: 640, deviceScaleFactor: 1 };
+  const big = { width: 768, height: 1024, deviceScaleFactor: 1 };
+  const setUp = async (
+    input: { viewport?: typeof big } = {},
+    options: { experience?: boolean } = {},
+  ) => {
+    const h = await harness(options);
+    pageBasics(h.fake);
+    const authority = await authorityFor();
+    const opened = await h.automation.open(authority, {
+      projectSlug: 'alpha',
+      url: 'https://example.com/',
+      ...input,
+    });
+    if (!opened.ok) throw new Error(opened.code);
+    const id = opened.session.browserSessionId;
+    const size = () => h.sessions.getSession(id)!;
+    // The browser reports the visible page: the size, divided by the zoom.
+    h.fake.handle('Page.getLayoutMetrics', () => {
+      const { viewport, zoomFactor = 1 } = size();
+      const clientWidth = viewport.width / zoomFactor;
+      const clientHeight = viewport.height / zoomFactor;
+      return {
+        cssLayoutViewport: { clientWidth, clientHeight },
+        cssVisualViewport: {
+          clientWidth,
+          clientHeight,
+          offsetX: 0,
+          offsetY: 0,
+        },
+      };
+    });
+    h.fake.handle('Runtime.evaluate', () => ({ result: { value: true } }));
+    const look = () =>
+      h.automation.waitFor(authority, id, { text: 'x', timeoutMs: 50 });
+    const fit = h.binder.fit;
+    const viewer = { ...HUMAN, pane: 'a-pane-id' };
+    const actor = { kind: 'operator' } as const;
+    const yes = async () => true;
+    const report = () => fit.report(id, viewer, pane, actor, yes);
+    const fitNow = () => fit.fitNow(id, viewer, actor, yes);
+    const take = async () => {
+      expect(claimHumanControl(h.entryOf(id), HUMAN).ok).toBe(true);
+      await vi.waitFor(() => expect(fit.settled(id)).toBe(true));
+    };
+    const letGo = () => {
+      const entry = h.entryOf(id);
+      releaseHumanControl(entry, HUMAN, entry.lease.snapshot().epoch);
+    };
+    const pressed = () =>
+      h.fake.sent.filter((s) => s.method.startsWith('Input.')).length;
+    return {
+      ...h,
+      id,
+      authority,
+      size,
+      look,
+      report,
+      fitNow,
+      take,
+      letGo,
+      pressed,
+    };
+  };
+
+  test('a size an agent gives, on opening too, stays when a person takes control', async () => {
+    const opened = await setUp({ viewport: big });
+    expect(opened.size().fixedSize).toBe('agent');
+    await opened.report();
+    await opened.take();
+    expect(opened.size().viewport.width).toBe(768);
+
+    const h = await setUp();
+    expect(h.size().fixedSize).toBeUndefined();
+    expect(await h.automation.resize(h.authority, h.id, big)).toMatchObject({
+      ok: true,
+      viewport: { width: 768, height: 1024 },
+    });
+    await h.report();
+    await h.take();
+    expect(h.size().viewport.width).toBe(768);
+  });
+
+  test('an agent’s first answer after it opened a page names the size a person gave it meanwhile, once', async () => {
+    const h = await setUp();
+    await h.report();
+    await h.take();
+    expect(await h.look()).toMatchObject({
+      ok: true,
+      pageSize: { width: 390, height: 640 },
+    });
+    expect(await h.look()).not.toHaveProperty('pageSize');
+  });
+
+  test.each(['click', 'hover', 'drag', 'scroll'] as const)(
+    '%s at a position from before a size change is refused without touching the page',
+    async (action) => {
+      const h = await setUp();
+      await h.report();
+      await h.take();
+      h.letGo();
+      const before = h.pressed();
+      const at = { x: 700, y: 400 };
+      const act = () =>
+        action === 'drag'
+          ? h.automation.drag(h.authority, h.id, at, { x: 710, y: 420 })
+          : action === 'scroll'
+            ? h.automation.scroll(h.authority, h.id, { target: at, deltaY: 10 })
+            : h.automation[action](h.authority, h.id, at);
+      expect(await act()).toMatchObject({
+        ok: false,
+        code: 'page-resized',
+        pageSize: { width: 390, height: 640 },
+      });
+      expect(h.pressed()).toBe(before);
+      // Told now, it is the agent's to judge: this one is simply outside.
+      expect(await act()).not.toMatchObject({ code: 'page-resized' });
+    },
+  );
+
+  test('a changed page zoom moves things too, and the size named is the visible one', async () => {
+    const h = await setUp({ viewport: big }, { experience: true });
+    await h.sessions.setZoom(h.id, 1.5, {
+      actor: { kind: 'operator' },
+      guard: () => {},
+    });
+    expect(
+      await h.automation.click(h.authority, h.id, { x: 10, y: 10 }),
+    ).toMatchObject({
+      code: 'page-resized',
+      pageSize: { width: 512, height: 683 },
+    });
+  });
+
+  test('a size that changes while an action runs is named, also beside the size it read', async () => {
+    const h = await setUp();
+    await h.report();
+    let once = true;
+    h.fake.handle('Runtime.evaluate', async () => {
+      if (once) {
+        once = false;
+        await h.take();
+      }
+      return { result: { value: true } };
+    });
+    const result = await h.look();
+    expect(result).toMatchObject({
+      ok: true,
+      pageSize: { width: 390, height: 640 },
+    });
+    expect((result as { pageSizeNote?: string }).pageSizeNote).toContain(
+      'while this ran',
+    );
+  });
+
+  test('a snapshot during which the size changes names the new one beside the size it read', async () => {
+    const h = await setUp();
+    await h.report();
+    let once = true;
+    h.fake.handle('Runtime.evaluate', () => ({
+      result: { value: { url: 'https://example.com/', title: 'Example' } },
+    }));
+    // The size has been read by now; the page changes under the rest of it.
+    h.fake.handle('Accessibility.getRootAXNode', async () => {
+      if (once) {
+        once = false;
+        await h.take();
+      }
+      return {
+        node: { nodeId: '1', role: { value: 'RootWebArea' }, childIds: [] },
+      };
+    });
+    const during = await h.automation.snapshot(h.authority, h.id);
+    expect(during).toMatchObject({
+      ok: true,
+      viewport: { width: 1280, height: 800 },
+      pageSize: { width: 390, height: 640 },
+    });
+    expect((during as { pageSizeNote?: string }).pageSizeNote).toContain(
+      'while this ran',
+    );
+    const after = await h.automation.snapshot(h.authority, h.id);
+    expect(after).toMatchObject({
+      ok: true,
+      viewport: { width: 390, height: 640 },
+    });
+    expect(after).not.toHaveProperty('pageSize');
+  });
+
+  test.each([
+    ['the chat goes on in a new run', 'run'],
+    ['Station was restarted', 'restart'],
+  ])(
+    'a position is refused once, with the present size, after %s',
+    async (_what, how) => {
+      const h = await setUp({ viewport: big });
+      const authority =
+        how === 'run'
+          ? await authorityFor(
+              caller({
+                sessionId: 'agent-session-2',
+                conversationId: 'agent-session-1',
+              }),
+            )
+          : h.authority;
+      const automation = how === 'restart' ? h.again() : h.automation;
+      // Doing something that shows no size does not count as having seen it.
+      await automation.waitFor(authority, h.id, { text: 'x', timeoutMs: 50 });
+      const before = h.pressed();
+      const at = { x: 10, y: 10 };
+      const refused = await automation.click(authority, h.id, at);
+      expect(refused).toMatchObject({
+        ok: false,
+        code: 'page-resized',
+        pageSize: { width: 768, height: 1024 },
+      });
+      expect((refused as { message: string }).message).toContain('768 × 1024');
+      expect(h.pressed()).toBe(before);
+      expect(await automation.click(authority, h.id, at)).toMatchObject({
+        ok: true,
+      });
+      // An agent that has looked first is not stopped at all.
+      const third = await authorityFor(
+        caller({
+          sessionId: 'agent-session-3',
+          conversationId: 'agent-session-1',
+        }),
+      );
+      await automation.status(third);
+      expect(await automation.click(third, h.id, at)).toMatchObject({
+        ok: true,
+      });
+    },
+  );
+
+  test('an agent that resizes a page that hangs hears that it is busy, not closed', async () => {
+    const h = await setUp({ viewport: big });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      h.fake.handle(
+        'Emulation.setDeviceMetricsOverride',
+        () => new Promise(() => {}),
+      );
+      const resized = h.automation.resize(h.authority, h.id, {
+        ...big,
+        width: 820,
+      });
+      await vi.advanceTimersByTimeAsync(5_100);
+      const answer = await resized;
+      expect(answer).toMatchObject({ ok: false, code: 'timeout' });
+      expect((answer as { message: string }).message).toContain(
+        'its size was not changed',
+      );
+      expect((answer as { message: string }).message).not.toContain(
+        'browser_open',
+      );
+      expect(h.size().viewport.width).toBe(768);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('after a person fitted the page, the agent goes on at the size it had chosen', async () => {
+    const h = await setUp({ viewport: big });
+    await h.report();
+    await h.fitNow();
+    expect(h.size()).toMatchObject({ viewport: { width: 390 } });
+    // Looking while the person holds control leaves their size alone.
+    await h.look();
+    expect(h.size().viewport.width).toBe(390);
+    h.letGo();
+    await h.look();
+    expect(h.size()).toMatchObject({
+      viewport: { width: 768 },
+      fixedSize: 'agent',
+    });
+    expect(h.size().agentSize).toBeUndefined();
+  });
+
+  test('a new size does not go by way of the old one', async () => {
+    const h = await setUp({ viewport: big });
+    await h.report();
+    await h.fitNow();
+    h.letGo();
+    const from = h.fake.sent.length;
+    await h.automation.resize(h.authority, h.id, { ...big, width: 820 });
+    expect(
+      h.fake.sent
+        .slice(from)
+        .filter((s) => s.method === 'Emulation.setDeviceMetricsOverride')
+        .map((s) => s.params.width),
+    ).toEqual([820]);
+  });
+
+  test('fit is the size of the person’s pane, and refused when nobody has the page open, or nobody any more', async () => {
+    const h = await setUp();
+    const fit = () => h.automation.resize(h.authority, h.id, 'fit');
+    expect(await fit()).toMatchObject({ ok: false, code: 'invalid-request' });
+    const viewer = h
+      .entryOf(h.id)
+      .hub.attach(
+        { maxFps: 5, quality: 50, maxWidth: 640, maxHeight: 640 },
+        { principal: HUMAN.principal, device: HUMAN.device },
+      );
+    await h.report();
+    expect(await fit()).toMatchObject({
+      ok: true,
+      viewport: { width: 390, height: 640 },
+    });
+    expect(h.size().fixedSize).toBeUndefined();
+    viewer.close();
+    expect(await fit()).toMatchObject({ ok: false, code: 'invalid-request' });
+  });
+
+  test('a page that never answers a size change does not hold up the agent’s next action', async () => {
+    const h = await setUp({ viewport: big });
+    await h.report();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      h.fake.handle(
+        'Emulation.setDeviceMetricsOverride',
+        () => new Promise(() => {}),
+      );
+      const fitted = h.fitNow().then(
+        () => 'fitted',
+        (error: { code?: string }) => error.code,
+      );
+      await vi.advanceTimersByTimeAsync(5_100);
+      expect(await fitted).toBe('page-busy');
+      expect(h.size().viewport.width).toBe(768);
+      h.letGo();
+      const looked = h.look();
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(await looked).toMatchObject({ ok: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

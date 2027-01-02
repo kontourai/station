@@ -1,0 +1,9 @@
+{
+  "revision": "fd8a19b97e4a71a12ae9a42491afee8c162cee19",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: the backup test now also expects a restored Project's identity; which module owns backups and Project creation is unchanged.","inputs":["docs/architecture/module-map.md","packages/shared/src/__tests__/station-home-update-backup.test.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked: folders in the settings are shown whole and selectable as before; only the short form in the unfinished-setup notice opens on a press.","inputs":["docs/user/settings.md","src-ui/src/components/StationPath.css","src-ui/src/components/StationPath.tsx"]}
+  ]
+}

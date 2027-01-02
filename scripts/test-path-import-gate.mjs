@@ -92,8 +92,11 @@ export function extractModuleSpecifiers(content, fileName = 'module.ts') {
   const source = ts.createSourceFile(
     fileName,
     content,
-    ts.ScriptTarget.Latest,
-    true,
+    {
+      languageVersion: ts.ScriptTarget.Latest,
+      jsDocParsingMode: ts.JSDocParsingMode.ParseNone,
+    },
+    false,
   );
   const found = [];
   const record = (specifier, owner) => {
@@ -189,16 +192,63 @@ function isFile(absolute) {
   }
 }
 
+/** A quote that opens a string `lexicalTarget` could accept. */
+const SPECIFIER_START = /["'`](?=\.\.?\/|\.\.?["'`?#]|@\/|@shared\/)/g;
+
+function targetMayBeIgnored(target, isIgnored, targetIgnoredCache) {
+  let hit = targetIgnoredCache?.get(target);
+  if (hit !== undefined) return hit;
+  hit = resolutionCandidates(target).some((candidate) => isIgnored(candidate));
+  targetIgnoredCache?.set(target, hit);
+  return hit;
+}
+
+/**
+ * Sound pre-filter: every module specifier that `lexicalTarget` accepts is a
+ * string literal starting with `.`, `..`, `@/`, or `@shared/`. Without a
+ * backslash no escape can disguise one, and its text runs to the next quote of
+ * the same kind. Every such opening is tried, wherever it sits, so a stray
+ * quote cannot hide a later one. If none can resolve onto an ignored
+ * candidate, parsing cannot produce a finding.
+ */
+function mayImportIgnoredPath(
+  repoPath,
+  content,
+  isIgnored,
+  targetIgnoredCache,
+) {
+  if (content.includes('\\')) return true;
+  for (const { 0: quote, index } of content.matchAll(SPECIFIER_START)) {
+    const end = content.indexOf(quote, index + 1);
+    if (end === -1) continue;
+    const target = lexicalTarget(repoPath, content.slice(index + 1, end));
+    if (
+      target !== null &&
+      targetMayBeIgnored(target, isIgnored, targetIgnoredCache)
+    )
+      return true;
+  }
+  return false;
+}
+
 /**
  * The repo-relative file a specifier resolves to under `root`. When nothing
  * on disk matches, the lexical target stands in for it: an unresolvable
  * `../__tests__/x` still names an ignored directory.
  */
-function resolveTarget(root, importerRepoPath, specifier) {
+function resolveTarget(
+  root,
+  importerRepoPath,
+  specifier,
+  isIgnored,
+  fileCheck,
+  targetIgnoredCache,
+) {
   const target = lexicalTarget(importerRepoPath, specifier);
   if (target === null) return null;
+  if (!targetMayBeIgnored(target, isIgnored, targetIgnoredCache)) return null;
   const resolved = resolutionCandidates(target).find((candidate) =>
-    isFile(path.join(root, candidate)),
+    fileCheck(path.join(root, candidate)),
   );
   return { path: resolved ?? target, resolved: resolved !== undefined };
 }
@@ -210,13 +260,29 @@ function lineNumberAt(content, index) {
 }
 
 /** Findings for one product file: each import that lands on an ignored path. */
-function scanFile({ root, repoPath, content, isIgnored }) {
+function scanFile({
+  root,
+  repoPath,
+  content,
+  isIgnored,
+  fileCheck = isFile,
+  targetIgnoredCache,
+}) {
+  if (!mayImportIgnoredPath(repoPath, content, isIgnored, targetIgnoredCache))
+    return [];
   const findings = [];
   for (const { specifier, index } of extractModuleSpecifiers(
     content,
     repoPath,
   )) {
-    const target = resolveTarget(root, repoPath, specifier);
+    const target = resolveTarget(
+      root,
+      repoPath,
+      specifier,
+      isIgnored,
+      fileCheck,
+      targetIgnoredCache,
+    );
     if (target === null) continue;
     // An unresolved target is also judged as the file or directory index it
     // would most plausibly become, so `./foo.spec` is not waved through.
@@ -246,7 +312,26 @@ function listTrackedFiles(root) {
 
 /** Runs the whole gate against a checkout. */
 export function scanRepository(root, { config = SECURITY_CODEQL_CONFIG } = {}) {
-  const isIgnored = ignoredPathMatcher(codeqlIgnoreGlobs(config));
+  const rawIsIgnored = ignoredPathMatcher(codeqlIgnoreGlobs(config));
+  const ignoredCache = new Map();
+  const isIgnored = (repoPath) => {
+    let hit = ignoredCache.get(repoPath);
+    if (hit === undefined) {
+      hit = rawIsIgnored(repoPath);
+      ignoredCache.set(repoPath, hit);
+    }
+    return hit;
+  };
+  const targetIgnoredCache = new Map();
+  const fileCache = new Map();
+  const fileCheck = (absolute) => {
+    let hit = fileCache.get(absolute);
+    if (hit === undefined) {
+      hit = isFile(absolute);
+      fileCache.set(absolute, hit);
+    }
+    return hit;
+  };
   const files = listTrackedFiles(root).filter((file) =>
     isScannedProductFile(file, isIgnored),
   );
@@ -261,6 +346,8 @@ export function scanRepository(root, { config = SECURITY_CODEQL_CONFIG } = {}) {
         repoPath,
         content: readFileSync(absolute, 'utf8'),
         isIgnored,
+        fileCheck,
+        targetIgnoredCache,
       }),
     );
   }

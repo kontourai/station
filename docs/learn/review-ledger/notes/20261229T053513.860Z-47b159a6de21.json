@@ -1,0 +1,25 @@
+{
+  "revision": "66278c065d288942e71a39199b23d415016cbf8d",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Updated with the change. Read the new text against its sources: one alias per `node_modules` directory (`stageWindowsWixPackage`), the refusal above 259 characters counted as Tauri writes the path (`finalizeWindowsDesktopResourcePaths`), and the stop above 16,000 characters (`check_windows_tauri_config_length` in `build.rs`, Windows targets only). The two test lengths, 32,000 clean and 32,766 failed, come from a run with neutral packages; the page does not call them an exact limit. One real Station MSI built with this change passed WiX's full check and held all 17,023 staged runtime files with the same bytes; its run did not record the length. Installing that MSI was not tested. Reread the paragraphs on installed paths, the runtime digest and MSI behavior: unchanged and still true.","inputs":["docs/guides/desktop-build.md","scripts/__tests__/server-build-portability.test.ts","scripts/lib/desktop-server-runtime.mjs","scripts/lib/windows-runtime-installer.mjs","src-desktop/build.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read the paragraph on the generated WiX resource overlay and the installed-path budget, and the section on the staged server and `node_modules`, against `desktop-server-runtime.mjs`. The wrapper still appends the overlay last and its source paths are still shallow; there is now one per `node_modules` directory instead of one per package, which the page does not state either way. Installed destinations and the budget did not change. No prose change needed.","inputs":["docs/guides/native-releases.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read the packaged runtime and Windows build paragraphs against `desktop-server-runtime.mjs`. Nightly still goes through `npm run build:desktop` and the staging adapter; the dependency digest is taken from the staged runtime, which this change leaves alone, so reuse of an unchanged tree works as described. A new test expects one NSIS block per `node_modules` directory. No Nightly installer was built. No prose change needed.","inputs":["docs/guides/nightly.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"Read the sentence that names the desktop and portable runtime stager against `desktop-server-runtime.mjs`. Which packages are staged and which Cedar files are pruned did not change; only the Windows installer's source aliases are grouped differently. No prose change needed.","inputs":["docs/reference/cedar-policy.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Its only tie to this change is the link to the app-only preview section of the desktop build guide. That section and its anchor are unchanged; the guide changed in the Windows packaging paragraph only. No prose change needed.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the sentence that names `src-desktop/build.rs` as the app build owner. The added function only measures `TAURI_CONFIG` on Windows targets and stops a build above 16,000 characters. Pairing schemes, permissions and capabilities are not touched. No prose change needed.","inputs":["docs/design/native-capabilities.md","src-desktop/build.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Read the path from `build.rs` to the native capability report and the provenance stamp. The added length check returns at once unless the target is Windows, so an Android build is unchanged. No Android build was run. No prose change needed.","inputs":["docs/guides/android-build.md","src-desktop/build.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The page cites `build.rs` as a source of the packaged app. The added length check runs while building for Windows and changes nothing in the tray, its health display or its actions. No prose change needed.","inputs":["docs/guides/desktop-tray.md","src-desktop/build.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Read the build and verification steps that depend on `build.rs`. The added check only stops a Windows build whose `TAURI_CONFIG` is longer than 16,000 characters; the documented commands pass small configuration files. No step or claim changes. No device or shell run was made for this note.","inputs":["docs/guides/native-shell-verification.md","src-desktop/build.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Read the channel selection and identity text that depends on `build.rs`. The added length check reads no channel, port or identity. No prose change needed.","inputs":["docs/guides/release-channel-ports.md","src-desktop/build.rs"]}
+  ]
+}

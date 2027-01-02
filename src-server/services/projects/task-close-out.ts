@@ -18,7 +18,8 @@
 import type { TaskKeptDeclaredPullRequest } from '@kontourai/station-contracts';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import { readMergedPullRequestByIdentity } from '../pull-requests/pull-request-identity-read.js';
-import type { TaskGraphService } from './task-graph-service.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import type { AuthoredTaskGraph, TaskChanges } from './task-graph-service.js';
 
 /** More kept pull requests than this are not reconciled: the Task stays open. */
 const MAX_KEPT_PULL_REQUESTS = 20;
@@ -76,11 +77,9 @@ export function sameKeptPullRequest(
 
 export function createTaskCloseOut(deps: {
   taskGraph: Pick<
-    TaskGraphService,
-    | 'readCloseOutPlan'
-    | 'completeTaskOnMerge'
-    | 'listKeptDeclaredPullRequestsForSessions'
-  >;
+    AuthoredTaskGraph,
+    'readCloseOutPlan' | 'listKeptDeclaredPullRequestsForSessions'
+  > & { by(author: ChangeAuthor): Pick<TaskChanges, 'completeTaskOnMerge'> };
   providers: () => IPullRequestProvider[];
   onError?: (error: unknown) => void;
 }): TaskCloseOut {
@@ -111,18 +110,20 @@ export function createTaskCloseOut(deps: {
       if (merged.length < Math.min(at + READ_CONCURRENCY, plan.keeps.length))
         return 'pending';
     }
-    const moved = await deps.taskGraph.completeTaskOnMerge({
-      taskId,
-      taskCreatedAt: plan.taskCreatedAt,
-      mergedKeeps: merged.map((keep) => ({
-        declarationId: keep.provenance.declarationId,
-        provider: keep.provider,
-        host: keep.host,
-        repository: keep.repository,
-        ref: keep.ref,
-        nativeId: keep.nativeId,
-      })),
-    });
+    const moved = await deps.taskGraph
+      .by({ kind: 'station', reason: 'pull_requests_merged' })
+      .completeTaskOnMerge({
+        taskId,
+        taskCreatedAt: plan.taskCreatedAt,
+        mergedKeeps: merged.map((keep) => ({
+          declarationId: keep.provenance.declarationId,
+          provider: keep.provider,
+          host: keep.host,
+          repository: keep.repository,
+          ref: keep.ref,
+          nativeId: keep.nativeId,
+        })),
+      });
     return moved ? 'closed' : 'pending';
   };
 

@@ -1,6 +1,9 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { KnowledgeDocumentExistsError } from '../../services/knowledge/knowledge-documents.js';
+import {
+  KnowledgeDocumentExistsError,
+  KnowledgeTextNotStoredError,
+} from '../../services/knowledge/knowledge-documents.js';
 import { observeKnowledgeOperation } from '../../services/knowledge/knowledge-observability.js';
 import {
   KnowledgeScanFolderRefusedError,
@@ -29,6 +32,15 @@ function documentErrorResponse(c: Context, error: unknown) {
   if (error instanceof KnowledgeScanFolderRefusedError) {
     return c.json({ success: false, error: SCAN_FOLDER_REFUSED_SENTENCE }, 422);
   }
+  if (error instanceof KnowledgeTextNotStoredError)
+    return c.json(
+      {
+        success: false,
+        code: 'knowledge_text_not_stored',
+        error: 'Couldn’t store this document’s text. Try again.',
+      },
+      503,
+    );
   if (error instanceof KnowledgeDocumentExistsError) {
     // A conflict the caller can resolve, not the 503 "store needs repair" a
     // duplicate used to be reported as.
@@ -91,7 +103,7 @@ export function createKnowledgeDocumentRoutes(
 
   app.get('/', async (c) => {
     try {
-      const data = await knowledgeService.listDocuments(
+      const data = await knowledgeService.listDocumentsForPeople(
         getSlug(c),
         getNamespace(c),
         buildKnowledgeFilter(new URL(c.req.url)),

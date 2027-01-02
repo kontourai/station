@@ -22,7 +22,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useAgentMcpPromptsQuery: actual.useAgentMcpPromptsQuery,
     useSkillsQuery: () => ({ data: [] }),
     useFeaturePreviewsQuery: () => ({ data: [] }),
-    useProviderCommandsQuery: () => ({ data: [] }),
+    useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
   };
 });
 vi.mock('../contexts/AgentsContext', () => ({

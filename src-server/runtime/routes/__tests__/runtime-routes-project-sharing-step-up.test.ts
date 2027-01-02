@@ -19,6 +19,7 @@ import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectAccessAdministrationView } from '@kontourai/station-contracts/project-membership';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { operatorRequired } from '../../../../tests/helpers/people-replies.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
@@ -33,6 +34,7 @@ import {
   OperatorSessionService,
   parseOperatorSessionCookie,
 } from '../../../services/identity/operator-sessions.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
@@ -118,6 +120,8 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     const homeDir = join(directories[directories.length - 1], 'data');
     mkdirSync(join(homeDir, 'security'), { mode: 0o700, recursive: true });
     const clock = { now: Date.now() };
+    /** The credential of the browser on Station's own computer. */
+    const atTheComputer = { value: 'nobody there yet' };
     const security = new EnvironmentSecurityService({ homeDir });
     const { credential: operatorCredential } = await security.initialize();
     const storage = new FileStorageAdapter(homeDir);
@@ -156,6 +160,10 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
       credentials: security,
       passkeys: enrollment,
       sessions,
+      // As the runtime composes it (`accountSignedInForConsent`).
+      accountSignedIn: (request) =>
+        deploymentAuthentication?.service.hasCredential(request) === true &&
+        !request.headers.get('cookie')?.includes(atTheComputer.value),
     });
     const warn = vi.fn();
     const app = new Hono();
@@ -243,7 +251,8 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
         pending.requestId,
         { kind: 'presented-credential' },
         { principalId: person.id, kind: 'verified-ingress' },
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return {
         person,
@@ -361,6 +370,14 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
         cookie: `${deviceCookie(credential)}; ${operatorCookie}`,
       };
     }
+    const consentPage = (path: string, cookie: string) =>
+      consent.request(path, {
+        headers: {
+          ...consentHeaders(cookie),
+          'sec-fetch-mode': 'navigate',
+          'sec-fetch-dest': 'document',
+        },
+      });
     type Signed = Awaited<ReturnType<typeof signIn>>;
 
     async function review(signed: Signed, id: string) {
@@ -436,6 +453,8 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     };
 
     return {
+      atTheComputer,
+      consentPage,
       app,
       clock,
       security,
@@ -491,9 +510,9 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     ]) {
       const response = await callAsDevice(desktop.credential, path, method);
       expect(response.status, await response.clone().text()).toBe(403);
-      expect(await response.json()).toMatchObject({
-        error: { code: 'operator_credential_required' },
-      });
+      expect({ status: response.status, body: await response.json() }).toEqual(
+        operatorRequired,
+      );
     }
 
     const poll = await callAsDevice(
@@ -729,7 +748,9 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     expect(h.shared()).toBe(false);
     const rendered = await h.review(signed, transaction.id);
     expect(rendered.html).toContain('Turn on Project sharing');
-    expect(rendered.html).toContain(`human:device:${h.phone.device.id}`);
+    // RD-2 (inverted): a phone the operator approved without naming a person
+    // is the operator's, so the operator owns the Project it shares.
+    expect(rendered.html).toContain(LOCAL_OPERATOR_PRINCIPAL_ID);
     const decided = await h.decide(signed, transaction.id, rendered);
     expect(decided.status, await decided.clone().text()).toBe(200);
     expect(await decided.json()).toMatchObject({ status: 'approved' });
@@ -747,7 +768,7 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     expect(data.members).toEqual([
       expect.objectContaining({
         principal: expect.objectContaining({
-          id: `human:device:${h.phone.device.id}`,
+          id: LOCAL_OPERATOR_PRINCIPAL_ID,
         }),
         role: 'owner',
         status: 'active',
@@ -900,67 +921,6 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     );
   });
 
-  test('session revocation during the final account lookup refuses the write', async () => {
-    let hook = async () => {};
-    const service = new DeploymentAuthenticationService({
-      version: 'station.authentication/v1',
-      issuer: 'https://identity.example.test',
-      displayName: 'Identity provider',
-      sessionCookies: ['review_account'],
-      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
-      authenticate: async () => {
-        await hook();
-        return {
-          kind: 'authenticated',
-          session: {
-            subject: 'reviewed-person',
-            displayName: 'reviewed-person',
-            sessionId: 'review-session',
-            authenticatedAt: new Date(Date.now() - 1000).toISOString(),
-            expiresAt: new Date(Date.now() + 600000).toISOString(),
-            contacts: [],
-          },
-        };
-      },
-      handle: async () => new Response(null, { status: 204 }),
-    });
-    const h = await setup({ publicOrigin: APP, service });
-    const signed = await h.signIn();
-    const approving = await h.signIn();
-    signed.cookie += '; review_account=valid';
-    const transaction = await h.requestStepUp(signed);
-    const rendered = await h.review(signed, transaction.id);
-    let calls = 0;
-    let revoked = false;
-    const changed = vi.fn();
-    const unsubscribe = h.membership.service.subscribe(changed);
-    hook = async () => {
-      if (++calls === 3) {
-        await new Promise<void>((resolve) => setImmediate(resolve));
-        revoked = h.registry.existing()!.revoke(signed.passkey.id);
-      }
-    };
-    const result = await h.decide(
-      { ...signed, authenticator: approving.authenticator },
-      transaction.id,
-      rendered,
-    );
-    unsubscribe();
-    expect(calls).toBe(3);
-    expect(revoked).toBe(true);
-    expect(result.status, await result.clone().text()).toBe(409);
-    expect(await result.json()).toEqual({ error: 'session_ended' });
-    expect(
-      h.channel.store.get(h.channel.tenantId, transaction.id)?.status,
-    ).toBe('session_ended');
-    expect(h.shared()).toBe(false);
-    expect(changed).not.toHaveBeenCalled();
-    expect(h.warn).not.toHaveBeenCalledWith(
-      'Project sharing enabled',
-      expect.anything(),
-    );
-  });
-
   test('revoking a different approving passkey after verification refuses the write', async () => {
     const h = await setup();
     const signed = await h.signIn();
@@ -1059,88 +1019,190 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
     },
   );
 
-  test.each(
-    [1, 3].flatMap((at) =>
-      ['unavailable', 'invalid', 'owner-changed', 'device-revoked'].map(
-        (outcome) => ({ at, outcome }),
-      ),
-    ),
-  )(
-    'authority $outcome at decision lookup $at preserves the proper terminal boundary',
-    async ({ at, outcome }) => {
-      let calls = 0;
-      let armed = false;
-      let invalidateDevice = () => {};
-      const authenticated = (
-        subject: string,
-      ): DeploymentAuthenticationResult => ({
+  test('a device revoked while the write runs leaves the Project unshared', async () => {
+    const h = await setup();
+    const signed = await h.signIn();
+    const transaction = await h.requestStepUp(signed);
+    const rendered = await h.review(signed, transaction.id);
+    const enable = h.membership.service.enable.bind(h.membership.service);
+    const changed = vi.fn();
+    const unsubscribe = h.membership.service.subscribe(changed);
+    vi.spyOn(h.membership.service, 'enable').mockImplementationOnce(
+      async (...args) => {
+        h.security.devicePairing.revokeDevice(
+          h.phone.device.id,
+          'operator-credential',
+        );
+        return enable(...args);
+      },
+    );
+    const result = await h.decide(signed, transaction.id, rendered);
+    unsubscribe();
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({ error: 'session_ended' });
+    expect(h.shared()).toBe(false);
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  // A passkey session says that the owner confirmed on this device, not who
+  // holds it now. Beside somebody's account it is nobody's proof.
+  describe('with somebody else’s account signed in on the phone', () => {
+    const ACCOUNT = 'review_account=casey';
+    const accounts = (
+      answer: () => DeploymentAuthenticationResult = () => ({
         kind: 'authenticated',
         session: {
-          subject,
-          displayName: subject,
+          subject: 'casey',
+          displayName: 'Casey',
           sessionId: 'review-session',
           authenticatedAt: new Date(Date.now() - 1000).toISOString(),
           expiresAt: new Date(Date.now() + 600000).toISOString(),
           contacts: [],
         },
-      });
-      const service = new DeploymentAuthenticationService({
+      }),
+    ) => ({
+      publicOrigin: APP,
+      service: new DeploymentAuthenticationService({
         version: 'station.authentication/v1',
         issuer: 'https://identity.example.test',
         displayName: 'Identity provider',
         sessionCookies: ['review_account'],
         endpoints: [
+          { path: '/sign-in', methods: ['POST'], operation: 'begin-login' },
           { path: '/logout', methods: ['POST'], operation: 'logout' },
         ],
-        authenticate: async () => {
-          if (armed && ++calls >= at) {
-            if (outcome === 'device-revoked') invalidateDevice();
-            if (outcome === 'unavailable') return { kind: 'unavailable' };
-            if (outcome === 'invalid')
-              return { kind: 'invalid', reason: 'revoked' };
-            if (outcome === 'owner-changed')
-              return authenticated('different-person');
-          }
-          return authenticated('reviewed-person');
-        },
-        handle: async () => new Response(null, { status: 204 }),
-      });
-      const h = await setup({ publicOrigin: APP, service });
+        authenticate: async (request) =>
+          request.headers.get('cookie')?.includes('review_account=')
+            ? answer()
+            : { kind: 'absent' },
+        handle: async (request) =>
+          new Response(null, {
+            status: 204,
+            headers: {
+              'set-cookie': new URL(request.url).pathname.endsWith('/logout')
+                ? 'review_account=; Path=/; Max-Age=0'
+                : `${ACCOUNT}; Path=/; HttpOnly`,
+            },
+          }),
+      }),
+    });
+    const READS = ['/api/pairing/devices', '/api/operator/session'];
+    /** What the phone may do with the owner's passkey session. */
+    const asOwner = async (
+      h: Awaited<ReturnType<typeof setup>>,
+      cookie: string,
+    ) => ({
+      share: (await h.enable(cookie)).status,
+      reads: await Promise.all(
+        READS.map(async (path) => (await h.call(path, cookie)).status),
+      ),
+    });
+    const OWNER = { share: 202, reads: [200, 200] };
+    const NOBODY = { share: 403, reads: [403, 403] };
+
+    test('the owner confirms with a passkey beside Casey, and the next request is Casey’s all the same', async () => {
+      const h = await setup(accounts());
       const signed = await h.signIn();
-      signed.cookie += '; review_account=valid';
+      const beside = `${signed.cookie}; ${ACCOUNT}`;
+      expect(await asOwner(h, beside)).toEqual(NOBODY);
+      const refused = await h.enable(beside);
+      expect(await refused.json()).toMatchObject({
+        code: 'station_owner_only',
+        details: { accountSignOutHelps: true },
+      });
+      expect(h.shared()).toBe(false);
+      // Station doesn't even ask for one there.
+      const page = await h.consentPage('/operator/sign-in', beside);
+      expect(page.status).toBe(403);
+      expect(await page.text()).toContain('signed in to an account');
+      // The control: the same session, with nobody signed in.
+      expect(await asOwner(h, signed.cookie)).toEqual(OWNER);
+    });
+
+    test.each([
+      [{ kind: 'invalid', reason: 'revoked' } as const, 401],
+      [{ kind: 'unavailable' } as const, 503],
+    ])(
+      'an account that cannot be confirmed (%o) leaves the passkey session just as little',
+      async (answer, status) => {
+        const h = await setup(accounts(() => answer));
+        const signed = await h.signIn();
+        expect(await asOwner(h, `${signed.cookie}; ${ACCOUNT}`)).toEqual({
+          share: status,
+          reads: [status, status],
+        });
+        expect(h.shared()).toBe(false);
+      },
+    );
+
+    test('a session and a review from before Casey signed in end with it, and stay ended after Casey signs out', async () => {
+      const h = await setup(accounts());
+      const signed = await h.signIn();
       const transaction = await h.requestStepUp(signed);
       const rendered = await h.review(signed, transaction.id);
-      invalidateDevice = () => {
-        h.security.devicePairing.revokeDevice(
-          h.phone.device.id,
-          'operator-credential',
-        );
-      };
-      const changed = vi.fn();
-      const unsubscribe = h.membership.service.subscribe(changed);
-      armed = true;
-      const result = await h.decide(signed, transaction.id, rendered);
-      unsubscribe();
-      const reason =
-        outcome === 'unavailable'
-          ? 'commit_refused'
-          : outcome === 'device-revoked'
-            ? 'session_ended'
-            : 'target_changed';
-      const status = outcome === 'unavailable' ? 'pending' : reason;
-      expect(result.status).toBe(409);
-      expect(await result.json()).toMatchObject({ error: reason });
-      expect(
-        h.channel.store.get(h.channel.tenantId, transaction.id)?.status,
-      ).toBe(status);
-      expect(h.shared()).toBe(false);
-      expect(changed).not.toHaveBeenCalled();
-      expect(h.warn).not.toHaveBeenCalledWith(
-        'Project sharing enabled',
-        expect.anything(),
+      const account = (path: string, cookie: string) =>
+        h.call(`/api/account-auth${path}`, cookie, {
+          method: 'POST',
+          body: {},
+        });
+      expect((await account('/sign-in', signed.cookie)).status).toBe(204);
+      const beside = `${signed.cookie}; ${ACCOUNT}`;
+      const decided = await h.decide(
+        { ...signed, cookie: beside },
+        transaction.id,
+        rendered,
       );
-    },
-  );
+      expect(decided.status).toBe(403);
+      expect(await decided.json()).toEqual({ error: 'account_signed_in' });
+
+      // Confirmed anew while Casey is signed in: gone as well once they leave.
+      const again = await h.signIn();
+      expect(
+        (await account('/logout', `${again.cookie}; ${ACCOUNT}`)).status,
+      ).toBe(204);
+      for (const { cookie } of [signed, again])
+        expect(await asOwner(h, cookie)).toEqual(NOBODY);
+      expect((await h.decide(signed, transaction.id, rendered)).status).toBe(
+        404,
+      );
+      expect(h.shared()).toBe(false);
+      // The control: a passkey after that is the owner's again.
+      expect(await asOwner(h, (await h.signIn()).cookie)).toEqual(OWNER);
+    });
+
+    test('at Station’s own computer the owner stays the owner, and so does their session', async () => {
+      const h = await setup(accounts());
+      const { credential } = h.security.devicePairing.mintDeviceSession({
+        endpoint: APP,
+        deviceName: 'Mac · Chrome',
+        locality: 'home-possession',
+        mintKind: 'ui-bootstrap',
+      });
+      h.atTheComputer.value = credential;
+      const signed = await h.signIn(credential);
+      const secret = parseOperatorSessionCookie(signed.cookie)!;
+      const beside = `${signed.cookie}; ${ACCOUNT}`;
+      // An owner's address, the way this browser reaches it with nobody else.
+      const devices = async (cookie: string) =>
+        (await h.call('/api/pairing/devices', cookie)).status;
+      expect(await devices(signed.cookie)).toBe(200);
+      for (const step of ['/sign-in', '/logout']) {
+        expect(
+          (
+            await h.call(`/api/account-auth${step}`, beside, {
+              method: 'POST',
+              body: {},
+            })
+          ).status,
+        ).toBe(204);
+        expect(await devices(beside)).toBe(200);
+        expect(h.sessions.resolve(secret, credential)).not.toBeNull();
+      }
+      expect((await h.consentPage('/operator/sign-in', beside)).status).toBe(
+        200,
+      );
+    });
+  });
 
   test('unexpected storage unavailability keeps the sharing review pending', async () => {
     const h = await setup();

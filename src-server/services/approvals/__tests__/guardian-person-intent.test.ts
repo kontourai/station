@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createStagedPreToolPolicyEvaluator } from '../../../runtime/agents/pre-tool-policy.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
+import { remoteStationPrincipal } from '../../identity/principal-kinds.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { DELEGATION_RESULT_CLIENT_ORIGIN } from '../../orchestration/delegation-result-delivery.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import {
@@ -534,10 +536,18 @@ describe('person turns are selected by authorship (#4827 fix round 1)', () => {
         .listEvents(threadId)
         .filter((event) => event.method === 'turn.started');
     try {
-      await service.dispatch({
-        type: 'startSession',
-        input: { threadId, provider: 'claude' },
-      });
+      // The Station's owner starts the chat and types its first message.
+      await service.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId,
+            provider: 'claude',
+            metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
+        },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       await service.dispatch(
         {
           type: 'sendTurn',
@@ -547,7 +557,7 @@ describe('person turns are selected by authorship (#4827 fix round 1)', () => {
             clientTurnId: randomUUID(),
           },
         },
-        { clientOrigin: PERSON_ORIGIN },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID, clientOrigin: PERSON_ORIGIN },
         // What the composer route's executor passes for a typed send.
         { personAuthored: true },
       );
@@ -606,7 +616,7 @@ describe('person turns are selected by authorship (#4827 fix round 1)', () => {
       await deliver({
         parentConversationId: threadId,
         threadId,
-        actor: { userId: 'owner' },
+        actor: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         sender,
         text: frameAgentMessage(sender, RESULT_TEXT),
         clientTurnId: randomUUID(),
@@ -692,7 +702,7 @@ describe('person turns are selected by authorship (#4827 fix round 1)', () => {
             metadata: { agentId: 'reviewer', agentSlug: 'reviewer' },
           },
         },
-        { userId: 'account-a' },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         {
           conversationIdentity: {
             conversationId: 'mcp-chat',
@@ -707,7 +717,7 @@ describe('person turns are selected by authorship (#4827 fix round 1)', () => {
         createdAt: at(),
         method: 'session.configured',
         sessionId: 'mcp-chat',
-        metadata: { userId: 'account-a', agentId: 'reviewer' },
+        metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID, agentId: 'reviewer' },
       } as CanonicalRuntimeEvent);
       await service.dispatch(
         {
@@ -718,10 +728,10 @@ describe('person turns are selected by authorship (#4827 fix round 1)', () => {
             clientTurnId: 'mcp-turn',
           },
         },
-        { userId: 'account-a', clientOrigin: PERSON_ORIGIN },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID, clientOrigin: PERSON_ORIGIN },
         {
           nativeMemoryReadAuthority: sessionReadAuthorityFromRequest(
-            'account-a',
+            LOCAL_OPERATOR_PRINCIPAL_ID,
             undefined,
             undefined,
           ),
@@ -868,6 +878,8 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
 
   async function composerHarness(options: {
     principal: Principal;
+    /** Who the route resolves the caller as; the Station's owner unless said. */
+    userId?: string;
     inboundDeviceKind?: 'device' | 'delegation';
     delegation?: Record<string, unknown>;
   }) {
@@ -935,6 +947,7 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
         throw new Error(`Unexpected fixture request ${url}`);
       }),
     );
+    const userId = options.userId ?? LOCAL_OPERATOR_PRINCIPAL_ID;
     const app = new Hono();
     app.use('*', async (c, next) => {
       setRuntimeAuthenticatedRequestPrincipal(c.req.raw, options.principal);
@@ -945,7 +958,7 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
       createOrchestrationRoutes(service, {
         eventBus,
         logger: { debug: vi.fn(), warn: vi.fn() },
-        getUserId: () => 'owner',
+        getUserId: () => userId,
         isRequestPrincipalCurrent: () => true,
         resolveInboundDeviceKind: () => options.inboundDeviceKind,
         ...(options.delegation
@@ -961,7 +974,7 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
             {
               ...input,
               readAuthority: sessionReadAuthorityFromRequest(
-                'owner',
+                userId,
                 undefined,
                 undefined,
               ),
@@ -1019,6 +1032,8 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
     return { send, close };
   }
 
+  // A delegation credential resolves to the peer Station's own principal.
+  const PEER_STATION = remoteStationPrincipal({ id: 'enrolled-peer-grant' }).id;
   const operator: Principal = {
     kind: 'credential',
     credential: 'fixture-operator-credential',
@@ -1045,6 +1060,7 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
         deviceKind: 'delegation',
         source: 'bearer',
       },
+      userId: PEER_STATION,
       inboundDeviceKind: 'delegation',
       delegation,
     });
@@ -1086,6 +1102,7 @@ describe('only a composer send a person typed is the person (#4827 fix round 2)'
         deviceKind: 'delegation',
         source: 'bearer',
       },
+      userId: PEER_STATION,
       inboundDeviceKind: 'delegation',
     });
     try {

@@ -676,6 +676,8 @@ export async function requireLiveRepository(
 
 /** The most bytes of a repository file Station copies for a read. */
 const MAX_SNAPSHOT_FILE_BYTES = 1024 * 1024;
+/** What this reads of a repository's own ignore rules, and no more. */
+export const MAX_EXCLUDE_BYTES = MAX_SNAPSHOT_FILE_BYTES;
 
 /** Keys that are not carried into a snapshot's config. See the header. */
 const NOT_CARRIED = [

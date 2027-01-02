@@ -1,0 +1,7 @@
+{
+  "revision": "82bdbc5bdb04b4092a9bd3fae78fdfc7c75721f2",
+
+  "notes": [
+    {"path":"docs/decisions/index.md","note":"Checked the regenerated index: the only change is the row for the new Nightly channel decision, and check:decisions passes.","inputs":["docs/decisions/index.md"]}
+  ]
+}

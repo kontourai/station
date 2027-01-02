@@ -6,17 +6,17 @@
  * loopback stand-in for the Messages API, and read what reached the model.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { bundledClaudeExecutable } from '../../../scripts/bench/station-weight.mjs';
 import { startStubAnthropic } from '../../../scripts/bench/station-weight-stub.mjs';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   CLAUDE_MANAGED_DROP_IN_MAX_FILES,
   CLAUDE_USER_SETTINGS_MAX_BYTES,
 } from '../adapters/claude-instruction-files.js';
+import { claudeForTest } from './bundled-claude.js';
 
 const { mockQuery, mockFindCliBinaryAsync, mockRunCliCommand } = vi.hoisted(
   () => ({
@@ -112,7 +112,11 @@ function managed(name: string, settings: unknown) {
 
 /** Starts a session through the real adapter and returns its SDK options. */
 async function startOptions(
-  input: { cwd?: string; modelOptions?: Record<string, unknown> } = {},
+  input: {
+    cwd?: string;
+    modelOptions?: Record<string, unknown>;
+    metadata?: Record<string, unknown>;
+  } = {},
 ): Promise<Options> {
   mockQuery.mockReturnValue(emptyQuery());
   const adapter = new ClaudeAdapter({ managedSettingsRoot: managedRoot });
@@ -367,7 +371,7 @@ describe.skipIf(process.platform === 'win32')(
   },
 );
 
-const engine = bundledClaudeExecutable();
+const engine = claudeForTest();
 
 describe.skipIf(!engine)(
   'the bundled engine with the options Station builds',
@@ -389,8 +393,9 @@ describe.skipIf(!engine)(
     async function markersInFirstRequest(
       files: Record<string, string | { link: string }>,
       userSettings?: unknown,
+      metadata?: Record<string, unknown>,
     ) {
-      const root = makeTempDir('station-agents-md-');
+      const root = realpathSync(makeTempDir('station-agents-md-'));
       const repo = join(root, 'repo');
       mkdirSync(repo);
       for (const [path, content] of Object.entries(files))
@@ -398,7 +403,40 @@ describe.skipIf(!engine)(
           writeFileSync(join(repo, path), content);
         else symlinkSync(content.link, join(repo, path));
       const home = configHome(userSettings);
-      const options = await startOptions({ cwd: repo });
+      // What is the person's and not the repository's.
+      writeFileSync(join(root, 'CLAUDE.md'), 'MARK-PERSONAL above\n');
+      writeFileSync(join(home, 'CLAUDE.md'), 'MARK-PERSONAL home\n');
+      const memory = join(
+        home,
+        'projects',
+        repo.replace(/[^A-Za-z0-9]/g, '-'),
+        'memory',
+      );
+      mkdirSync(memory, { recursive: true });
+      writeFileSync(join(memory, 'MEMORY.md'), '- MARK-PERSONAL memory\n');
+      const additions = (folder: string, mark: string) => {
+        for (const [path, name] of [
+          ['skills/a-skill/SKILL.md', `${mark.toLowerCase()}-skill`],
+          ['commands/sub/a-command.md', undefined],
+          ['agents/a-file.md', `${mark.toLowerCase()}-helper`],
+        ] as const) {
+          const file = join(
+            folder,
+            path.replace('a-', `${mark.toLowerCase()}-`),
+          );
+          mkdirSync(dirname(file), { recursive: true });
+          writeFileSync(
+            file,
+            `---\n${name ? `name: ${name}\n` : ''}description: ${mark} addition\n---\nx\n`,
+          );
+        }
+      };
+      additions(home, 'MARK-OWN');
+      additions(join(repo, '.claude'), 'MARK-TEAM');
+      const options = await startOptions({
+        cwd: repo,
+        ...(metadata ? { metadata } : {}),
+      });
       expect(options.cwd).toBe(repo);
 
       const { query } = await vi.importActual<
@@ -421,6 +459,12 @@ describe.skipIf(!engine)(
             ANTHROPIC_API_KEY: 'station-test-key',
             DISABLE_TELEMETRY: '1',
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+            ...(options.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY
+              ? {
+                  CLAUDE_CODE_DISABLE_AUTO_MEMORY:
+                    options.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY,
+                }
+              : {}),
           },
         },
       });
@@ -440,6 +484,9 @@ describe.skipIf(!engine)(
       return {
         claudeMd: count('MARK-CLAUDE-MD'),
         agentsMd: count('MARK-AGENTS-MD'),
+        personal: count('MARK-PERSONAL'),
+        own: count('MARK-OWN addition'),
+        team: count('MARK-TEAM addition'),
       };
     }
 
@@ -452,11 +499,38 @@ describe.skipIf(!engine)(
           'AGENTS.md': AGENTS,
           'CLAUDE.md': CLAUDE,
         }),
-      ).toEqual({ claudeMd: 1, agentsMd: 1 });
+      ).toMatchObject({ claudeMd: 1, agentsMd: 1 });
     }, 120_000);
 
+    test('a session others read gets the repository’s instructions and nothing personal, and keeps what the person forbids', async () => {
+      const files = {
+        'AGENTS.md': AGENTS,
+        'CLAUDE.md': CLAUDE,
+        'CLAUDE.local.md': 'MARK-PERSONAL local\n',
+      };
+      expect(await markersInFirstRequest(files)).toEqual({
+        claudeMd: 1,
+        agentsMd: 1,
+        personal: 4,
+        own: 3,
+        team: 3,
+      });
+      expect(
+        await markersInFirstRequest(files, undefined, {
+          stationReadByOthers: true,
+        }),
+      ).toEqual({ claudeMd: 1, agentsMd: 1, personal: 0, own: 0, team: 3 });
+      // Their settings file still counts: its prohibitions protect them.
+      expect(
+        'settingSources' in
+          (await startOptions({ metadata: { stationReadByOthers: true } })),
+      ).toBe(false);
+    }, 240_000);
+
     test('a repository with only AGENTS.md gets it', async () => {
-      expect(await markersInFirstRequest({ 'AGENTS.md': AGENTS })).toEqual({
+      expect(
+        await markersInFirstRequest({ 'AGENTS.md': AGENTS }),
+      ).toMatchObject({
         claudeMd: 0,
         agentsMd: 1,
       });
@@ -468,13 +542,13 @@ describe.skipIf(!engine)(
           'AGENTS.md': AGENTS,
           'CLAUDE.md': `@AGENTS.md\n\n${CLAUDE}`,
         }),
-      ).toEqual({ claudeMd: 1, agentsMd: 1 });
+      ).toMatchObject({ claudeMd: 1, agentsMd: 1 });
       expect(
         await markersInFirstRequest({
           'AGENTS.md': AGENTS,
           'CLAUDE.md': { link: 'AGENTS.md' },
         }),
-      ).toEqual({ claudeMd: 0, agentsMd: 1 });
+      ).toMatchObject({ claudeMd: 0, agentsMd: 1 });
     }, 240_000);
 
     test("the user's own choice of CLAUDE.md only holds", async () => {
@@ -489,7 +563,7 @@ describe.skipIf(!engine)(
             },
           },
         ),
-      ).toEqual({ claudeMd: 1, agentsMd: 0 });
+      ).toMatchObject({ claudeMd: 1, agentsMd: 0 });
     }, 120_000);
   },
 );

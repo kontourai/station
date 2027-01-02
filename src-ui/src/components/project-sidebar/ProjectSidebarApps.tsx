@@ -1,20 +1,22 @@
 import { usePersonalLayoutsQuery } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { Button } from '../Button';
+import { PlusGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
-import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
-  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
 import { usePendingUndoKeys } from '../undo/undoable-actions';
+import { AppsAge } from './AppsAge';
+import { SIDEBAR_ICONS } from './nav-items';
 import './ProjectSidebarBoards.css';
 
 // Empty sidebars need Discover and the list read, but no row menus or mutations.
@@ -27,6 +29,7 @@ const loadAppsLibrary = () =>
 
 interface ProjectSidebarAppsProps {
   hideHeading?: boolean;
+  projectsAge?: ComponentProps<typeof AppsAge>['above'];
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -43,6 +46,7 @@ export const boardUndoKey = (slug: string) => `personal-board:${slug}`;
 
 export function ProjectSidebarApps({
   hideHeading,
+  projectsAge,
   collapsed,
   isMobile,
   navigate,
@@ -55,7 +59,6 @@ export function ProjectSidebarApps({
     refetch,
     error,
     errorUpdatedAt,
-    dataUpdatedAt,
     fetchStatus,
   } = usePersonalLayoutsQuery();
   // A failed read keeps its own state until Station confirms the list: the
@@ -65,6 +68,7 @@ export function ProjectSidebarApps({
     { data: boards, error, errorUpdatedAt, fetchStatus },
     { held: true },
   );
+  const ownFailure = useOwnFailure(Boolean(failure));
   // Offline with nothing held is neither empty nor loading: one "Offline" row
   // that asks again when the connection returns.
   const online = useOnline();
@@ -115,6 +119,7 @@ export function ProjectSidebarApps({
       {!hideHeading && (
         <div className="sidebar__section-label sidebar__section-label--boards">
           <span className="sidebar__section-label-text">Apps</span>
+          {!collapsed && <AppsAge above={projectsAge} />}
         </div>
       )}
       {/* Discover is how apps are added. The Apps library preview keeps its one
@@ -128,20 +133,19 @@ export function ProjectSidebarApps({
           Your apps
         </Button>
       )}
-      {offlineNothingHeld && boards === undefined && !collapsed && (
-        <HeldReadNote since={0} />
-      )}
       {/* One row at a row's height: the list answers with rows of that
           height or a one-line hint, so what follows it barely moves. */}
-      {online && isPending && !failure && (
-        <SkeletonList
-          count={1}
-          compact
-          iconOnly={collapsed}
-          label="Loading apps"
-        />
-      )}
-      {online && failure && visibleRows.length === 0 && (
+      {online &&
+        boards === undefined &&
+        (failure ? !ownFailure : isPending) && (
+          <SkeletonList
+            count={1}
+            compact
+            iconOnly={collapsed}
+            label="Loading apps"
+          />
+        )}
+      {online && failure && ownFailure && visibleRows.length === 0 && (
         <ReadFailure
           thing="apps"
           mark={collapsed ? 'rail' : 'glyph'}
@@ -152,7 +156,7 @@ export function ProjectSidebarApps({
       {!collapsed &&
         online &&
         Array.isArray(boards) &&
-        !failure &&
+        !ownFailure &&
         visibleRows.length === 0 && (
           <p className="sidebar__boards-description">
             Apps you add get their own screen here.
@@ -183,19 +187,6 @@ export function ProjectSidebarApps({
           }}
         />
       )}
-      {boards !== undefined && !collapsed && (
-        <HideableHeldReadNote
-          since={dataUpdatedAt}
-          failed={Boolean(failure?.held && visibleRows.length)}
-          warning={{
-            id: 'sidebar-apps',
-            label: 'Apps could not be refreshed',
-            facts: [failure?.detail],
-          }}
-          retrying={failure?.retrying}
-          onRefresh={failure?.retryable ? () => void refetch() : undefined}
-        />
-      )}
       <button
         type="button"
         className={`sidebar__project-btn${
@@ -210,18 +201,8 @@ export function ProjectSidebarApps({
         }}
       >
         <span aria-hidden="true" className="sidebar__board-glyph">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          {/* Without its name a second plus would read as New Project. */}
+          {collapsed ? SIDEBAR_ICONS.plugins : <PlusGlyph />}
         </span>
         <span className="sidebar__project-name">Discover</span>
       </button>

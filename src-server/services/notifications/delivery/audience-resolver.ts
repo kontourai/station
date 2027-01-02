@@ -83,6 +83,11 @@ export interface PairingAudienceResolverDeps {
   /** The principal a request carrying this device's credential reads as. */
   devicePrincipalId(device: PairedDevice): string;
   operatorPrincipalId: string;
+  /**
+   * RD-2: whether a principal is the operator's although a device binding
+   * names it (a login the operator answered "It's mine" for). Absent: none.
+   */
+  isOperatorOwnedPrincipal?(principalId: string): boolean;
   canPrincipalReadSession(sessionId: string, principalId: string): boolean;
   logger: { warn(message: string, meta?: Record<string, unknown>): void };
 }
@@ -137,8 +142,21 @@ export function createPairingAudienceResolver(
     }
   };
 
-  /** Family devices whose principal passes every named session's check. */
-  const readers = (sessionIds: readonly string[]) => {
+  const operatorOwned = (principalId: string): boolean => {
+    try {
+      return deps.isOperatorOwnedPrincipal?.(principalId) === true;
+    } catch {
+      return false;
+    }
+  };
+  /**
+   * Family devices whose principal passes every named session's check. The
+   * `owner` audience is the operator's own: RD-2, a device bound to a person
+   * is that person, and an unconfirmed device is itself, so neither receives
+   * the operator's notices. A device bound to a login the operator answered
+   * "It's mine" for is the operator's and receives them.
+   */
+  const readers = (sessionIds: readonly string[], ownerOnly = false) => {
     const surfaces = new Set<SurfaceId>();
     const principalOf = new Map<SurfaceId, string>();
     const ownerPrincipals = new Set<string>([deps.operatorPrincipalId]);
@@ -146,6 +164,16 @@ export function createPairingAudienceResolver(
       if (!isPersonalFamilyDevice(device)) continue;
       const principalId = principalOrUndefined(deps, device);
       if (!principalId) continue;
+      const ownersLogin =
+        device.principalBinding !== undefined && operatorOwned(principalId);
+      if (ownerOnly && device.principalBinding !== undefined && !ownersLogin)
+        continue;
+      if (
+        ownerOnly &&
+        device.ownerConfirmation === 'unconfirmed' &&
+        principalId !== deps.operatorPrincipalId
+      )
+        continue;
       if (!sessionIds.every((sessionId) => canRead(sessionId, principalId)))
         continue;
       const surface = deviceSurfaceId(device.id);
@@ -157,7 +185,7 @@ export function createPairingAudienceResolver(
       // the owner's own phone, since nothing links its tailnet identity to
       // the operator yet. That errs toward more alerts (its focus never
       // quiets the owner's other surfaces) until accounts link identities.
-      if (device.principalBinding === undefined)
+      if (device.principalBinding === undefined || ownersLogin)
         ownerPrincipals.add(principalId);
     }
     return {
@@ -175,7 +203,7 @@ export function createPairingAudienceResolver(
     resolve(envelope, context = {}) {
       const audience = envelope.audience;
       const named = context.sessionId === undefined ? [] : [context.sessionId];
-      if (audience.kind === 'owner') return readers(named);
+      if (audience.kind === 'owner') return readers(named, true);
       if (audience.kind === 'session-readers')
         return readers([...new Set([audience.sessionId, ...named])]);
       if (audience.kind === 'principal') {

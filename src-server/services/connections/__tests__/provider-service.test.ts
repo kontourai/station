@@ -244,6 +244,59 @@ describe('ProviderService', () => {
     expect(result).toEqual({ providerId: 'openai', model: 'gpt-4' });
   });
 
+  test('names a connection nobody answers at, never one with a wrong key or no address', async () => {
+    const adapter = createMockStorageAdapter();
+    adapter.saveProviderConnection({
+      id: 'local',
+      name: 'Ollama',
+      type: 'ollama',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {},
+    });
+    const svc = new ProviderService(adapter as any, async () => ({}) as any);
+    const failsWith = (error: Error) =>
+      vi.mocked(createLLMProvider).mockReturnValue({
+        listModels: vi.fn(async () => {
+          throw error;
+        }),
+      } as any);
+    failsWith(
+      new TypeError('fetch failed', {
+        cause: Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }),
+      }),
+    );
+    await expect(svc.readModelCatalog('local')).resolves.toMatchObject({
+      source: 'unavailable',
+      unreachable: 'Ollama',
+    });
+    for (const error of [
+      Object.assign(new Error('Unauthorized'), { statusCode: 401 }),
+      Object.assign(new Error('Forbidden'), { statusCode: 403 }),
+      new Error('This connection has no address.'),
+      new Error('API key is missing.'),
+    ]) {
+      failsWith(error);
+      await expect(
+        svc.readModelCatalog('local'),
+        error.message,
+      ).resolves.not.toHaveProperty('unreachable');
+    }
+    // It takes the connection and never answers, or its computer is off.
+    vi.mocked(createLLMProvider).mockReturnValue({
+      listModels: vi.fn(
+        ({ signal }: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason));
+          }),
+      ),
+    } as any);
+    await expect(svc.readModelCatalog('local', 20)).resolves.toMatchObject({
+      source: 'unavailable',
+      unreachable: 'Ollama',
+    });
+  });
+
   test('resolveProvider rejects partial conversation overrides', async () => {
     const adapter = createMockStorageAdapter();
     const svc = new ProviderService(adapter as any, async () => ({}) as any);

@@ -124,6 +124,41 @@ test('a live steer that stopped the running step carries that onto its row', () 
     [id].messages?.find((message) => message.content === 'Still going?');
   expect(steerRow?.steerInterruptedRun).toBe(true);
 });
+test('a live turn without the chat’s full access says why on its row, sent here or elsewhere', () => {
+  activeChatsStore.initChat(id, {
+    agentSlug: 'opencode',
+    agentName: 'OpenCode',
+    title: 'Full access',
+  });
+  activeChatsStore.updateChat(id, {
+    messages: [{ role: 'user', content: 'from here', clientId: 'key-1' }],
+  });
+  const started = (turnId: string, prompt: string, clientTurnId?: string) =>
+    handleTurnStartedEvent({
+      eventId: `event-${turnId}`,
+      method: 'turn.started',
+      provider: 'acp',
+      threadId: id,
+      turnId,
+      createdAt: '2026-09-12T00:00:05Z',
+      prompt,
+      ...(clientTurnId ? { clientTurnId } : {}),
+      fullAccessRefused: 'device',
+    });
+  started('turn-1', 'from here', 'key-1');
+  started('turn-2', 'from another device');
+  expect(
+    activeChatsStore
+      .getSnapshot()
+      [id].messages?.map(({ content, fullAccessRefused }) => [
+        content,
+        fullAccessRefused,
+      ]),
+  ).toEqual([
+    ['from here', 'device'],
+    ['from another device', 'device'],
+  ]);
+});
 test('a keyed turn.started binds the bubble carrying its key, never the newest one by position', () => {
   activeChatsStore.initChat(id, {
     agentSlug: 'codex',

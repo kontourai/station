@@ -51,19 +51,6 @@
   }
 }
 
-.list-refresh__actions {
-  display: inline-flex;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  align-items: center;
-  justify-content: center;
-}
-
-.list-refresh__actions[data-coarse-pointer] .action-overflow__trigger {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-}
-
 .list-refresh__pull {
   position: relative;
   flex: none;
@@ -75,6 +62,12 @@
 
 .list-refresh__pull-content {
   transition: transform var(--motion-slow) var(--ease-out);
+  /* Its own compositing layer. Without one, Android's WebView left the old
+     pixels of a Home card that moved while data loaded (a white strip over
+     "Recent work") over the page's transparent background. Opacity, not
+     transform: it must not become the containing block of the fixed
+     panels inside (the inbox panels, the dock list). */
+  will-change: opacity;
 }
 
 [data-list-refresh-pull] > .list-refresh__pull {

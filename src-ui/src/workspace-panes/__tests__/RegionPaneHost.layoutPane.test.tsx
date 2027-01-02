@@ -23,7 +23,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
@@ -34,6 +34,7 @@ import {
 } from '../../contexts/RegionModelContext';
 import { openLayoutInRegion } from '../../contexts/useOpenInRegion';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { warmRegionTabs } from './warmRegionTabs';
 
 const LAYOUT = '1d61ce22-7f4b-4282-86f0-019ef1bc223c';
 const OTHER = '2e72df33-8a5c-4393-97a1-12af02cd334d';
@@ -205,6 +206,7 @@ const WAIT = { timeout: 8000 } as const;
 const waitFor: typeof waitForDefault = (callback, options) =>
   waitForDefault(callback, { ...WAIT, ...options });
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   sdk.boards = [
@@ -366,7 +368,7 @@ test('a Board opens on the right titled by its name, a second Board joins as its
 
 /**
  * A3. The dock has no project (`useProject` answers nothing), which is the
- * case that renders "Choose a project for this dock" for a coding pane —
+ * case in which a coding pane asks for a Project —
  * and here the pane MOUNTS, bound to the project its id names. Reverting
  * `layoutSurfacePane` to bind the dock's `projectId` fails the mount (no
  * occurrence with a null project); reverting the occurrence to bind none
@@ -402,9 +404,7 @@ test("a project Layout mounts with its project bound through the id while the do
   const pane = await screen.findByTestId('layout-pane', undefined, WAIT);
   expect(pane.dataset.instance).toBe(LAYOUT_ID);
   expect(pane.dataset.project).toBe(PROJECT);
-  expect(
-    within(shell('right')).queryByText('Choose a project for this dock'),
-  ).toBeNull();
+  expect(within(shell('right')).queryByText(/needs a Project/)).toBeNull();
   await waitFor(() =>
     expect(within(shell('right')).getByRole('tab', { name: 'Alpha Notes' })),
   );

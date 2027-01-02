@@ -229,7 +229,7 @@ export interface NewChatIntent {
   /** The binding was sent but does not parse: the start is not run. */
   bindingInvalid?: boolean;
   /**
-   * Called once by whichever owner decides a bound start: `verified` by the
+   * Called once by whichever owner decides a start: `verified` by the
    * dock once the chat's first send has been admitted by Station; `refused` by
    * the dock or the composer when the binding did not match, or the first send
    * was refused or left unanswered before the chat started. A sender that must
@@ -351,7 +351,9 @@ function optionalString(value: unknown): string | undefined | null {
 }
 
 /** A malformed selection is refused whole, never partly applied. */
-function readSelection(value: unknown): NewChatStartSelection | undefined {
+export function readStartSelection(
+  value: unknown,
+): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
   const { context, agentSlug, model, approvalMode, autopilot, workspaceMode } =
     value;
@@ -485,7 +487,7 @@ export function readNewChatIntent(event: Event): NewChatIntent {
   const callback = 'onClosed' in detail ? detail.onClosed : undefined;
   const kept = 'onDraftKept' in detail ? detail.onDraftKept : undefined;
   const selection =
-    'selection' in detail ? readSelection(detail.selection) : undefined;
+    'selection' in detail ? readStartSelection(detail.selection) : undefined;
   // A selection that was sent but does not parse is not "no selection": the
   // start it came with must not quietly run on the dock's defaults.
   const selectionInvalid = 'selection' in detail && !selection;
@@ -525,7 +527,7 @@ export function readNewChatIntent(event: Event): NewChatIntent {
     ...(selection ? { selection } : {}),
     ...(selectionInvalid ? { selectionInvalid: true } : {}),
     ...(binding ? { binding } : {}),
-    ...(binding && verified
+    ...(verified && !bindingInvalid
       ? {
           onBoundStart: (result: 'verified' | 'refused') => verified(result),
         }

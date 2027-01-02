@@ -1,0 +1,29 @@
+{
+  "revision": "01df5edc9fba3354b4a09be0a0d569fc14a6860f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: nothing here is affected.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Against main, the SDK's index only gains fetchKeepAwake, KeepAwakeStatus and useKeepAwakeQuery. Searched this page for those names and for a full list of exports: it already describes the keep-awake query.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"One sentence added: a chat on screen gets no finished notice, and a showing one goes away when its chat is opened. Checked against turnAttentionNotifications.ts.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/automations.md","note":"Cites notification delivery for how a message reaches people. The new sentences are about a chat's own started and finished notices; nothing about automations changes.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]}
+  ]
+}

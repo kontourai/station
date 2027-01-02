@@ -173,7 +173,14 @@ test('personal APIs reject direct, aliased and malformed reserved inboxes', asyn
         .outcome,
     ).toBe('conflict');
     expect(
-      owner.editQueued(conversationId, entry.key, '', 'changed', 'owner'),
+      owner.editQueued(
+        conversationId,
+        entry.key,
+        '',
+        'changed',
+        'owner',
+        undefined,
+      ),
     ).toBe(false);
     expect(
       owner.moveQueued(conversationId, entry.key, 'other', 'up', 'owner'),

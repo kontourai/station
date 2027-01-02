@@ -4,6 +4,7 @@ import type { EngineId } from './agent-identity.js';
 export type { EngineId } from './agent-identity.js';
 
 import type { ChatAttachmentInput } from './chat-attachment.js';
+import type { ChatStationToolsReceipt } from './chat-station-tools.js';
 import {
   type ConfinementPlan,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
@@ -388,6 +389,13 @@ export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
  * stripped before Station writes its own.
  */
 export const STATION_SESSION_TOOLS_METADATA_KEY = 'stationSessionTools';
+/**
+ * What a stored event's origin carried beyond the shape every Station version
+ * reads (`storableClientOrigin` in `client-origin.ts`): kept beside it, where
+ * an older Station ignores it. Station's own; stripped from caller input.
+ */
+export const CLIENT_ORIGIN_STANDING_METADATA_KEY =
+  'stationClientOriginStanding';
 
 export interface StationSessionToolsRecord {
   version: 1;
@@ -414,12 +422,63 @@ export function parseStationSessionToolsRecord(
 export const STATION_TOOLS_START_PARAMETER_METADATA_KEY = 'stationTools';
 
 /**
+ * Where a chat was asked, when its first question was written in a channel or
+ * a Task (`ChatAskedIn`). Stamped by `prepareStart` from a server-only option.
+ * Reserved: a caller-supplied value is stripped before Station writes its own.
+ */
+export const ASKED_IN_METADATA_KEY = 'stationAskedIn';
+/** The send key of a further question a person writes to an Agent in a Task. */
+export const TASK_REPLY_TURN_PREFIX = 'room-reply:';
+
+export type ChatAskedIn =
+  | {
+      kind: 'channel';
+      projectSlug: string;
+      /** The channel's own id, also for the Project's default channel. */
+      channelId: string;
+      messageId: string;
+    }
+  | { kind: 'task'; taskId: string; messageId: string };
+
+export function parseChatAskedIn(value: unknown): ChatAskedIn | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const v = value as Record<string, unknown>;
+  const texts = (...names: string[]) =>
+    names.every((name) => typeof v[name] === 'string' && v[name]);
+  if (v.kind === 'channel' && texts('projectSlug', 'channelId', 'messageId'))
+    return {
+      kind: 'channel',
+      projectSlug: v.projectSlug as string,
+      channelId: v.channelId as string,
+      messageId: v.messageId as string,
+    };
+  if (v.kind === 'task' && texts('taskId', 'messageId'))
+    return {
+      kind: 'task',
+      taskId: v.taskId as string,
+      messageId: v.messageId as string,
+    };
+  return undefined;
+}
+
+/**
  * Complete set of orchestration evidence fields a public caller may never
  * provide. Keep this list aligned with session-summary model projections:
  * launch plan, typed receipt, requested/effective selector and options, and
  * independently reported identity are all server- or adapter-derived facts.
  */
 export const SKILL_EXPERIENCE_METADATA_KEY = 'stationSkillExperience' as const;
+
+/**
+ * Set on a session whose answers somebody besides its owner may read: in a
+ * shared Project's channel or in a shared Task, or delegated from one. Station
+ * starts it without the owner's private notes, profile and personal
+ * instructions; what its tools reach is not decided here. Decided once, at its
+ * start: what a run was already given can't be taken back when somebody joins
+ * later. Station's own; stripped from caller input.
+ */
+export const READ_BY_OTHERS_METADATA_KEY = 'stationReadByOthers' as const;
 
 export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   'usageAccountKey',
@@ -456,6 +515,9 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   PARALLEL_WRITER_DECISION_METADATA_KEY,
   STATION_SESSION_TOOLS_METADATA_KEY,
+  ASKED_IN_METADATA_KEY,
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
 ] as const;
 
 /**
@@ -1397,6 +1459,10 @@ export const CLIENT_TURN_INPUT_UNSUPPORTED_CODE =
  * retry — the user has to remove the attachments or pick another engine.
  */
 export const ATTACHMENT_INPUT_UNSUPPORTED_CODE = 'attachment_input_unsupported';
+/** A file wasn't added: the computer Station runs on is almost full. */
+export const ATTACHMENT_DISK_LOW_CODE = 'attachment_disk_low';
+/** A file wasn't added: this Station has a limit for files, and it is reached. */
+export const ATTACHMENT_LIMIT_REACHED_CODE = 'attachment_limit_reached';
 
 /**
  * #3290: a start or send refused because Station cannot apply its approval
@@ -1645,6 +1711,13 @@ export interface SessionCapabilityDeliveryMetadata {
   systemPrompt?: CapabilityDeliveryChannelReport;
   /** Receipt for Station-owned orchestration instructions (see `StationInstructionsReceipt`). */
   stationInstructions?: StationInstructionsReceipt;
+  /**
+   * #6067: the Station tools the resolver handed this start, or the one
+   * reason it handed none. Recorded only while the Station-wide switch is on,
+   * or for a conversation whose start recorded Station tools; otherwise
+   * absent, so a start with the switch off carries what it did before.
+   */
+  stationTools?: ChatStationToolsReceipt;
   /** Server-owned statement of the pre-tool seam actually reached by this session. */
   toolPolicy?: {
     coverage: 'partial';

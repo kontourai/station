@@ -42,3 +42,14 @@
   color: var(--st-warning-ink);
   font-weight: var(--st-w-strong);
 }
+
+/* Drawn once when a count goes up for something new; it moves nothing else. */
+.count-pill--new {
+  animation: count-pill-new calc(var(--motion-slow) * 2) var(--ease-standard);
+}
+
+@keyframes count-pill-new {
+  40% {
+    transform: scale(1.35);
+  }
+}

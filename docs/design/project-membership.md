@@ -70,20 +70,42 @@ membership. See [peer pairing](station-peer-pairing.md) and
 
 ## Current seams and limits
 
-[PrincipalRef](../../packages/contracts/src/principal.ts) already separates
-human, agent, service and tenant attribution. The
-[request composition](../../src-server/runtime/routes/runtime-routes.ts)
-without an account session prefers verified ingress identity, then verified
-operator authority (including owner-device standing, which skips the ingress
-identity), then device identity. Consequently, the same device can
-resolve to a tailnet principal on one route and a device principal on another.
+[PrincipalRef](../../packages/contracts/src/principal.ts) separates human,
+agent, service, tenant and remote Station (`station:<id>`) attribution. Under
+[authority model v2](principals.md#principals-and-project-roles-authority-model-v2-2026-12-20)
+the [request resolver](../../src-server/runtime/bootstrap/orchestration-request-principal.ts)
+without an account session names the principal a device is bound to: its
+person, the remote Station of a delegation credential, or the operator. The
+operator credential, home possession and a device bound to the operator are
+the operator, and a WhoIs identity never re-identifies them. A Tailscale
+identity with no other proof is that person. The same device resolves to the
+same principal on every route.
+
+**Who is held to Project roles.** The operator passes every Project check, by
+the operator policy. Every other person is held to their Project role, however
+they connect: an account, a device bound to them, or a Tailscale identity.
+A person sees no Project until added to it. A remote Station is never a
+member and holds no Project role. The one rule is
+[`accountMemberCaller`](../../src-server/runtime/bootstrap/account-member-caller.ts),
+and background work reads the same rule through
+[`createProjectPrincipalPermission`](../../src-server/services/projects/project-principal-permission.ts).
+
+**The Project itself.** A member with `edit` writes the Project brief
+(`goal`, `instructions`) and its description. The Project owner or Station
+operator can rename the Project. On a personal Station only the Station
+owner acting in person with full standing can delete it. Other Project
+settings stay with the operator.
+Agents never write the Project brief or settings, or delete a Project: they
+propose, and a member with the role applies.
+
 For the exact account, pairing and membership surfaces listed in the
 [deployment authentication guide](../guides/deployment-authentication.md), a
-current local-account cookie session names the person; Serve WhoIs remains ingress
-provenance and an accompanying Device must be bound to that account. It does
-not grant membership or operator authority. A device principal
-is useful attribution but is not evidence that several devices belong to one
-person. [Identity sources](identity.md) remain provider-qualified.
+current local-account cookie session names the person. In a paired browser
+it takes precedence over an operator pairing. An account-bound Device needs
+its matching account. Serve WhoIs records where the request came from and
+grants no membership or operator authority. Two devices bound to the same
+identity are one person; linking different identities of one person is later
+work (RD-3). [Identity sources](identity.md) remain provider-qualified.
 
 [SessionAuthorization](../../src-server/services/orchestration/session-authorization.ts)
 checks persisted tenant and owner bindings. It does not by itself authorize a
@@ -92,8 +114,9 @@ must add an explicit shared-resource authorization path; weakening the owner
 check globally would expose private work.
 
 The [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
-stores device grants and verified requester provenance. Provenance is not yet
-an explicit, current person-to-device binding. The
+stores device grants, verified requester provenance and the person binding an
+approval chose. Provenance alone never binds a device to a person. A device
+marked `unconfirmed` acts as itself until the operator answers. The
 [tenant middleware](../../src-server/runtime/bootstrap/runtime-tenant-context.ts)
 authenticates deployment routing; a tenant-only principal cannot satisfy a
 human-specific membership action.
@@ -163,6 +186,14 @@ requires authenticated recipient identity, current inviter authority, an active
 Project and unconsumed invitation. Consume and record membership atomically.
 Do not auto-join from a link preview, email match or broker account listing.
 
+Joining also records its time and the number of the last message in each
+channel, in the
+[membership store](../../src-server/services/projects/project-member-joins.ts)
+on the Station. No route returns it and it changes nobody's access: members
+read a channel from its beginning. Leaving stores the same. A change of role
+leaves it alone; somebody who leaves and joins again gets a second record. Members from before this
+existed are recorded as unknown.
+
 The initial action model distinguishes viewing shared work, discussion,
 document editing, starting work, approving work, managing members, managing
 extensions, managing layouts and managing compute contributions. The
@@ -187,6 +218,11 @@ Device-bound operator passkey session, and passes HTTP admission for
 `POST .../access/enable`, including pairing scope and the account-bound Device gate. That caller learns `off` (and that it can enable)
 or `on`. Everyone else gets `undisclosed`, the same for a shared, unshared or
 missing Project.
+
+Turning sharing on also writes a missing Project identity. Where that would have
+to be guessed, it answers `409 project_setup_unfinished` with what is in the way
+in `details.obstacle` and shares nothing
+([obstacles](../reference/api.md#durable-project-creation)).
 
 For a personal Station Task room, the
 [member admission](../../src-server/runtime/routes/task-member-admission.ts)
@@ -299,6 +335,11 @@ An action is allowed only when all applicable conditions hold:
 5. An extension action has the current installation/contribution grant.
 6. Execution uses a receiver-approved contribution, workspace and budget.
 
+A member is never the operator for Station plugins: installing, updating,
+removing, configuring, granting and turning off a plugin are the operator's, and
+a member asks instead ("Ask to add", a plugin proposal by git URL). Project
+plugins, managed by `manage-extensions`, are later work.
+
 An agent records its own identity and the person/standing grant authorizing
 its action. It never acquires the owner's broader permissions by executing on
 the owner's computer. A member may start work without receiving terminal
@@ -314,12 +355,13 @@ commit or external effect; record the actual membership/grant revision used.
 The service's `withProjectAction` leases the exact Project incarnation,
 checks the expected actor and requested action, and supplies a synchronous
 currentness check to the domain mutation. `currentActionAdmission` repeats
-that admission for delayed responses and stream delivery. These helpers do
-not grant device, source, or compute access. Their caller must compose those
+that admission for delayed responses and stream delivery. It answers yes or
+no, and throws when access could not be checked, which allows nothing and is
+not a refusal either. These helpers do not grant device, source, or compute access. Their caller must compose those
 independent checks; the Room access adapter does so through its runtime ports.
 The focused access test exercises contributor writes, viewer reads with writes
-refused, stale-actor refusal, and revoked transport. It does not establish a
-production two-person browser journey.
+refused, stale-actor refusal, revoked transport, and storage that cannot
+answer. It does not establish a production two-person browser journey.
 
 ## Project agent authoring and tool acquisition
 
@@ -332,6 +374,14 @@ Personal OAuth remains owned by the requesting principal and Project. **Give to
 agents** checks current Project authority and tool-source policy. The attachment
 references the installed instance and starts with Ask for that source.
 
+A Project Agent can also have a named
+[maintainer](../guides/agent-configuration.md#name-a-maintainer) (#6397). The
+[stewardship service](../../src-server/services/agents/agent-stewardship-service.ts)
+requires current Project `execute` to hold or accept that role, and the role
+adds no membership action. It can only stop work: a suspension, or a
+maintainer who loses `execute`, refuses the Agent's turns until someone with
+current authority resumes or accepts it. A restored membership does not.
+
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator
 credential. These authoring leaves are separately admitted for account-bound
@@ -339,9 +389,10 @@ Devices; the legacy Agent mutation and direct Agent/orchestration HTTP turn
 gates remain unchanged. Any viewing member may list the Project's active viewing members with
 current names (`GET …/members`, #4799): the people a room message may mention.
 A structured mention grants nothing; mentioning a non-member is refused.
-Project Room Agent requests use a separate admission
-path: current Project `execute` and `view` actions, independent transport and
-host execution permission, and a verified Project execution root. Their captured
+On a personal Station only the Station owner can ask an Agent in a Project
+Room or channel. Shared Task requests have their own rules. Project Room
+requests also need Project `execute` and `view`, transport and host execution
+permission, and a verified Project execution root. Their captured
 Task evidence includes only summaries already shared to that exact Project;
 authoring or Room participation grants no operator authority. See
 [Shared Projects](../guides/agent-configuration.md#shared-projects),
@@ -363,24 +414,25 @@ current membership of the request's resolved `PrincipalRef.id` in the Agent's
 owning Project. Absent means operator only, so every existing Agent stays hidden
 from members.
 
-**Who is a member caller.** A member caller is a request that resolves to a
-deployment account: an authenticated account session, a personal access token
-tied to an account whose standing is current (#3586), or a station-control
-tool call whose session that account owns (#2377 slice B). One rule,
+**Who is a member caller.** A member caller is a request that acts for a
+person other than the operator: an authenticated account session, a personal
+access token tied to an account whose standing is current (#3586), a
+station-control tool call whose session a person owns (#2377 slice B), or any
+other person however they arrived, such as a Tailscale identity or a device
+bound to them (`via: 'person'`, authority model v2). One rule,
 [`accountMemberCaller`](../../src-server/runtime/bootstrap/account-member-caller.ts),
 decides this for the Project routes, the Project catalogue, `/events` Project
 frames and the Agent audience gate. An account credential that does not
 authenticate, a token that no longer resolves, and a station-control call that
 resolves to no principal are no caller at all: they read no Project and are
-admitted to no Agent. The operator, personal and peer Devices, and
-Tailnet persons keep the operator's rules. Device and Station identities are
-not Project members. Account-bound collaborator Devices are refused every Agent
-path by their own gate before audience is consulted.
+admitted to no Agent. Only the operator keeps the operator's rules; every
+other person is held to their Project role, and a remote Station is no caller.
+Device and Station identities are not Project members. Account-bound
+Devices also pass through the account gate before audience is consulted.
 
 **What a member caller gets.** The
 [Agent audience gate](../../src-server/runtime/bootstrap/agent-audience-gate.ts)
-answers the surfaces below itself, so such a request never reaches their
-handlers:
+decides what a member sees on the Agent routes open to them.
 
 - the Agent lists (`GET /agents`, `GET /api/agents`) and `/api/boot`'s
   `agents` section contain only admitted Agents, each as
@@ -388,8 +440,8 @@ handlers:
   and engine configuration are excluded. Boot uses the same caller decision
   and projection as the lists;
 - an Agent that is unknown or not admitted returns the same uniform
-  `404 Agent not found` on every `/agents/:slug/...` and `/api/agents/:slug/...`
-  path, of any method, and when named as the `target.agent` of
+  `404 Agent not found` on admitted `/agents/:slug/...` and `/api/agents/:slug/...`
+  routes, and when named as the `target.agent` of
   `POST /api/orchestration/chat`, `/chat/delegated`, `/chat/background` or
   `/delegations`;
 - a turn on an admitted Agent is refused with `403
@@ -399,57 +451,38 @@ handlers:
   orchestration routes above, and `.../chat/:id/continue` and
   `.../delegations/:id/continue`. Read-only leaves of an admitted Agent
   (health, tools, workflows, binding, MCP prompts) get the same refusal;
-- an Agent catalog change is refused with `403
-  member_agent_catalog_read_only`: `POST /agents`,
-  `POST /agents/materialize-engine`, and on an admitted Agent `PUT` and
-  `DELETE /agents/:slug` and the tools and workflows edits. The collection
-  operations name no Agent, so a 403 reveals nothing the member's list does
-  not; a write to a hidden slug is still the uniform 404;
-- answering a pending approval steers the turn that asked, so
-  `POST /tool-approval/:id` and a `respondToRequest` sent to
-  `POST /api/orchestration/commands` are refused with
-  `403 member_agent_turns_unavailable`. Outside hosted mode the approval
-  registry lets any caller settle an entry, so without this a member could
-  answer the operator's pending tool call. The approval inbox is decided per
-  row by the
-  [notification routes](../../src-server/routes/operations/notifications.ts),
-  after the row passes their read rule: a member gets the same 403 for
-  answering, dismissing or rescheduling a live approval (still open, or its
-  state cannot be read). Rescheduling a stored notification would postpone
-  delivery for the operator too. The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
-  `isLiveApproval` predicate decides this. A member's bulk
-  `DELETE /notifications` clears its readable rows and keeps live approvals,
-  because a dismissal declines the approval. A member can still reschedule
-  an ordinary live update. The Inbox's revision-bound completion routes accept only
-  eligible updates and never dispatch an approval decision.
-  The exact request inspection and local input reply context routes use the
-  same member refusal while member turns are unavailable.
-  `POST /api/orchestration/delegations/:id/respond` is not gated here; it
-  already admits only the task's owner holding the Project's `approve`
-  action.
+- on a personal Station, the person gate reserves Agent catalogue changes,
+  tool and workflow edits and standing grants for the Station owner. It refuses
+  these requests by address (`403 station_owner_only`) before looking up a slug.
+- members cannot use `respondToRequest` on `POST /api/orchestration/commands`
+  or inspect a chat's input or approval requests while member turns are
+  unavailable. The direct `POST /tool-approval/:id` route checks separately.
+  On a personal Station the [approval registry](../../src-server/services/approvals/approval-registry.ts)
+  requires a reader who owns the chat or holds the Project's `approve` action.
+  If Station cannot identify the chat, only the Station owner can answer.
+  Other callers get the same response as for a missing approval. If someone
+  other than the Station owner started all or part of the chat, an eligible
+  caller can deny the request but nobody can approve it.
+- members use their own `/api/me/notifications` inbox. The Station-wide
+  `/notifications` routes are for the owner.
 
-The caller's own conversation history under `/agents/:slug/conversations` stays
-readable; those routes already authorize by conversation owner.
+Members can read their own history under `/agents/:slug/conversations`. Running a model to regenerate a title or
+generate a summary is reserved for the Station owner.
 
-**Not yet covered by the gate.** These are the known Agent-related paths
-that are not yet gated. The rest of the member surface belongs to the wider
-member-surface inventory (#488, #490), and member turns to #3277.
-
-- Starting or steering work without naming an Agent route the gate reads:
-  other `POST /api/orchestration/commands` commands (steering, interrupt),
-  the global `POST /invoke`, and
-  `POST /agents/:slug/conversations/:id/fork` (inside the conversation
-  carve-out).
-- An Agent-definition write outside the Agent routes: `PUT /config/app` with
-  `builtinAgentEngineConnectionId` rebinds the built-in Agents' engine.
-- Agent names outside the catalog routes, with no prompt or tool
-  configuration: `GET /integrations` (`usedBy` lists the Agents bound to
-  each integration), `GET /monitoring/stats` and `/monitoring/metrics`
-  (per-Agent slug, name and model), and Project layout reads whose stored
-  config and integrity diagnostics quote Agent slugs.
-- Reachable, with payloads not yet audited: scheduler jobs
-  (`GET /scheduler/jobs` names a job's Agent and carries its prompt),
-  `/api/skills`, `/api/attention` and `/api/live-activity`.
+**Addresses outside Projects.** Outside Projects a member reaches only
+the one list of addresses a person may use
+([`personRouteAllowed`](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)),
+however they arrived: an account session, an account-bound Device, a
+phone tied to a Tailscale login or a person's token. The list holds the
+person's own records, the live streams that filter by reader, member
+search, the apps a person may see, and the Agent routes listed above.
+Other private addresses answer `403 station_owner_only`
+("This is for this Station's owner."), decided by the address alone. An
+address joins the list only once it is shown to filter by person. Among
+those not on it: other `POST /api/orchestration/commands` commands, the
+global `POST /invoke`, `PUT /config/app`, `GET /integrations`, scheduler
+jobs, `/api/skills`, `/api/attention` and `/api/live-activity`. Agent tool
+calls made for a person are held by the Station Control policy instead.
 
 **Authority rule for member turns (R2).** When #3277 admits a member's turn on
 a member-facing Agent, that turn's effective authority is the intersection of:
@@ -514,11 +547,19 @@ credential do not meet acceptance.
 
 ## Initial implementation boundary
 
-The pairing approval route accepts an optional `bindVerifiedIdentity: true`.
-An operator credential or a freshly verified local-grant operator may select it
-for a device request carrying verified tailnet provenance. The server derives
-the subject and approving principal; neither is accepted from JSON. The ordinary
-bodyless approval remains device-only. The request id, proof and existing offer
+Today, when Station asks **Whose device is this?**, only the operator can
+choose **This is my device**. For a verified Tailscale login the answer
+applies to everything under that sign-in. Review it in **Manage Station →
+Devices with access → Tailscale sign-ins**.
+
+The following describes the original pairing flow. The pairing approval
+route accepts an optional `bindVerifiedIdentity: true`.
+An operator credential, a freshly verified local-grant operator, or an
+`access:approve` device bound to a person may select it for a device request
+carrying verified tailnet provenance. The server derives the subject and
+approving principal; neither is accepted from JSON. The ordinary bodyless
+approval binds the device to the operator ("This is my device"), which only the
+operator may do; an approver acting for a person must bind the requester. The request id, proof and existing offer
 expiry bind the one-time exchange; binding and device credential are persisted
 atomically in the paired-device registry.
 

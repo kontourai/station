@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { describe, expect, test } from 'vitest';
-import { inboxContextParts } from '../inboxContext';
+import { inboxContextParts, requestHeading } from '../inboxContext';
 
 function session(
   extra: Partial<OrchestrationSessionSummary>,
@@ -45,8 +47,34 @@ describe('inboxContextParts', () => {
       project: 'station',
       chat: 'Notification inbox redesign',
       agent: 'reviewer',
-      engine: 'Claude Code · opus-5.5',
+      engine: 'Claude Code · Opus 5.5',
     });
+  });
+
+  test('a connected engine goes by its own name, once', () => {
+    const asked = (agent?: string, engineName?: string, name?: string) => {
+      const { agent: by, engine } = parts({
+        title: 'Which meeting point should I include?',
+        session: session({
+          provider: 'acp',
+          ...(agent ? { assignedAgentSlug: agentId(agent) } : {}),
+        }),
+        ...(engineName ? { engineName } : {}),
+        ...(agent && name ? { agentIdentity: { slug: agent, name } } : {}),
+      });
+      return [by, engine];
+    };
+    // Its agent often has the same name.
+    expect(asked('opencode', 'OpenCode', 'OpenCode')).toEqual([
+      'OpenCode',
+      undefined,
+    ]);
+    // An agent this page does not know goes by its id; that says it, too.
+    expect(asked('opencode', 'OpenCode')).toEqual(['opencode', undefined]);
+    expect(asked('briefings', 'OpenCode')).toEqual(['briefings', 'OpenCode']);
+    // Without a name, "Custom engine" beside an agent tells nobody anything.
+    expect(asked('briefings')).toEqual(['briefings', undefined]);
+    expect(asked()).toEqual([undefined, 'Custom engine']);
   });
 
   test('work delegated to another Station names that Station, not this one', () => {
@@ -126,3 +154,39 @@ test.each([
     expect(result.station).toBe(expected);
   },
 );
+
+describe('requestHeading', () => {
+  const ask = (kind: string) =>
+    ({
+      id: 'r',
+      kind,
+      title: 'Tool call awaiting approval: Bash',
+      source: { threadId: 't' },
+    }) as AttentionItem;
+  const chat = { kind: 'chat', label: 'Chat', value: 'Fix the login' } as const;
+  const project = { kind: 'project', label: 'Project', value: 'Docs' } as const;
+
+  test.each(['approval', 'review_pending'])(
+    '%s is headed with the chat’s name, then what it asks',
+    (kind) => {
+      expect(requestHeading(ask(kind), [project, chat])).toEqual({
+        title: 'Fix the login',
+        ask: 'Tool call awaiting approval: Bash',
+        context: [project],
+      });
+    },
+  );
+
+  test('a chat this page does not know leaves the request’s own words', () => {
+    expect(requestHeading(ask('approval'), [project])).toEqual({
+      title: 'Tool call awaiting approval: Bash',
+      context: [project],
+    });
+  });
+
+  test('a question stays its own heading', () => {
+    expect(requestHeading(ask('needs_input'), [chat]).title).toBe(
+      'Tool call awaiting approval: Bash',
+    );
+  });
+});

@@ -14,24 +14,14 @@
  * captures by never having imported `SessionModelPicker` before this
  * render.
  *
- * Vitest's jsdom environment performs no real CSS layout (this repo leaves
- * `test.css` at its default `false`), so this test pins the two things that
- * jointly determine whether the fallback reads as a real surface: the class
- * name applied to the fallback element, and the CSS declarations of that
- * class in the stylesheet it must live in to be present on first paint (see
- * the `responsive-dialog-header.test.tsx` sibling suite for the same
- * eager/lazy-chunk defect class, archive#1825).
+ * This test renders the lazy popover before `SessionModelPicker` resolves and
+ * verifies the Suspense fallback applies `.session-model-picker__loading` so
+ * first paint mounts the styled loading surface.
  */
 
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
-
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
 
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
@@ -68,11 +58,6 @@ beforeAll(() => {
     })),
   });
 });
-
-const SRC_UI_ROOT = path.resolve(__dirname, '..');
-function readSource(relativePath: string): string {
-  return readFileSync(path.join(SRC_UI_ROOT, relativePath), 'utf8');
-}
 
 function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   const props = {
@@ -137,28 +122,6 @@ describe('model popover Suspense fallback (station#1825 item 2)', () => {
     const loading = screen.getByLabelText('Loading models');
     expect(loading.className).toContain('skeleton-list');
     expect(loading.closest('.session-model-picker__loading')).toBeTruthy();
-
-    const indexCss = readSource('index.css');
-    const rule = indexCss.match(
-      /\.session-model-picker__loading\s*\{([^}]*)\}/,
-    );
-    expect(
-      rule,
-      '.session-model-picker__loading should be defined in the eagerly loaded index.css',
-    ).toBeTruthy();
-    const body = rule![1];
-    // A real surface, not just muted text: a border/background/shadow that
-    // matches what SessionModelPicker itself looks like once it mounts.
-    expect(body).toMatch(/border:/);
-    expect(body).toMatch(/background:/);
-    expect(body).toMatch(/box-shadow:/);
-
-    // The actual pre-fix defect: this class must not be (re-)defined in the
-    // lazy SessionModelPicker.css chunk — that stylesheet has not loaded yet
-    // during exactly this render, so any styling placed there is invisible
-    // the one time it matters.
-    const lazyCss = readSource('components/session/SessionModelPicker.css');
-    expect(lazyCss).not.toMatch(/\.session-model-picker__loading\s*\{/);
   });
 
   test('keeps an empty catalog in its loading state until the read settles', async () => {

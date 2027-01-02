@@ -119,7 +119,7 @@ import {
   buildCliRuntimePrerequisites,
   findCliBinary,
   resolveAugmentedPathSync,
-  runCliCommand,
+  runReadinessProbe,
 } from '../auth/cli-auth.js';
 import { providerFailureForCode } from '../provider-failure.js';
 import {
@@ -526,8 +526,12 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
             findBinary: () => defaultResolveCliPath(program),
             runCommand: (command, args, signal) =>
               command.toLowerCase().endsWith('.js')
-                ? runCliCommand(process.execPath, [command, ...args], signal)
-                : runCliCommand(command, args, signal),
+                ? runReadinessProbe(
+                    process.execPath,
+                    [command, ...args],
+                    signal,
+                  )
+                : runReadinessProbe(command, args, signal),
           }),
       displayName: COPILOT_SDK_DISPLAY_NAME,
       versionArgs: ['--version'],

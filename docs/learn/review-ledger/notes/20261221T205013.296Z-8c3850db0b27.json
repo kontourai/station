@@ -1,0 +1,7 @@
+{
+  "revision": "28d2a5f52c215e861926ec7b777ba89dccd5585e",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Library section: checked the new filesystem requirement against darwinVolumeBinding (APFS only), windowsVolumeBinding (NTFS-precise clocks), linuxVolumeBinding (local filesystems incl. overlayfs; network, 9p, FUSE/virtiofs refused) and the 'can't verify files' route messages; recommends a mounted local volume in containers.","inputs":["docs/user/concepts.md"]}
+  ]
+}

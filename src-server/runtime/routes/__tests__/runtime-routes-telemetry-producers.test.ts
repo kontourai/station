@@ -155,25 +155,44 @@ describe('telemetry producer management over the production composition', () => 
     );
     await result.kitLifecycleReady;
 
-    /** A paired device holding `access:manage`, approved by the operator. */
-    const pairManageDevice = (scope = 'access:manage') => {
+    /**
+     * A paired device holding `access:manage`, approved by the operator.
+     * With `personLogin` it is that Tailscale person's; without one it is
+     * the operator's own (RD-2).
+     */
+    const pairManageDevice = (
+      scope = 'access:manage',
+      personLogin?: string,
+    ) => {
       const pairing = security.devicePairing;
       const offer = pairing.createOffer({
         endpoint: ORIGIN,
         scope,
       });
-      const pending = pairing.requestPairing({
-        requesterPosition: 'off-box',
+      const base = {
+        requesterPosition: 'off-box' as const,
         offerId: offer.offerId,
         proof: offer.challenge,
         deviceName: 'Admin laptop',
-      });
+      };
+      const pending = personLogin
+        ? pairing.requestPairing({
+            ...base,
+            source: 'tailnet',
+            requester: { provider: 'tailscale-serve', login: personLogin },
+          })
+        : pairing.requestPairing(base);
       pairing.confirmRequest(
         pending.requestId,
         {
           kind: 'presented-credential',
         },
-        undefined,
+        personLogin
+          ? {
+              principalId: 'human:local:operator',
+              kind: 'verified-ingress' as const,
+            }
+          : undefined,
         { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
@@ -289,6 +308,11 @@ describe('telemetry producer management over the production composition', () => 
     return {
       operatorCredential,
       pairManageDevice,
+      removeDevice: (credential: string) =>
+        security.devicePairing.revokeDevice(
+          security.devicePairing.identifyDevice(credential)!.id,
+          'operator-credential',
+        ),
       create,
       ingest,
       ingestSpan,
@@ -322,6 +346,36 @@ describe('telemetry producer management over the production composition', () => 
     expect(((await response.json()) as { code: string }).code).toBe(
       'operator_required',
     );
+  });
+
+  test('a token a device made ends with that device; the operator’s own keeps working', async () => {
+    const h = await setup();
+    // The operator's own device with a host shell: owner standing, so it may
+    // manage producers as the operator does.
+    const laptop = h.pairManageDevice(
+      'orchestration:read orchestration:operate terminal:operate access:manage',
+    );
+    const madeByLaptop = await h.create(
+      { Authorization: `Bearer ${laptop}` },
+      'laptop-made',
+    );
+    expect(madeByLaptop.status, await madeByLaptop.clone().text()).toBe(201);
+    const laptopToken = (
+      (await madeByLaptop.json()) as { data: { token: string } }
+    ).data.token;
+    const madeByOperator = await h.create(
+      { Authorization: `Bearer ${h.operatorCredential}` },
+      'operator-made',
+    );
+    const operatorToken = (
+      (await madeByOperator.json()) as { data: { token: string } }
+    ).data.token;
+    expect((await h.ingest(laptopToken, 'before-removal')).status).toBe(200);
+    h.removeDevice(laptop);
+    expect({
+      laptopToken: (await h.ingest(laptopToken, 'after-removal')).status,
+      operatorToken: (await h.ingest(operatorToken, 'after-removal-2')).status,
+    }).toEqual({ laptopToken: 401, operatorToken: 200 });
   });
 
   test('the same device reached through a Tailscale Serve identity is refused', async () => {
@@ -415,8 +469,11 @@ describe('telemetry producer management over the production composition', () => 
     expect(await toolCalls(h.operatorCredential)).toBe(2);
 
     // Another paired person who may read monitoring, just not these rows.
+    // RD-2 (inverted fixture): a device approved without a person binding is
+    // the operator's own, so another person's device is bound to them.
     const other = h.pairManageDevice(
       'orchestration:read orchestration:operate',
+      'person@example.test',
     );
     expect(await events(other)).toEqual([]);
     expect(await toolCalls(other)).toBe(0);

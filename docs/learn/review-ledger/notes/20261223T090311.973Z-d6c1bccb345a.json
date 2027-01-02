@@ -1,0 +1,7 @@
+{
+  "revision": "1744a55be18e0cca840ae08a582d738ccdf29217",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The Gallery capture now replaces each screen's page with an empty same-origin one before that screen's cleanup.  Checked the Gallery section: the helper still owns the loop, second-capture budget, check order, photo, audit and retry rule; the log is still emptied before each attempt; targeted capture and --screens are unchanged.","inputs":["docs/guides/testing.md","tests/helpers/gallery-screen-attempt.ts","tests/screenshots.spec.ts"]}
+  ]
+}

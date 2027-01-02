@@ -634,6 +634,7 @@ describe('VoltAgent lifecycle hooks', () => {
           },
         ],
       ]),
+      () => {},
     );
     const scheduler = new BuiltinScheduler({
       ledger: createSchedulerLedger({

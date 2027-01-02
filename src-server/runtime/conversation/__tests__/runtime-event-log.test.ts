@@ -684,4 +684,66 @@ describe('RuntimeEventLog line integrity', () => {
     await expect(log.queryEvents(0, end, 'u1')).resolves.toHaveLength(4);
     expect(logger.warn).toHaveBeenCalledTimes(4);
   });
+
+  it('takes the words of a deleted chat out of every day, keeps its numbers, and touches no other chat', async () => {
+    const directory = makeTempDir('event-log-forget-');
+    const gone = { 'gen_ai.conversation.id': 'chat-1', 'trace.id': 'chat-1' };
+    const other = {
+      'gen_ai.conversation.id': 'chat-2',
+      'gen_ai.tool.call.result':
+        'about chat-1, by another chat: "gen_ai.conversation.id":"chat-1"',
+    };
+    const byTrace = {
+      'gen_ai.operation.name': 'execute_tool',
+      'gen_ai.tool.call.result': 'quokka, "quoted"',
+      'trace.id': 'chat-1',
+    };
+    const old = join(directory, 'events-2026-12-01.ndjson');
+    const lines = [
+      { ...gone, 'gen_ai.operation.name': 'execute_tool', a: 'quokka' },
+      {
+        ...gone,
+        'gen_ai.operation.name': 'chat',
+        'station.reasoning.text': 'quokka',
+        'gen_ai.usage.output_tokens': 7,
+      },
+      other,
+      byTrace,
+    ].map((line) => JSON.stringify(line));
+    await writeFile(old, `${lines.join('\n')}\n{"trace.id":"chat-1","quok`);
+    const log = new RuntimeEventLog(
+      directory,
+      {
+        debug: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      },
+      // Pin the clock within 30 days of `events-2026-12-01.ndjson` (and on a
+      // distinct day) so wall-clock retention does not prune the fixture file.
+      { now: () => new Date('2026-12-15T12:00:00.000Z') },
+    );
+    const late = log.persist({ ...gone, 'station.artifacts': ['quokka'] });
+    await log.forget(['chat-1']);
+    await late;
+    const names = await readdir(directory);
+    expect(names).toHaveLength(2);
+    const text = await Promise.all(
+      names.map((name) => readFile(join(directory, name), 'utf8')),
+    );
+    expect(text.join('')).not.toContain('quok');
+    const left = (await readFile(old, 'utf8')).trim().split('\n');
+    expect(left.map((line) => JSON.parse(line))).toEqual([
+      {
+        ...gone,
+        'gen_ai.operation.name': 'chat',
+        'gen_ai.usage.output_tokens': 7,
+      },
+      other,
+    ]);
+    // Again, and with nothing to do, it leaves the files as they are.
+    await log.forget(['chat-1', 'never-was']);
+    expect((await readFile(old, 'utf8')).trim().split('\n')).toEqual(left);
+    expect(await readdir(directory)).toEqual(names);
+  });
 });

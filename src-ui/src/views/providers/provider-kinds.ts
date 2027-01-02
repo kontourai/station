@@ -1,3 +1,5 @@
+import { modelOptionLabel } from '../../utils/modelCapabilities';
+
 /**
  * What each of a local provider's models is used by, and its size. A model's
  * kind (chat or embedding) is not shown: Station does not read it from Ollama,
@@ -45,7 +47,7 @@ export function localModelRows(input: {
       .map((agent) => agent.name ?? agent.slug ?? 'An agent');
     return {
       id: option.id,
-      name: option.name || option.id,
+      name: modelOptionLabel({ id: option.id, name: option.name ?? '' }),
       usedBy: users,
       sizeBytes: option.sizeBytes,
     };

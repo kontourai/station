@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Verified Connections still owns the device and saved address instructions. Retrying a scoped preferences read neither approves a new connection nor revokes an existing grant.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

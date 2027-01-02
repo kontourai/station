@@ -1,0 +1,11 @@
+{
+  "revision": "c8dcdf1eca4a1beec45c2d9f1bf0932baf5fec98",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"TerminalView now states it scrolls back at least 5,000 rows and that a wrapped line uses one row per screen line. Checked against SCROLLBACK_MAX_LINES in terminal-engine.ts and the engine tests at 20, 45, 80 and 200 columns.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference gained one sentence on how far TerminalView scrolls back. This guide links that page for client setup and exports and says nothing about terminal scrollback.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference gained one sentence on how far TerminalView scrolls back. These instructions cite it as the owner of the public contract, which gains no export or option.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

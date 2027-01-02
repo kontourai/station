@@ -264,8 +264,8 @@ describe('published CLI bundle', () => {
     // loader takes a per-platform binary package (about 1 MB) beside it, so
     // it cannot be bundled; it is loaded only on Windows.
     expect(manifest.dependencies ?? {}).toEqual({
-      '@napi-rs/keyring': '2.1.2',
-      koffi: '3.5.0',
+      '@napi-rs/keyring': '2.1.3',
+      koffi: '3.5.1',
       qrcode: '^1.5.4',
     });
     expect(optionalPeers).toContain('esbuild');

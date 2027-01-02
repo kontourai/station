@@ -23,7 +23,18 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
-import { describeApiError, printJson, requestJson } from './core-api.js';
+import {
+  stoppedTurnReason,
+  TURN_CANCELED_LABEL,
+} from '@kontourai/station-shared/runtime-event-projection';
+import { recordChatOperationFailure } from './cli-runtime-state.js';
+import {
+  createSseSegmentDecoder,
+  describeApiError,
+  printJson,
+  requestJson,
+} from './core-api.js';
+
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
 import {
   type PublishedApprovalChoices,
@@ -453,17 +464,6 @@ function createManagedSessionClient(
   };
 }
 
-const chatOperationFailures = new WeakMap<
-  object,
-  { clientTurnId: string; conversationId: string; jsonMode: boolean }
->();
-
-export function getChatOperationFailure(error: unknown) {
-  return typeof error === 'object' && error !== null
-    ? chatOperationFailures.get(error)
-    : undefined;
-}
-
 /**
  * Canonical #1418 foreground chat surface. The CLI opens the controlling
  * Station's event stream for presentation, but target selection and all
@@ -497,13 +497,11 @@ export async function sendExecutionTargetChat(
       },
     );
   } catch (error) {
-    if (typeof error === 'object' && error !== null) {
-      chatOperationFailures.set(error, {
-        clientTurnId,
-        conversationId: threadId,
-        jsonMode: options.jsonMode,
-      });
-    }
+    recordChatOperationFailure(error, {
+      clientTurnId,
+      conversationId: threadId,
+      jsonMode: options.jsonMode,
+    });
     throw error;
   }
 }
@@ -1166,10 +1164,12 @@ function consumeOrchestrationEvents({
     }
 
     if (event.method === 'turn.aborted') {
+      // The words the transcript ends a stopped reply with.
       onError(
-        typeof event.reason === 'string'
-          ? event.reason
-          : 'Connected runtime turn aborted',
+        stoppedTurnReason(
+          typeof event.reason === 'string' ? event.reason : undefined,
+          event.recoveryTerminal === true ? 'restart' : undefined,
+        ) ?? TURN_CANCELED_LABEL,
       );
     }
 
@@ -1349,8 +1349,7 @@ export async function consumeSseFrames({
     throw new Error('No orchestration event stream body available');
   }
 
-  const decoder = new TextDecoder();
-  let buffer = '';
+  const decodeSegments = createSseSegmentDecoder();
 
   try {
     while (true) {
@@ -1359,11 +1358,7 @@ export async function consumeSseFrames({
         return;
       }
 
-      buffer += decoder.decode(value, { stream: true });
-      const segments = buffer.split('\n\n');
-      buffer = segments.pop() || '';
-
-      for (const segment of segments) {
+      for (const segment of decodeSegments(value)) {
         const payload = extractSseData(segment);
         if (!payload || payload === '[DONE]') {
           continue;

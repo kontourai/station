@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { composeTaskDispatcher } from '../task-dispatch-composition.js';
 import { TaskGraphService } from '../task-graph-service.js';
 
@@ -45,6 +46,7 @@ describe('TaskDispatcher runtime composition', () => {
     const outcome = await composeTaskDispatcher(service).dispatch(task.id, {
       ownerUserId: 'test-owner',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       sourceSurface: 'composition-test',
     });
 
@@ -64,6 +66,7 @@ describe('TaskDispatcher runtime composition', () => {
       composeTaskDispatcher(service).dispatch('missing-task', {
         ownerUserId: 'test-owner',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
       }),
     ).resolves.toEqual({
       kind: 'not-found',

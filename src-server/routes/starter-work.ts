@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { resolveClientOriginForRequest } from '../security/runtime-request-security.js';
 import type { SessionOwnerStamp } from '../services/orchestration/session-owner-attribution.js';
+import type { ChangeAuthor } from '../services/projects/task-change-author.js';
 import {
   StarterRegistry,
   StarterWorkPrerequisiteError,
@@ -184,6 +185,8 @@ export function createStarterWorkRoutes(
      * resolved throws here and never launches.
      */
     ownerForRequest: (c: Context) => SessionOwnerStamp;
+    /** Who the launch is recorded for on the Task it makes. */
+    authorForRequest: (c: Context) => ChangeAuthor;
     /** A Project's own folder, as stored; naming it is not a folder choice. */
     projectFolder?: (projectId: string) => string | undefined;
   },
@@ -286,6 +289,7 @@ export function createStarterWorkRoutes(
                 body,
                 fullAccessGrantForRequest(c),
                 options.ownerForRequest(c),
+                options.authorForRequest(c),
                 resolveClientOriginForRequest(c.req.raw),
               )
             : starterId === 'run-scheduled-check'

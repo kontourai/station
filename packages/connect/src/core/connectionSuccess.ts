@@ -11,6 +11,12 @@ interface SuccessInput {
   at: number;
   bootId?: string;
   accessMethodId?: string;
+  /**
+   * The address in use when a search over all saved addresses began. Only such
+   * a search may choose another one, and only while that is still in use: the
+   * person may have chosen a different address in the meantime.
+   */
+  searchedFrom?: string;
   endpointFor: (url: string) => AccessEndpoint;
 }
 
@@ -63,6 +69,18 @@ function recordDirectSuccess(
     item.endpoints.find((candidate) => candidate.url === input.url) ??
     input.endpointFor(input.url);
   const verified = { ...endpoint, verifiedAt: input.at };
+  if (
+    verified.id !== item.selectedEndpointId &&
+    input.searchedFrom !== item.selectedEndpointId
+  ) {
+    // Evidence for its own address, and nothing about the one in use.
+    return {
+      ...item,
+      endpoints: item.endpoints.map((candidate) =>
+        candidate.id === verified.id ? verified : candidate,
+      ),
+    };
+  }
   const accessMethod = createDirectHttpAccessMethod(verified);
   return {
     ...item,

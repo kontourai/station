@@ -1,0 +1,57 @@
+{
+  "revision": "dbeee472c2e987232805ebd562d1127de5ee1177",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Updated hosted fast-checks summary for the slim PR inner loop (0–6 shards on slim PRs, up to 16 on full-checks/merge_group/push/dispatch, and cold Home growth checks when ui-bundle-delta runs) and dropped retired merge-queue-regression.yml from cited sources.","inputs":[".veritas/README.md",".github/workflows/ci.yml",".github/workflows/merge-queue-regression.yml",".github/workflows/windows-pr-verification.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Updated UI entry bundle delta and Repository source scans sections to reflect outer-loop gating (merge_group, push: main, workflow_dispatch, and PRs carrying full-checks; skipped on ordinary slim PRs) and dropped retired merge-queue-regression.yml from cited sources.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml",".github/workflows/merge-queue-regression.yml",".github/workflows/windows-pr-verification.yml","docs/guides/testing.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Updated Source policy publication section for workflow_run completed-only triggers in source-verification-policy.yml and trusted Windows classifier exclusion alongside iOS in source-verification-policy.mjs.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml",".github/workflows/source-verification-policy.yml","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Updated PR arming, zero-compute unarmed pushes under STATION_PR_HEAVY_CHECKS=when-armed, slim PR inner loop (6-shard cap, conditional Chromium, statics/journeys split), Windows/iOS classifier exclusions, and outer-loop bundle delta gating; dropped retired merge-queue-regression.yml.","inputs":["docs/guides/development.md",".github/workflows/ci.yml",".github/workflows/merge-queue-regression.yml",".github/workflows/windows-pr-verification.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Removed link to retired merge-queue-regression.yml, documented full-checks gating for PR delivery validation, and updated source-verification-policy.yml trigger description to workflow_run completed events.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml",".github/workflows/merge-queue-regression.yml",".github/workflows/source-verification-policy.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/__tests__/promotion-full-regression-workflow.test.ts","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Removed retired merge-queue-regression.yml and first-paint-aa.yml from the workflow table; updated Heavy checks when armed, Landing without the merge queue, sharding cap/max-parallel, requires-chromium shard gating, statics/journeys job split, Windows PR classifier exclusion, and Gallery unarmed gating; removed obsolete #2709 legacy branch prose.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml",".github/workflows/gallery-pr-check.yml",".github/workflows/merge-queue-regression.yml",".github/workflows/windows-pr-verification.yml","docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/fast-checks-shard-cli.test.ts","scripts/__tests__/source-verification-policy.test.ts","scripts/actionlint-gate.mjs","scripts/ci-workflow-governance.mjs","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Updated PR browser smoke job ownership from fast-checks-statics to fast-checks-journeys (60-minute job timeout; runs on merge_group, coalesced push: main, workflow_dispatch, and full-checks PRs).","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/fast-checks-shard.mjs","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed against ci.yml and actionlint-gate.mjs: paid PR runner slots remain per-run (split across statics, journeys, and shards) and GitHub-hosted PR slots remain shared; no prose change needed.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed against ci.yml and actionlint-gate.mjs changes: delegation claim semantics and durability bounds are unaffected by PR CI inner-loop gating.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed against ci.yml and actionlint-gate.mjs changes: home-transfer controller protocol and boundaries are unaffected by PR CI inner-loop gating.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed against ci.yml and actionlint-gate.mjs changes: product-law authoring contract and verification evidence rules are unchanged.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed against actionlint-gate.mjs changes: author-telemetry workflow checks in actionlint-gate.mjs are unchanged; no prose change needed.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed against ci.yml and actionlint-gate.mjs changes: directory responsibilities and repository layout claims remain accurate.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed against ci.yml and actionlint-gate.mjs changes: Work Board security boundary claims are unaffected by PR CI inner-loop changes.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed against ci.yml and actionlint-gate.mjs changes: workspace package copy/restore instructions are unaffected by PR CI inner-loop changes.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Reviewed against ci.yml changes: performance:workspace:smoke remains wired into fast-checks-statics and the reference workflow remains dispatch-only; prose stays accurate.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed citation to docs/guides/development.md: module-map links and gate:for references remain accurate.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Reviewed citation to docs/guides/development.md#linux-service-workload-budgets: section and workload budget claims are unchanged.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Reviewed citation to docs/guides/development.md#linux-service-workload-budgets: section and workload budget references are unchanged.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed citations to docs/guides/testing.md#combined-preview-journey and busy server scenario: both sections are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"packages/shared/README.md","note":"Reviewed citation to docs/guides/development.md#linux-service-workload-budgets: anchor and workload budget guidance are unchanged.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed citations to docs/guides/code-quality.md and docs/guides/testing.md: code-health, heavy-check slots, and fixture/mutation guidance anchors remain accurate.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed citation to docs/guides/testing.md: script layout guidance remains accurate.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed citations to docs/guides/development.md and docs/guides/testing.md: server lifecycle and test-effectiveness links remain accurate.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed citations to docs/guides/testing.md and docs/guides/development.md#cold-home-first-paint: local ui:first-paint fallback and gallery/testing anchors remain accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed citations to docs/guides/testing.md#fixture-fidelity-and-test-effectiveness: fixture and Playwright rules remain accurate.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

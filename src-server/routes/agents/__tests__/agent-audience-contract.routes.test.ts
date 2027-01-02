@@ -11,7 +11,7 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
 import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
@@ -32,8 +32,17 @@ import {
 } from '../../../services/plugins/tool-library-service.js';
 import { projectMcpServers } from '../../../services/projects/project-tools.js';
 import { createAgentRoutes } from '../agents.js';
+import {
+  agentCatalogReadSeam,
+  createEnrichedAgentRoutes,
+} from '../enriched-agents.js';
 
 const makeTempDir = trackTempDirs();
+const openStores: EventStore[] = [];
+// Registered after the folders, so it runs before they go.
+afterEach(() => {
+  for (const store of openStores.splice(0)) store.close();
+});
 
 function fixture(
   reviewSource?: (
@@ -53,10 +62,7 @@ function fixture(
   const events = sharing
     ? new EventStore(join(home, 'orchestration.sqlite'))
     : undefined;
-  if (events)
-    onTestFinished(() => {
-      events.close();
-    });
+  if (events) openStores.push(events);
   const generations = events?.sharedComputeGenerations();
   const providers = new FileStorageAdapter(home, undefined, generations);
   const configLoader = new ConfigLoader({
@@ -1070,6 +1076,30 @@ test('a reviewed model change and offline turn-off preserve personal defaults an
   expect(await read()).toEqual({ ...initial, execution: personal });
   expect((await update('helper', change(['writer'], saved))).status).toBe(409);
   expect((await read()).execution).toEqual(personal);
+});
+
+test('an Agent whose shared requests can’t run can still be turned off from what the operator was shown', async () => {
+  const f = await sharedModelFixture();
+  await f.providers.deleteProviderConnection('local');
+  const catalog = createEnrichedAgentRoutes({
+    ...agentCatalogReadSeam(f.agentService),
+    agentMetadataMap: f.metadata,
+    activeAgents: new Map(),
+    defaultModel: '',
+    defaultTools: { mcpServers: [], autoApprove: [] },
+    getRuntimeConnections: async () => [],
+    listProviderConnections: () => f.providers.listProviderConnections(),
+    logger: { warn: vi.fn(), error: vi.fn() } as never,
+  });
+  const { data } = (await (await catalog.request('/helper')).json()) as any;
+  expect(data.sharedRequestsIssue).toBe('provider-missing');
+  const off = f.change(null);
+  Object.assign(off.editorSave.sharedTaskModels, {
+    expectedExecution: data.execution,
+    definitionFingerprint: data.definitionFingerprint,
+  });
+  expect((await f.update('helper', off)).status).toBe(200);
+  expect((await f.read()).execution?.sharedTurns).toBeUndefined();
 });
 
 test('shared model management requires a current operator, writable Device, personal preview and exact Project', async () => {

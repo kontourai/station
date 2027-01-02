@@ -48,7 +48,8 @@ async function station() {
             kind: 'verified-ingress',
           }
         : undefined,
-      { matchNumber: request.matchNumber, mayDeny: true },
+      // The approver ticks everything the device asks for.
+      { matchNumber: request.matchNumber, mayDeny: true, scope },
     );
     return pairing.exchange({
       offerId: offer.offerId,

@@ -1,0 +1,67 @@
+{
+  "revision": "eda39b11f2dea6d49b9b0417fa2445311b9c3220",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The initial empty inventory has no summaries to decorate. Each returned row still receives its answerability observation at read time.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The empty inventory return occurs in the session list reader. The command module still owns acceptance and effects, and the lifecycle module still owns transitions.","inputs":["docs/architecture/abstraction-review.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The session list reader still checks the current inventory and visibility before selecting threads. No module boundary or event owner moved.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The session read can finish without projecting any rows. It never acquires a provider start lease or changes the controller’s admission decision.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"The service still coordinates commands and events. It omits a worker request only after a fresh inventory reports no stored or live sessions.","inputs":["docs/architecture.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Skipping empty projection work changes neither process accounting nor the conditions for recycling a running engine on macOS.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"The return requires both session sources to be empty. Existing sessions retain their approval mode and every command still goes through authorization.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The list still reads the current Station store. It introduces no new home lookup, transfer path or control authority.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"An empty session list skips a projection read. Engine setup, profile selection and connection state still use their existing owners.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"With no threads there are no events to fold. Event ingestion and retrieval of spilled tool content are unchanged.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The change ends a read when there are no sessions. It leaves adapter setup, prompt construction and session grants untouched.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The publisher still reads per principal. The shortcut follows a fresh inventory, and no result is reused across principals or requests.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"The dated service inventory still describes listSessionReadModel and the attention caller. The empty branch stays within that same read owner.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The read checks the full session inventory. Neither Project resolution nor selection of a working directory at launch changes.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Pending approvals still require the same exact request and allowed decisions. The empty inventory path skips only session summaries.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"A token still cannot exercise owner approval. The controlled Inbox case verifies filtered access even when the empty session read finishes late.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"A delegated request still belongs to its owning session. Every existing thread follows the original authorization and summary projection path.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The inspection example starts with a stored session and an open request. Its reader still takes the nonempty path and inspection makes no decision.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"An empty list read does not start or probe an agent. The scope of the smoke evidence and its exclusions for Inbox agreement still apply.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The attention route still evaluates owner questions and token notices after reading sessions. An empty session inventory no longer requires a second worker request.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Skipping projection for an empty inventory leaves notification retention, dispatch settings and scheduler receipts unchanged.","inputs":["docs/reference/config.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The empty result contains no summary rows. For existing sessions the same request identities, work fields and approval data reach the wire.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The new return applies to a list with no sessions. It changes no idle parking interval or approval deadline setting.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The server still reads a fresh inventory on each build. Row timestamps, client reuse and the SDK’s treatment of failed requests remain unchanged.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The Inbox still returns viewer-scoped items after the session read. The controlled token case retained the owner restrictions, and a new session appeared on the next read.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Task grouping still uses authorized chat rows. An empty session list does not prevent the Inbox from showing other request sources.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The service change is confined to listing sessions. It adds no telemetry fields and does not change activation, startup or shutdown reporting.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A Station without chats still shows authorized Inbox requests. Existing chat approvals and the exact request walkthrough use the populated inventory path.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checkpoint comparison, preview and restore operate on an existing chat. Those operations and their permission checks are outside the empty list return.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The retained image shows the expanded fixture_read request. Its fixture stores browser-request-session before opening the Inbox, so the empty inventory return cannot apply.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The recorded Details sequence uses the same stored browser-request-session and pending request. The change affects only inventories with no sessions and cannot change those controls or issue a decision.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

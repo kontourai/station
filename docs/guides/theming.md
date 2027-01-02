@@ -15,7 +15,8 @@ primitive; the current adoption boundary is described below.
 ## Current cascade
 
 [Station's entry stylesheet](../../src-ui/src/index.css) imports local fonts and
-layout/motion tokens, then the package's fonts, token entry and React styles.
+layout/motion tokens, then the package's fonts, base tokens (`tokens.css`) and
+React styles. Each part that opens later brings its own styles in its own file.
 Core chrome aliases such as `--bg-primary`, `--text-primary`, `--border-primary`
 and `--accent-primary` derive from `--k-*`; intermediate text/surface colors use
 local mixes. Functional status colors and layout, layer and motion tokens also
@@ -26,8 +27,10 @@ reading existing Station components; this guidance does not claim their
 migration is complete.
 
 Station does not currently select a package `theme-console`/`theme-flow`/
-`theme-survey`/`theme-surface` class. It consumes the base dark/light skin and
-applies local adoption rules. `:root.is-dev-build` and `data-app-channel`
+`theme-survey`/`theme-surface` class, and it does not load their styles
+(`@kontourai/ui/themes.css`). A plugin that uses one
+[brings it along](plugins.md#styles). Station consumes the base dark/light skin
+and applies local adoption rules. `:root.is-dev-build` and `data-app-channel`
 selectors override the brand/contrast pair and the interaction roles
 (`--k-action`, `--k-action-contrast`, `--k-focus`), and select channel logo
 assets. These are existing Station channel overrides, not new shared product
@@ -77,7 +80,9 @@ render. The initial HTML and
 startup artwork through platform and authority resolution. One launch presentation
 survives React bootstrap handoffs outside the application root. The lightweight
 [boot entry](../../src-ui/src/boot.ts) starts painting before it imports the full
-app. A failed app import, or a first render deferred behind a color-theme
+app. An app file that did not arrive is waited for with one sentence on the
+splash, which stays, with a still mark if its own image is missing. App code that
+arrived and failed, or a first render deferred behind a color-theme
 stylesheet whose React root cannot be created or rendered, releases animation
 and provides a reload action. The initial HTML loads only splash styles and the published font/token foundations; full app styles retain their original main-entry import order, so mobile layout overrides continue to win. The
 bundle budget still counts the immediately loaded app's static JS/CSS closure
@@ -457,7 +462,7 @@ owner does not restate them.
 | Element | Owner | Type at 100% (desktop, phone) |
 | --- | --- | --- |
 | Page title | `.page__title` in [page-frame.css](../../src-ui/src/components/page-frame/page-frame.css) | `--st-hero` 28px, `--st-title` 20px; strong |
-| Section title | `.page-section__title` in [page-layout.css](../../src-ui/src/views/page-layout.css); Home's "Continue" and "Recent work" take `--st-title` instead, since their rows read 14px | `--st-heading` 15px; strong |
+| Section title | `.page-section__title` in [page-layout.css](../../src-ui/src/views/page-layout.css); the parts of Home take `--st-title` instead, since their rows read 14px | `--st-heading` 15px; strong |
 | Row label, row description | `.page-row__label`, `.page-row__description` in page-layout.css | `--k-text-md` 14px medium; `--k-text-sm` 13px |
 | Dialog and sheet title | `.station-dialog__title`, `.responsive-dialog-header strong` in [index.css](../../src-ui/src/index.css) | `--st-heading` 15px, 22px as a phone sheet; strong |
 | Menu row | `.menu-row` in index.css | 13px, 18px in a phone sheet |
@@ -508,6 +513,10 @@ reads every `panelClassName` a component hands to a dialog surface and checks th
 computed result in a real engine, in both themes, so a new skin that repaints
 the page canvas fails there rather than in review. A menu item is 30px, and 44px
 on a touch screen, with a destructive item in `--st-danger-ink`.
+
+Button height: a button that stands alone is 32px (`--st-control-h`), a button
+inside a row or a card may be the small 26px one (`--st-control-h-sm`,
+`size="sm"`), and on a touch screen both have a 44px touch area.
 
 Controls: the segmented control is a sunken track with a surface thumb (the
 schedule mode tabs use it too), the switch takes `--st-accent` only when on, and
@@ -568,6 +577,11 @@ checks explicitly NOT_VERIFIED.
 The shell stylesheet gives native selects a shared token-based background,
 foreground, border, spacing and disabled treatment. The root `color-scheme`
 follows the selected app theme so platform option menus use the same light or
-dark mode. Editors keep the native arrow; compact custom pickers continue to
-use `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph`. Keep native select
-labels and keyboard behavior when applying page-specific sizing.
+dark mode. Keep native select labels and keyboard behavior when applying
+page-specific sizing.
+
+New shell controls use a shared choice menu instead (see
+[frontend patterns](../patterns/frontend.md)). Compact pickers use
+`.choice-trigger`, `.choice-caret` and `ArrowDownGlyph`. In a form, give
+`ChoiceMenu` a `fieldId`: its label points at the control, the value keeps the
+phone field size, and the list opens at least as wide as the control.

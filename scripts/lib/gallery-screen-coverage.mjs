@@ -27,15 +27,22 @@ const GALLERY_EVIDENCE_REMINDER =
   'UI PRs attach the before/after PNGs they inspected (gallery/<screen>.png from a capture on the base and on the change).';
 
 function captureCommands(screens) {
-  const flag = screens ? ` -- --screens=${screens.join(',')}` : '';
+  const flag = screens ? ` --screens=${screens}` : '';
+  const npmFlag = flag ? ` --${flag}` : '';
   return [
-    `npm run test:e2e:screenshot${flag}`,
-    `npm run screenshot:diff${flag}`,
-    `node scripts/gallery-ui-findings.mjs${screens ? ` --screens=${screens.join(',')}` : ''}`,
+    `npm run test:e2e:screenshot${npmFlag}`,
+    `npm run screenshot:diff${npmFlag}`,
+    `node scripts/gallery-ui-findings.mjs${flag}`,
   ];
 }
 
 /**
+ * @param {{
+ *   changedPaths: readonly string[],
+ *   rootDir?: string,
+ *   moduleGraph?: ReturnType<typeof createUiModuleGraph>,
+ *   includeHelpers?: boolean,
+ * }} options
  * @returns {null | {
  *   paths: { path: string, scope: 'shell' | 'screens' | 'none', screens: string[] }[],
  *   screens: string[] | 'all',
@@ -56,12 +63,23 @@ export function galleryCoverage({
   if (uiPaths.length === 0) return null;
   const graph = moduleGraph ?? createUiModuleGraph(rootDir);
   const shell = graph.closure(GALLERY_SHELL_ENTRIES, { followDynamic: false });
-  const closures = Object.entries(GALLERY_SCREEN_ENTRIES).map(
-    ([screen, entries]) => [
-      screen,
-      graph.closure(entries, { followDynamic: true }),
-    ],
-  );
+  const needsScreenClosures = uiPaths.some((path) => !shell.has(path));
+  const closuresByEntries = new Map();
+  const closureFor = (entries) => {
+    const key = entries.join('\0');
+    let cached = closuresByEntries.get(key);
+    if (!cached) {
+      cached = graph.closure(entries, { followDynamic: true });
+      closuresByEntries.set(key, cached);
+    }
+    return cached;
+  };
+  const closures = needsScreenClosures
+    ? Object.entries(GALLERY_SCREEN_ENTRIES).map(([screen, entries]) => [
+        screen,
+        closureFor(entries),
+      ])
+    : [];
   const paths = uiPaths.map((path) => {
     if (shell.has(path)) return { path, scope: 'shell', screens: [] };
     const screens = closures
@@ -73,16 +91,25 @@ export function galleryCoverage({
   const screens = coveredByAll
     ? 'all'
     : [...new Set(paths.flatMap(({ screens: names }) => names))].sort();
+  // These become both shell text and comma-separated arguments. An empty
+  // name would turn a one-screen selection into an unrestricted command.
+  if (
+    screens !== 'all' &&
+    screens.some((name) => !/^[a-z0-9][a-z0-9-]*$/.test(name))
+  )
+    throw new Error(
+      'Invalid Gallery screen ID in tests/gallery-screen-sources.json',
+    );
   const commands =
     screens === 'all'
       ? captureCommands(null)
       : screens.length > 0
-        ? captureCommands(screens)
+        ? captureCommands(screens.join(','))
         : [];
   return { paths, screens, commands };
 }
 
-export function formatGalleryCoverage(coverage) {
+export function formatGalleryCoverage(coverage, { detail = false } = {}) {
   if (!coverage) return [];
   const total = Object.keys(GALLERY_SCREEN_ENTRIES).length;
   const lines = ['Gallery screens covering changed UI source:'];
@@ -90,14 +117,28 @@ export function formatGalleryCoverage(coverage) {
     if (scope === 'shell')
       lines.push(`  ${path}`, `    every screen (${total}): app shell module`);
     else if (scope === 'screens')
-      lines.push(`  ${path}`, `    ${screens.join(', ')}`);
+      lines.push(
+        `  ${path}`,
+        detail ? `    ${screens.join(', ')}` : `    Screens: ${screens.length}`,
+      );
     else
       lines.push(
         `  ${path}`,
         '    no gallery screen covers this path, add one (tests/screenshots.spec.ts SCREENS + tests/gallery-screen-sources.json)',
       );
   }
-  if (coverage.commands.length > 0)
+  if (!detail && coverage.paths.some(({ scope }) => scope === 'screens'))
+    lines.push('Rerun with --detail for per-path IDs and standalone commands.');
+  if (!detail && Array.isArray(coverage.screens) && coverage.screens.length) {
+    // Require the assignment so copying one command cannot select the full gallery.
+    lines.push(
+      `Selected screens: ${coverage.screens.length}. Run these lines in the same POSIX shell:`,
+      `  gallery_screens='${coverage.screens.join(',')}'`,
+      ...captureCommands(`"\${gallery_screens:?}"`).map(
+        (command) => `  ${command}`,
+      ),
+    );
+  } else if (coverage.commands.length > 0)
     lines.push(
       coverage.screens === 'all'
         ? 'Render, diff, and check the full gallery:'

@@ -1,0 +1,15 @@
+{
+  "revision": "8f58dde8acd118fa9f86dd7a02914a9ce0098804",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Traced Add computer through the SSH creator, saved profile, tunnel and remote forwarder. Mounted tests cover focus, host edits and port validation. Local fixtures verify Stop during verification, pinned host, Station and folder checks under the profile lock, retry and automatic reconnect after restart. The browser test replaces the SSH endpoints. Live host access and SSH worker credential enrollment remain unverified.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/connections-hub/SshComputerCreatorDialog.tsx","src-server/services/ssh/ssh-environment-service.ts","src-server/services/ssh/ssh-environment-profile-store.ts","src-server/services/ssh/__tests__/ssh-environment-service.test.ts","src-ui/src/views/connections-hub/ComputersPage.tsx","tests/ssh-environments-ui.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the mounted Station picker and remote resolver with a local SSH transport fixture. Verified SSH folders remain selectable without a Project after Stop, transport loss or restart. Resolving work initiates reconnect, and Resume is optional. This does not establish remote authorization or completion of a Task.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx","src-ui/src/hooks/useExecutionStationCatalog.ts"]},
+
+    {"path":"docs/design/cloud-move.md","note":"Reviewed the Add computer caller and SSH worker probe. A fresh host test and valid Station port gate saving. The worker still sends no Station application credential, and 401 or 403 refuses managed launch. No changes to Cloud target verification or transfer authority.","inputs":["docs/design/cloud-move.md","src-ui/src/views/connections-hub/SshComputerCreatorDialog.tsx"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Traced the Computers entry and chooser into the server-owned SSH creator. Mounted tests cover focus restoration, current-host evidence and port validation. The native launch and pairing UI remains retired. No native launcher behavior or proof changed.","inputs":["docs/design/ssh-launched-environments.md","src-ui/src/__tests__/AddMachineModal.test.tsx","src-ui/src/__tests__/SshComputerCreatorDialog.test.tsx","src-ui/src/views/connections-hub/SshComputerCreatorDialog.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the OpenSSH master arguments and lifecycle. Late stderr can no longer replace a live forward with an agent or prompt state. The injected child still reports a transport error on close. Strict host key checking, disabled host key updates and the configured trust store are unchanged. No live SSH connection was attempted.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/ssh/openssh-environment-adapter.ts"]}
+  ]
+}

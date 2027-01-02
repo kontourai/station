@@ -1,0 +1,13 @@
+{
+  "revision": "f1c2e609248b6a7dba803007beeada38d7e225d5",
+
+  "notes": [
+    {"path":"docs/guides/release-rings.md","note":"The same installer, portable, native and desktop checks now also select their shared download helper. Reviewed the delivery family sequence and release input contract. The matrix, concurrency, release channel, signing and publication rules are unchanged.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/releasing.md","note":"The same installer, portable, native and desktop checks now also select their shared download helper. Reviewed the delivery family sequence and release input contract. The matrix, concurrency, release channel, signing and publication rules are unchanged.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the desktop Rust inputs and full-range change classifier. The build download helper now selects compilation like the runtime staging caller. The Git range, file bound, failure behavior and dependency security policy are unchanged.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Reviewed the desktop Rust inputs and full-range change classifier. The build download helper now selects compilation like the runtime staging caller. The Git range, file bound, failure behavior and dependency security policy are unchanged.","inputs":["scripts/classify-ci-change.mjs"]}
+  ]
+}

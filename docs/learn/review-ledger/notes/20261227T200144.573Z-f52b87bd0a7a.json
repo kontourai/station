@@ -1,0 +1,7 @@
+{
+  "revision": "821df05aad310271460e750bb919fc33a608a7ed",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the passages on how tests are selected from the paths they read. The cited scan test gained one more classified entry, for a Project test that lists only folders it makes itself. How the scan selects tests is unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -535,12 +535,22 @@ export function verificationPolicyErrors({
   if (
     manifest.scripts?.['veritas:readiness'] !==
       'node scripts/run-veritas-readiness.mjs --working-tree' ||
+    !evidence.defaultEvidenceCheckIds.includes('style-standard') ||
     !evidence.requiredEvidenceCheckIds.includes('style-standard') ||
     (style?.runner ?? 'bash') !== 'bash' ||
     style?.command !== 'npm run lint:check'
   )
     errors.push(
       'ci:fast requires Veritas readiness to execute npm run lint:check as the blocking style-standard check',
+    );
+  // The evidence command can still resolve while its package script quietly
+  // drops a source root. Keep the single Veritas invocation repository-wide.
+  if (
+    manifest.scripts?.['lint:check'] !==
+    'node scripts/run-biome.mjs check src-server/ src-ui/ packages/ scripts/ tests/ examples/ src-shared/'
+  )
+    errors.push(
+      'ci:fast requires lint:check to check all seven source roots with Biome',
     );
   const ciFast = lanes.find((lane) => lane.id === 'ci-fast');
   const fullTests =

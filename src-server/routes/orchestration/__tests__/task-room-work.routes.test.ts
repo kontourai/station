@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  humanPrincipal,
+  type PrincipalRef,
+} from '@kontourai/station-contracts/principal';
 import type {
   ProjectTaskRoomGrant,
   ProjectTaskRoomGrantKind,
@@ -16,13 +19,17 @@ import {
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderSessionStartInput } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { hasPendingProjectTaskRoomExecution } from '../../../services/orchestration/project-task-room-source-seal.js';
 import { createTaskRoomContext } from '../../../services/projects/task-room-context.js';
-import { TaskRoomWorkModule } from '../../../services/projects/task-room-work-module.js';
+import {
+  busyTaskReader,
+  TaskRoomWorkModule,
+} from '../../../services/projects/task-room-work-module.js';
 import { delegateTask } from '../../../tools/station-control-delegation.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
@@ -303,7 +310,13 @@ test('real delegation refuses revoked Task authority at provider effects and lea
       agent: { slug: 'researcher' },
     }),
   });
-  const principal = humanPrincipal('test', 'alice', 'Alice');
+  // The Station's owner asks: a coding engine runs only for them, so the
+  // positive control needs the owner; the Task authority is what is revoked.
+  const principal: PrincipalRef = {
+    id: LOCAL_OPERATOR_PRINCIPAL_ID,
+    kind: 'human',
+    display: 'Alice',
+  };
   const module = new TaskRoomWorkModule(join(directory, 'work.json'));
   const inspector = new DatabaseSync(join(directory, 'events.sqlite'), {
     readOnly: true,
@@ -633,5 +646,105 @@ test('a continued response completes while post-response reconciliation is still
     await pending;
     await service.shutdown();
     store.close();
+  }
+});
+
+test('a busy folder names its Task only to someone who could open that Task', async () => {
+  const directory = makeTempDir('task-room-work-busy-');
+  const eventStore = new EventStore(join(directory, 'events.sqlite'));
+  const eventBus = new EventBus();
+  const service = new OrchestrationService({
+    adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+    eventBus,
+    eventStore,
+    logger: { debug: vi.fn(), warn: vi.fn() },
+  });
+  const principal = humanPrincipal('test', 'alice', 'Alice');
+  const readable = new Set(['task-b']);
+  const authorize = vi.fn(async (taskId: string) =>
+    readable.has(taskId)
+      ? {
+          projectId: 'project',
+          projectSlug: 'demo',
+          roomProjectId: 'room-project',
+          taskCreatedAt: '2026-09-30T12:00:00.000Z',
+          requesterId: principal.id,
+        }
+      : undefined,
+  );
+  const onRecorded = vi.fn();
+  const app = createOrchestrationRoutes(service, {
+    delegationAttemptClaimStore: new FileDelegationAttemptClaimStore(directory),
+    eventBus,
+    logger: { debug: vi.fn(), warn: vi.fn() },
+    resolvePrincipal: () => principal,
+    delegateTask: async () => {
+      throw Object.assign(new Error('busy'), {
+        code: 'parallel_writer_refused',
+        activeWriters: ['task:unbound', 'task:working-in-a'],
+      });
+    },
+    taskRoomWork: {
+      module: new TaskRoomWorkModule(join(directory, 'work.json'), {
+        mayHaveReachedAgent: () => false,
+        log: vi.fn(),
+      }),
+      authorize,
+      onRecorded,
+      busyTask: busyTaskReader({
+        taskOfSession: (sessionId) =>
+          sessionId === 'task:working-in-a' ? 'task-a' : undefined,
+        authorize,
+        readTask: (id) => ({ id, title: 'Prepare the secret launch' }),
+      }),
+    },
+  });
+  const ask = async (operationId: string) => {
+    const response = await app.request('/delegations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        clientTurnId: operationId,
+        prompt: 'Check the crane times',
+        target: {
+          environment: { kind: 'current' },
+          agent: 'researcher',
+          workspace: { kind: 'project', projectSlug: 'demo' },
+        },
+        taskRoomRequest: {
+          taskId: 'task-b',
+          taskCreatedAt: '2026-09-30T12:00:00.000Z',
+          operationId,
+        },
+      }),
+    });
+    return { status: response.status, text: await response.text() };
+  };
+  try {
+    const hidden = await ask('without-access');
+    expect(hidden.status).toBe(409);
+    expect(authorize).toHaveBeenCalledWith(
+      'task-a',
+      expect.any(Request),
+      principal,
+    );
+    expect(JSON.parse(hidden.text).data).toEqual({
+      kind: 'refused',
+      reason: 'folder-busy',
+    });
+    // Nor anything else that points to it.
+    expect(hidden.text).not.toMatch(/secret launch|task-a|working-in-a/);
+
+    readable.add('task-a');
+    expect(JSON.parse((await ask('with-access')).text).data).toEqual({
+      kind: 'refused',
+      reason: 'folder-busy',
+      task: { id: 'task-a', title: 'Prepare the secret launch' },
+    });
+    // Nothing was sent, so nothing is posted and the Task does not move on.
+    expect(onRecorded).not.toHaveBeenCalled();
+  } finally {
+    await service.shutdown();
+    eventStore.close();
   }
 });

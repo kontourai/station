@@ -25,7 +25,7 @@ describe('supervisor command line (child process)', () => {
     const root = process.platform === 'win32' ? 'C:\\' : '/';
     for (const args of [
       ['--entry', FAKE_CORE, '--home', root, '--instance', 't'],
-      ['--break-lock', '--home', root, '--instance', 't'],
+      ['--request', 'status', '--home', root, '--instance', 't'],
     ]) {
       const result = run(args);
       expect(result.status, result.stderr).toBe(2);

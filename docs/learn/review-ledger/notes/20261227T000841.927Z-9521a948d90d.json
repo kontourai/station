@@ -1,0 +1,21 @@
+{
+  "revision": "fa0d97702aa519f76befd16f9c4164f90de9976c",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Read the budget paragraph: one stream for each paired chat on screen still holds. Only what the page does with a stream's first snapshot changed.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"No module moved and no listed interface changed; the hooks/orchestration entry does not describe how a paired chat's first snapshot is handled.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the passage on failed history reads: it holds, also for a subagent's chat. A read that opened a paired chat now goes on when its first snapshot arrives instead of starting over, which the page does not describe.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts","src-ui/src/hooks/orchestration/useActiveChatTranscript.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Read the paragraphs on the relay feed and on snapshot reconciliation: one stream per chat and the ten-second question are unchanged. A chat followed before is still read again; one followed for the first time no longer starts its read over.","inputs":["docs/design/station-connection.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched it for snapshot and stream payloads: none changed. The new mark on a snapshot exists only inside the page.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the passage on event windows and merged rows: the SDK is unchanged; only the page's snapshot handling was edited.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched it for snapshots after a reconnect: the server's answers are unchanged, only the page decides differently when to read a paired chat again.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The page does not say how events arrive, so nothing in it changes.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]}
+  ]
+}

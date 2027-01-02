@@ -773,7 +773,7 @@ when mount namespaces do not share the default temporary directory. This bounds
 these script entry points, not arbitrary commands or direct Biome invocations.
 
 
-The pinned MCP client 2.5.0 patch adds a spawn callback at the physical process
+The pinned MCP client 2.6.0 patch adds a spawn callback at the physical process
 boundary. Its protocol-negotiation sibling inherits that callback, so probe and
 session processes each own a fresh scope. Retain the patch until the upstream
 client supports equivalent process ownership across negotiation and session
@@ -1102,8 +1102,10 @@ Station's pinned workspace dependencies.
 
 The required `PR title policy` commit status applies the same grammar to live
 squash titles using trusted workflow code. It validates all open main-target
-PRs sharing a head, so correcting one cannot hide another invalid title. Title/body edits rerun that small check,
-not source CI. A title correction cannot clear an actual source-check failure.
+PRs sharing a head, so correcting one cannot hide another invalid title.
+On open PRs, title and body edits rerun only that check. Edits after closure
+leave the title status unchanged. A title correction cannot clear a source-check
+failure.
 
 Commit subjects follow the Conventional Commits grammar enforced by the
 repository hooks:
@@ -1166,16 +1168,33 @@ gh api repos/kontourai/station/rules/branches/main
   (`gh pr create --draft`) and run
   `gh pr ready <n> --repo kontourai/station` when you intend to land it.
   With `STATION_PR_HEAVY_CHECKS=when-armed`, ready same-repository PRs
-  wait for arming or explicit opt-in before spending platform runners.
-  GitHub accepts skipped checks, so the source policy holds the head
-  until Windows succeeds and iOS succeeds or explicitly finds no native
-  inputs. In every-push mode, let the ready checks appear before arming.
-  The merge queue runs the Windows floor, and the iOS build when native inputs
-  changed, for every candidate either way; the Gallery capture runs on ready
-  PRs only. Pre-landing iOS builds
-  cover native inputs only; a change confined to the rest of `src-ui/` or
-  the bundled packages gets its iOS build from the main push, and a red one
-  opens a `Main pipeline red: PR: iOS build` tracker.
+  wait for arming or `full-checks` before spending CI or platform runners.
+  GitHub accepts skipped checks, so the source policy holds the head until
+  the slim Linux inner loop passes and both Windows and iOS either succeed
+  or explicitly confirm no Windows-specific / native inputs changed. In
+  every-push mode, let the ready checks appear before arming.
+  The merge queue and coalesced `main` pushes run the Windows floor, and the
+  iOS build when native inputs changed; the Gallery capture runs on armed or
+  `full-checks` ready PRs only. Pre-landing Windows and iOS builds cover
+  Windows-specific and native inputs only (unless `full-checks` is set);
+  ordinary changes get their post-merge Windows and iOS verification on the
+  coalesced `main` push, and a red one opens a `Main pipeline red` tracker.
+- **`Landing proof` is the evidence for landing without the merge queue.**
+  The trusted publisher sets this status next to `Source verification policy`.
+  It turns green only when one run on the exact head ran the slim PR inner
+  loop (and any outer-loop checks that were triggered, such as under
+  `full-checks`), and Windows and iOS either passed or confirmed no
+  platform-specific inputs changed on that head. GitHub counts a skipped
+  required check as passed, so the ruleset must require this name before the
+  queue goes.
+  See [landing without the merge queue](testing.md#landing-without-the-merge-queue).
+- **A fork's change lands through a reviewed maintainer branch.** A fork's own
+  run cannot produce the landing proof. After reviewing the exact fork commit,
+  a maintainer fetches `refs/pull/<n>/head`, pushes that same commit to a branch
+  of this repository, and opens a pull request that names the original. The
+  commits and their authors stay as they are; add a `Co-authored-by` line if
+  the maintainer has to change something. All checks run there. Nothing copies
+  fork code automatically, and no secret reaches it before the review.
 - **Check the two common queue failures before arming.** For changes that
   can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
   the current head. For overlapping work, fetch main and run
@@ -1197,20 +1216,27 @@ gh api repos/kontourai/station/rules/branches/main
   owner can add the admin role to the bypass list of the `main requires green
   checks` ruleset, merge the repair after running its checks, then remove the
   bypass at once.
-- **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
+- **Check the iOS attempts before requeuing.** A merge group can ask
+  GitHub for a Mac up to three times within the same run. It asks again
+  only if the previous job was cancelled without a runner or any steps.
+  A build that starts gets one attempt. Three missed allocations fail
+  `build-ios-verification` and leave the PR out of the queue.
+- **For older workflow runs**, when GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
   the queue. It checks the job record and GitHub's acquisition annotation.
-  An actual failure in another check blocks retry. A still-running required
-  check or one cancelled at or after the removal can run on the next candidate.
+  An actual failure in another check blocks retry. A required check that is still
+  running, that GitHub has not created yet, or that was cancelled at or after the
+  removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
   Convert the PR to draft to opt out. If another candidate is still classifying
   its iOS changes, automation checks again after 30, 60 and 90 seconds.
-  The two eligibility checks share this three-minute limit. Automation skips the retry
-  for that removal if the other iOS build is active, its classification is
-  still unresolved, or the app already has a queue entry. Read the report
-  before requeuing manually.
+  The two eligibility checks share this three-minute limit. If the other
+  iOS build is still active, its classification is unresolved, or the app already
+  has a queue entry, the retry waits for up to
+  [two hours](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow).
+  Read the report before requeuing manually.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its
@@ -1221,14 +1247,15 @@ gh api repos/kontourai/station/rules/branches/main
   PR: a green PR that nobody armed sits forever, which is the usual reason a
   ready PR has not landed.
 - **With `STATION_PR_HEAVY_CHECKS=when-armed`, arming starts the heavy
-  checks.** An unarmed push then runs only the cheap part of `PR: CI`, and
+  checks.** An unarmed push without `full-checks` is zero-compute (only
+  lightweight PR admission, PR title policy, and Secret Scan run), and
   `Source verification policy` stays pending with "heavy checks run once
   armed" until the run that arming starts (`PR armed`) passes on that head;
-  a push to an armed PR runs everything. Arm at your final push as before. For
-  a full run before arming, add the `full-checks` label and push or use
-  **Re-run all jobs** on CI and the platform workflows. Retrying only
-  failed jobs repeats the earlier CI admission decision.
-  Unset or `every-push` (the default), every push runs everything. See
+  a push to an armed PR runs the slim PR inner loop. Arm at your final push
+  as before. For a full outer-loop run before arming, add the `full-checks`
+  label and push or use **Re-run all jobs** on CI and the platform workflows.
+  Retrying only failed jobs repeats the earlier CI admission decision.
+  Unset or `every-push` (the default), every push runs the PR inner loop. See
   [heavy checks when armed](testing.md#heavy-checks-when-armed).
 - **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
   the strategy, and `gh pr merge --squash` is refused with `The merge strategy
@@ -1395,10 +1422,14 @@ tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
-Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
-`fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants and performance smoke. [Browser smoke](../testing/browser-smoke.md)
-enforces the entry CSS budget on runtime PRs and viable queue candidates.
+Hosted CI splits that work: `fast-checks-plan` selects once, zero to six
+planned `fast-checks-shard` jobs (up to sixteen on `full-checks`, `merge_group`,
+`push`, and `workflow_dispatch`) run the affected tests with Chromium installed
+only on slices that use Playwright, and `fast-checks-statics` runs the fixed
+invariants and workspace smoke without Chromium. Separate `fast-checks-journeys`
+runs [browser smoke](../testing/browser-smoke.md) and enforces the entry CSS
+budget on `merge_group`, `push: main`, `workflow_dispatch`, and `full-checks` PR
+runs.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1414,19 +1445,20 @@ locally merely because `main` moved.
 
 ### Cold Home first paint
 
-For a same-repository UI build change, check the **UI entry bundle delta
+For a same-repository UI build change carrying `full-checks` (or in the merge
+queue and on coalesced `push: main`), check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-two builds, the fetched tip of `main` and the PR merged into that tip.
-If the fetched tip is unavailable or does not descend from the event's base,
-the comparison uses the event's base. A merge conflict stops measurement
-before either install. Look for the
+two builds, the PR's head and its merge base with `main`. Both are fixed
+commits, so the answer stays true while `main` moves. Growth that only the
+combination with other landings causes shows in the merge queue and on
+[main](testing.md#landing-without-the-merge-queue). Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.
 The entry bundle report stays advisory. A confirmed cold Home regression
 fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
-A missing or failed measurement gives no evidence and leaves the decision to
-the queue. Leave headroom on both budgets where possible. Chunk boundaries
+A missing or failed measurement gives no evidence: the queue decides, and
+`Landing proof` stays pending. Leave headroom on both budgets where possible. Chunk boundaries
 and compressed sizes can shift as other work lands or joins the group.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
@@ -1463,6 +1495,40 @@ Then run the same probe from the candidate worktree:
 npm run install:playwright:ci
 npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
 ```
+
+#### What every page loads
+
+[vite-start-packs.ts](../../scripts/vite-start-packs.ts) decides which built file
+holds which module. Everything that every page needs goes into the page's first
+script, `main`, and packs in the order they are needed: `start-guard`,
+`start-connect`, `start-shell` (Home and the sidebar), `start-chat` and
+`start-rest`. The event stream and outbound queue can start immediately.
+Focus reporting and speech services share `start-after`, which Home requests
+after the first view or sooner if someone interacts with the page.
+
+Left to itself the bundler gave each shared module a file of its own, and Home
+asked for 198 scripts before it could paint. Everything else goes with exactly
+the late parts that need it, so a page never loads a file it has no use for.
+
+- **A part that no page goes without** belongs in `START_PACKS`, in the pack for
+  the moment it is needed. A part that only some pages use does not: there it
+  would cost every other page its bytes.
+- **Safe mode stands apart.** `start-guard` holds the check of Home and Chat and
+  the Safe mode page, and may import nothing from a pack after it: code that
+  fails in one of those files must not take the way out along.
+- **Pages outside the workspace** (signing in, a shared answer, a guest's Tasks)
+  load none of this. What a start has in common with them is in `start-entry` and
+  `start-guest`. The build finds these pages by their folders, `views/account` and
+  `views/share`, and stops if one brings Home or Chat along.
+- **A listed part stays in its own pack.** The build stops when something before it
+  imports it as well, because then its faults would break there.
+- **The build stops** then, and when a listed part is no longer loaded with
+  `import()`, when a start part brings highlighting, Markdown, the terminal,
+  documents or graphs along (`NEVER_AT_THE_START`), or when two files import each other. Such
+  a circle can run code in the wrong order and leave the page white.
+- **Do not load an index late.** `await import('@kontourai/station-sdk')` brings
+  every name the package passes on. Import the name normally when it is in the
+  first script anyway, or load the module that declares it.
 
 If a feature needs more JavaScript before Home paints, explain the increase
 in its PR and get the owner's approval. A designated maintainer applies

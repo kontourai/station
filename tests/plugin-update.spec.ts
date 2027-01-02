@@ -139,7 +139,7 @@ async function seedPluginLifecycleRoutes(page: Page) {
   const settingsWrites: unknown[] = [];
   let removed = false;
   let version = '1.0.0';
-  let settings = { mode: 'safe' };
+  let settings = { mode: 'safe', privateOnly: false };
   let disabledProviders: string[] = [];
 
   const plugin = () => ({
@@ -219,6 +219,7 @@ async function seedPluginLifecycleRoutes(page: Page) {
                 { label: 'Fast', value: 'fast' },
               ],
             },
+            { key: 'privateOnly', label: 'Private only', type: 'boolean' },
           ],
           values: settings,
         },
@@ -274,7 +275,12 @@ async function seedPluginLifecycleRoutes(page: Page) {
   await page.route('**/api/connections/models', (route) =>
     route.fulfill({ json: { success: true, data: [] } }),
   );
-  return { settingsWrites };
+  return {
+    settingsWrites,
+    enablePrivateOnlyElsewhere() {
+      settings.privateOnly = true;
+    },
+  };
 }
 
 test.describe('Plugin Update Flow', () => {
@@ -457,8 +463,14 @@ test.describe('Plugin Update Flow', () => {
     await page
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
-    await page.locator('.plugins__install-input').fill('/tmp/network-kit');
-    await page.locator('.plugins__install-btn').click();
+    const install = page.getByRole('dialog', {
+      name: 'Install plugin',
+      exact: true,
+    });
+    await install
+      .getByRole('textbox', { name: 'Plugin source' })
+      .fill('/tmp/network-kit');
+    await install.getByRole('button', { name: 'Install', exact: true }).click();
     const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(
       preview.getByRole('region', {
@@ -483,7 +495,8 @@ test.describe('Plugin Update Flow', () => {
   test('plugin detail covers update, settings, providers, changelog, and remove', async ({
     page,
   }) => {
-    const { settingsWrites } = await seedPluginLifecycleRoutes(page);
+    const { settingsWrites, enablePrivateOnlyElsewhere } =
+      await seedPluginLifecycleRoutes(page);
     await page.goto('/plugins');
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();
@@ -523,10 +536,10 @@ test.describe('Plugin Update Flow', () => {
         .getByRole('switch'),
     ).toHaveAttribute('aria-checked', 'false');
 
-    const mode = page
-      .locator('.plugins__setting-field')
-      .filter({ hasText: 'Mode' })
-      .locator('select');
+    const mode = page.getByRole('combobox', { name: 'Mode' });
+    const privateOnly = page.getByRole('switch', { name: 'Private only' });
+    await expect(privateOnly).toHaveAttribute('aria-checked', 'false');
+    enablePrivateOnlyElsewhere();
     await mode.selectOption('fast');
     await expect
       .poll(() => settingsWrites)
@@ -534,6 +547,7 @@ test.describe('Plugin Update Flow', () => {
     // The select is controlled by the saved values, so it only holds `fast`
     // once the write has been read back.
     await expect(mode).toHaveValue('fast');
+    await expect(privateOnly).toHaveAttribute('aria-checked', 'true');
 
     await page.getByRole('button', { name: 'Changelog (1)' }).click();
     await expect(page.getByText('Improve lifecycle hooks')).toBeVisible();
@@ -576,10 +590,14 @@ test.describe('Plugin Update Flow', () => {
     await page
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
-    await page
-      .locator('.plugins__install-input')
+    const install = page.getByRole('dialog', {
+      name: 'Install plugin',
+      exact: true,
+    });
+    await install
+      .getByRole('textbox', { name: 'Plugin source' })
       .fill('/tmp/responsive-plugin');
-    await page.locator('.plugins__install-btn').click();
+    await install.getByRole('button', { name: 'Install', exact: true }).click();
 
     const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(preview).toBeVisible();
@@ -611,10 +629,9 @@ test.describe('Plugin Update Flow', () => {
 
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
-    const installDialog = page.getByRole('dialog', { name: 'Install Plugin' });
-    await expect(installDialog).toBeVisible();
-    await installDialog.press('Escape');
-    await expect(installDialog).toBeHidden();
+    await expect(install).toBeVisible();
+    await install.press('Escape');
+    await expect(install).toBeHidden();
     await setVisualViewport(page, 844, 0);
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();

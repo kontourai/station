@@ -12,17 +12,21 @@ import {
   PageHeaderScope,
   usePageHeader,
 } from '../components/page-frame';
+import { focusProviderLink } from '../components/page-frame/provider-breadcrumb-focus';
 import {
   SplitPaneReturnFocusProvider,
   useSplitPaneExternalReturnFocus,
 } from '../components/split-pane-return-focus-context';
 import { useNavigation } from '../contexts/NavigationContext';
-import { navigationStore } from '../contexts/navigation-store';
 import {
   CONNECTION_SECTIONS,
   type ConnectionSectionId,
 } from './connections-hub/connection-sections';
 import { OutsideClientsSection } from './connections-hub/OutsideClientsSection';
+
+// SUNSET(#4115): remove with the server's outsideAgentReleaseGuard in R6.
+// Mounting the panel would request an inventory the release build always refuses.
+const outsideClientManagementReleased = false;
 
 /**
  * Each item's header and add action. An item with nothing to add (Knowledge is
@@ -57,10 +61,6 @@ const SECTION_COPY: Readonly<
     subtitle: 'What agents can look up',
   },
 };
-
-function focusProviderLink(link: HTMLSpanElement | null) {
-  link?.focus({ preventScroll: true });
-}
 
 /** What an item's own page names in the frame's header, in place of the item. */
 interface CustomizeDetailHeader {
@@ -147,10 +147,6 @@ function CustomizeSectionFrameInner({
     null,
   );
   const named = creating || detail || published !== null;
-  const focusProviderBreadcrumb =
-    sectionId === 'providers' &&
-    !navigationStore.captureLocation().pathname.endsWith('/new') &&
-    navigationStore.adjacentLocation(-1)?.pathname === section.path;
   const eyebrow = useMemo(
     () => (
       <PageEyebrowTrail
@@ -161,14 +157,15 @@ function CustomizeSectionFrameInner({
                 {
                   label: section.title,
                   onClick: () => navigate(section.path),
-                  ref: focusProviderBreadcrumb ? focusProviderLink : undefined,
+                  ref:
+                    sectionId === 'providers' ? focusProviderLink : undefined,
                 },
               ]
             : []),
         ]}
       />
     ),
-    [navigate, named, focusProviderBreadcrumb, section.title, section.path],
+    [navigate, named, sectionId, section.title, section.path],
   );
   usePageHeader({
     eyebrow,
@@ -203,7 +200,9 @@ function CustomizeSectionFrameInner({
             phone={phoneAdd}
           />
         )}
-        {sectionId === 'tools' && !named && <OutsideClientsSection />}
+        {outsideClientManagementReleased && sectionId === 'tools' && !named && (
+          <OutsideClientsSection />
+        )}
         <PageHeaderScope>{children}</PageHeaderScope>
       </div>
     </DetailHeaderContext.Provider>

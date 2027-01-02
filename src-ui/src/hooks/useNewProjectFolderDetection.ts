@@ -35,7 +35,12 @@ type FolderDetection =
   /** Still typing, or the question is out. Nothing is claimed. */
   | { state: 'pending' }
   /** A repository root: git itself answered with its branch and changes. */
-  | { state: 'repo'; branch: string; uncommittedChanges: number }
+  | {
+      state: 'repo';
+      branch: string;
+      versionControl?: 'jj';
+      uncommittedChanges: number;
+    }
   /** A folder that is not a repository root, and whether it holds some. */
   | { state: 'plain'; nestedRepositories: boolean }
   /** The server says there is no such folder. */
@@ -84,6 +89,7 @@ export function useNewProjectFolderDetection({
       ? {
           state: 'repo',
           branch: data.workspaceStatus.branch,
+          versionControl: data.workspaceStatus.versionControl,
           uncommittedChanges: data.workspaceStatus.uncommittedChanges,
         }
       : { state: 'unanswered' };

@@ -52,6 +52,7 @@ import type {
   OrchestrationEvent,
   OrchestrationSnapshotPayload,
 } from '../hooks/orchestration/types';
+import { modelIdentityLabel } from '../utils/modelCapabilities';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import type { ChatBackgroundTask } from './active-chats-state';
 import { childWorkGlobalStore } from './child-work-global-store';
@@ -228,7 +229,7 @@ const CHILD_WORK_CARD_STATE: Record<
  * which chat shows it, the card's start time on this client's clock basis,
  * and a title the caller already resolved.
  */
-function backgroundTaskEntryFromChildWork(
+export function backgroundTaskEntryFromChildWork(
   item: ChildWorkItem,
   placement: {
     chatThreadId: string;
@@ -259,7 +260,10 @@ function backgroundTaskEntryFromChildWork(
     title: placement.title || item.title || item.kindLabel || 'Background task',
     // #2457: the child's live status line when it reports one, else its kind.
     // #3163: else its own reported model (Codex children carry no kind).
-    detail: item.progress ?? item.kindLabel ?? item.model?.id,
+    detail:
+      item.progress ??
+      item.kindLabel ??
+      (item.model?.id ? modelIdentityLabel(item.model.id) : undefined),
     ...(item.latestTool ? { latestTool: item.latestTool } : {}),
     ...(placement.startedAt !== undefined
       ? { startedAt: placement.startedAt }
@@ -981,7 +985,10 @@ const TERMINAL_CARD_STATES: ReadonlySet<BackgroundTaskState> = new Set([
  *   clock can step backward). The same turn is the host's own account of it:
  *   it confirms or corrects the card, so a same-turn whole reply clears a
  *   cut-off. A different turn is a later one and replaces status, end and flag.
- * - Without identity on either side (an older host, a card that never saw a
+ * - With the host's sequence on both sides, a process-level error that names
+ *   no turn is ordered by that sequence too: a higher one replaces the card
+ *   whatever its timestamp, and the same one is the same fact again.
+ * - Without identity or sequence on either side (an older host, a card that never saw a
  *   turn), time is the fallback. A card already in a terminal state takes a
  *   dated definitive fact whose end is strictly newer than its recorded end
  *   (a failed lifecycle can reopen on the same session); an older fact is
@@ -1042,15 +1049,17 @@ function reconcileDelegateTerminal(
     child.status === 'cancelled' ||
     child.status === 'failed';
   if (!definitive) return undefined;
-  if (identity && (existing.turnId !== undefined || ordered)) {
+  if (ordered || (identity && existing.turnId !== undefined)) {
     // With the host's order the fact is later (or the same fact again); with
-    // identity alone, a different turn is taken to be later.
-    const sameTurn =
-      existing.turnId !== undefined &&
-      sameTurnIdentity(
-        { turnId: existing.turnId, invocationId: existing.invocationId },
-        identity,
-      );
+    // identity alone, a different turn is taken to be later. A process-level
+    // error names no turn: only its own sequence says it is the same fact.
+    const sameTurn = identity
+      ? existing.turnId !== undefined &&
+        sameTurnIdentity(
+          { turnId: existing.turnId, invocationId: existing.invocationId },
+          identity,
+        )
+      : sequence === recordedSeq;
     const replaced: BackgroundTaskEntry = known({
       ...withCutOff(existing, cutOff),
       state,
@@ -1173,16 +1182,18 @@ export function reconcileBackgroundTasksSnapshot(
       const sequence = isActive
         ? session.activeTurnSequence
         : session.lastTurnTerminalSequence;
-      const identified = identity
-        ? {
-            ...entry,
-            turnId: identity.turnId,
-            invocationId: identity.invocationId,
-            ...(sequence !== undefined
-              ? { sequence, sequenceEpoch: next.streamEpoch }
-              : {}),
-          }
-        : entry;
+      // A process-level error names no turn but still carries its sequence.
+      const identified = {
+        ...entry,
+        ...(identity && {
+          turnId: identity.turnId,
+          invocationId: identity.invocationId,
+        }),
+        ...(sequence !== undefined && {
+          sequence,
+          sequenceEpoch: next.streamEpoch,
+        }),
+      };
       const settled =
         !isActive && child.endedAt
           ? {
@@ -1343,18 +1354,21 @@ export interface ChatBackgroundTasksView {
   toolHistoryLimited?: true;
 }
 
-/** Provider tasks are selected only from the Station that reported them. */
+/**
+ * Provider tasks are selected only from the Station that reported them.
+ * `chatThreads` are the chat's thread ids, as its tool and delegate cards
+ * are selected by.
+ */
 export function selectStationProviderItems(
-  state: BackgroundTasksState,
   registry: ChildWorkRegistryState,
-  chatThreadId: string,
+  chatThreads: ReadonlySet<string>,
   reportedThreadId?: string,
 ): ChildWorkItem[] {
   return Object.values(registry.items).filter(
     (item) =>
       item.producer === 'engine-subagent' &&
       item.status === 'running' &&
-      (state.providerReporters?.[item.reporterThreadId] === chatThreadId ||
+      (chatThreads.has(item.reporterThreadId) ||
         item.reporterThreadId === reportedThreadId),
   );
 }
@@ -1403,14 +1417,19 @@ export function providerTaskEntry(
  * suppresses that tool card — the provider task's richer representation
  * (description, subagent type) wins for as long as the provider still lists
  * it as active.
+ *
+ * A card keeps the thread its event named (an execution session for a tool,
+ * the parent conversation for a delegate), which need not be the chat's store
+ * key (#5780): `chatThreads` lists every id that names this chat.
  */
 export function selectChatBackgroundTasks(
   state: BackgroundTasksState,
   chatThreadId: string,
   providerTasks: ChatBackgroundTask[] | undefined,
+  chatThreads: ReadonlySet<string> = new Set([chatThreadId]),
 ): ChatBackgroundTasksView {
-  const forChat = Object.values(state.entries).filter(
-    (entry) => entry.chatThreadId === chatThreadId,
+  const forChat = Object.values(state.entries).filter((entry) =>
+    chatThreads.has(entry.chatThreadId),
   );
   const suppressedToolCallIds = new Set(
     (providerTasks ?? [])
@@ -1442,10 +1461,20 @@ export function selectChatBackgroundTasks(
   return {
     running,
     finished,
-    ...(state.limitedToolChats?.[chatThreadId]
+    ...(toolHistoryLimited(state, chatThreads)
       ? { toolHistoryLimited: true as const }
       : {}),
   };
+}
+
+/** Whether any of a chat's threads dropped raw tool rows. */
+export function toolHistoryLimited(
+  state: BackgroundTasksState,
+  chatThreads: ReadonlySet<string>,
+): boolean {
+  return Object.keys(state.limitedToolChats ?? {}).some((threadId) =>
+    chatThreads.has(threadId),
+  );
 }
 
 /** Closed chats retain a bounded recovery cache, not an unbounded second inventory. */

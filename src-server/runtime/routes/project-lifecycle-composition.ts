@@ -10,6 +10,8 @@
  * - A Project job's run becomes a Task in its Project (`ScheduledProjectRuns`),
  *   acting as the job's creator (#5126).
  */
+import { isStationEngine } from '@kontourai/station-contracts/connection';
+import type { AgentService } from '../../services/agents/agent-service.js';
 import type {
   FeaturePreviewRegistry,
   FeaturePreviewSelector,
@@ -18,8 +20,8 @@ import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import type { ScheduledProjectHold } from '../../services/scheduling/builtin-scheduler.js';
 import type { ScheduledConversationRunner } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { ScheduledProjectRuns } from '../../services/scheduling/scheduled-project-runs.js';
@@ -74,14 +76,17 @@ export function composeProjectLifecycle(context: {
   });
   service.registerTurnAdmission((input) => lifecycle.admitTurn(input));
   const projectHold: ScheduledProjectHold = {
-    heldProjectIds: () => lifecycle.heldProjectIds(),
-    heldProjectSlugs: () =>
-      new Set(
-        context.projectService
-          .listProjects()
-          .filter((project) => lifecycle.heldProjectIds().has(project.id))
-          .map((project) => project.slug),
-      ),
+    snapshot: () => {
+      const projects = context.projectService.listProjects();
+      const heldIds = lifecycle.heldProjectIds(projects);
+      const ids = new Set<string>();
+      const heldSlugs = new Set<string>();
+      for (const project of projects) {
+        ids.add(project.id);
+        if (heldIds.has(project.id)) heldSlugs.add(project.slug);
+      }
+      return { ids, heldIds, heldSlugs };
+    },
     projectExists: (projectId) =>
       context.projectService
         .listProjects()
@@ -94,24 +99,53 @@ export function composeProjectLifecycle(context: {
 }
 
 export function composeScheduledProjectRuns(context: {
-  taskGraphService: Pick<TaskGraphService, 'createTaskIdempotent'>;
-  taskDispatcher: TaskDispatcher;
+  agentService: Pick<AgentService, 'listAgents'>;
+  projectService: Pick<ProjectService, 'listProjects' | 'getProject'>;
+  taskGraphService: Pick<AuthoredTaskGraph, 'by'>;
+  taskDispatcher: AuthoredTaskDispatcher;
   eventStore: Pick<EventStore, 'conversationForSession' | 'taskMemoryStore'>;
   conversationRuns: ScheduledConversationRunner;
   /** #5126: whether a job's creator holds `execute` in the Project now. */
   creatorMayRunInProject(creatorId: string, projectId: string): boolean;
+  /** Whether a job's creator is the Station owner (see the runner). */
+  creatorIsStationOwner?(creatorId: string): boolean;
   logger: Logger;
 }): ScheduledProjectRuns {
   return new ScheduledProjectRuns({
-    createTask: (input, key) =>
-      context.taskGraphService.createTaskIdempotent(
-        { ...input, createdBy: 'scheduled-job' },
-        'scheduled-job',
-        key,
-      ),
-    dispatchTask: ({ taskId, agentId, principal, owner, signal }) =>
-      runWithUnattendedPrincipal(principal, principal.runId, () =>
-        context.taskDispatcher.dispatch(taskId, {
+    createTask: (input, key, author) => {
+      // Jobs and grants name the stable Project id. The Task workspace
+      // opens by slug, which another Project can reuse after deletion.
+      const project = context.projectService
+        .listProjects()
+        .find((candidate) => candidate.id === input.projectId);
+      if (!project) throw new Error('The scheduled Project is unavailable.');
+      return context.taskGraphService
+        .by(author)
+        .createTaskIdempotent(
+          { ...input, projectId: project.slug, createdBy: 'scheduled-job' },
+          'scheduled-job',
+          key,
+          undefined,
+          () =>
+            context.projectService.getProject(project.slug).id ===
+            input.projectId,
+        );
+    },
+    dispatchTask: ({ taskId, agentId, principal, owner, author, signal }) =>
+      runWithUnattendedPrincipal(principal, principal.runId, async () => {
+        // The catalog includes virtual Agents and the built-in Agent's
+        // current engine binding. Its name alone cannot tell us the engine.
+        const agent = await context.agentService
+          .listAgents()
+          .then((agents) => agents.find((entry) => entry.slug === agentId))
+          .catch(() => undefined);
+        if (!agent)
+          return {
+            kind: 'failed' as const,
+            reason: 'The scheduled Agent is unavailable.',
+          };
+        return context.taskDispatcher.dispatch(taskId, {
+          author,
           agentId,
           sourceSurface: 'scheduled-job',
           // A schedule acts for no request: it may not grant full access.
@@ -126,10 +160,18 @@ export function composeScheduledProjectRuns(context: {
             ? { ownerAttribution: owner.ownerAttribution }
             : {}),
           signal,
-          runtimeConfig: { modelOptions: { approvalMode: 'ask' } },
-        }),
-      ),
+          // Station's engine has no per-start approval setting. Pin the
+          // provider so a rebind cannot start another engine without Ask.
+          // An Agent on it names no engine, or names Station itself.
+          ...(isStationEngine(agent.execution?.agentConnectionId ?? 'station')
+            ? { provider: 'station-agent' }
+            : { runtimeConfig: { modelOptions: { approvalMode: 'ask' } } }),
+        });
+      }),
     creatorMayRunInProject: context.creatorMayRunInProject,
+    ...(context.creatorIsStationOwner
+      ? { creatorIsStationOwner: context.creatorIsStationOwner }
+      : {}),
     conversationForSession: (sessionId) =>
       context.eventStore.conversationForSession(sessionId)?.conversationId,
     conversationRuns: context.conversationRuns,

@@ -1,6 +1,7 @@
 import { copyFile } from 'node:fs/promises';
 import {
   expect,
+  type Locator,
   type Page,
   type Request,
   type TestInfo,
@@ -19,9 +20,12 @@ import {
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
 import { chooseChatRegionRow } from './helpers/region-placement';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import {
   ANSWER,
   json,
+  mockOpenedChatReads,
   mockStoredTurnDirectory,
   storeConversation,
   THREAD_ID,
@@ -236,17 +240,20 @@ for (const viewport of [
         ? page.getByTestId('chat-dock-mobile-header')
         : inbox;
     const updated = refreshToolbar.getByTitle('Updated', { exact: true });
-    await inbox
-      .getByRole('button', {
-        name: 'Show more earlier chats and tasks',
-        exact: true,
-      })
-      .click();
     const list = inbox.locator(
       viewport.width === 390
         ? '.mobile-inbox__list'
         : '.chat-dock-inbox__scroll',
     );
+    // Earlier chats come in as the person scrolls, not all at once.
+    const later = inbox.getByText('Inbox chat 32', { exact: true });
+    await expect(later).toHaveCount(0);
+    await expect(async () => {
+      await list.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(later).toBeAttached({ timeout: 500 });
+    }).toPass();
     await inbox
       .getByText('Inbox chat 32', { exact: true })
       .scrollIntoViewIfNeeded();
@@ -328,6 +335,390 @@ for (const viewport of [
     ).toBeLessThanOrEqual(2);
   });
 }
+
+/**
+ * The list at rest, as a person sees it before they press. A press that finds
+ * a row still fading in makes the test tool itself scroll the list.
+ */
+async function atRest(list: Locator) {
+  await list.evaluate((element) =>
+    Promise.allSettled(
+      element.ownerDocument
+        .getAnimations()
+        // What moves the list or a row. A working ring never ends, nor does
+        // what goes by scrolling.
+        .filter(
+          ({ effect, playState, timeline }) =>
+            effect instanceof KeyframeEffect &&
+            (effect.target?.contains(element) ||
+              element.contains(effect.target)) &&
+            effect.getComputedTiming().endTime !== Infinity &&
+            playState === 'running' &&
+            timeline instanceof DocumentTimeline,
+        )
+        .map((animation) => animation.finished),
+    ),
+  );
+}
+
+/** One of `inboxSessions()` besides the stored one, for the person to open. */
+async function mockOpenedInboxChat(page: Page, index: number) {
+  const id = `inbox-refresh-${index}`;
+  await mockRuntimeConversation(page, {
+    id,
+    agentSlug: 'station',
+    title: `Inbox chat ${index}`,
+    provider: 'bedrock',
+    model: 'model-selected',
+    projectSlug: 'default',
+    canContinue: true,
+    turns: () => [],
+  });
+  await mockOpenedChatReads(page, id);
+  await page.route(
+    new RegExp(`/api/conversations/${id}(?:\\?.*)?$`),
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                id,
+                agentSlug: 'station',
+                projectSlug: 'default',
+                title: `Inbox chat ${index}`,
+              },
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    `**/api/orchestration/session-reads/${id}/turn-directory*`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                session: { conversationId: id, turnCount: 0 },
+                turns: [],
+                nextCursor: null,
+              },
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+}
+
+// The walk that once lost a chat: two chats have just finished, sixty Tasks
+// wait to be started, and the person looks into one chat after the other.
+test('a phone’s list keeps its chats and its place while the person goes in and out of them', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.clock.setFixedTime(Date.parse(UPDATED_AT) + 5 * 60_000);
+  const hour = 60 * 60_000;
+  // Every date of a chat, because its place goes by the newest of them.
+  await mountInboxFixture(page, () =>
+    inboxSessions().map((session, index) => {
+      const at = new Date(
+        Date.parse(UPDATED_AT) - (index < 2 ? index * 60_000 : index * hour),
+      ).toISOString();
+      return { ...session, createdAt: at, updatedAt: at, lastEventAt: at };
+    }),
+  );
+  // The chats the person goes into, besides the stored one.
+  for (const index of [1, 14]) await mockOpenedInboxChat(page, index);
+  const tasks = Array.from({ length: 60 }, (_, index) => ({
+    id: `to-do-${index}`,
+    projectId: 'default',
+    title: `Task to do ${index}`,
+    description: '',
+    status: 'todo',
+    priority: 'normal',
+    createdBy: 'user',
+    createdAt: UPDATED_AT,
+    updatedAt: UPDATED_AT,
+  }));
+  await page.route(/\/api\/tasks(?:\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json({ success: true, data: tasks }))
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  const readTasks = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/tasks',
+  );
+  await enableChatWorkspacePreview(page);
+  await page.goto('/?dock=open&maximize=true');
+  await readTasks;
+  const inbox = page.getByRole('region', { name: 'Chats', exact: true });
+  const list = inbox.locator('.mobile-inbox__list');
+  const rowOf = (title: string) =>
+    inbox
+      .getByTestId('inbox-row')
+      .filter({ has: page.getByText(title, { exact: true }) });
+  const titles = () =>
+    inbox
+      .locator('.inbox-row__title-text')
+      .evaluateAll((all) => all.map((title) => title.textContent));
+  const back = () =>
+    page
+      .getByTestId('chat-dock-mobile-header')
+      .getByRole('button', { name: 'Back to chats' });
+  await expect(rowOf('Stored pricing review')).toBeVisible();
+  const first = await titles();
+  expect(first.slice(0, 4)).toEqual([
+    'Stored pricing review',
+    'Inbox chat 1',
+    'Inbox chat 2',
+    'Inbox chat 3',
+  ]);
+
+  // Into the first, back, into the second, back: both stay where they were.
+  for (const title of ['Stored pricing review', 'Inbox chat 1']) {
+    await atRest(list);
+    const before = await rowOf(title).boundingBox();
+    await rowOf(title).locator('.inbox-row__open').click();
+    await expect(inbox).toBeHidden();
+    await back().click();
+    await expect(rowOf(title)).toBeVisible();
+    expect(await titles()).toEqual(first);
+    expect((await rowOf(title).boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  }
+  await testInfo.attach('back-in-the-list', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  });
+
+  // The same from further down.
+  await rowOf('Inbox chat 14').scrollIntoViewIfNeeded();
+  const scrolled = await list.evaluate((element) => element.scrollTop);
+  expect(scrolled).toBeGreaterThan(100);
+  await atRest(list);
+  const before = await rowOf('Inbox chat 14').boundingBox();
+  await rowOf('Inbox chat 14').locator('.inbox-row__open').click();
+  await expect(inbox).toBeHidden();
+  await back().click();
+  await expect(rowOf('Inbox chat 14')).toBeVisible();
+  expect((await rowOf('Inbox chat 14').boundingBox())!.y).toBeCloseTo(
+    before!.y,
+    0,
+  );
+  await expect(inbox.getByText(/^Task to do/)).toHaveCount(0);
+
+  // At the end the list says so, as small as the rest of its notes.
+  const end = inbox.getByText("That's all 64 chats.", { exact: true });
+  await expect(async () => {
+    await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(end).toBeVisible({ timeout: 500 });
+  }).toPass();
+  const size = (locator: typeof end) =>
+    locator.evaluate((element) => getComputedStyle(element).fontSize);
+  expect(await size(end)).toBe(
+    await size(inbox.locator('.inbox-row__time').first()),
+  );
+});
+
+// Its answer stands in the channel, so it is not one of the person's chats
+// until they write in it. Looking into it must not take it off the screen.
+test('a chat asked in a channel is found by search, stays open while it is read, and joins the list once the person writes in it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const id = 'inbox-refresh-1';
+  let written = false;
+  await mountInboxFixture(page, () =>
+    inboxSessions().map((session) =>
+      session.threadId === id && !written
+        ? {
+            ...session,
+            askedIn: {
+              kind: 'channel',
+              projectSlug: 'default',
+              channelId: 'general',
+              messageId: 'question',
+            },
+          }
+        : session,
+    ),
+  );
+  await mockOpenedInboxChat(page, 1);
+  await enableChatWorkspacePreview(page);
+  await page.goto('/?dock=open&maximize=true');
+  const inbox = page.getByRole('region', { name: 'Chats', exact: true });
+  const row = inbox.getByText('Inbox chat 1', { exact: true });
+  await expect(inbox.getByText('Inbox chat 2', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  const header = page.getByTestId('chat-dock-mobile-header');
+  await header.getByRole('button', { name: 'Search chats' }).click();
+  await page
+    .getByRole('combobox', { name: 'Search chats' })
+    .fill('Inbox chat 1');
+  await page.getByRole('option', { name: /Inbox chat 1\b/ }).click();
+  await expect(inbox).toBeHidden();
+  await expect(header).toContainText('Inbox chat 1');
+  await expect(page.locator('.chat-input')).toBeVisible();
+
+  await header.getByRole('button', { name: 'Back to chats' }).click();
+  await expect(inbox.getByText('Inbox chat 2', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  written = true;
+  // The chat that was open is open again.
+  await page.reload();
+  await header.getByRole('button', { name: 'Back to chats' }).click();
+  await expect(row).toBeVisible();
+});
+
+// Station keeps a message it could not send, and only the open chat showed it.
+for (const width of [1440, 390])
+  test(`a closed chat says that a message was not sent (${width})`, async ({
+    page,
+  }, testInfo) => {
+    const phone = width === 390;
+    await page.setViewportSize({ width, height: phone ? 844 : 900 });
+    const [unsent, both] = ['inbox-refresh-1', 'inbox-refresh-2'];
+    const titles: Record<string, string> = {
+      [THREAD_ID]: 'Plan the summer timetable',
+      [unsent!]: 'Why is the build slow on Mondays?',
+      [both!]: 'Compare the ferry times',
+      'inbox-refresh-3': 'Translate the boat rules',
+      'inbox-refresh-4': 'Order numbers with leading zeros',
+    };
+    await mountInboxFixture(page, () =>
+      inboxSessions()
+        .slice(0, 5)
+        .map((session) => ({
+          ...session,
+          displayTitle: titles[session.threadId]!,
+          ...(session.threadId === both
+            ? { lifecycleState: 'needs_input', hasActiveTurn: true }
+            : {}),
+        })),
+    );
+    await enableChatWorkspacePreview(page);
+    const base = { createdAt: UPDATED_AT, updatedAt: UPDATED_AT };
+    const notSent = (id: string) => ({
+      ...base,
+      id: `message-delivery:${id}`,
+      kind: 'message-delivery',
+      title: titles[id],
+      sessionId: id,
+      conversationId: id,
+      count: 1,
+      notSent: 1,
+      source: { threadId: id, clientTurnIds: [`${id}-turn`] },
+      openHref: '/',
+    });
+    await page.route('**/api/attention', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: {
+            items: [
+              notSent(unsent!),
+              notSent(both!),
+              {
+                ...base,
+                id: `needs_input:${both}`,
+                kind: 'needs_input',
+                title: 'Which pier?',
+                sessionId: both,
+                source: { threadId: both },
+                openHref: '/',
+              },
+            ],
+            pendingCount: 3,
+          },
+        }),
+      ),
+    );
+    await page.goto('/?dock=open&maximize=true');
+    const list = page.getByRole(phone ? 'region' : 'complementary', {
+      name: 'Chats',
+      exact: true,
+    });
+    const waiting = list.getByRole('region', { name: 'Needs you · 2' });
+    const rowOf = (id: string) =>
+      waiting.getByTestId('inbox-row').filter({ hasText: titles[id] });
+    await expect(waiting.getByTestId('inbox-row')).toHaveCount(2);
+    await expect(
+      rowOf(unsent!).getByTestId('inbox-row-status').getByText('Not sent'),
+    ).toBeVisible();
+    // It asks something too: that is its state, and "Not sent" stands below.
+    await expect(rowOf(both!).getByText('Not sent')).toBeVisible();
+    await expect(
+      rowOf(both!).getByTestId('inbox-row-status').getByText('Needs you'),
+    ).toBeVisible();
+    const picture = async (what: string) => {
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const name = `not-sent-${what}-${width}-${theme}`;
+        await testInfo.attach(name, {
+          body: await page.screenshot({
+            path: testInfo.outputPath(`${name}.png`),
+            animations: 'disabled',
+          }),
+          contentType: 'image/png',
+        });
+      }
+    };
+    await picture('list');
+    if (phone) {
+      await page.getByRole('button', { name: 'Toggle menu' }).click();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Chats, 2 need you' }),
+      ).toBeVisible();
+      await picture('left-panel');
+      await page.keyboard.press('Escape');
+    }
+  });
+
+for (const width of [1440, 390])
+  test(`a list without chats says so and offers a new one (${width})`, async ({
+    page,
+  }, testInfo) => {
+    const phone = width === 390;
+    await page.setViewportSize({ width, height: phone ? 844 : 900 });
+    await mockChatShell(page);
+    await installMockOrchestrationSse(page);
+    await page.route('**/api/orchestration/sessions/read-model', (route) =>
+      route.fulfill(json({ success: true, data: [] })),
+    );
+    await page.route(/\/api\/conversations(?:\?.*)?$/, (route) =>
+      route.fulfill(
+        json({ success: true, data: { items: [], hasMore: false } }),
+      ),
+    );
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&maximize=true');
+    const list = page.getByRole(phone ? 'region' : 'complementary', {
+      name: 'Chats',
+      exact: true,
+    });
+    await expect(list.getByText('No chats yet')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^New chat/ }).first(),
+    ).toBeVisible();
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const name = `empty-list-${width}-${theme}`;
+      await testInfo.attach(name, {
+        body: await page.screenshot({
+          path: testInfo.outputPath(`${name}.png`),
+          animations: 'disabled',
+        }),
+        contentType: 'image/png',
+      });
+    }
+  });
 
 // While any session runs, the server's projection frames ask for the whole
 // session read-model about once a second. Each frame here advances only one
@@ -423,7 +814,7 @@ for (const [mode, width, theme, decision] of [
     await installMockOrchestrationSse(page);
     await storeConversation(page, true);
     await mockStoredTurnDirectory(page);
-    await page.route('**/api/attention', (route) =>
+    await page.route('**/api/attention*', (route) =>
       route.fulfill(
         json({
           success: true,
@@ -433,6 +824,7 @@ for (const [mode, width, theme, decision] of [
                 id: 'approval:item-1',
                 kind: 'approval',
                 title: 'Allow file write',
+                sessionId: THREAD_ID,
                 requestReference: APPROVAL_REFERENCE,
                 source: {
                   notificationId: 'notification-1',
@@ -521,7 +913,9 @@ for (const [mode, width, theme, decision] of [
       width === 390
         ? page.getByRole('region', { name: 'Chats', exact: true })
         : page.getByRole('complementary', { name: 'Chats', exact: true });
-    const row = inbox.getByTestId('inbox-row').filter({ hasText: 'Needs you' });
+    const row = inbox
+      .getByTestId('inbox-row')
+      .filter({ hasText: 'Needs approval' });
     await expect(row).toBeVisible();
     await (await inspected).finished();
     await page.locator('.station-startup').first().waitFor({ state: 'hidden' });
@@ -533,7 +927,7 @@ for (const [mode, width, theme, decision] of [
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
       await row
         .getByRole('button', {
-          name: 'Station session Default Station Needs you 5m ago',
+          name: 'Stored pricing review Station Default Needs approval 5m ago',
           exact: true,
         })
         .click();
@@ -553,8 +947,8 @@ for (const [mode, width, theme, decision] of [
     ).toHaveCount(0);
     await expect(review).toHaveAttribute('aria-expanded', 'false');
     if (width === 390) {
-      const primary = row.getByRole('button', { name: /^Station session/ });
-      const box = await primary.boundingBox();
+      // Its press area may reach into the room under the name, not over it.
+      const box = await row.locator('.inbox-row__title').boundingBox();
       const reviewBox = await review.boundingBox();
       expect(box).not.toBeNull();
       expect(reviewBox).not.toBeNull();
@@ -571,13 +965,16 @@ for (const [mode, width, theme, decision] of [
       await page
         .getByRole('menuitem', { name: 'Select conversations' })
         .click();
-      await row.getByRole('button', { name: /^Station session/ }).click();
+      await row.getByRole('button', { name: /^Stored pricing review/ }).click();
       await page
         .getByRole('region', { name: 'Selected conversations' })
-        .getByRole('button', { name: 'Details', exact: true })
+        .getByRole('button', { name: 'More for selected conversations' })
+        .click();
+      await page
+        .getByRole('menuitem', { name: 'Details', exact: true })
         .click();
       const details = page.getByRole('dialog', {
-        name: 'Details for Station session',
+        name: 'Details for Stored pricing review',
         exact: true,
       });
       await expect(
@@ -591,12 +988,12 @@ for (const [mode, width, theme, decision] of [
       await expect(details).toHaveCount(0);
     } else {
       const trigger = row.getByRole('button', {
-        name: 'Actions for Station session',
+        name: 'Actions for Stored pricing review',
       });
       await row.hover();
       await trigger.click();
       const menu = page.getByRole('menu', {
-        name: 'Actions for Station session',
+        name: 'Actions for Stored pricing review',
         exact: true,
       });
       await expect(
@@ -675,7 +1072,7 @@ test('an inbox row for a stored conversation with no open chat opens its transcr
   await expect(home).toBeHidden();
   // The Station's session row; no chat for it is open in this browser.
   await inbox
-    .getByRole('button', { name: /^Station session.*default/i })
+    .getByRole('button', { name: /^Stored pricing review.*default/i })
     .click();
 
   await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible({
@@ -743,6 +1140,22 @@ test.describe('desktop Inbox startup', () => {
         name: 'What would you like done?',
       });
       await expect(draft).toBeHidden();
+      await expect(search).toBeVisible();
+      const remaining = await search.evaluate(
+        async (input: HTMLInputElement) => {
+          await document.fonts.ready;
+          const style = getComputedStyle(input);
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = getComputedStyle(input, '::placeholder').font;
+          return (
+            input.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight) -
+            context.measureText(input.placeholder).width
+          );
+        },
+      );
+      expect(remaining).toBeGreaterThanOrEqual(0);
       await search.focus();
       await page.keyboard.type('Station');
       await expect(search).toHaveValue('Station');
@@ -832,7 +1245,7 @@ test('a desktop Inbox click opens the chat without requesting its metadata previ
   await page.goto('/?dock=open&maximize=true');
   const dock = page.locator('#chat-dock');
   const inbox = dock.getByRole('complementary', { name: 'Chats', exact: true });
-  const row = inbox.getByRole('button', { name: /^Station session\b/i });
+  const row = inbox.getByRole('button', { name: /^Stored pricing review\b/i });
   await row.click();
   await page.mouse.move(0, 0);
   await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible();
@@ -857,7 +1270,7 @@ test('the desktop Inbox hover card scrolls to Basis in a short window', async ({
     name: 'Chats',
     exact: true,
   });
-  const row = inbox.getByRole('button', { name: /^Station session\b/i });
+  const row = inbox.getByRole('button', { name: /^Stored pricing review\b/i });
   await row.hover();
   const card = page
     .getByRole('tooltip')
@@ -922,10 +1335,10 @@ test('This chat opens on the roomier side of the actual dock header', async ({
   await page.goto('/?dock=open');
 
   const dock = page.locator('#chat-dock');
-  await dock.getByRole('button', { name: /^Station session\b/i }).click();
+  await dock.getByRole('button', { name: /^Stored pricing review\b/i }).click();
   await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
-  const chip = dock.getByRole('button', { name: /^This chat(?: — |$)/ });
-  const sheet = page.getByRole('dialog', { name: 'This chat' });
+  const chip = dock.getByRole('button', { name: /^Details(?: — |$)/ });
+  const sheet = page.getByRole('dialog', { name: 'Details' });
   for (const side of ['above', 'below']) {
     await chip.click();
     await expect(sheet).toBeVisible();
@@ -995,6 +1408,7 @@ for (const theme of ['light', 'dark'] as const) {
           }),
         );
       });
+      await enableChatWorkspacePreview(page);
       await page.goto('/?dock=open&maximize=true');
       await page
         .locator('.station-startup')
@@ -1005,7 +1419,9 @@ for (const theme of ['light', 'dark'] as const) {
       const inbox = mobile
         ? page.getByRole('region', { name: 'Chats', exact: true })
         : page.getByRole('complementary', { name: 'Chats', exact: true });
-      const row = inbox.getByRole('button', { name: /^Station session/i });
+      const row = inbox.getByRole('button', {
+        name: /^Stored pricing review/i,
+      });
       await expect(row).toBeVisible();
       const screenshot = (stage: string) =>
         capturePlacement(
@@ -1015,7 +1431,7 @@ for (const theme of ['light', 'dark'] as const) {
         );
       const pinned = inbox.getByRole('region', { name: /^Pinned(?: · 1)?$/ });
       const details = page.getByRole('dialog', {
-        name: /^Details for Station session/i,
+        name: /^Details for Stored pricing review/i,
       });
       if (mobile) {
         const touch = await page.context().newCDPSession(page);
@@ -1054,6 +1470,16 @@ for (const theme of ['light', 'dark'] as const) {
             expect(bounds?.width).toBeGreaterThanOrEqual(44);
           }
           await screenshot('selection');
+          // On the narrowest phone every word of the bar still fits.
+          await page.setViewportSize({ width: 320, height: 640 });
+          for (const button of await selection.getByRole('button').all())
+            expect(
+              await button.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth,
+              ),
+            ).toBe(true);
+          await screenshot('selection-narrow');
+          await page.setViewportSize({ width, height: 844 });
           await selection
             .getByRole('button', { name: 'Pin', exact: true })
             .click();
@@ -1061,7 +1487,11 @@ for (const theme of ['light', 'dark'] as const) {
           await screenshot('pinned');
           await hold();
           await selection
-            .getByRole('button', { name: 'Details', exact: true })
+            .getByRole('button', { name: 'More for selected conversations' })
+            .click();
+          await screenshot('selection-more');
+          await page
+            .getByRole('menuitem', { name: 'Details', exact: true })
             .click();
         } finally {
           await touch.detach();
@@ -1069,11 +1499,11 @@ for (const theme of ['light', 'dark'] as const) {
       } else {
         await row.click({ button: 'right' });
         const menu = page.getByRole('menu', {
-          name: /^Actions for Station session/i,
+          name: /^Actions for Stored pricing review/i,
         });
-        await expect(
-          menu.getByRole('menuitem', { name: 'Pin to top' }),
-        ).toBeFocused();
+        const firstAction = menu.getByRole('menuitem').first();
+        await expect(firstAction).toHaveAccessibleName('Open chat');
+        await expect(firstAction).toBeFocused();
         await expect(
           menu.getByRole('menuitem', { name: 'Copy chat ID' }),
         ).toBeVisible();
@@ -1082,6 +1512,8 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(pinned.locator('.inbox-row__open')).toHaveCount(1);
         await screenshot('pinned');
         await row.press('Shift+F10');
+        await expect(firstAction).toHaveAccessibleName('Open chat');
+        await expect(firstAction).toBeFocused();
         await menu.getByRole('menuitem', { name: 'View details' }).click();
       }
       await expect(details.getByText(THREAD_ID, { exact: true })).toBeVisible();

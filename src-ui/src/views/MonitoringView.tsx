@@ -3,16 +3,9 @@ import {
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { K } from '@shared/monitoring-keys';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { FleetReceipts } from '../components/monitoring/FleetRoutingReceipts';
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import { useModels } from '../contexts/ModelsContext';
@@ -22,6 +15,7 @@ import {
 } from '../contexts/MonitoringContext';
 import { useCopyToClipboardToast } from '../hooks/useCopyToClipboardToast';
 import { useSearchAutocomplete } from '../hooks/useSearchAutocomplete';
+import { modelDisplayLabel } from '../utils/modelCapabilities';
 import { MonitoringViewBoundary } from './MonitoringErrorBoundary';
 import { MonitoringLogControls } from './MonitoringLogControls';
 import { MonitoringTimeControls } from './MonitoringTimeControls';
@@ -42,25 +36,33 @@ import { STATION_FLEET_PREVIEW } from './station/station-sections';
 import './page-layout.css';
 import './MonitoringWidgets.css';
 
-const UsageRollupPanel = lazy(() =>
-  import('../components/usage-stats/UsageRollupPanel').then((module) => ({
-    default: module.UsageRollupPanel,
-  })),
+const UsageRollupPanel = latePart(
+  () =>
+    import('../components/usage-stats/UsageRollupPanel').then((module) => ({
+      default: module.UsageRollupPanel,
+    })),
+  inItsPlace('usage across Stations', <p role="status">Reading usage…</p>),
 );
-const StationUsagePanel = lazy(() =>
-  import('../components/usage-stats/StationUsagePanel').then((module) => ({
-    default: module.StationUsagePanel,
-  })),
+const StationUsagePanel = latePart(
+  () =>
+    import('../components/usage-stats/StationUsagePanel').then((module) => ({
+      default: module.StationUsagePanel,
+    })),
+  inItsPlace('this Station’s usage', <p role="status">Reading usage…</p>),
 );
-const DelegatedRuns = lazy(() =>
-  import('../components/usage-stats/DelegatedRuns').then((module) => ({
-    default: module.DelegatedRuns,
-  })),
+const DelegatedRuns = latePart(
+  () =>
+    import('../components/usage-stats/DelegatedRuns').then((module) => ({
+      default: module.DelegatedRuns,
+    })),
+  inItsPlace('delegated runs', <p role="status">Reading usage…</p>),
 );
-const UsageViews = lazy(() =>
-  import('../components/usage-stats/UsageViews').then((module) => ({
-    default: module.UsageViews,
-  })),
+const UsageViews = latePart(
+  () =>
+    import('../components/usage-stats/UsageViews').then((module) => ({
+      default: module.UsageViews,
+    })),
+  inItsPlace('usage', <p role="status">Reading usage…</p>),
 );
 
 function MonitoringUsage() {
@@ -90,7 +92,7 @@ function MonitoringUsage() {
       <StationUsagePanel />
       <details onToggle={(event) => setSourcesOpen(event.currentTarget.open)}>
         <summary>Usage across Stations and source coverage</summary>
-        {sourcesOpen && <UsageRollupPanel />}
+        {sourcesOpen && <UsageRollupPanel embedded />}
       </details>
     </>
   );
@@ -412,9 +414,7 @@ function MonitoringView() {
           />
         ) : view === 'usage' ? (
           <div className="monitoring-page__scroll monitoring-page__usage">
-            <Suspense fallback={<p role="status">Reading usage…</p>}>
-              <MonitoringUsage />
-            </Suspense>
+            <MonitoringUsage />
           </div>
         ) : view === 'routing' ? (
           <div className="monitoring-page__scroll">
@@ -448,9 +448,7 @@ function MonitoringView() {
                 onAgentClick={handleAgentClick}
                 onConversationClick={handleConversationClick}
                 resolveModelName={(modelId) =>
-                  models.find((model) => model.id === modelId)?.name ||
-                  modelId ||
-                  'N/A'
+                  modelId ? modelDisplayLabel(modelId, models) : 'N/A'
                 }
               />
 

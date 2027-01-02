@@ -166,6 +166,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: () => {},
   useShortcutDisplay: () => '⌘,',
+  useShortcutDisplayLookup: () => () => '⌘,',
 }));
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
@@ -279,9 +280,11 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
+import { warmFoldedRegionMenu } from '../components/header/__tests__/warmFoldedRegionMenu';
 import { Header } from '../components/header/Header';
 import { SidebarAccountControl } from '../components/project-sidebar/SidebarAccountControl';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
+import { warmRegionTabs } from '../workspace-panes/__tests__/warmRegionTabs';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
 /** The chrome a bar needs to render its strip: open, fine pointer, bottom. */
@@ -301,6 +304,7 @@ function tabMoveChrome(): DockShellChrome {
     liveDragHeight: null,
     setLiveDragHeight: noop,
     isCollapsedDragPreview: false,
+    isClosedWithoutBar: false,
     toolbarHeight: 46,
     collapsedHeight: 38,
     isMobile: false,
@@ -365,6 +369,11 @@ const SIDEBAR_FOOTER_CSS_PATH = resolve(
 );
 // The notification column under the toolbar's right end, where a pending
 // approval's pill sits — the competitor of the menus that end opens.
+// The panels this file opens over the chat bring their own styles.
+const PANEL_CSS_PATHS = [
+  '../components/chat-dock/ActiveWorkContextFrame.css',
+  '../components/chat-dock/CommandLauncher.css',
+].map((path) => resolve(HERE, path));
 const NOTIFICATION_CSS_PATH = resolve(
   HERE,
   '../components/notifications/NotificationContainer.css',
@@ -408,8 +417,8 @@ interface Shape {
    * asserts for every shape.
    */
   readonly openerLabel: string | null;
-  /** Render the real notification column with one pending approval. */
-  readonly pendingApproval?: boolean;
+  /** Render the real notification column with one notice. */
+  readonly notice?: boolean;
 }
 
 const SHAPES: readonly Shape[] = [
@@ -532,6 +541,7 @@ function buildFixtureCss(): string {
     resolveCssImports(SIDEBAR_CSS_PATH),
     resolveCssImports(SIDEBAR_FOOTER_CSS_PATH),
     resolveCssImports(NOTIFICATION_CSS_PATH),
+    ...PANEL_CSS_PATHS.map((path) => resolveCssImports(path)),
   ].join('\n');
   assertNoImportsSurvive(css);
   return css;
@@ -572,13 +582,7 @@ async function renderShellMarkup(
   viewModel.showOverflow = geometry !== null && shape.menu === 'overflow';
   viewModel.showNotifications = false;
   toastStore.clear();
-  if (shape.pendingApproval)
-    toastStore.showToolApproval({
-      sessionId: 'session-approval',
-      toolName: 'write_file',
-      agentName: 'Builder',
-      actions: [],
-    });
+  if (shape.notice) toastStore.show('Copied to clipboard');
 
   if (geometry) {
     // `RegionToolbarControls` and `ChatDockHeaderMoreMenu` both derive their
@@ -670,7 +674,7 @@ async function renderShellMarkup(
         </section>
       </div>
       {/* Mounted after the app, as `main.tsx` mounts it. */}
-      {shape.pendingApproval && (
+      {shape.notice && (
         <ToastProvider>
           <NotificationContainer />
         </ToastProvider>
@@ -776,6 +780,8 @@ interface Measured {
   readonly probes: readonly Probe[];
 }
 
+beforeAll(warmRegionTabs, 90_000);
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every dismiss backdrop outranks the chrome its own trigger sits in (#2112)',
   () => {
@@ -1275,7 +1281,6 @@ function DockFixture() {
           session={session}
           gitStatus={null}
           link={{ projectSlug: null, projectId: null, dockProjectSlug: null, openPathInMain: null }}
-          readsSessionDirectory={false}
           returnFocusTarget={opener.current}
           onClose={close}
           onOpenProjectContext={() => {}}
@@ -1318,12 +1323,7 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
       );
       harness.isMobile = true;
       toastStore.clear();
-      toastStore.showToolApproval({
-        sessionId: 'session-approval',
-        toolName: 'write_file',
-        agentName: 'Builder',
-        actions: [],
-      });
+      toastStore.show('Copied to clipboard');
       render(
         <NavigationProvider>
           <ToastProvider>
@@ -1390,11 +1390,8 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
 
           await opener.click();
           await overlay.waitFor({ state: 'visible' });
-          const pill = await page
-            .locator('.notification-approval-queue__trigger')
-            .boundingBox();
-          if (!pill)
-            throw new Error('the pending approval pill did not render');
+          const pill = await page.locator('.toast-card').boundingBox();
+          if (!pill) throw new Error('the notice did not render');
           const point = {
             x: pill.x + pill.width / 2,
             y: pill.y + pill.height / 2,
@@ -1425,21 +1422,19 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
     /**
      * The toolbar's region controls end the header row (pane workspace
      * contract), so the Right region's chooser opens straight into the
-     * notification column, where a pending approval's pill sits. A press
-     * aimed at a chooser row must land on that row: the open menu outranks
-     * the column (`--layer-toolbar-menu`). Hosted pr-smoke found the pill
-     * taking the press (`orchestration-chat-flow.spec.ts`, "Add to Right
-     * region" → Chat).
+     * notification column. A press aimed at a chooser row must land on that
+     * row, not on a notice: the open menu outranks the column
+     * (`--layer-toolbar-menu`).
      */
-    test('the Right region’s chooser rows take their own press over a pending approval', async () => {
+    test('the Right region’s chooser rows take their own press over a notice', async () => {
       const shape: Shape = {
-        name: 'the region chooser over a pending approval',
+        name: 'the region chooser over a notice',
         menu: 'region',
         viewport: DESKTOP,
         device: 'desktop',
         backdropLabel: 'Close the Add to Right region menu',
         openerLabel: 'Right region',
-        pendingApproval: true,
+        notice: true,
       };
       const geometry = await measureTrigger(shape);
       const markup = await renderShellMarkup(shape, geometry);
@@ -1454,26 +1449,24 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
           const panel = document.querySelector<HTMLElement>(
             '.region-chooser__menu',
           );
-          const pill = document.querySelector<HTMLElement>(
-            '.notification-approval-queue__trigger',
-          );
+          const pill = document.querySelector<HTMLElement>('.toast-card');
           const rows = [
             ...(panel?.querySelectorAll<HTMLElement>('[role="menuitem"]') ??
               []),
           ];
-          const pillRect = pill?.getBoundingClientRect();
+          const noticeRect = pill?.getBoundingClientRect();
           const overlaps = (rect: DOMRect) =>
             Boolean(
-              pillRect &&
-                rect.left < pillRect.right &&
-                pillRect.left < rect.right &&
-                rect.top < pillRect.bottom &&
-                pillRect.top < rect.bottom,
+              noticeRect &&
+                rect.left < noticeRect.right &&
+                noticeRect.left < rect.right &&
+                rect.top < noticeRect.bottom &&
+                noticeRect.top < rect.bottom,
             );
           return {
             panel: Boolean(panel),
-            pill: Boolean(pill && pillRect && pillRect.width > 0),
-            rowsUnderPill: rows.filter((row) =>
+            pill: Boolean(pill && noticeRect && noticeRect.width > 0),
+            rowsUnderNotice: rows.filter((row) =>
               overlaps(row.getBoundingClientRect()),
             ).length,
             stolen: rows
@@ -1492,9 +1485,9 @@ createRoot(document.getElementById('phone-modal-fixture')).render(<DockFixture /
           };
         });
         expect(result.panel, 'the chooser did not open').toBe(true);
-        expect(result.pill, 'no pending approval pill rendered').toBe(true);
-        // Not vacuous: the pill really lies under the open chooser's rows.
-        expect(result.rowsUnderPill).toBeGreaterThan(0);
+        expect(result.pill, 'no notice rendered').toBe(true);
+        // Not vacuous: the notice really lies under the open chooser's rows.
+        expect(result.rowsUnderNotice).toBeGreaterThan(0);
         expect(result.stolen).toEqual([]);
       } finally {
         await page.close();

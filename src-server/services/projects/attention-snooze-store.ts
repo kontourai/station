@@ -11,7 +11,10 @@ interface SnoozeStoreData {
   snoozes: Record<string, Record<string, AttentionSnooze>>;
 }
 
-/** Same synchronous fresh-read/atomic-write ownership as acknowledgement state. */
+/**
+ * The Inbox's former snoozes, one record per sign-in. Nothing writes new ones:
+ * `PersonalSnoozes` takes each over into the person's one record.
+ */
 export class FileAttentionSnoozeStore {
   private readonly store: JsonFileStore<SnoozeStoreData>;
 
@@ -23,58 +26,57 @@ export class FileAttentionSnoozeStore {
     );
   }
 
-  getMany(
-    userId: string,
-    itemIds: readonly string[],
-  ): ReadonlyMap<string, AttentionSnooze> {
-    const result = new Map<string, AttentionSnooze>();
-    if (itemIds.length === 0) return result;
+  /**
+   * Drops everyone's snoozes of entries about these Sessions, which are named
+   * `<kind>:<session id>`. Writes only when it held one.
+   */
+  forget(sessionIds: readonly string[]): void {
     const data = this.store.read();
-    if (data.version !== 1) return result;
-    const forUser = data.snoozes[userId];
-    for (const id of itemIds) {
-      const snooze = forUser?.[id];
-      if (snooze) result.set(id, snooze);
-    }
-    return result;
-  }
-
-  set(
-    input: { userId: string; itemId: string; version: string; until: string },
-    now: number,
-  ): void {
-    this.write(
-      input.userId,
-      input.itemId,
-      { version: input.version, until: input.until },
-      now,
+    if (data.version !== 1) return;
+    const gone = new Set(sessionIds);
+    let found = false;
+    const snoozes = Object.fromEntries(
+      Object.entries(data.snoozes).map(([userId, entries]) => [
+        userId,
+        Object.fromEntries(
+          Object.entries(entries).filter(([id]) => {
+            const about = gone.has(id.slice(id.indexOf(':') + 1));
+            found ||= about;
+            return !about;
+          }),
+        ),
+      ]),
     );
+    if (found) this.store.write({ version: 1, snoozes });
+    this.store.forgetPrevious();
   }
 
-  delete(userId: string, itemId: string, now: number): void {
-    this.write(userId, itemId, undefined, now);
-  }
-
-  private write(
-    userId: string,
-    itemId: string,
-    value: AttentionSnooze | undefined,
-    now: number,
-  ): void {
+  /** Removes and returns the snoozes of `itemIds` that belong to this person. */
+  take(
+    itemIds: readonly string[],
+    isTheirs: (userId: string) => boolean,
+  ): ReadonlyMap<string, AttentionSnooze> {
+    const taken = new Map<string, AttentionSnooze>();
     const data = this.store.read();
-    const snoozes = data.version === 1 ? data.snoozes : {};
-    for (const [owner, entries] of Object.entries(snoozes)) {
-      for (const [id, entry] of Object.entries(entries)) {
-        if (Date.parse(entry.until) <= now) delete entries[id];
+    if (data.version !== 1) return taken;
+    const wanted = new Set(itemIds);
+    const snoozes: SnoozeStoreData['snoozes'] = {};
+    let found = false;
+    for (const [userId, entries] of Object.entries(data.snoozes)) {
+      const theirs = isTheirs(userId);
+      const kept: Record<string, AttentionSnooze> = {};
+      for (const [id, snooze] of Object.entries(entries)) {
+        if (!theirs || !wanted.has(id)) {
+          kept[id] = snooze;
+          continue;
+        }
+        found = true;
+        const other = taken.get(id);
+        if (!other || other.until < snooze.until) taken.set(id, snooze);
       }
-      if (Object.keys(entries).length === 0) delete snoozes[owner];
+      if (Object.keys(kept).length > 0) snoozes[userId] = kept;
     }
-    if (value) {
-      snoozes[userId] = { ...(snoozes[userId] ?? {}), [itemId]: value };
-    } else if (snoozes[userId]) {
-      delete snoozes[userId][itemId];
-      if (Object.keys(snoozes[userId]).length === 0) delete snoozes[userId];
-    }
-    this.store.write({ version: 1, snoozes });
+    if (found) this.store.write({ version: 1, snoozes });
+    return taken;
   }
 }

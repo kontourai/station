@@ -434,6 +434,15 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     const upload = await page
       .getByRole('img', { name: 'Your background', exact: true })
       .getAttribute('src');
+    await page.getByRole('radio', { name: 'Tile', exact: true }).check();
+    await page.getByRole('radio', { name: 'Right', exact: true }).check();
+    expect(
+      await page
+        .locator('.appearance-studio__crop')
+        .evaluateAll((items) =>
+          items.map((item) => getComputedStyle(item).backgroundRepeat),
+        ),
+    ).toEqual(['no-repeat', 'no-repeat', 'repeat']);
     expect(upload).toMatch(/^data:image\/(webp|png);base64,/);
     await page
       .getByRole('button', { name: 'Save to library', exact: true })
@@ -459,6 +468,10 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     expect(library.data.themes).toHaveLength(1);
     expect(library.data.themes[0].appearance.visual.landscape).toBeUndefined();
     expect(library.data.themes[0].appearance.visual.scene).toBeUndefined();
+    expect(library.data.themes[0].appearance.visual.background).toMatchObject({
+      size: 'tile',
+      position: 'right',
+    });
     expect(library.data.themes[0].appearance.visual.background.dataUrl).toBe(
       upload,
     );
@@ -535,19 +548,26 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     // A transient failure keeps a saved scene. A refusal clears it, including
     // the copy that would otherwise show up on the next account's first paint.
     const appearanceUrl = 'http://station.test/api/me/appearance';
-    await page.route(appearanceUrl, (route) =>
-      route.fulfill({ status: 503, json: { success: false } }),
-    );
-    const offline = page.waitForResponse(appearanceUrl);
-    await page.reload();
-    expect((await offline).status()).toBe(503);
+    const reloadWithFailure = async (status: 503 | 403) => {
+      await page.route(appearanceUrl, (route) =>
+        route.fulfill({ status, json: { success: false } }),
+      );
+      // The previous document can still receive a successful response.
+      // Check the first read issued by the new document, even if it fails.
+      const read = page
+        .waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
+        .then(() =>
+          page.waitForRequest(
+            (request) =>
+              request.url() === appearanceUrl && request.method() === 'GET',
+          ),
+        );
+      const [request] = await Promise.all([read, page.reload()]);
+      expect((await request.response())?.status()).toBe(status);
+    };
+    await reloadWithFailure(503);
     await scene.waitFor();
-    await page.route(appearanceUrl, (route) =>
-      route.fulfill({ status: 403, json: { success: false } }),
-    );
-    const refusal = page.waitForResponse(appearanceUrl);
-    await page.reload();
-    expect((await refusal).status()).toBe(403);
+    await reloadWithFailure(403);
     await page.waitForFunction(
       () => localStorage.getItem('station-custom-appearance-v1') === null,
     );

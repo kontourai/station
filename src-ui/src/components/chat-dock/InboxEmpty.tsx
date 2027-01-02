@@ -5,10 +5,14 @@ export function InboxSearchEmpty({
   query,
   scope,
   setQuery,
+  elsewhere = 0,
 }: Pick<
   ReturnType<typeof useInboxPanelController>,
   'query' | 'scope' | 'setQuery'
->) {
+> & {
+  /** Chats the filter hides that do match. */
+  elsewhere?: number;
+}) {
   const project = scope.projectChoices.get(scope.effectiveValue);
   return (
     <FilteredEmpty
@@ -18,7 +22,13 @@ export function InboxSearchEmpty({
           ? `No chats match “${query.trim()}” in ${project.label}`
           : `No chats match “${query.trim()}”`
       }
-      clearLabel={project ? 'Search all projects' : 'Clear search'}
+      clearLabel={
+        project
+          ? elsewhere > 0
+            ? `Show ${elsewhere} in other Projects`
+            : 'Search all projects'
+          : 'Clear search'
+      }
       onClear={() => {
         if (project) scope.onChange('all');
         else setQuery('');

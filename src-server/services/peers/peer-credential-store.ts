@@ -321,8 +321,8 @@ export class PeerCredentialStore {
       ...peerCredentialWriteOperations,
       ...options.writeOperations,
     };
-    this.#ensureDirectory();
-    if (existsSync(this.#file)) this.#read();
+    // Reading before first start must not leave an unmarked home.
+    if (this.#checkDirectory()) this.#read();
   }
 
   #revision(peer: StoredPeerCredential): string {
@@ -410,6 +410,7 @@ export class PeerCredentialStore {
     authorize?: PeerCredentialMutationAuthorizer,
     expectedRevision?: string,
   ): Promise<boolean> {
+    if (authorize === undefined && !this.#checkDirectory()) return false;
     return this.#mutate((document) => {
       const current = document.peers.find(
         (peer) => peer.environmentId === environmentId,
@@ -440,6 +441,7 @@ export class PeerCredentialStore {
     },
     authorize?: PeerCredentialMutationAuthorizer,
   ): Promise<T> {
+    this.#ensureDirectory();
     const release = await this.#acquireMutationLock(`${this.#file}.mutation`);
     try {
       if (authorize !== undefined) {
@@ -466,13 +468,20 @@ export class PeerCredentialStore {
 
   #ensureDirectory(): void {
     mkdirSync(this.#directory, { recursive: true, mode: DIRECTORY_MODE });
-    const status = lstatSync(this.#directory);
+    if (!this.#checkDirectory())
+      throw new Error('Missing peer-credential directory');
+  }
+
+  #checkDirectory(): boolean {
+    const status = lstatSync(this.#directory, { throwIfNoEntry: false });
+    if (!status) return false;
     if (!status.isDirectory() || status.isSymbolicLink()) {
       throw new Error('Invalid peer-credential directory');
     }
     if (process.platform !== 'win32' && (status.mode & 0o077) !== 0) {
       throw new Error('Unsafe peer-credential directory permissions');
     }
+    return true;
   }
 
   #read(): PeerCredentialDocument {

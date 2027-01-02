@@ -1,0 +1,13 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the Task review contract claims. The change adds optional lead and leadTurn facts, now described in the API and contract references. Parsers, states, limits and transitions are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Task review contract claims. The change adds optional lead and leadTurn facts, now described in the API and contract references. Parsers, states, limits and transitions are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the Task review contract claims. The change adds optional lead and leadTurn facts, now described in the API and contract references. Parsers, states, limits and transitions are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Task review contract claims. The change adds optional lead and leadTurn facts, now described in the API and contract references. Parsers, states, limits and transitions are unchanged.","inputs":["packages/contracts/src/task-review.ts"]}
+  ]
+}

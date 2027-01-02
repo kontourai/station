@@ -12,6 +12,7 @@ import {
   coordinatorGeneration,
   revokeCoordinatorConversationCredentials,
 } from '../../../runtime/mcp/station-control-mcp-token.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import {
   coordinatorDeliveryPorts,
   readCoordinatorDelivery,
@@ -21,6 +22,8 @@ import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import { createSessionAgentResolver } from '../session-agent-resolution.js';
 
+/** The Station owner: their coordinator chat and its successors. */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const makeTempDir = trackTempDirs();
 const worlds: Array<{ service: OrchestrationService; store: EventStore }> = [];
 afterEach(async () => {
@@ -163,14 +166,14 @@ test.each(['codex', 'acp'] as const)(
             threadId,
             provider: engine,
             metadata: {
-              userId: 'owner',
+              userId: OWNER,
               agentSlug: 'writer',
               conversationId,
               ...extra,
             },
           },
         },
-        { userId: 'owner' },
+        { userId: OWNER },
       );
     await start('houston');
     await start('other');
@@ -191,7 +194,7 @@ test.each(['codex', 'acp'] as const)(
         type: 'sendTurn',
         input: { threadId: 'houston', input: 'Remember the release plan.' },
       },
-      { userId: 'owner' },
+      { userId: OWNER },
     );
     for (
       let i = 0;
@@ -205,7 +208,7 @@ test.each(['codex', 'acp'] as const)(
     ).toHaveLength(1);
     store.coordinatorStore().designate({
       conversationId: 'houston',
-      actor: { userId: 'owner' },
+      actor: { userId: OWNER },
       replace: false,
       now: Date.now(),
     });
@@ -277,7 +280,7 @@ test.each(['codex', 'acp'] as const)(
           ambientContext: successor.transcriptSeed,
         },
       },
-      { userId: 'owner' },
+      { userId: OWNER },
     );
     expect(sends).toContain(successor.sessionId);
     for (
@@ -320,17 +323,17 @@ test.each(['codex', 'acp'] as const)(
       ).toolsPending,
     ).toBe(false);
     const originalGeneration = coordinatorGeneration('houston');
-    store.coordinatorStore().undesignate('owner');
+    store.coordinatorStore().undesignate(OWNER);
     revokeCoordinatorConversationCredentials('houston', [successor.sessionId]);
     store.coordinatorStore().designate({
       conversationId: 'other',
-      actor: { userId: 'owner' },
+      actor: { userId: OWNER },
       replace: true,
       now: Date.now(),
     });
     store.coordinatorStore().designate({
       conversationId: 'houston',
-      actor: { userId: 'owner' },
+      actor: { userId: OWNER },
       replace: true,
       now: Date.now(),
     });
@@ -373,7 +376,7 @@ test.each(['codex', 'acp'] as const)(
           ambientContext: redesignated.transcriptSeed,
         },
       },
-      { userId: 'owner' },
+      { userId: OWNER },
     );
     expect(sends).toContain(redesignated.sessionId);
     const other = await service.resolveConversationContinuation(
@@ -390,7 +393,7 @@ test.each(['codex', 'acp'] as const)(
         type: 'sendTurn',
         input: { threadId: other.sessionId, input: 'continue other chat' },
       },
-      { userId: 'owner' },
+      { userId: OWNER },
     );
     expect(sends).toContain('other');
     for (
@@ -401,7 +404,7 @@ test.each(['codex', 'acp'] as const)(
       await new Promise((resolve) => setTimeout(resolve, 10));
     store.coordinatorStore().designate({
       conversationId: 'other',
-      actor: { userId: 'owner' },
+      actor: { userId: OWNER },
       replace: true,
       now: Date.now(),
     });

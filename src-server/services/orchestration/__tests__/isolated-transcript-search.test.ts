@@ -987,7 +987,7 @@ describe('isolated transcript read owner and existing session policy', () => {
     expect(readFileSync(path)).toEqual(before);
   });
 
-  test('oversized content and owner facts fail unavailable instead of ownerless authorization', async () => {
+  test('oversized content is read in part; oversized owner facts fail unavailable instead of ownerless authorization', async () => {
     const directory = root();
     const store = storeAt(directory);
     populate(store, 'large', 'user-a', 'cobalt');
@@ -1005,9 +1005,17 @@ describe('isolated transcript read owner and existing session policy', () => {
     }
     const source = store.createIsolatedTranscriptReads();
     readers.push(source);
-    await expect(
-      source.search({ query: 'cobalt', ownerUserId: 'user-a', limit: 20 }),
-    ).rejects.toThrow('unavailable');
+    // One very long message must not take every other result with it.
+    const found = await source.search({
+      query: 'cobalt',
+      ownerUserId: 'user-a',
+      limit: 20,
+    });
+    expect(found.length).toBeGreaterThan(0);
+    for (const { conversationId, excerpt } of found) {
+      expect(conversationId).toBe('large');
+      expect(excerpt).toContain('cobalt');
+    }
     const authz = new SessionAuthorization({
       eventStore: store,
     });

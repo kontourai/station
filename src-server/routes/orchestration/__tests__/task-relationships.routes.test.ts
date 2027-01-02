@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { expect, test } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import {
@@ -33,7 +34,7 @@ test('mounted dedicated routes persist real hierarchy/chat mutations and deny st
   };
   const app = new Hono().route(
     '/api/tasks',
-    createTaskRelationshipRoutes(graph, {
+    createTaskRelationshipRoutes(graph, () => TEST_AUTHOR, {
       authorityForRequest: async () => access,
       isCurrent: () => current,
     }),
@@ -146,7 +147,7 @@ test('final delivery revocation withholds a committed child title', async () => 
   let deliveries = 0;
   const app = new Hono().route(
     '/api/tasks',
-    createTaskRelationshipRoutes(graph, {
+    createTaskRelationshipRoutes(graph, () => TEST_AUTHOR, {
       authorityForRequest: async () => access,
       isCurrent: () => ++deliveries === 1,
     }),
