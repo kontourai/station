@@ -276,6 +276,9 @@ account appear beside a link to that engine in **Customize**. The
 with a folder, **Copy chats from other tools** decides whether Station copies
 the chats you have there with Claude Code, Codex and other tools
 ([details](getting-started.md#see-conversations-started-outside-station)).
+After turning copying off and saving, the Station operator can review the count,
+choose **Delete…** and confirm removal of eligible copies. Progress appears
+below the switch.
 
 **Views** orders and hides tabs. Hiding a view keeps it installed.
 **Overview** and **Files** always appear. Use **Add one of your apps** to add
