@@ -161,7 +161,7 @@ Project ID saved at confirmation to the Session record and current Project.
 The owner’s explicit brief can include entries from multiple Projects.
 [Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
 [external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
-check the current owner, preview and chat policy at invocation. Station's
+check the current owner, private memory setting and chat policy at invocation. Station's
 [chat preparation](../../../src-server/routes/chat/chat-request-preparation.ts)
 leaves private memory, personal answers and feedback guidelines out of replies
 that others can read. For Claude Code,
@@ -242,8 +242,8 @@ deleted chats.
 [`ChatsLeftInIndex`](../../../src-server/services/orchestration/chats-left-in-index.ts) keeps
 their ids in the event store until the index has answered, and asks again on a
 timer and at every start.
-Scoped recall excludes retired and expired records. With the preview off, an
-unchanged retired record can still appear in indexed results.
+Both direct and indexed searches exclude retired and expired records.
+The index route checks the current record again before including a hit.
 
 **Follow the code.** [Index
 implementation](../../../src-server/knowledge-index/sqlite-vec-index-provider.ts), [HTTP

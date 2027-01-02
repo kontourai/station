@@ -1591,8 +1591,9 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   and `lineages` with one row per change, each naming its run.
 
 Unknown identity, hosted access, Project membership and delegation do not grant
-memory access. With the preview off, direct memory requests return the standard
-`feature_preview_disabled` 404. Erasure is not exposed by these routes. See
+memory access. With `privateMemory` off, direct memory requests return 404
+with `setting_disabled`. The owner can preview and confirm deletion through
+the proposal routes above. See
 [Private memory](../guides/knowledge.md#private-memory-preview).
 
 ## Project knowledge source identity

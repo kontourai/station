@@ -6705,15 +6705,17 @@ agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conver
 
 ### Search a registered file source
 
-Knowledge rebuild, migration and search reject with a `StationHttpError`
-whose `code` is `no_embedding_provider` when no usable embedding provider is
-available. Branch on that code, not on the message, which may be reworded.
+Without a usable embedding provider, Knowledge rebuild and migration reject
+with a `StationHttpError` whose `code` is `no_embedding_provider`. An ordinary
+search can still read eligible sources directly. A strict indexed search
+with a single `indexedRegistrationId` string requires a model and returns
+503 without one.
 
-With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
-`searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
-ID in `rootIds` for a direct record search. Check that the current Station offers
-and enables the preview before sending this option. Older hosts can ignore
-unknown options and use an embedding connection. A direct response reports
+For [Scoped recall](../guides/knowledge.md#scoped-recall-preview), pass
+`localRegistrationId` with the matching ID in `rootIds` to
+`searchKnowledgeIndexWithReport` for a direct record search. Check support
+on older hosts before using this option. They can ignore unknown options
+and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
 
 For a file graph, pass `expectedRegistrationId` and the active `requestScope`
