@@ -308,6 +308,7 @@ import { LazyBoundary, noCard } from '../LazyBoundary';
 import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
+  PROJECT_PENDING_LABEL,
 } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
@@ -6204,13 +6205,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [draftScope, setDraftScope] = useState<ChatScope>();
   const currentStation = activeConnection?.name ?? 'This Station';
   const chatScope = (): ChatScope | undefined => {
-    if (showNewChatModal) return draftScope ?? { project: 'Loading project…' };
+    if (showNewChatModal)
+      return draftScope ?? { project: PROJECT_PENDING_LABEL };
     if (importedSessionId) {
       if (!importedSession)
         return {
           project:
             orchestrationSessionsStatus === 'pending'
-              ? 'Loading project…'
+              ? PROJECT_PENDING_LABEL
               : 'Project unavailable',
         };
       const project = sessionProjectLabel(importedSession);
@@ -6233,7 +6235,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (coveringStaleChat)
       return {
         project: showOpeningIdentity
-          ? 'Loading project…'
+          ? PROJECT_PENDING_LABEL
           : 'Project unavailable',
       };
     if (!activeSession) return;

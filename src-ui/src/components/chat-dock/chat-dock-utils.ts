@@ -8,7 +8,10 @@ import {
 } from '../../utils/modelCapabilities';
 import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
 import { sessionProjectLabel } from '../../utils/sessionDisplay';
-import { NO_PROJECT_LABEL } from '../modals/new-chat-modal-utils';
+import {
+  NO_PROJECT_LABEL,
+  PROJECT_PENDING_LABEL,
+} from '../modals/new-chat-modal-utils';
 
 interface WorkingDirectoryParts {
   parentPath: string;
@@ -242,7 +245,7 @@ export function chatProjectLabel(
   if (slug) return slug === session.projectSlug ? projectName || slug : slug;
   if (recorded || session.executionScope === 'global') return NO_PROJECT_LABEL;
   if (reported) return reported;
-  if (read === 'pending') return 'Loading project…';
+  if (read === 'pending') return PROJECT_PENDING_LABEL;
   if (read === 'error' || session.executionScope === 'project')
     return 'Project unavailable';
   return NO_PROJECT_LABEL;

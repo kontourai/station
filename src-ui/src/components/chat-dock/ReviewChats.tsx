@@ -343,7 +343,13 @@ function PersonalReview({
             ) : (
               <>
                 {!visible?.length && (
-                  <Empty label="No matching chats on this page" />
+                  <Empty
+                    label={
+                      filter.trim()
+                        ? 'Nothing on this page matches the filter'
+                        : 'Nothing open to review on this page'
+                    }
+                  />
                 )}
                 <div>
                   {visible?.map((row) => {
@@ -413,7 +419,7 @@ function PersonalReview({
                       Choose up to two excerpts.
                     </span>
                     {!available.get(id)?.length && (
-                      <p>No recent messages to include.</p>
+                      <p>Nothing recent to include.</p>
                     )}
                     {available.get(id)?.map((line, index) => {
                       const selected = included.get(id) ?? [];

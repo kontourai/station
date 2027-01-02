@@ -192,6 +192,7 @@ import {
   GLOBAL_CONTEXT,
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
+  PROJECT_PENDING_LABEL,
   resolveNewChatAgentEnable,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
@@ -2125,7 +2126,7 @@ export function NewChatModal({
       if (targetStart.context === GLOBAL_CONTEXT) return NO_PROJECT_LABEL;
       if (targetStart.connectionError || targetStart.projects.isError)
         return 'Project unavailable';
-      if (targetStart.projects.isPending) return 'Loading project…';
+      if (targetStart.projects.isPending) return PROJECT_PENDING_LABEL;
       if (!targetStart.context) return 'Choose a project';
       return targetStart.project?.name ?? 'Project unavailable';
     }
@@ -2134,7 +2135,9 @@ export function NewChatModal({
       !selectedContextResolved ||
       (!isGlobal && !projectsLoaded)
     ) {
-      return projectsUnavailable ? 'Project unavailable' : 'Loading project…';
+      return projectsUnavailable
+        ? 'Project unavailable'
+        : PROJECT_PENDING_LABEL;
     }
     return isGlobal
       ? NO_PROJECT_LABEL
