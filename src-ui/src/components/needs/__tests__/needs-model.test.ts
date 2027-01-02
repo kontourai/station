@@ -151,6 +151,36 @@ describe('what needs the person', () => {
     });
   });
 
+  test('a group opens the first matching chat even when its last question names it', () => {
+    const first = waiting('first', { orchestrationThreadIds: ['prior'] });
+    const later = waiting('later', {
+      conversationId: 'chat',
+      orchestrationThreadIds: ['prior'],
+    });
+    const needs = collectNeeds({
+      lanes: lanes([first, later]),
+      attention: [
+        asks('later', { conversationId: 'chat' }),
+        asks('prior', { conversationId: 'chat' }),
+      ],
+      projectNames: names,
+    });
+    expect(needs.map(({ target }) => target)).toEqual([{ work: first }]);
+  });
+
+  test('separate requests that share one row keep their own targets', () => {
+    const items = [asks('first'), asks('prior')];
+    const needs = collectNeeds({
+      lanes: lanes([waiting('first', { orchestrationThreadIds: ['prior'] })]),
+      attention: items,
+      projectNames: names,
+    });
+    expect(needs.map(({ target }) => target)).toEqual([
+      { attention: items[0] },
+      { attention: items[1] },
+    ]);
+  });
+
   test('a stopped Flow run is one row that opens the run', () => {
     const openHref = '/projects/web/flow-console?run=run.1';
     const [need] = collectNeeds({
@@ -214,6 +244,7 @@ describe('what needs the person', () => {
     const stopped = attention({
       id: 'session-failed:chat',
       kind: 'session-failed',
+      sessionId: 'chat',
       title: 'Fix the login redirect',
       projectSlug: 'web',
       engine: 'codex',
@@ -239,6 +270,23 @@ describe('what needs the person', () => {
       'chat',
       'before',
     ]);
+  });
+
+  test('a Task question missing its source stays visible without claiming a chat', () => {
+    const question = attention({
+      kind: 'task-question',
+      sessionId: 'run',
+      source: undefined,
+    });
+    const [need] = collectNeeds({
+      lanes: lanes(),
+      attention: [question],
+      projectNames: names,
+    });
+    expect(need.target).toEqual({ attention: question });
+    const counts = needsYou({ items: [question] });
+    expect(counts.requests).toBe(1);
+    expect(counts.requestsOf(['run'])).toBe(0);
   });
 
   test('a question left on a Task stands at the Task, unless its chat asks as well', () => {

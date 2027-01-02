@@ -1,3 +1,4 @@
+import type { AgentSkillBindings } from '@kontourai/station-contracts/agent';
 import type { Skill } from '@kontourai/station-contracts/catalog';
 import {
   isSkillCommandOfferedTo,
@@ -9,6 +10,7 @@ import {
 interface CommandAgent {
   slug: string;
   skills?: readonly string[];
+  skillBindings?: AgentSkillBindings;
 }
 
 /** What a typed line calls: its word, lowercase and without the slash. */

@@ -1,0 +1,19 @@
+{
+  "revision": "e17e95f79f6e0fc3567e3b9c40b22d2fd6282d21",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":".veritas/README.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Verified nested STATION_GATE_CONCURRENCY=1 cap on parallel wave children in scripts/run-ci-fast.mjs: FAST_STATIC_COMMANDS, budget, and fail-closed contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]}
+  ]
+}

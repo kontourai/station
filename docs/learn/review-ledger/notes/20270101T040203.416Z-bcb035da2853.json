@@ -1,0 +1,7 @@
+{
+  "revision": "b34360c610e7340da54271f86689ded1d1397a01",
+
+  "notes": [
+    {"path":"examples/freefall/README.md","note":"Reviewed the other catalog entries and the dependent local MCP setup guide. Adding the new Skill link does not change the adapter, permissions, prerequisites or verification scope.","inputs":["examples/README.md"]}
+  ]
+}

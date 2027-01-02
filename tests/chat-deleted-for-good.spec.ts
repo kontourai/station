@@ -125,33 +125,45 @@ test.describe
           page,
           `/api/orchestration/sessions/${encodeURIComponent(chat)}/events`,
         );
-      const finished = async () =>
-        (await events()).filter(({ method }) => method === 'turn.completed')
-          .length;
-      await expect.poll(finished, { timeout: 45_000 }).toBe(1);
-
-      // Its message, a file with it, the tool's result and the answer.
+      // Dispatch opens a session. The first message starts its first turn.
       const target = {
         environment: { kind: 'current' },
         agent: 'claude',
         workspace: { kind: 'project', projectSlug: 'harbour' },
       };
-      await ask(page, '/api/orchestration/chat', 'POST', {
-        message: `Say ${MESSAGE}`,
-        conversationId: chat,
-        clientTurnId: 'deleted-for-good-1',
-        target,
-        attachments: [
-          {
-            kind: 'file',
-            name: `${FILE_NAME}.txt`,
-            mimeType: 'text/plain',
-            size: Buffer.byteLength(FILE_TEXT),
-            dataUrl: `data:text/plain;base64,${Buffer.from(FILE_TEXT).toString('base64')}`,
-          },
-        ],
-      });
-      await expect.poll(finished, { timeout: 45_000 }).toBe(2);
+      const sent = await ask<{ sessionId: string; providerTurnId: string }>(
+        page,
+        '/api/orchestration/chat',
+        'POST',
+        {
+          message: `Say ${MESSAGE}`,
+          conversationId: chat,
+          clientTurnId: 'deleted-for-good-1',
+          target,
+          attachments: [
+            {
+              kind: 'file',
+              name: `${FILE_NAME}.txt`,
+              mimeType: 'text/plain',
+              size: Buffer.byteLength(FILE_TEXT),
+              dataUrl: `data:text/plain;base64,${Buffer.from(FILE_TEXT).toString('base64')}`,
+            },
+          ],
+        },
+      );
+      expect(sent.sessionId).toBe(chat);
+      expect(sent.providerTurnId).toBeTruthy();
+      await expect
+        .poll(
+          async () =>
+            (await events()).some(
+              (event) =>
+                event.method === 'turn.completed' &&
+                event.turnId === sent.providerTurnId,
+            ),
+          { timeout: 45_000 },
+        )
+        .toBe(true);
       await ask(
         page,
         `/agents/claude/conversations/${encodeURIComponent(chat)}`,
@@ -170,6 +182,7 @@ test.describe
         ({ method, prompt }) =>
           method === 'turn.started' && prompt?.includes(MESSAGE),
       )?.turnId;
+      expect(turnId).toBe(sent.providerTurnId);
       await ask(page, `/api/tasks/${task.id}/references`, 'POST', {
         kind: 'turn',
         sessionId: chat,

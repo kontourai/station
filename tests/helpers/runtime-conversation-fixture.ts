@@ -19,6 +19,7 @@ export async function mockRuntimeConversation(
     model: string;
     projectSlug?: string;
     canContinue: boolean;
+    callerAccess?: ConversationOpenResolution['callerAccess'];
     durability?: ProviderDurabilityProfile;
     turns: () => LongSessionEvent[][];
     onWindow?: (url: string) => void;
@@ -61,6 +62,7 @@ export async function mockRuntimeConversation(
         messageCount: input.turns().length * 2,
       },
       canContinue: input.canContinue,
+      callerAccess: input.callerAccess,
       answerability: { answerable: true },
       recoveryActions: [],
     };

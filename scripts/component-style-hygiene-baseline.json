@@ -3157,26 +3157,6 @@
       "legacy-token:--space-2": 1,
       "legacy-token:--text-on-accent": 1
     },
-    "src-ui/src/views/personal-board/BoardEditor.tsx": {
-      "literal-alert:p": 1,
-      "loose-message:p": 1
-    },
-    "src-ui/src/views/personal-board/BoardSectionEditor.tsx": {
-      "raw-select:select": 2,
-      "raw-checkbox:input": 1
-    },
-    "src-ui/src/views/personal-board/BoardSetup.tsx": {
-      "raw-select:select": 1
-    },
-    "src-ui/src/views/personal-board/PersonalBoardSections.tsx": {
-      "loose-message:p": 1
-    },
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
-      "alert-with-action:p": 1,
-      "literal-alert:p": 3,
-      "loose-message:p": 3,
-      "loose-message:div": 1
-    },
     "src-ui/src/views/plugin-management/AuthoringChatFallback.tsx": {
       "literal-alert:p": 1,
       "loose-message:p": 1

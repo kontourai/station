@@ -2034,12 +2034,70 @@ requests return 404. Other callers are refused. Reads are private, no-store.
   with the previous revision. A delta includes every current key in order
   and the changed rows. Drop keys absent from the response. A response
   without keys replaces the entire snapshot.
+- `GET /api/pull-request-feedback/work-map?projection=review-selection`
+  returns `{success: true, data: WorkReviewSelection | null}`. Only the
+  [selected package](../guides/distribution-profiles.md#offer-a-review-order)
+  is inspected. Missing, incompatible and changed packages yield null.
+  No Project inventory or local bindings are read.
 - `POST /api/pull-request-feedback/work-map` accepts a strict
   [WorkEdit](../../packages/contracts/src/work-follow-up.ts), up to 12 KiB.
   A create requires a UUID and an accessible Task incarnation or session.
   An exact retry reuses the record. Updates use the current history length
   as revision. Settings carry their own revision. Invalid input returns 400
   and a stale edit or changed source returns 409. Refetch after a write.
+
+- `GET /api/pull-request-feedback/work-map/review-draft` returns the
+  personal owner's [draft state](contracts.md#private-review-drafts).
+  Initially `current`, `previous` and `revision` are null. An older Station
+  may return 404. Check the preview and update Station if needed.
+- `POST /api/pull-request-feedback/work-map/review-draft` takes
+  `{expectedRevision, draft}` up to 2 KiB. Use the last returned revision.
+  A change saves the old draft as `previous` and returns the new state.
+  An identical retry returns the current state without rotating history.
+  For a different stale edit (409), read again and compare before saving.
+  To undo, submit `previous` against the current revision. Invalid choices
+  and additional fields return 400. The [store](../../src-server/services/projects/work-review-draft.ts)
+  holds choices only. No Task, schedule, grant or message is created.
+
+## Read Project work facts
+
+Use `projection=work-facts&projectId=<local-id>` on the GETs below.
+All return `{success: true, data: ProjectWorkFacts}`. Choose the audience
+before reading. The existing previews and access rules still apply.
+
+- `GET /api/pull-request-feedback/work-map` uses the personal Work map.
+  Each page reads the Task graph, joins local Session and PR records,
+  checks readable active claims against Session liveness and reads eligible
+  supervision records. Liveness can refresh the Session read model.
+  More than 500 visible active claims leaves claims unknown. Cached PR
+  observations need a head and valid time within the last 15 minutes to
+  carry a verdict. Older observations are stale. This read never contacts
+  the forge. Linked PR waits require linked snapshots and readable chats.
+- `GET /api/projects/:slug/room/coordinator` on personal Stations requires
+  the same owner and Work map access, the coordinator preview and view
+  access in `#general`. It uses the same private read. Both private paths
+  can report free coordinator slots against the Project setting when the
+  coordinator is readable and occupying rows belong to this room.
+- `GET /api/projects/:slug/shared-work` requires Task collaboration and
+  Project read access. It checks explicit shares (up to 512), Task state
+  and publication access, then repeats that check before releasing the
+  response. Only shared summaries are in scope. This deployment has no
+  room coordinator. Slots, private claims, supervision and PR evidence
+  stay unavailable.
+
+`limit` defaults to 25 and accepts 1 through 50. It bounds Task rows.
+Each page still scans the authorized inventory and has a 1 MiB data budget.
+Rows follow Task ID order. `coverage: complete` applies only to this
+audience's Task inventory in one response. For `coverage: page`, pass
+`nextCursor` as `cursor` until it is absent. A malformed page request
+returns 400. A changed revision returns 409. Discard the pages and start
+again. An unavailable read gives no evidence that work is clear.
+
+The [coordinator](../../src-server/services/projects/project-room-coordinator.ts)
+reads these facts separately from preparing a reply. Its 12-row working
+set and a room Agent's bounded context (16 items, 4096 bytes) cannot prove
+coverage. The projection starts no work, reserves no proposal and needs
+no transcript, digest or model turn.
 
 ## Pull request facts for the Task board
 
@@ -3548,7 +3606,7 @@ agent's request to them. See
 
 | Area | Route families |
 | --- | --- |
-| Work and layouts | [Starter Work](#starter-work), [Spatial Board](#spatial-board), [personal Boards](#personal-boards), [Layouts](#layout-management), [workflow files](#workflow-management), [independent review](#independent-review-evidence) |
+| Work and layouts | [Starter Work](#starter-work), [Spatial Board](#spatial-board), [personal layouts](#personal-layouts), [Layouts](#layout-management), [workflow files](#workflow-management), [independent review](#independent-review-evidence) |
 | Agents and conversations | [Agent management](#agent-management), [invocation](#agent-invocation), [Task room requests](#personal-task-room-agent-requests), [orchestration model selection](#orchestration-model-launch-behavior), [conversations](#conversation-management), [attachments](#attachments), [global routes](#global-routes) |
 | Models and configuration | [App configuration](#configuration), [connections](#connections), [fleet inference](#fleet-inference), [Bedrock catalog](#bedrock-models), [model capabilities](#model-capabilities), [standalone model routes](#standalone-model-capability-routes) |
 | Activity and observations | [Analytics](#analytics), [monitoring](#monitoring), [insights](#insights), [events](#events-sse), [analytics reset](#additional-analytics) |
@@ -3864,6 +3922,11 @@ already-effective full-access default without raising it follows the existing
 write authorization; an unreadable prior Agent is not evidence of that state.
 See [configuration](config.md#agentjson) for admitted file fields.
 
+Creating an Agent without `skills` saves an empty list. The server binds new
+names to their current sources. To copy a reviewed selection, include both
+`skills` and `skillBindings` from the source Agent. See the
+[SDK contract](sdk.md#agent-skill-assignment).
+
 **Request Body**:
 ```json
 {
@@ -3918,6 +3981,8 @@ PUT /agents/:slug
 ```
 
 Send the agent fields being edited. Omitted fields keep their saved values.
+Send `skills: []` to clear the list and its source bindings. Resending a list
+of names keeps bindings for names already assigned, even if unavailable.
 To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
 An object supplied for `guardrails` replaces that whole block, so include
 any other inference settings you want to keep.
@@ -4536,7 +4601,7 @@ answer".
 
 ## Layout Management
 
-Shared Project layout mutations and personal-Board promotion require the
+Shared Project layout mutations and personal layout promotion require the
 Project's `manage-layouts` action (owner/admin). Policy changes use the separate
 `manage-extensions` action through `PUT /api/projects/:slug/layout-policy`.
 The [personal Project layout contract](contracts.md#personal-project-layouts-2996)
@@ -4548,7 +4613,7 @@ removing the stored records.
 
 Standalone `/layouts` endpoints were removed during project-layout convergence.
 Use the [Project layout routes](../../src-server/routes/projects/projects.ts)
-under `/api/projects/:slug/layouts`, or the separate [personal Board](#personal-boards)
+under `/api/projects/:slug/layouts`, or the separate [personal layout](#personal-layouts)
 routes for principal-owned layouts.
 
 Project layouts may declare `workspaceBinding: 'repository'`. The server derives
@@ -4587,30 +4652,52 @@ is accepted and a client cannot write a layout a Chat centre.
 
 ---
 
-## Personal Boards
+<a id="personal-boards"></a>
 
-A Board here is a **Layout owned by a principal**. It differs from the Spatial
+## Personal layouts
+
+Personal layouts belong to the authenticated principal. They are independent of the Spatial
 Board's Work-reference pins. The [owner-scoped storage](../../src-server/domain/layout-owner-storage.ts)
 keys personal layouts from the exact principal ID, so devices resolving to the
 same person can share them. On a personal Station these routes are for
-the Station owner. A member cannot open a personal Board, even from
+the Station owner. A member cannot open a personal layout, even from
 their own chat. A device waiting for the owner to confirm it is theirs
-does not share the owner's Boards. The request's identity resolver supplies
+does not share the owner's layouts. The request's identity resolver supplies
 the owner. The body cannot choose it.
 
 The [routes](../../src-server/routes/me/personal-layouts.ts) return 400 with
-`principal_unresolved` when no principal can be resolved. A Board outside the
-resolved owner's store has the same 404 as an absent Board. Operations use the
+`principal_unresolved` when no principal can be resolved. A layout outside the
+resolved owner's store has the same 404 as an absent layout. Operations use the
 [personal-layout service](../../src-server/services/layouts/personal-layout-service.ts).
 Every write under `/api/me/layouts` (add, add from a plugin, reorder, update,
 clone, promote, remove) refuses a request that may be an agent's, including
 Station's internal token, with 403 `agent_proposes_only` before anything is
-read. Agents read and propose Boards instead.
+read.
 
-### List My Boards
+### Prelaunch API withdrawal
+
+The Personal Board editor and section model have retired. These operations
+have no write replacement. Upgrade clients before using this host.
+
+| Withdrawn entry point | How to reach saved work |
+| --- | --- |
+| `GET` and `PUT /api/me/boards/:layoutSlug`, including surface inspection | Read `GET /api/me/layouts/:layoutSlug`. Use the current Layout response, without a Board revision or live results. |
+| `POST` and `DELETE /api/me/boards/:layoutSlug/proposal` | A saved proposal remains separate, even when there is no dashboard. It cannot be applied or dismissed through these routes. |
+| `station boards list`, `station boards get`, Station Control’s `list_personal_boards`, `get_personal_board` and `propose_personal_board` | Use the authenticated Layout reads or [inspect saved content](../user/personal-boards.md). Singular `station board` still manages Session and Task widgets. |
+| [Board client, hooks and schemas](sdk.md#personal-layouts) | List or fetch layouts. The old browser path `/boards/:slug` and placement `board:<layoutId>` keep their identities. |
+
+Previously promoted dashboards stay in Project storage. Their normal Project
+Layout read remains authoritative. Editing Project tabs preserves any saved
+dashboard and proposal. No endpoint serves private recovery files.
+
+
+### List my layouts
 
 `GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
-in the order the owner stored (below); Boards not in it follow by slug.
+in the order the owner stored. Remaining layouts follow by slug.
+Private work reviews and layouts with saved dashboards or proposals have
+`personalOnly: true`. Omit the move to Project action. Promotion returns 409
+and leaves the owner's Layout in place.
 
 ### Reorder my apps
 
@@ -4622,18 +4709,18 @@ POST /api/me/layouts/reorder
 { "slugs": ["enterprise", "daily-brief", "notes"] }
 ```
 
-Stores the order of the caller's own Boards, the rows of the sidebar's Apps
+Stores the order of the caller's own layouts, the rows of the sidebar's Apps
 section, and answers `{success: true, data: slugs}` in the new order. The order
-belongs to the caller alone and is kept beside the Boards, under
-`layouts/personal-order/`. A Board created later is listed after the ordered
+belongs to the caller alone and is kept beside the layouts, under
+`layouts/personal-order/`. A layout created later is listed after the ordered
 ones, and a deleted one drops out. A duplicate slug or one the caller does not
 hold answers 400 with `code: "invalid_order"` and keeps the stored order.
 Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
 route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
-Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
+Hosts that serve it advertise the `personalAppOrder` capability flag. A layout
 whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
-### Create a Board
+### Create a layout
 
 ```http
 POST /api/me/layouts
@@ -4643,35 +4730,35 @@ POST /api/me/layouts
 { "slug": "daily-brief", "name": "Daily brief", "type": "custom", "config": {} }
 ```
 
-Creation returns 201 with `{success: true, data: board}`. A duplicate slug within
+Creation returns 201 with `{success: true, data: layout}`. A duplicate slug within
 that owner's store returns 409. Unknown fields, including a supplied owner, are
 refused by the strict request schema.
 
-### Get a Board
+### Get a layout
 
-`GET /api/me/layouts/:layoutSlug` returns `{success: true, data: board}`.
+`GET /api/me/layouts/:layoutSlug` returns `{success: true, data: layout}`.
 It can add response-only `paneReferences: {unavailableTabIds}` for tabs withheld
 from that viewer. The verdict contains no cause/source/action and is not stored.
 Unlike Project layout detail, this handler does not merge live plugin files or
 backfill a catalog contribution. See [plugin identity projection](#which-routes-return-plugin-identity).
 
-### Update a Board
+### Update a layout
 
 `PUT /api/me/layouts/:layoutSlug` accepts a partial writable shape, for example
-`{name: "Renamed"}`, and returns the updated Board. Omitted top-level fields
+`{name: "Renamed"}`, and returns the updated layout. Omitted top-level fields
 remain stored; each update reads and writes under the owner's record transaction.
 Concurrent replacements of the same field still have ordinary last-write
-semantics, and `config` is not a deep merge of independent nested edits. Dashboard fields are an
-exception: generic create/update cannot supply `config.dashboard` or
-`config.dashboardProposal`, and generic config replacement is refused once
-those fields exist. Use the revisioned authoring API below. Renaming a saved
-dashboard updates its display definition in the same mutation.
+semantics, and `config` is not a deep merge of independent nested edits. Generic writes reject
+`config.dashboard` and `config.dashboardProposal`. A personal layout containing
+either is listed with `personalOnly: true`. Replacing its config returns 400.
+Editing its metadata preserves both fields. A clone of a saved dashboard or
+proposal from either scope returns 409.
 
 The schema refuses `id`, `slug`, owner, and timestamps. It tolerates then discards
 `paneReferences`. This does **not** make an entire GET response a valid PUT body;
 clients must still select writable fields. The returned verdict is recomputed.
 
-### Delete a Board
+### Delete a layout
 
 `DELETE /api/me/layouts/:layoutSlug` returns `{success: true}` or 404 when absent.
 The authenticated owner can delete their own record even when Project policy
@@ -4687,14 +4774,14 @@ POST /api/me/layouts/from-plugin-pane
 { "plugin": "drops", "paneId": "pane:plugin%3Adrops:drops:workspace" }
 ```
 
-Creates the caller's own Board for an installed, enabled plugin pane that can
+Creates the caller's own layout for an installed, enabled plugin pane that can
 be an app screen (`isWorkspacePaneAppScreen`: a `plugin-component` renderer
 the plugin attributes to itself, a `primary` or `standalone` region, and a
-mode that needs no host context). The Board has no subject, takes the pane's
+mode that needs no host context). The layout has no subject, takes the pane's
 name, icon and description, and holds one tab, `main`, whose component is the
-pane's renderer. It answers `201` with the Board, or `200` with the Board the
+pane's renderer. It answers `201` with the layout, or `200` with the layout the
 caller already has for that plugin and component, so adding twice makes one
-Board. A slug another Board uses is numbered past (`drops-2`).
+layout. A slug another layout uses is numbered past (`drops-2`).
 
 A plugin the caller cannot see and a pane that is not installed share one 404.
 A pane whose every mode needs a project, task or other context answers 400 with
@@ -4703,8 +4790,8 @@ A pane whose every mode needs a project, task or other context answers 400 with
 `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
 advertise the `pluginPaneApps` capability flag.
 
-The Board records how it was made in `config.paneApp`
-(`{ plugin, paneId, component, name }`). A copy of the Board
+The layout records how it was made in `config.paneApp`
+(`{ plugin, paneId, component, name }`). A copy of the layout
 (`POST /api/me/layouts/:layoutSlug/clone`) drops it.
 
 ### Remove a removed plugin's apps
@@ -4715,7 +4802,7 @@ POST /api/me/layouts/from-plugin-pane/remove
 ```
 
 The GET answers `{ plugin, remove, keep }`, each a list of `{ slug, name }` of
-the caller's Boards whose `config.paneApp` names that plugin. `remove` lists
+the caller's layouts whose `config.paneApp` names that plugin. `remove` lists
 the unchanged ones: same name as when made, and one tab still rendering the
 pane's component. `keep` lists the ones the caller renamed, gave other tabs or
 built a dashboard on. It reads only the caller's own records, whether or not
@@ -4723,7 +4810,7 @@ the plugin is installed. A missing `plugin` answers 400.
 
 The POST takes `{ "plugin": "drops", "slugs": ["drops"] }`, the slugs the
 remove question named, and deletes each one that is still unchanged. It
-answers `{ plugin, removed, kept }`; a slug that is not such a Board is
+answers `{ plugin, removed, kept }`; a slug that is not such a layout is
 skipped. Apps › Discover and Apps › Library call it after the plugin's removal
 succeeds. Extra body fields answer 400. Both routes answer the
 `feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
@@ -4738,13 +4825,13 @@ POST /api/me/layouts/from-plugin-layout
 { "plugin": "enterprise-layout", "layoutSlug": "enterprise" }
 ```
 
-Creates the caller's own Board from an installed plugin's layout (#5462). The
-Board keeps the layout's name, icon, tabs, default and available agents,
+Creates the caller's own layout from an installed plugin's layout (#5462). The
+personal copy keeps the name, icon, tabs, default and available agents,
 required providers and skills, and records `plugin` and `pluginLayout` in its
 config. `layoutSlug` is optional and picks one of the plugin's layouts; without
-it the plugin's first layout is used. It answers `201` with the Board, or `200`
-with the Board the caller already has for that plugin and layout, so adding
-twice, or adding after a rename, makes one Board. A slug another Board uses is
+it the plugin's first layout is used. It answers `201` with the layout, or `200`
+with the layout the caller already has for that plugin and layout, so adding
+twice, or adding after a rename, makes one layout. A slug another layout uses is
 numbered past (`enterprise-2`).
 
 A plugin the caller cannot see and a layout that is not installed share one
@@ -4754,7 +4841,7 @@ answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
 with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
 advertise the `pluginLayoutApps` capability flag.
 
-### Promote a Board into a project
+### Promote a layout into a project
 
 ```http
 POST /api/me/layouts/:layoutSlug/promote
@@ -4764,12 +4851,12 @@ POST /api/me/layouts/:layoutSlug/promote
 { "projectSlug": "project-slug" }
 ```
 
-The body names only the destination Project. The move keeps the Board's name,
+The body names only the destination Project. The move keeps the layout's name,
 ID, and creation time. It uses the existing slug if available, or the first
 available numbered suffix, starting at `-2`. The response contains the
 published Project Layout and its actual slug. The personal record is deleted
 after publication. A missing Project returns 404. A concurrent change that
-prevents publication returns 409 and keeps the personal Board.
+prevents publication returns 409 and keeps the personal layout.
 
 Before publication, the service uses the same
 [layout admission](../../src-server/routes/projects/project-layout-admission.ts)
@@ -4785,8 +4872,8 @@ Create-then-delete preserves the record if the process stops between writes,
 but can temporarily leave both copies. Repeating promotion recognizes the
 matching ID and equivalent admitted content at the destination, including at
 an alternate slug, before finishing the personal deletion. If either copy was
-edited, promotion returns 409 and retains both. A pending dashboard proposal
-also returns 409 until applied or dismissed. This recovery is not a transaction
+edited, promotion returns 409 and retains both. A saved dashboard or proposal
+also returns 409 to protect its original audience. This recovery is not a transaction
 spanning both stores.
 
 ### Custom appearance
@@ -4851,38 +4938,6 @@ visual proposals and their acceptance, and library operations. Disabled requests
 appearances, ordinary reads, turn-off and legacy palette/CSS operations remain.
 Proposal `sourceSessionId` is derived from the verified runtime caller. It is
 never accepted as an agent-supplied proposal field.
-
-### Personal Board authoring
-
-These endpoints share the same authenticated owner resolution as `/api/me/layouts`:
-
-| Method | Path | Body / result |
-| --- | --- | --- |
-| GET | `/api/me/boards/:layoutSlug` | Layout, opaque whole-record `revision`, saved `definition`, optional `proposal` |
-| POST | `/api/me/boards/:layoutSlug/proposal` | `{revision, definition}`; null revision creates a new draft-only Board, existing revisions must match |
-| PUT | `/api/me/boards/:layoutSlug` | `{revision, definition}`; saves the exact reviewed dashboard and clears its proposal |
-| DELETE | `/api/me/boards/:layoutSlug/proposal` | `{revision}`; dismisses only the proposal |
-
-Responses use `{success:true,data:PersonalBoardDocument}`. A revision mismatch
-returns 409 without changing either definition. A new proposal's sidebar name is
-marked `(draft)`; the saved dashboard remains unchanged for an existing Board.
-Agent-originated requests cannot use PUT or DELETE to publish/dismiss; the
-`propose_personal_board` tool reaches only the proposal endpoint. The principal
-is never a body field.
-
-Pass `?inspect=surface` on the Board GET to include the accepted surface and
-field-level validation issues for the saved definition and pending proposal.
-An invalid stored definition is returned as null in the parsed view, with
-issues in `inspection.issues`. Add `&revision=<expected>` to report whether that
-revision is current or stale. Inspection uses the same owner check as the
-ordinary read and leaves the Board's revision unchanged.
-
-Definitions have version 1, name, description and at most 24 sections. Live
-sources are Tasks, attention, recent work and Projects; notes and safe HTTP/HTTPS
-or Station links are authored text. Runtime validation bounds all fields and
-refuses duplicate section IDs. Definitions contain configuration, not live rows.
-See [the SDK](sdk.md#personal-board-authoring) and
-[Personal Boards](../user/personal-boards.md) for editing and recovery.
 
 ---
 
@@ -8409,6 +8464,17 @@ consent information. Each inspected dependency can carry `registryTrust`
 alongside its `consent.registryTrustRevision`. This displays its own receipt
 and pin. Recovery previews include the same per-dependency projection from
 retained verification. Older hosts can omit the receipt.
+For a [no-code review](agent-plugins.md#review-copy-boundary), the optional
+`inertReviewId` identifies the validated review whose Skills stay out of Agent
+discovery. Clients restoring an inactive copy must check that ID against
+the copy and match the staged digest. A missing ID cannot establish support.
+Preview and install reject extra files or executable contributions in a review.
+An update must retain its review ID. Installing an ordinary plugin in its
+place requires separate removal and approval.
+Changing a review reloads the Agent registry. The local plugin routes
+return 409 if a turn is running when Station checks a review install,
+update, recovery or removal. Wait for the turn to finish and preview the
+change again. This check does not apply to withdrawing permissions.
 The optional top-level `hasBundle` reports whether the staged
 source already contains `dist/bundle.js`. It is not a manifest field or runtime
 readiness. Installation can build client code from `manifest.entrypoint` even
@@ -9710,6 +9776,11 @@ respective codes; failed/refused outcomes return 422. An indeterminate result
 means work may have started: inspect its run rather than automatically replaying
 the request.
 
+A hold on the job, such as a paused Project or the Project schedules preview
+being off, returns 409 before Station claims a run or looks up the request key.
+This response omits `persisted` because an earlier request with the same key
+may have run. Check the job's history before starting another run.
+
 The body may be `{requestKey, jobId}`; no other field is read. `requestKey` is
 8 to 100 characters, and anything else is ignored. `jobId` is the job's
 immutable id (`unattendedPrincipal.jobId` in `GET /scheduler/jobs`).
@@ -10351,7 +10422,19 @@ external-engine approval.
 
 ### Global Conversation Lookup
 
+`GET /api/conversations?source=runtime` pages recorded conversations by ID
+across Agents. Keep the source on subsequent requests with `cursor` set to
+the previous `nextCursor`. The optional `archived` and `delegated` flags
+describe the selected execution. When `fileHistoryAvailable` is true, page
+`source=store&excludeRuntime=true` separately for personal chats without runtime history.
+A filtered page can be empty and still have a continuation.
+Omitting the source keeps the bounded mixed personal view. Older hosts may
+ignore the runtime selector and omit the availability flag.
+
 `GET /api/conversations/:id` returns `{success: true, data}` or 404 when not found.
+With `includeWorkspace=true`, authorized runtime lookups also request the
+observed workspace, linked pull requests and rename permission. Older hosts
+may omit these fields.
 The [lookup handler](../../src-server/routes/chat/conversations.ts) first resolves runtime-owned conversations under the request authority, returning
 404 when that read is denied. A successor Session ID must also pass the exact
 Session read check before returning its conversation and current execution

@@ -10,6 +10,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api-core';
+import { listChatInventory } from '../client/conversations';
 import { resolveConversationOpen } from '../conversation-open';
 import {
   fetchConversationById,
@@ -546,6 +547,151 @@ describe('conversation inventory query controls', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  test('history follows recorded and file cursors through an empty page and keeps the recorded facts', async () => {
+    _setApiBase('https://station.example.test');
+    const recorded = {
+      id: 'chat',
+      source: 'runtime',
+      title: 'Recorded title',
+      archived: true,
+      delegated: true,
+      observedWorkspace: { branch: 'topic' },
+      pullRequests: [{ number: 83 }],
+    };
+    const pages = [
+      {
+        items: [recorded],
+        fileHistoryAvailable: true,
+        hasMore: true,
+        nextCursor: 'r1',
+      },
+      {
+        items: [{ id: 'older', source: 'runtime' }],
+        fileHistoryAvailable: true,
+        hasMore: false,
+      },
+      { items: [], hasMore: true, nextCursor: 'f1' },
+      {
+        items: [
+          { id: 'chat', source: 'store' },
+          { id: 'file', source: 'store' },
+        ],
+        hasMore: false,
+      },
+    ];
+    const requests: Record<string, string>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        requests.push(Object.fromEntries(new URL(input).searchParams));
+        return Response.json({ success: true, data: pages.shift() });
+      }),
+    );
+    const client = new QueryClient();
+    const { result, rerender } = renderHook(
+      () => useConversationInventoryQuery({ source: 'history', retry: false }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    const initialRows = result.current.data;
+    rerender();
+    expect(result.current.data).toBe(initialRows);
+    for (const cursor of ['store:', 'store:f1', undefined]) {
+      await act(async () => {
+        const page = await result.current.loadMore();
+        const loaded = page.data?.pages ?? [];
+        expect(loaded[loaded.length - 1]?.nextCursor).toBe(cursor);
+      });
+    }
+    await waitFor(() => expect(result.current.hasMore).toBe(false));
+    expect(result.current.partial).toBe(false);
+    expect(result.current.data).toMatchObject([
+      { ...recorded, answerability: { answerable: true } },
+      { id: 'older' },
+      { id: 'file' },
+    ]);
+    expect(requests).toEqual([
+      { source: 'runtime', limit: '50' },
+      { source: 'runtime', limit: '50', cursor: 'r1' },
+      { source: 'store', limit: '50', excludeRuntime: 'true' },
+      { source: 'store', limit: '50', excludeRuntime: 'true', cursor: 'f1' },
+    ]);
+  });
+
+  test('an older mixed host stays partial and only recorded chats are offered in runtime mode', async () => {
+    _setApiBase('https://station.example.test');
+    const items = [
+      { id: 'recorded', source: 'runtime' },
+      { id: 'file', source: 'store' },
+    ];
+    const fetchMock = vi.fn(async () =>
+      Response.json({ success: true, data: { items, hasMore: false } }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient();
+    const { result } = renderHook(
+      () => ({
+        history: useConversationInventoryQuery({ source: 'history' }),
+        recorded: useConversationInventoryQuery({ source: 'runtime' }),
+        recent: useConversationInventoryQuery(),
+        files: useConversationInventoryQuery({ source: 'store' }),
+      }),
+      { wrapper: wrapperFor(client) },
+    );
+    await waitFor(() => {
+      for (const query of Object.values(result.current))
+        expect(query.isSuccess).toBe(true);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(result.current.history).toMatchObject({
+      data: items,
+      partial: true,
+      hasMore: false,
+    });
+    expect(result.current.recorded).toMatchObject({
+      data: [items[0]],
+      partial: true,
+      hasMore: false,
+    });
+    expect(result.current.recent).toMatchObject({
+      data: items,
+      partial: false,
+    });
+    expect(result.current.files).toMatchObject({
+      data: [items[1]],
+      partial: false,
+    });
+  });
+
+  test('rejects invalid cursor sources before transport and stops on a stalled cursor', async () => {
+    const base = 'https://station.example.test';
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        success: true,
+        data: {
+          items: [],
+          hasMore: true,
+          nextCursor: 'same',
+          fileHistoryAvailable: true,
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(
+      listChatInventory(base, { cursor: 'unknown:page' }),
+    ).rejects.toThrow(RangeError);
+    await expect(
+      listChatInventory(base, { source: 'runtime', cursor: 'store:' }),
+    ).rejects.toThrow(RangeError);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(
+      listChatInventory(base, { cursor: 'runtime:same' }),
+    ).resolves.toMatchObject({
+      nextCursor: null,
+      partial: true,
+    });
   });
 
   test('forwards React Query cancellation to inventory fetch and cancels only after the final observer unmounts', async () => {

@@ -101,27 +101,3 @@ export function foldConversationTurns(
     turnCounts,
   };
 }
-
-/**
- * One entry per conversation for a recency list (#4386): non-delegated
- * sessions sharing a {@link conversationIdentity} collapse to their most
- * recently updated member, so a chat whose engine session was replaced by a
- * continuation (`<root>:session:<uuid>`) is listed — and linked — once.
- * Delegated sessions are runs, not turns, and pass through untouched.
- * Output is newest-first.
- */
-export function latestSessionPerConversation(
-  sessions: readonly OrchestrationSessionSummary[],
-): OrchestrationSessionSummary[] {
-  const newestFirst = [...sessions].sort((a, b) =>
-    b.updatedAt.localeCompare(a.updatedAt),
-  );
-  const seen = new Set<string>();
-  return newestFirst.filter((session) => {
-    if (session.delegation) return true;
-    const key = conversationIdentity(session);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}

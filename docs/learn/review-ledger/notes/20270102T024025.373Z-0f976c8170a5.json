@@ -1,0 +1,7 @@
+{
+  "revision": "0810563adacd8664dfe91f5b26a74bb0b3925130",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified both Daily Driver issue titles and independent closure by executing the Main Health scripts. The workflow contract still checks permissions, watched workflows and Playwright image pins. All 229 focused tests passed.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/scheduled-failure-reporting.test.ts"]}
+  ]
+}

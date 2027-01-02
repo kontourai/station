@@ -1411,9 +1411,9 @@ export async function runCoreCommand(
     return;
   }
 
-  if (command === 'board' || command === 'boards') {
+  if (command === 'board') {
     const { runBoardCommand } = await import('./board.js');
-    await runBoardCommand(command, apiBase, parsed);
+    await runBoardCommand(apiBase, parsed);
     return;
   }
 

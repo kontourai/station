@@ -211,6 +211,10 @@ describe('gate-for report', () => {
         'node scripts/lib/prepush-pass-record.mjs --record',
         'records that the hook reached its end (#6676); never refuses',
       ],
+      [
+        'node scripts/lib/local-verified-sha.mjs --check',
+        'reuses a verified local exact-SHA Veritas readiness receipt for overlapping checks when HEAD, tree, base and working tree match; fails closed otherwise',
+      ],
     ]);
     const hookCommands = hookChecks();
     for (const step of SETUP_STEPS.keys())

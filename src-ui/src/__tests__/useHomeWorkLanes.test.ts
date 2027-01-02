@@ -204,6 +204,25 @@ describe('useHomeWorkLanes', () => {
       ],
     });
     expect(result.current.idle.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+
+    // Both late rows tie b on time. Chat ids break the first tie, kind
+    // breaks the second, and c keeps its place even though it is newest.
+    const chat = item({ id: 'ab', updatedAt: b.updatedAt });
+    const task = item({
+      id: 'aa',
+      kind: 'task',
+      kindLabel: 'Task · In progress',
+      lifecycleLabel: 'Ready',
+      updatedAt: b.updatedAt,
+    });
+    rerender({ items: [{ ...c, updatedAt: NOW + 5 }, a, chat, b, task] });
+    expect(result.current.idle.map((i) => i.id)).toEqual([
+      'a',
+      'ab',
+      'b',
+      'c',
+      'aa',
+    ]);
   });
 
   it('AC1: a row that moves Running -> Idle keeps its place among idle peers instead of re-entering at the top', () => {

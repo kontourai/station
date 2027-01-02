@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describeActivationDeadline,
+  type PluginInstallationRevision,
   type PluginLifecycleUnapplied,
   type PluginManifest,
   readPluginLifecycleResponse,
@@ -190,6 +191,8 @@ async function pluginRequest<T>(
  * {@link install} refuses without them rather than inventing a decision.
  */
 interface PluginPreviewResult {
+  inertReviewId?: string;
+  installationRevision?: PluginInstallationRevision | null;
   valid: boolean;
   error?: string;
   manifest?: PluginManifest;
@@ -494,7 +497,47 @@ export async function install(
   // because assuming it is exactly the "consent nobody gave" this gate exists
   // to stop.
   await approvePreviewedInstall(source, previewed, parsed, confirm);
+  return applyApprovedInstall(source, skipList, parsed, target, previewed);
+}
 
+/** Use the same staged preview, consent and lifecycle receipt for a reviewed local copy. */
+export async function previewReviewRestore(
+  source: string,
+  parsed: ParsedCoreArgs,
+  target: ResolvedApiBase,
+) {
+  const previewed = await previewPlugin(source, parsed, target);
+  assertApprovablePreview(previewed, target.apiBase);
+  const expected = previewed.installationRevision;
+  if (!previewed.inertReviewId || expected === undefined)
+    throw new Error(
+      'Upgrade Station to a host that keeps installed reviews inactive.',
+    );
+  if (
+    previewed.dependencies?.length !== 0 ||
+    previewed.permissions.required.length ||
+    previewed.permissions.autoGranted.length ||
+    previewed.permissions.pendingConsent.length
+  )
+    throw new Error(
+      'Unexpected permissions or plugin dependencies. Review those separately.',
+    );
+  return {
+    previewed,
+    expected,
+    apply: () =>
+      applyApprovedInstall(source, [], parsed, target, previewed, expected),
+  };
+}
+
+async function applyApprovedInstall(
+  source: string,
+  skipList: string[],
+  parsed: ParsedCoreArgs,
+  target: ResolvedApiBase,
+  previewed: Parameters<typeof previewedConsent>[0],
+  expectedInstallation?: PluginInstallationRevision | null,
+) {
   const { payload: result, unapplied } = await pluginLifecycleRequest<{
     success: boolean;
     plugin?: { name: string; version: string };
@@ -513,6 +556,7 @@ export async function install(
       body: JSON.stringify({
         source: resolvePluginSourceForStation(source, target),
         skip: skipList,
+        expectedInstallation,
         consent: {
           ...previewedConsent(previewed),
           ...(previewed.gitMetadata

@@ -1,0 +1,11 @@
+{
+  "revision": "7ac6f963d5289ef2f4f2c772b5e3b1d976a5d260",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the reply hint through ChatInputArea and the attached run through ChatDock, ChatWorkspaceHeader and FlowGatedChip. The desktop panel keeps its status when the tab owns the title. Chromium verified it at desktop and phone widths and removed it on Back to Chats. Delayed working chat focus and both ID actions in the phone menu passed. This is browser evidence only.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed first-run Home and Engines help against the testing guide and journey matrix. The selected Claude account is explicitly signed out. While history is held the sign-in action remains visible, and after release Sign in and start retains the draft. The Git and GitHub reads use the shared Station tool fixtures, and Help still sends no command to another Agent. No lane, coverage scope, live provider or capture changes.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed first-run Home and Engines help against the testing guide and journey matrix. The selected Claude account is explicitly signed out. While history is held the sign-in action remains visible, and after release Sign in and start retains the draft. The Git and GitHub reads use the shared Station tool fixtures, and Help still sends no command to another Agent. No lane, coverage scope, live provider or capture changes.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

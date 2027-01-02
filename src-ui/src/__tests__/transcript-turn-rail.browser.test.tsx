@@ -204,9 +204,25 @@ test('the rail is one tab stop; arrow keys step turns and focus stays on the rai
     expect(await activeLabel(page)).toMatch(
       new RegExp(`^Turn ${target + 1} of ${TURNS}: `),
     );
-    expect(await page.locator('[role="tooltip"]').innerText()).toContain(
-      `Turn ${target + 1} of ${TURNS}`,
-    );
+    const preview = page.getByRole('tooltip');
+    const focused = page.locator('.transcript-turn-rail__tick:focus');
+    const position = `Turn ${target + 1} of ${TURNS}`;
+    expect(await preview.textContent()).toContain(position);
+    const previewId = await preview.getAttribute('id');
+    expect(previewId).toBeTruthy();
+    expect(await focused.getAttribute('aria-describedby')).toBe(previewId);
+
+    // A pointer preview must not describe a different, still-focused tick.
+    const rail = (await page.locator('.transcript-turn-rail').boundingBox())!;
+    await page.mouse.move(rail.x + rail.width / 2, rail.y + 1);
+    await preview.filter({ hasText: `Turn 1 of ${TURNS}` }).waitFor();
+    expect(await focused.getAttribute('aria-describedby')).toBeNull();
+    await page.mouse.move(10, 10);
+    await preview.filter({ hasText: position }).waitFor();
+    expect(await focused.getAttribute('aria-describedby')).toBe(previewId);
+    await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'detached' });
+    expect(await focused.getAttribute('aria-describedby')).toBeNull();
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

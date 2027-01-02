@@ -1,0 +1,121 @@
+{
+  "revision": "81b80568c8bf12e9266726285418a3da4a883256",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the full desktop runtime paths, OS keyring pairing and CLI fallback against the desktop command, server build and portability test. Windows still waits for running executables and now explains how to disconnect clients. Tests cover paths and IPC, not a signed upgrade.","inputs":["docs/guides/desktop-build.md","esbuild.config.mjs","scripts/__tests__/server-build-portability.test.ts","src-desktop/nsis-hooks.nsh","src-desktop/src/lib.rs","src-desktop/src/conversation_mcp.rs","packages/cli/src/desktop-mcp.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared the new desktop command and its matching number channel with the shared Tauri metadata contract and native client guard. Rust dispatch and path tests passed. This does not establish signed WebView behavior.","inputs":["docs/guides/native-shell-verification.md","src-desktop/src/ipc_contract.rs","src-desktop/src/lib.rs","src-ui/src/platform/native/nativeCommandContract.json","src-desktop/src/conversation_mcp.rs","src-ui/src/platform/native/conversationMcp.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced paired read-only setup, the explicit profile directory and origin, stdio arguments, Windows disconnect and recovery instructions through the desktop adapter and CLI. Exercised the built server with tools/list and list_chats and tested CLI fallback and copy actions.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/conversation-mcp.test.ts","packages/cli/src/commands/environment.ts","src-ui/src/views/station/ConversationMcpSetup.tsx","packages/cli/src/desktop-mcp.ts","src-ui/src/platform/native/conversationMcp.ts","src-ui/src/views/station/__tests__/ConversationMcpAccess.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Station in other apps preview and setup panel. Desktop offers its installed server while other clients can use the CLI. Both routes still check preview state and the device grant.","inputs":["docs/user/settings.md","src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the app setup path, matching number review and CLI example against pairSavedStation and the shared conversation MCP. The desktop ships its own launcher. The CLI command remains unchanged.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Checked the new desktop-only command registration against the native authority, lifecycle and release guides. Only the main window can request a pairing. The fixed helper uses a separate device, existing keyring and approval flow. No change to mobile IPC, the broker, preview windows, listeners, startup or updater policy.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Traced the validated matching number through pairSavedStation. The optional callback only delivers the six digits to the bundled helper. CLI approval, transport checks, device scope validation and keyring transaction remain the same.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Inspected the additional station-mcp.js output. It uses the normal server bundle options and leaves supervisor, documentation server, release ring and build variable handling intact.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Inspected the additional station-mcp.js output. It uses the normal server bundle options and leaves supervisor, documentation server, release ring and build variable handling intact.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Inspected the additional station-mcp.js output. It uses the normal server bundle options and leaves supervisor, documentation server, release ring and build variable handling intact.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Inspected the additional station-mcp.js output. It uses the normal server bundle options and leaves supervisor, documentation server, release ring and build variable handling intact.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"packages/supervisor/README.md","note":"Inspected the additional station-mcp.js output. It uses the normal server bundle options and leaves supervisor, documentation server, release ring and build variable handling intact.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"README.md","note":"Checked the linked CLI reference and integration recipe. The new desktop path reuses the same device approval, stdio protocol and optional Delegation grant. CLI invocation and distribution remain available.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the linked CLI reference and integration recipe. The new desktop path reuses the same device approval, stdio protocol and optional Delegation grant. CLI invocation and distribution remain available.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the linked CLI reference and integration recipe. The new desktop path reuses the same device approval, stdio protocol and optional Delegation grant. CLI invocation and distribution remain available.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked CLI reference and integration recipe. The new desktop path reuses the same device approval, stdio protocol and optional Delegation grant. CLI invocation and distribution remain available.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the linked CLI reference and integration recipe. The new desktop path reuses the same device approval, stdio protocol and optional Delegation grant. CLI invocation and distribution remain available.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked the packaged runtime description against the desktop lifecycle decision. A client launches its own stdio process. It does not take over ownership of the local HTTP service.","inputs":["docs/guides/desktop-build.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the feature preview table against the registry. The only revised row describes the bundled and CLI conversation servers. Agent efficiency and Coordinator preview behavior are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the feature preview table against the registry. The only revised row describes the bundled and CLI conversation servers. Agent efficiency and Coordinator preview behavior are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the feature preview table against the registry. The only revised row describes the bundled and CLI conversation servers. Agent efficiency and Coordinator preview behavior are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

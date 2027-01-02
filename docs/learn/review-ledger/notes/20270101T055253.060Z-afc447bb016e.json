@@ -1,0 +1,7 @@
+{
+  "revision": "8eba40af3728eb80a800aed34b4a8af8640f27c6",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked the merged SDK guide against the saved template route, useTemplatesQuery and the scoped public client. Traced the coordinator preview through the private Work map, the separate current publication read and supervision reservation and settlement. Updated the former combined refusal description. Ordering and presentation stay separate.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md","src-server/services/orchestration/project-supervision.ts","src-server/services/projects/project-room-coordinator.ts"]}
+  ]
+}

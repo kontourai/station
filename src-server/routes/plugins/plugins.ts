@@ -3,6 +3,7 @@ import type {
   TelemetryPublisherId,
 } from '@kontourai/station-contracts/product-telemetry';
 import type { PluginProviderReadView } from '../../providers/registries/registry.js';
+import type { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import type { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
@@ -93,6 +94,7 @@ export function createPluginRoutes(
     installationHost?: PluginInstallationHost;
     registryTrustPolicyAuthority?: RegistryTrustPolicyAuthority;
     packageMcpJournal?: PackageMcpAdmissionJournal;
+    layoutCatalog?: DistributionProfileService;
     /** archive#3677: the distinct-origin consent surface (host approvals). */
     consentChannel?: ConsentChannelService;
     /**
@@ -110,6 +112,7 @@ export function createPluginRoutes(
       'service' | 'resolvePrincipal' | 'listKnownPrincipals'
     >;
     applyConfigurationMutation: AgentConfigurationMutationRunner;
+    hasActiveTurns?: () => boolean;
     refreshKitObservability?: () => void;
     settleProviderAdapterRetirements: () => Promise<void>;
     reconcileEngineConnections?: (
@@ -376,6 +379,7 @@ export function createPluginRoutes(
   // and for that one name, HTTP removal is intentionally forfeited (see
   // reserved-plugin-identities.ts).
   registerPluginHomeRoleRoutes(app, {
+    layoutCatalog: runtime?.layoutCatalog,
     packageMcpJournal: runtime?.packageMcpJournal,
     eventBus,
     pluginsDir,
@@ -403,6 +407,7 @@ export function createPluginRoutes(
       buildPlugin(dir, name, logger, manifest),
   });
   registerPluginLifecycleRoutes(app, {
+    hasActiveTurns: runtime?.hasActiveTurns,
     managesUpdates: (name) => rollouts?.manages(name) ?? false,
     agentEngineChoice: runtime?.agentEngineChoice,
     onTelemetryRemoval: runtime?.onTelemetryRemoval,
@@ -439,6 +444,7 @@ export function createPluginRoutes(
     projectHomeDir,
   });
   registerPluginInstallRoutes(app, {
+    hasActiveTurns: runtime?.hasActiveTurns,
     browserRecovery,
     recoveryInventoryPreview: runtime?.recoveryInventoryPreview,
     agentEngineChoice: runtime?.agentEngineChoice,

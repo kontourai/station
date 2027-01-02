@@ -22,6 +22,7 @@ type Workflow = {
     string,
     {
       steps?: { run?: string }[];
+      env?: { BUCKETS?: string };
       strategy?: { matrix?: { buckets?: string[] } };
     }
   >;
@@ -109,14 +110,30 @@ const startsByItself = ({ on }: Workflow) =>
     // Another workflow calls a `workflow_call` one; its own triggers count.
     .some((event) => !['workflow_dispatch', 'workflow_call'].includes(event));
 
+function journeyGroups(document: Workflow) {
+  return Object.values(document.jobs ?? {}).flatMap((job) => {
+    if (
+      !job.steps?.some((step) =>
+        step.run?.includes('node .main/scripts/browser-journeys.mjs run'),
+      )
+    )
+      return [];
+    const buckets = job.env?.BUCKETS;
+    if (!buckets) throw new Error('Browser journeys job has no BUCKETS');
+    if (buckets !== '${{ matrix.buckets }}') return [buckets];
+    return job.strategy?.matrix?.buckets ?? [];
+  });
+}
+
 function specsRunBy(workflows: { document: Workflow; shell: string }[]) {
   const run = new Set<string>();
   for (const { document, shell } of workflows) {
     if (!startsByItself(document)) continue;
-    if (shell.includes('node .main/scripts/browser-journeys.mjs run')) {
+    const groups = journeyGroups(document);
+    if (groups.length) {
       const read = (path: string) => readFileSync(path, 'utf8');
       const manifest = journeyPlan(read('tests/e2e-manifest.mjs'), read);
-      for (const group of document.jobs?.run?.strategy?.matrix?.buckets ?? [])
+      for (const group of groups)
         for (const args of suiteCommands(manifest, group))
           for (const spec of select(args)) run.add(spec);
     }

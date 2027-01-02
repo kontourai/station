@@ -192,10 +192,21 @@ function selectedContent(
     .join('\n');
 }
 
-function containsBinaryControlBytes(bytes: Uint8Array): boolean {
-  return bytes.some(
-    (byte) => byte === 0 || byte < 0x08 || (byte > 0x0d && byte < 0x20),
-  );
+const BINARY_PREFIX_BYTES = 32 * 1024;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: These C0 controls mark a preview as binary.
+const BINARY_CONTROLS = /[\x00-\x07\x0e-\x1f]/;
+
+function countLines(content: string): number {
+  if (content.length === 0) return 0;
+  let lines = 1;
+  for (
+    let lf = content.indexOf('\n');
+    lf !== -1;
+    lf = content.indexOf('\n', lf + 1)
+  ) {
+    lines++;
+  }
+  return lines;
 }
 
 type PreviewTargetResolution =
@@ -263,18 +274,23 @@ function decodePreviewBytes(
   WorkspaceFilePreview,
   'status' | 'sizeBytes' | 'lineCount' | 'content'
 > {
-  if (containsBinaryControlBytes(bytes)) {
+  // Keep early binary rejection cheap. Latin-1 maps each byte directly,
+  // so a prefix ending inside a UTF-8 sequence cannot invent a control.
+  if (
+    bytes.length > BINARY_PREFIX_BYTES &&
+    BINARY_CONTROLS.test(bytes.toString('latin1', 0, BINARY_PREFIX_BYTES))
+  ) {
     return { status: 'binary', sizeBytes: bytes.length };
   }
   try {
     const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    if (BINARY_CONTROLS.test(content)) {
+      return { status: 'binary', sizeBytes: bytes.length };
+    }
     return {
       status: 'ready',
       sizeBytes: bytes.length,
-      lineCount:
-        content.length === 0
-          ? 0
-          : 1 + [...content].filter((character) => character === '\n').length,
+      lineCount: countLines(content),
       content,
     };
   } catch {

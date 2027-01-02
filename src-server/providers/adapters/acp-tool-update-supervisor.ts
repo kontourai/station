@@ -13,6 +13,7 @@ import {
   acpToolUpdateSupervisorRetainedBytes,
   acpToolUpdateSupervisorUpdates,
 } from '../../telemetry/metrics.js';
+import { jsonCodeUnitBytes } from '../../utils/json-text-bytes.js';
 import type {
   ProviderRuntimeEvent as CanonicalRuntimeEvent,
   ProviderSession,
@@ -217,6 +218,12 @@ function tailBytes(
 ): { value: string; omitted: number } {
   const total = utf8(value);
   if (total <= maximum) return { value, omitted: 0 };
+  if (total === value.length) {
+    // ASCII has one byte per code unit. Copy so a small tail cannot pin the input.
+    const omitted = total - maximum;
+    const tail = Buffer.from(value.slice(omitted), 'latin1').toString('latin1');
+    return { value: tail, omitted };
+  }
   let used = 0;
   const tail: string[] = [];
   for (let index = value.length; index > 0; ) {
@@ -340,13 +347,24 @@ class BoundedStructuralProjector {
     let projected = this.walk(value, 0, undefined);
     let bytes = this.encodedBytes(projected);
     if (typeof value === 'string' && typeof projected === 'string') {
-      let retained = projected;
-      while (bytes !== undefined && bytes > this.maximum && retained) {
-        retained = tailBytes(value, Math.max(0, utf8(retained) - 1)).value;
-        bytes = this.encodedBytes(retained);
+      // The UTF-8 tail can still exceed the budget after JSON escaping.
+      // Subtract whole code points, leaving both quotes in the byte count.
+      let start = 0;
+      while (
+        bytes !== undefined &&
+        bytes > this.maximum &&
+        start < projected.length
+      ) {
+        bytes -= jsonCodeUnitBytes(projected, start);
+        start += (projected.codePointAt(start) ?? 0) > 0xffff ? 2 : 1;
       }
-      projected = retained;
-      this.recordStringOmission(value, retained);
+      if (start > 0) {
+        // Detach the suffix even if the input was a slice. Keep lone surrogates intact.
+        projected = Buffer.from(projected.slice(start), 'utf16le').toString(
+          'utf16le',
+        );
+      }
+      this.recordStringOmission(value, projected);
     }
     if (bytes === undefined || bytes > this.maximum) {
       this.omit('bytes', this.conservativeOmittedBytes(value));

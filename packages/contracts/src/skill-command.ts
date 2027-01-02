@@ -7,6 +7,7 @@
  * Variable extraction lives in the sibling `skill-variables.ts`; see its
  * docblock for why the two are separate modules.
  */
+import { type AgentSkillBindings, matchesSkillSource } from './agent.js';
 import type { Skill, SkillCommand, SkillOrigin } from './catalog.js';
 
 /**
@@ -240,10 +241,20 @@ function compareCommandClaim(
  * nothing (CAT-R08).
  */
 export function isSkillCommandOfferedTo(
-  skill: Pick<Skill, 'name' | 'command'>,
-  agent: { slug?: string; skills?: readonly string[] } | null | undefined,
+  skill: Pick<Skill, 'name' | 'command' | 'sourceId'>,
+  agent:
+    | {
+        slug?: string;
+        skills?: readonly string[];
+        skillBindings?: AgentSkillBindings;
+      }
+    | null
+    | undefined,
 ): boolean {
   if (!skill.command?.enabled) return false;
   if (skill.command.global) return true;
-  return !!agent?.skills?.includes(skill.name);
+  return (
+    !!agent?.skills?.includes(skill.name) &&
+    matchesSkillSource(skill, agent.skillBindings)
+  );
 }

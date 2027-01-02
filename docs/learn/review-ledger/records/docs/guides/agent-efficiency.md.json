@@ -80,7 +80,9 @@
 
     "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx",
 
-    "src-ui/src/views/learning-review/LearningReviewPanel.tsx"
+    "src-server/services/orchestration/project-supervision.ts",
+
+    "src-server/services/orchestration/__tests__/task-question-wake.test.ts"
   ],
 
   "checks": [

@@ -514,7 +514,6 @@ export {
   type AgentConnectionSmokeInput,
   type AgentCreateResult,
   type AgentHealthStatus,
-  type AgentTemplate,
   AnswerShareAuthRequiredError,
   AnswerShareForbiddenError,
   type AppHomeProfileStatus,
@@ -1016,7 +1015,6 @@ export {
   useAgentMcpPromptsQuery,
   useAgentQuery,
   useAgentsQuery,
-  useAgentTemplatesQuery,
   useAgentToolsQuery,
   useAgentWorkflowsQuery,
   useAllDiffCommentsQuery,
@@ -1548,12 +1546,6 @@ export {
   usePeerEnrollmentQuery,
   useStartPeerEnrollmentMutation,
 } from './query-domains/peerEnrollments';
-export {
-  useBoardAttentionQuery,
-  useBoardRecentWorkQuery,
-  usePersonalBoardQuery,
-  useSavePersonalBoardMutation,
-} from './query-domains/personalBoards';
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,

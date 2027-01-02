@@ -4709,6 +4709,7 @@ describe('Project schedule membership', () => {
     actor = outsider;
     const projectExists = (id: string) =>
       projects.listProjects().some((candidate) => candidate.id === id);
+    let schedulesEnabled = true;
     const scheduler = new SchedulerService({
       logger: quietLogger(),
       builtin: {
@@ -4718,6 +4719,7 @@ describe('Project schedule membership', () => {
           invoke: async () => ({ kind: 'completed', output: '' }),
         },
         projectHold: {
+          projectRunsEnabled: () => schedulesEnabled,
           snapshot: () => ({
             ids: new Set(projects.listProjects().map((p) => p.id)),
             heldIds: new Set(),
@@ -4751,6 +4753,9 @@ describe('Project schedule membership', () => {
       request: (method: string, path: string, body?: unknown) =>
         personRequest(method, path, body, served.baseUrl),
       store: served.store,
+      disableSchedules: () => {
+        schedulesEnabled = false;
+      },
       signInAsMember: () => {
         actor = member;
       },
@@ -4834,6 +4839,33 @@ describe('Project schedule membership', () => {
           projectId: job.projectId,
           createdBy: { userId: member.id },
         }),
+      ]);
+    } finally {
+      await close();
+    }
+  });
+
+  test('a Project hold blocks Run now without denying an earlier run with the same key', async () => {
+    const { job, request, signInAsMember, disableSchedules, close } =
+      await projectWorld();
+    try {
+      signInAsMember();
+      const jobs = '/scheduler/jobs';
+      expect((await request('POST', jobs, job)).status).toBe(200);
+      const path = `${jobs}/${job.name}`;
+      const run = (requestKey: string) =>
+        request('POST', `${path}/run`, { requestKey });
+      const key = 'weekly-review-1';
+      expect((await run(key)).status).toBe(200);
+      disableSchedules();
+      for (const attempt of [key, 'weekly-review-2']) {
+        const held = await run(attempt);
+        expect(held.status).toBe(409);
+        expect(held.body.error).toContain('Enable Project schedules');
+        expect(held.body).not.toHaveProperty('persisted');
+      }
+      expect((await request('GET', `${path}/logs`)).body.data).toEqual([
+        expect.objectContaining({ job: job.name, success: true }),
       ]);
     } finally {
       await close();

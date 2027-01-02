@@ -5,11 +5,15 @@
  * `stillMoves` marks a screen that still pushes its page, and accepts only that
  * reason. Fixing the screen turns its case red: call `expectNothingMoves` then.
  */
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
+import { test } from './helpers/fixture-audit';
 import { expectNothingMoves } from './helpers/no-movement';
 import { installMockOrchestrationSse } from './helpers/orchestration';
-import { storeConversation } from './helpers/stored-conversation-fixture';
+import {
+  ANSWER,
+  storeConversation,
+} from './helpers/stored-conversation-fixture';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -231,12 +235,12 @@ for (const viewport of [
       await installMockOrchestrationSse(page);
       await storeConversation(page);
       await page.goto('/?dock=open&maximize=true');
-      await page
-        .locator('#chat-dock')
-        .getByRole('button', { name: /^Station session\b/i })
-        .first()
+      const dock = page.locator('#chat-dock');
+      await dock
+        .getByRole('button', { name: /^Stored pricing review\b/ })
         .click();
-      const composer = page.locator('.chat-input').first();
+      await expect(dock.getByText(ANSWER, { exact: true })).toBeVisible();
+      const composer = dock.locator('.chat-input');
       const box = composer.locator('textarea');
       await expect(box).toBeVisible();
       await settled(page);

@@ -144,6 +144,10 @@ export function resolvedModelLabel(
   const match = models.find(
     (model) =>
       model.id !== entry.id &&
+      model.providerId === entry.providerId &&
+      model.executionAgentId === entry.executionAgentId &&
+      (model.environmentId ?? 'current') ===
+        (entry.environmentId ?? 'current') &&
       (model.originalId === resolved || model.id === resolved) &&
       !model.resolvedModel,
   );
@@ -444,46 +448,45 @@ export function resolveModelChoice(
   effective: {
     id?: string | null;
     label: string;
+    providerId?: string;
     source: import('./execution').EffectiveModelSource;
   },
   models: readonly SelectableModel[],
   sourceModel?: string,
 ) {
-  const selected = choice?.modelId
-    ? models.find(
-        (model) =>
-          model.id === choice.modelId &&
-          (!choice.providerId || model.providerId === choice.providerId) &&
-          model.executionAgentId === choice.executionAgentId,
-      )
-    : undefined;
-  const effectiveOption = models.find(
+  const id = choice?.modelId ?? sourceModel ?? effective.id ?? undefined;
+  const providerId =
+    choice?.providerId ??
+    (choice?.executionAgentId ? undefined : effective.providerId);
+  // The same id, including "default", can resolve differently on each
+  // connection. Read the name, alias target and effort from one binding.
+  const catalog = models.filter(
     (model) =>
-      model.id === (sourceModel ?? effective.id) &&
-      model.executionAgentId === choice?.executionAgentId,
+      model.executionAgentId === choice?.executionAgentId &&
+      (model.environmentId ?? 'current') ===
+        (choice?.environmentId ?? 'current') &&
+      (!providerId || model.providerId === providerId),
   );
+  const option = id
+    ? catalog.find((model) => model.id === id || model.originalId === id)
+    : undefined;
   return {
-    id: choice?.modelId ?? sourceModel ?? effective.id ?? undefined,
-    label: choice?.modelId
-      ? selected
-        ? modelOptionLabel(selected)
-        : modelDisplayLabel(choice.modelId, models)
-      : sourceModel
-        ? modelDisplayLabel(sourceModel, models)
-        : effectiveOption?.catalogRoute
-          ? modelOptionLabel(effectiveOption)
-          : effective.label,
+    id,
+    label:
+      choice?.modelId || sourceModel || option
+        ? modelIdentityLabel(id, catalog)
+        : effective.label,
     source: choice?.modelId
       ? ('session override' as const)
       : sourceModel
         ? ('source turn' as const)
         : effective.source,
-    engineName: selected?.engineName,
+    engineName: choice?.modelId ? option?.engineName : undefined,
     executionAgentId: choice?.executionAgentId,
     /** The list this choice was made from, for `shortModelLabel`. */
     offered: models,
     effortLabel: requestedEffortLabel(
-      (selected ?? effectiveOption)?.capabilities,
+      option?.capabilities,
       choice?.providerOptions,
     ),
   };

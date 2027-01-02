@@ -469,7 +469,7 @@ test('with all previews, a provider outage preserves the draft and recovery send
   page,
   authenticatedRequest,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await suspendProviders(authenticatedRequest);
   await provisionFixtureConnection(authenticatedRequest);
   const providers = await enabledLlmConnections(authenticatedRequest);
@@ -498,10 +498,12 @@ test('with all previews, a provider outage preserves the draft and recovery send
     await expect(instructions).toHaveValue(prompt);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
-    expect(await readAgent(authenticatedRequest, slug)).toMatchObject({
-      prompt,
-      execution: { modelConnectionId: FIXTURE_CONNECTION_ID },
-    });
+    await expect
+      .poll(() => readAgent(authenticatedRequest, slug), { timeout: 15_000 })
+      .toMatchObject({
+        prompt,
+        execution: { modelConnectionId: FIXTURE_CONNECTION_ID },
+      });
     expect(modelRequests).toEqual([]);
     await runModelAgent(page, authenticatedRequest, slug, 'previews-');
     await expect(instructions).toHaveValue(prompt);

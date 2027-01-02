@@ -811,7 +811,7 @@ export type SessionInventoryCursor = {
   groupId: string;
   /** The exact event-store sequence observed when the rowset was folded. */
   highWater: number;
-  /** SHA-256 of the complete descriptor rowset through `highWater`. */
+  /** SHA-256 over the dialect and descriptors of the issuing event page or full folded group. */
   contentDigest: string;
   position: number;
   pageSize?: number;
@@ -4020,9 +4020,10 @@ export class EventStore extends SessionListingReader {
     } = {},
   ): SessionInventoryEventRead {
     const currentHighWater = this.readSessionInventoryHighWater(threadId);
-    // A continuation owns its earlier watermark. Later appends belong to a
-    // fresh inventory read; a deletion/mutation below the watermark is caught
-    // by the descriptor digest at the caller, rather than shifted forward.
+    // The caller rechecks the issuing page at its frozen watermark. Seek
+    // past earlier sequences without decoding their payloads again.
+    // The index covers sequence. ORDER BY id breaks ties within it.
+    const { continuation } = input;
     const highWater = input.frozenHighWater ?? currentHighWater;
     const limit = Math.min(
       SESSION_INVENTORY_EVENT_PAGE_MAX + 1,
@@ -4032,6 +4033,13 @@ export class EventStore extends SessionListingReader {
       ? SESSION_INVENTORY_GROUP_METHODS[input.group]
       : SESSION_INVENTORY_EVENT_METHODS;
     const placeholders = methods.map(() => '?').join(', ');
+    // With both sequence bounds SQLite can choose the thread index and
+    // walk unrelated events between sparse matches. A single method keeps
+    // the history index in sequence order without sorting the whole group.
+    const methodIndex =
+      continuation && methods.length === 1
+        ? 'INDEXED BY idx_events_history_projection'
+        : '';
     // The transcript read this listing's unresolved rows are checked against:
     // this thread, frozen at this read's high-water mark.
     this.inventoryTranscriptRead = { threadId, highWater };
@@ -4059,7 +4067,7 @@ export class EventStore extends SessionListingReader {
                  'length', json_extract(value, '$.size')
                )) FROM json_each(json_extract(payload, '$.attachments'))
              ) ELSE '[]' END AS attachments
-           FROM orchestration_events
+           FROM orchestration_events ${methodIndex}
            WHERE thread_id = ?
              AND sequence <= ?
              AND method IN (${placeholders})
@@ -4085,11 +4093,7 @@ export class EventStore extends SessionListingReader {
                        THEN ${UNRESOLVED_COMPLETION_STANDS_SQL_FUNCTION}(id)
                        ELSE 1 END = 1
              )
-             AND (
-               ? IS NULL
-               OR sequence > ?
-               OR (sequence = ? AND id > ?)
-             )
+             ${continuation ? 'AND (sequence, id) > (?, ?)' : ''}
            ORDER BY sequence ASC, id ASC
            LIMIT ?`,
         )
@@ -4097,10 +4101,9 @@ export class EventStore extends SessionListingReader {
           threadId,
           highWater,
           ...methods,
-          input.continuation?.sequence ?? null,
-          input.continuation?.sequence ?? 0,
-          input.continuation?.sequence ?? 0,
-          input.continuation?.eventId ?? '',
+          ...(continuation
+            ? [continuation.sequence, continuation.eventId]
+            : []),
           limit + 1,
         )
         .map((row) => this.projectSessionInventoryEventRow(row));
@@ -8893,13 +8896,15 @@ export class EventStore extends SessionListingReader {
    * them. Keep optional usage fields absent rather than manufacturing nulls.
    * A method the fold reads (`foldUsageEvents`) must be listed here, or it
    * never reaches the fold in production. Lifetime usage caches what the fold
-   * makes of these rows (#373), so a change here also bumps
+   * makes of these rows (#373), so a change to the selected facts also bumps
    * `USAGE_PROJECTION_VERSION` in `session-transcript-reads.ts`.
    */
   listUsageEventPayloads(
     threadId: string,
     clock: 'provider' | 'observation' = 'provider',
   ): CanonicalRuntimeEvent[] {
+    // Seek the named methods separately so the two boundary rows don't
+    // force a walk of every delta. IN counts overlapping rows only once.
     const rows = this.retention.read(threadId, (db) =>
       (db === this.db ? this.cachedStatement.bind(this) : db.prepare.bind(db))(
         `SELECT CASE
@@ -8911,12 +8916,19 @@ export class EventStore extends SessionListingReader {
            'provider', provider, 'method', method, 'createdAt', created_at)
          END AS payload, observed_at
        FROM orchestration_events
-       WHERE thread_id = ? AND (
-         method IN ('session.started', 'session.configured', 'turn.started',
+       WHERE rowid IN (
+         SELECT rowid FROM orchestration_events
+         WHERE thread_id = ? AND method IN (
+           'session.started', 'session.configured', 'turn.started',
            'turn.completed', 'tool.completed', 'token-usage.updated',
            'engine-mcp.status')
-         OR id = (SELECT id FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1)
-         OR id = (SELECT id FROM orchestration_events WHERE thread_id = ? AND provider != 'station-agent' LIMIT 1))
+         UNION ALL
+         SELECT (SELECT rowid FROM orchestration_events
+                 WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1)
+         UNION ALL
+         SELECT (SELECT rowid FROM orchestration_events
+                 WHERE thread_id = ? AND provider != 'station-agent' LIMIT 1)
+       )
        ORDER BY sequence ASC`,
       ).all(threadId, threadId, threadId),
     ) as Array<{
@@ -13378,13 +13390,27 @@ export class EventStore extends SessionListingReader {
    * that synchronous `.all()` starved identity probes and wedged the service.
    */
   latestEventCreatedAtByThread(threadId: string): string | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT MAX(created_at) AS latest
-         FROM orchestration_events
-         WHERE thread_id = ?`,
-      )
-      .get(threadId) as { latest: string | null } | undefined;
+    // The index orders timestamps within each method. Seek from one method
+    // to the next, taking its maximum in the same snapshot. After 32 methods,
+    // scan the remaining range once so arbitrary method names cannot turn
+    // a high-cardinality thread into two seeks per event.
+    const row = this.cachedStatement(
+      `WITH RECURSIVE methods(method, remaining) AS (
+         SELECT MIN(method), 32 FROM orchestration_events INDEXED BY idx_events_turn_window
+         WHERE thread_id = ?1
+         UNION ALL
+         SELECT (SELECT MIN(e.method) FROM orchestration_events e INDEXED BY idx_events_turn_window
+                 WHERE e.thread_id = ?1 AND e.method > methods.method), remaining - 1
+         FROM methods WHERE method IS NOT NULL AND remaining > 0
+       )
+       SELECT MAX(CASE WHEN remaining = 0 THEN
+         (SELECT MAX(created_at) FROM orchestration_events INDEXED BY idx_events_turn_window
+          WHERE thread_id = ?1 AND method >= methods.method)
+       ELSE
+         (SELECT MAX(created_at) FROM orchestration_events INDEXED BY idx_events_turn_window
+          WHERE thread_id = ?1 AND method = methods.method)
+       END) AS latest FROM methods`,
+    ).get(threadId) as { latest: string | null } | undefined;
     return row?.latest ?? undefined;
   }
 
@@ -13741,43 +13767,51 @@ export class EventStore extends SessionListingReader {
           : selected.map((start) => start.turn_id);
       const turnIds = selectedTurnIds.map(() => '?').join(', ');
       const replayClaudeNotices = threadId.startsWith('external:claude:');
+      const after = cursor?.eventSequence ?? 0;
+      const columns = `marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
+                       marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence`;
+      // With several turns SQLite can walk the whole thread to satisfy ORDER BY.
+      // Seek both ends of each turn, then read in sequence order so LIMIT can
+      // stop even inside a huge turn. Events can precede their turn.started.
+      const seekRange = !replayClaudeNotices && selectedTurnIds.length > 1;
+      const markers = seekRange
+        ? `WITH selected(turn_id) AS (VALUES ${selectedTurnIds.map(() => '(?)').join(', ')})
+           SELECT ${columns} FROM orchestration_events marker INDEXED BY idx_events_thread
+           WHERE marker.thread_id = ? AND marker.turn_id IN (SELECT turn_id FROM selected)
+             AND marker.sequence BETWEEN
+               (SELECT MIN((SELECT MIN(sequence) FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+                            WHERE thread_id = ? AND turn_id = selected.turn_id AND sequence > ?)) FROM selected)
+               AND
+               (SELECT MAX((SELECT MAX(sequence) FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+                            WHERE thread_id = ? AND turn_id = selected.turn_id)) FROM selected)`
+        : `SELECT ${columns} FROM orchestration_events marker
+           WHERE marker.thread_id = ? AND marker.turn_id IN (${turnIds}) AND marker.sequence > ?`;
       // An adjacent imported notice belongs to the provider start for page
       // selection, even when the event still carries the previous turn id.
+      const notices = replayClaudeNotices
+        ? `AND (marker.method != 'extension.notification' OR NOT EXISTS (
+             SELECT 1 FROM orchestration_events start
+             WHERE start.thread_id = marker.thread_id AND start.sequence = marker.sequence + 1
+               AND ${CLAUDE_NOTICE_START_PAIR_SQL}
+           ))
+           UNION ALL
+           SELECT ${columns} FROM orchestration_events start
+           JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+             AND marker.sequence = start.sequence - 1
+           WHERE start.thread_id = ? AND start.turn_id IN (${turnIds})
+             AND marker.sequence > ? AND ${CLAUDE_NOTICE_START_PAIR_SQL}`
+        : '';
       const rows =
         !oldest || selectedTurnIds.length === 0
           ? []
           : (this.db
-              .prepare(
-                `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
-                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
-                 FROM orchestration_events marker
-                 WHERE marker.thread_id = ? AND marker.turn_id IN (${turnIds})
-                   AND marker.sequence > ?
-                   ${
-                     replayClaudeNotices
-                       ? `AND (marker.method != 'extension.notification' OR NOT EXISTS (
-                     SELECT 1 FROM orchestration_events start
-                     WHERE start.thread_id = marker.thread_id AND start.sequence = marker.sequence + 1
-                       AND ${CLAUDE_NOTICE_START_PAIR_SQL}
-                   ))
-                 UNION ALL
-                 SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
-                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
-                 FROM orchestration_events start
-                 JOIN orchestration_events marker ON marker.thread_id = start.thread_id
-                   AND marker.sequence = start.sequence - 1
-                 WHERE start.thread_id = ? AND start.turn_id IN (${turnIds})
-                   AND marker.sequence > ? AND ${CLAUDE_NOTICE_START_PAIR_SQL}`
-                       : ''
-                   }
-                 ORDER BY sequence ASC LIMIT ?`,
-              )
+              .prepare(`${markers} ${notices} ORDER BY sequence ASC LIMIT ?`)
               .all(
-                threadId,
-                ...selectedTurnIds,
-                cursor?.eventSequence ?? 0,
+                ...(seekRange
+                  ? [...selectedTurnIds, threadId, threadId, after, threadId]
+                  : [threadId, ...selectedTurnIds, after]),
                 ...(replayClaudeNotices
-                  ? [threadId, ...selectedTurnIds, cursor?.eventSequence ?? 0]
+                  ? [threadId, ...selectedTurnIds, after]
                   : []),
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
               ) as Array<{
@@ -17400,6 +17434,19 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /** Recovery removes the live boundary only after publishing the interruption.
+   * A normal terminal has its own retirement witness and must use that path. */
+  closedPreparedBoundaryId(threadId: string, invocationId: string) {
+    const row = this.cachedStatement(
+      `SELECT p.boundary_id FROM orchestration_prepared_turns p
+       WHERE p.thread_id = ? AND p.invocation_id = ?
+         AND p.terminal_retirement IS NULL
+         AND NOT EXISTS (SELECT 1 FROM orchestration_turn_boundaries b
+                         WHERE b.boundary_id = p.boundary_id)`,
+    ).get(threadId, invocationId) as { boundary_id: string } | undefined;
+    return row?.boundary_id;
+  }
+
   preparedInvocationForClientTurn(
     threadId: string,
     clientTurnId: string,
@@ -20112,32 +20159,41 @@ export class EventStore extends SessionListingReader {
          WHERE id = 1`,
       )
       .get() as { last_global_sequence: number } | undefined;
+    // Count every event toward the yield and cursor. Probe the method index
+    // by rowid so only the two inputs to projectMessageSearchEvent need a
+    // table read, even when the window is entirely tool progress.
     const events = this.db
       .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at,
-                global_sequence
-         FROM orchestration_events
-         WHERE global_sequence > ?
-         ORDER BY global_sequence ASC
+        `SELECT batch.global_sequence, e.id, e.provider, e.thread_id, e.turn_id,
+                e.method, e.payload, e.created_at
+         FROM orchestration_events batch
+         LEFT JOIN orchestration_events e INDEXED BY idx_events_method
+           ON e.rowid = batch.rowid AND e.method IN ('turn.started', 'turn.completed')
+         WHERE batch.global_sequence > ?
+         ORDER BY batch.global_sequence ASC
          LIMIT ?`,
       )
       .all(
         cursor?.last_global_sequence ?? 0,
         MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE,
-      ) as Array<{
-      id: string;
-      provider: CanonicalRuntimeEvent['provider'];
-      thread_id: string;
-      turn_id: string | null;
-      method: CanonicalRuntimeEvent['method'];
-      payload: string;
-      created_at: string;
-      global_sequence: number;
-    }>;
+      ) as Array<
+      | { global_sequence: number; payload: null }
+      | {
+          global_sequence: number;
+          id: string;
+          provider: CanonicalRuntimeEvent['provider'];
+          thread_id: string;
+          turn_id: string | null;
+          method: CanonicalRuntimeEvent['method'];
+          payload: string;
+          created_at: string;
+        }
+    >;
     if (events.length === 0) return false;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const event of events) {
+        if (event.payload === null) continue;
         const payload = parseMessageSearchEvent(event.payload);
         if (!payload) continue;
         this.projectMessageSearchEvent(

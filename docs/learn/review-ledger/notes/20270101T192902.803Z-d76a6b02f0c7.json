@@ -1,0 +1,11 @@
+{
+  "revision": "93a0b05f23c37f36dd5654d0c2f812e641aa5549",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the shell runner against daily-driver.yml and the packaged startup and relay checks. Only the build receives the two Cargo profile controls. Only packaged-start receives the requested older app. The documented private runner environment, upgrade order, real Keychain proof and desktop recovery behavior remain accurate. The local WebView diagnostic used a test store and does not establish Keychain recovery.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the shell runner against daily-driver.yml and the packaged startup and relay checks. Only the build receives the two Cargo profile controls. Only packaged-start receives the requested older app. The documented private runner environment, upgrade order, real Keychain proof and desktop recovery behavior remain accurate. The local WebView diagnostic used a test store and does not establish Keychain recovery.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the shell runner against daily-driver.yml and the packaged startup and relay checks. Only the build receives the two Cargo profile controls. Only packaged-start receives the requested older app. The documented private runner environment, upgrade order, real Keychain proof and desktop recovery behavior remain accurate. The local WebView diagnostic used a test store and does not establish Keychain recovery.","inputs":["scripts/run-tauri-shell-e2e.mjs"]}
+  ]
+}

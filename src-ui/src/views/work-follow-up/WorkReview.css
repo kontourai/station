@@ -1,0 +1,58 @@
+.work-review,
+.work-review label,
+.work-review section,
+.work-review li,
+.work-review ol {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-2);
+  overflow-wrap: anywhere;
+}
+.work-review {
+  gap: var(--k-space-4);
+}
+.work-review :is(p, h3, h4, ol) {
+  margin: 0;
+}
+.work-review ol {
+  padding: 0;
+}
+.work-review li {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+  padding-block: var(--k-space-2);
+}
+.work-review :is(button, select, input, summary) {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+.work-review summary {
+  cursor: pointer;
+  align-content: center;
+}
+.work-review details {
+  color: var(--k-text-muted);
+}
+.work-review__controls,
+.work-review__task,
+.work-review__groups {
+  display: flex;
+  gap: var(--k-space-3);
+  flex-wrap: wrap;
+  align-items: end;
+}
+.work-review__controls label,
+.work-review__task strong {
+  flex: 1 1 11rem;
+}
+.work-review__task {
+  align-items: center;
+}
+.work-review__groups {
+  align-items: start;
+}
+.work-review__groups > div {
+  min-inline-size: 0;
+  flex: 1 1 18rem;
+}

@@ -10,6 +10,7 @@ import {
   type TestInfo,
 } from '@playwright/test';
 import { build } from 'esbuild';
+import { desktopChatDetailsTrigger } from './helpers/chat-inventory';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundProviderAmbiguityRefusal } from './helpers/execution-receipt';
@@ -675,7 +676,8 @@ async function finishDelayedOpen(
   release: () => void,
 ) {
   release();
-  await expect(composer).toHaveAttribute('placeholder', /^Write a message/);
+  // The selected chat is still working and can accept a follow-up.
+  await expect(composer).toHaveAttribute('placeholder', 'Type a message…');
   await expect(composer).toBeEditable();
   await page.evaluate(
     () =>
@@ -1316,6 +1318,108 @@ async function seedChangedFile(page: Page) {
   );
 }
 
+async function dismissLoadingDetails(
+  page: Page,
+  where: 'dock' | 'chats',
+  trigger: Locator,
+  open: () => Promise<void>,
+  dismiss: 'Escape' | 'Close details',
+) {
+  // Keep the actual chunk pending until focus returns to the opener.
+  const chunk =
+    where === 'chats'
+      ? /\/ChatCodingInspectorPanel(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/
+      : /\/SessionContextSheet(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requested = false;
+  await page.route(chunk, async (route) => {
+    requested = true;
+    await held;
+    await route.continue();
+  });
+  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+  try {
+    await open();
+    await expect.poll(() => requested).toBe(true);
+    const close = dialog.getByRole('button', {
+      name: where === 'chats' ? 'Close inspector' : 'Close details',
+    });
+    await expect(close).toBeVisible();
+    await expect(dialog.getByRole('status', { name: 'Loading' })).toBeVisible();
+    await expect(trigger).not.toBeFocused();
+    if (dismiss === 'Escape') await page.keyboard.press('Escape');
+    else await close.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    const arrived = page.waitForResponse(chunk);
+    release();
+    const response = await arrived;
+    expect(response.ok()).toBe(true);
+    expect(await response.finished()).toBeNull();
+    // Join the same module load and let React commit any late retry.
+    await page.evaluate(async (url) => {
+      await import(/* @vite-ignore */ url);
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    }, response.url());
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  } finally {
+    release();
+  }
+}
+
+test.describe('desktop Details gear', () => {
+  test.use({ viewport: DESKTOP, serviceWorkers: 'block' });
+
+  for (const dismiss of ['Escape', 'Close details'] as const) {
+    test(`keyboard activation returns focus on ${dismiss} during loading and after opening`, async ({
+      page,
+    }) => {
+      await seedChat(page);
+      await page.goto('/?dock=open&chat=conv-1');
+      await waitForMockOrchestrationSse(page);
+      const gear = page.getByRole('button', {
+        name: 'Open chat details',
+        exact: true,
+      });
+      await dismissLoadingDetails(
+        page,
+        'dock',
+        gear,
+        () => gear.press('Enter'),
+        dismiss,
+      );
+
+      await page.keyboard.press('Space');
+      const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
+      for (const name of ['Setup', 'Usage', 'Work']) {
+        await expect(
+          dialog.getByRole('button', { name, exact: true }),
+        ).toHaveAttribute('aria-expanded', 'false');
+      }
+      await expect(dialog).toBeFocused();
+      if (dismiss === 'Escape') await page.keyboard.press('Escape');
+      else await dialog.getByRole('button', { name: 'Close details' }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(gear).toBeFocused();
+
+      // The shortcut must not inherit the preceding gear's focus target.
+      await page.keyboard.press('ControlOrMeta+i');
+      await expect(
+        dialog.getByRole('button', { name: 'Setup', exact: true }),
+      ).toHaveAttribute('aria-expanded', 'false');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(desktopChatDetailsTrigger(page)).toBeFocused();
+    });
+  }
+});
+
 test.describe('Escape while phone Details is loading', () => {
   test.use({
     viewport: PHONE,
@@ -1355,53 +1459,18 @@ test.describe('Escape while phone Details is loading', () => {
           .getByText('1 changed file', { exact: true })
           .tap();
       }
-      // Keep the actual chunk pending through Escape and the focus assertion.
-      const chunk =
-        where === 'chats'
-          ? /\/ChatCodingInspectorPanel(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/
-          : /\/SessionContextSheet(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      let requested = false;
-      await page.route(chunk, async (route) => {
-        requested = true;
-        await held;
-        await route.continue();
-      });
       const trigger = page.getByRole('button', { name, exact: true });
-      const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
-      try {
-        await trigger.tap();
-        if (!patch)
-          await page.getByRole('menuitem', { name: /^Details\b/ }).tap();
-        await expect.poll(() => requested).toBe(true);
-        await expect(
-          dialog.getByRole('button', {
-            name: where === 'chats' ? 'Close inspector' : 'Close details',
-          }),
-        ).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(dialog).toHaveCount(0);
-        await expect(trigger).toBeFocused();
-        const arrived = page.waitForResponse(chunk);
-        release();
-        const response = await arrived;
-        expect(response.ok()).toBe(true);
-        expect(await response.finished()).toBeNull();
-        // Join the same module load and let React commit any late retry.
-        await page.evaluate(async (url) => {
-          await import(/* @vite-ignore */ url);
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          );
-        }, response.url());
-        await expect(dialog).toHaveCount(0);
-        await expect(trigger).toBeFocused();
-      } finally {
-        release();
-      }
+      await dismissLoadingDetails(
+        page,
+        where,
+        trigger,
+        async () => {
+          await trigger.tap();
+          if (!patch)
+            await page.getByRole('menuitem', { name: /^Details\b/ }).tap();
+        },
+        'Escape',
+      );
     });
   }
 });
@@ -1425,22 +1494,15 @@ test('Details’ Work lists the files an answer changed, with only Chat workspac
   await expect(panel.getByText('tests/capture/fonts.ts')).toBeVisible();
 });
 
-test('without Chat workspace, Details keeps the copy actions reachable without unfolding Work', async ({
+test('without Chat workspace, Chat actions offers both IDs on the phone', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
   await seedChat(page);
   await openChat(page, PHONE);
-  // Without the preview the chat's menus carry no copy rows; the card does.
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: /^Details\b/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
-  await expect(dialog).toBeVisible();
-  await expect(
-    dialog.getByRole('button', { name: 'Work', exact: true }),
-  ).toHaveAttribute('aria-expanded', 'false');
   for (const name of ['Copy chat ID', 'Copy session ID']) {
-    const copy = dialog.getByRole('button', { name, exact: true });
+    const copy = page.getByRole('menuitem', { name, exact: true });
     await copy.scrollIntoViewIfNeeded();
     await expect(copy).toBeVisible();
     expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);

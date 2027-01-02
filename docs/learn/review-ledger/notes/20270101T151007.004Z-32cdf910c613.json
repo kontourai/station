@@ -1,0 +1,431 @@
+{
+  "revision": "853ca438b82b3c3c4c7d1d58db6e0e1c9571dd91",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked navigation to the updated personal views and recovery guide.","inputs":["docs/README.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked Layout owner, subject, stored dashboard and other Board meanings against current contracts.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked present and historical ownership claims against principal selection, Project subject admission, generic Layout reads, move refusal and recovery.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-server/services/layouts/personal-board-authoring.ts","src-ui/src/views/apps/AppsLibrary.tsx","src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx","src-server/domain/migrations/personal-board-recovery.ts","src-ui/src/views/apps/SavedLayoutContent.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Compared the package export inventory after withdrawing the personal dashboard subpath. App and Console Board boundaries remain.","inputs":["docs/design/extensibility-audit.md","packages/sdk/package.json"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked removal of the Board draft source against the composer handoff and remaining sources.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the former creation path against the sidebar, direct app launcher and separate distribution decisions.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Apps library preview copy and retained preview-off navigation against the registry and launcher.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified recovery and draft separation on an upgraded temporary home, keyboard inspection, retained links and Layouts, app library operations and owner-only limits.","inputs":["docs/user/personal-boards.md","packages/contracts/src/personal-board.ts","packages/sdk/src/client/personal-boards.ts","packages/sdk/src/personal-board.ts","packages/sdk/src/query-domains/personalBoards.ts","src-server/services/layouts/personal-board-authoring.ts","src-server/tools/station-control-personal-board-tools.ts","src-server/tools/station-control-policy.ts","src-ui/src/layouts/index.tsx","src-ui/src/views/apps/AppDetailsDialog.tsx","src-ui/src/views/apps/AppsLibrary.css","src-ui/src/views/apps/AppsLibrary.tsx","src-ui/src/views/layout-workspace-shape.ts","src-ui/src/views/personal-board/BoardEditor.tsx","src-ui/src/views/personal-board/BoardSetup.tsx","src-ui/src/views/personal-board/PersonalBoard.css","src-ui/src/views/personal-board/PersonalBoardDashboard.tsx","src-ui/src/views/personal-board/PersonalBoardSections.tsx","src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx","src-ui/src/views/personal-board/board-templates.ts","tests/personal-board-authoring.spec.ts","src-server/domain/__tests__/personal-board-recovery.test.ts","src-server/domain/migrations/personal-board-recovery.ts","src-ui/src/views/LayoutView.tsx","src-ui/src/views/apps/SavedLayoutContent.tsx","src-ui/src/workspace-panes/LayoutWorkspacePane.tsx","tests/personal-layouts.spec.ts","src-server/security/coding-authority.ts","src-server/services/plugins/tool-library-catalog.ts","src-server/services/plugins/tool-library-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockModalStack.tsx","src-ui/src/components/chat-dock/composerDraftRequest.ts","src-ui/src/views/agent-editor/AgentToolLibrary.tsx"]},
+
+    {"path":"docs/decisions/custom-appearance.md","note":"Checked that the historical dashboard comparison is pinned and no appearance tools or approval semantics changed.","inputs":["docs/decisions/custom-appearance.md"]},
+
+    {"path":"docs/decisions/personal-boards.md","note":"Checked historical builder references, withdrawal inventory, preserved app and placement paths and separate review delivery. Human and hardware verification stays open.","inputs":["docs/decisions/personal-boards.md","packages/sdk/src/personal-board.ts","src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts","src-ui/src/views/personal-board/PersonalBoardSections.tsx","src-server/domain/migrations/personal-board-recovery.ts","src-server/services/layouts/personal-layout-service.ts","src-ui/src/views/apps/SavedLayoutContent.tsx","tests/personal-layouts.spec.ts"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked removed dashboard contracts against surviving Layouts, app ownership, review ordering and removable defaults.","inputs":["docs/decisions/removable-station-defaults.md","docs/design/extensibility-audit.md","packages/contracts/src/agent.ts","src-server/services/projects/task-brief.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced retired authoring modules to Layout reads, startup recovery, shared inspection, existing sidebar and dock identities.","inputs":["docs/architecture/module-map.md","scripts/conversation-surfaces.json","src-server/routes/projects/projects.ts","src-server/security/pairing-route-scopes.ts","src-server/services/layouts/personal-board-authoring.ts","src-server/tools/station-control-personal-board-tools.ts","src-server/tools/station-control-policy.ts","src-ui/src/views/LayoutView.tsx","src-ui/src/views/apps/AppDetailsDialog.tsx","src-ui/src/views/apps/AppsLibrary.tsx","src-ui/src/views/personal-board/PersonalBoardDashboard.tsx","src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx","src-server/domain/migrations/personal-board-recovery.ts","src-server/services/layouts/personal-layout-service.ts","src-ui/src/views/apps/SavedLayoutContent.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified Layout links and renderer hosts still support tabs and now inspect stored JSON separately.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/apps/SavedLayoutContent.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the manifest and replacement browser suite for tab navigation, metadata, deletion and saved draft recovery in both themes.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/personal-layouts.spec.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared tool registrations, policy and parity after retirement. Layout mutation still refuses agents and singular Board tools remain.","inputs":["docs/guides/agent-configuration.md","src-server/tools/station-control-mcp-server.ts","src-server/tools/station-control-personal-board-tools.ts","src-server/tools/station-control-policy.ts","src-server/tools/station-control-tool-families.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked recovery inventory, startup, private storage, deletion, interrupted staging and old links against the migration and isolated upgrade.","inputs":["docs/guides/deployment.md","src-server/domain/__tests__/personal-board-recovery.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the package export removal, personalOnly list flag and retained Layout ownership and Console Board contracts.","inputs":["docs/reference/contracts.md","src-server/security/pairing-route-scopes.ts","src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced withdrawn HTTP routes and retained Layout operations, including proposal privacy, clone and promotion conflicts, Project updates and plugin removal.","inputs":["docs/reference/api.md","packages/sdk/src/personal-board.ts","packages/sdk/src/queries.ts","scripts/cli-mcp-parity.json","src-server/routes/projects/projects.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/security/pairing-route-scopes.ts","src-server/services/layouts/personal-board-authoring.ts","src-ui/src/layouts/index.tsx","src-ui/src/views/layout-workspace-shape.ts","src-server/domain/migrations/personal-board-recovery.ts","src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked singular board commands and the withdrawn plural namespace against parser, help and tool parity.","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/board.ts","packages/cli/src/commands/core.ts","src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked withdrawn fetchers, schemas and hooks against SDK exports and remaining personal Layout client and queries.","inputs":["docs/reference/sdk.md","packages/contracts/src/personal-board.ts","packages/sdk/package.json","packages/sdk/package.json#/exports","packages/sdk/src/client/personal-boards.ts","packages/sdk/src/index.ts","packages/sdk/src/personal-board.ts","packages/sdk/src/query-domains/personalBoards.ts","src-server/security/pairing-route-scopes.ts","packages/sdk/src/client/personal-layouts.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"The dated packet describes the earlier builder at its recorded revision. The historical captures remain evidence of that earlier interface only.","inputs":["docs/reviews/personal-boards-20261016/README.md","src-server/services/layouts/personal-board-authoring.ts","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"README.md","note":"Checked the updated Layout recovery guidance. Startup preserves stored data and HTTP access controls. Deployment and telemetry configuration remain unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Checked the updated Layout recovery guidance. Startup preserves stored data and HTTP access controls. Deployment and telemetry configuration remain unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the updated Layout recovery guidance. Startup preserves stored data and HTTP access controls. Deployment and telemetry configuration remain unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the updated Layout recovery guidance. Startup preserves stored data and HTTP access controls. Deployment and telemetry configuration remain unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the updated Layout recovery guidance. Startup preserves stored data and HTTP access controls. Deployment and telemetry configuration remain unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/learn/README.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/learn/atlas.json"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/learn/atlas.json"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/learn/atlas.json"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/commands/core.ts"]},
+
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/commands/core.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/commands/core.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/commands/core.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked removal of the plural boards namespace and help. Singular board, startup, service, integration and troubleshooting commands are unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/decisions/personal-boards.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked withdrawal of dashboard-only exports against surviving Layout, app, navigation and client contracts. The other cited APIs retain their behavior.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/reference/api.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Removed entries specific to the deleted dashboard workspace. The shared style, responsive, unsaved draft and conversation rules remain intact.","inputs":["scripts/unsaved-guard-gate.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/decisions/personal-boards.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The personal dashboard handlers are gone. Layout reads, plugin app installation and removal routes, ownership and subject checks remain.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Project Layout updates preserve earlier dashboards across tab edits. Project admission, workspace binding and unrelated Project handlers are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Layout config rejects saved dashboard and proposal fields at write time. Unrelated schema families and examples retain their validation.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Layout config rejects saved dashboard and proposal fields at write time. Unrelated schema families and examples retain their validation.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Layout config rejects saved dashboard and proposal fields at write time. Unrelated schema families and examples retain their validation.","inputs":["src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Only scopes for the withdrawn personal dashboard endpoints were removed. Layout access and the cited connection, native, relay and task routes keep their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Apps library copy now describes locating and managing views. Preview identity, availability, lifecycle and other settings are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-tool-families.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Removed the personal dashboard tool family and matched policy and parity entries. Other tool registrations, agent admission and cited command families retain their behavior.","inputs":["src-server/tools/station-control-tool-families.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked references after updating the personal Layout terminology, recovery and withdrawal inventory. Unrelated feature guidance and reading paths remain intact.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/__tests__/QuietSidebar.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/views/LayoutView.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/views/LayoutView.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/views/LayoutView.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed Layout host changes, sidebar navigation and removal of the builder draft source. App tabs and placement IDs, existing composer behavior and Project binding remain.","inputs":["src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/screenshots.baseline.json"]},
+
+    {"path":"docs/design/motion.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Layout journey replaces the authoring spec and obsolete builder failure captures are retired. Browser execution, screenshot ownership and unrelated fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

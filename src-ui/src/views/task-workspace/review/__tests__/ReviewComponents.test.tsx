@@ -822,11 +822,27 @@ describe('review regressions', () => {
 });
 
 it('keeps item, Open filter and outline counts aligned and hides zero counts', () => {
+  const source = `Introduction.\r\n\r\n${text.replaceAll('\n', '\r\n')}`;
+  const block = (ordinal: number, line: number) => ({
+    ...thread(`block-${line}`, ordinal),
+    anchor: { kind: 'block' as const, startLine: line, endLine: line },
+  });
+  const comments = [
+    ...threads,
+    block(8, 1),
+    block(9, 9), // Exactly on the Test cases heading.
+    block(10, 100), // Past the current revision.
+    deriveThreadView(
+      { ...thread('missing', 11), anchor: threads[2].anchor },
+      { status: 'unavailable' },
+    ),
+  ];
+  const counts = countThreads(comments);
   const { container } = render(
     <TaskReviewLayout
       items={
         <ReviewItemList
-          items={items}
+          items={[{ ...items[0], counts }, items[1]]}
           selectedKind="plan"
           selectedItemId="plan"
           onSelectItem={vi.fn()}
@@ -836,17 +852,17 @@ it('keeps item, Open filter and outline counts aligned and hides zero counts', (
         <ReviewDocumentView
           draftScope="counts"
           artifact={{ ...plan, revision: 'v3' }}
-          text={text}
+          text={source}
           title="plan.md"
-          threads={threads}
+          threads={[...comments, captureThread]}
           onCreateThread={vi.fn()}
         />
       }
       comments={
         <ReviewCommentsRail
           artifactKey="plan"
-          threads={threads}
-          counts={countThreads(threads)}
+          threads={comments}
+          counts={counts}
           {...actions()}
         />
       }
@@ -854,7 +870,7 @@ it('keeps item, Open filter and outline counts aligned and hides zero counts', (
   );
   const itemList = screen.getByRole('navigation', { name: 'Review items' });
   const item = within(itemList).getByRole('button', {
-    name: 'plan.md, 4 open threads',
+    name: 'plan.md, 8 open threads',
   });
   expect(item.getAttribute('aria-current')).toBe('true');
   expect(
@@ -866,14 +882,14 @@ it('keeps item, Open filter and outline counts aligned and hides zero counts', (
     name: 'Document outline',
   });
   expect(
-    [...outline.querySelectorAll('.review-count')].reduce(
-      (sum, node) => sum + Number(node.textContent),
-      0,
-    ),
-  ).toBe(4);
-  expect(screen.getByRole('button', { name: 'Open 4' })).toBeTruthy();
+    within(outline).getByRole('button', { name: 'Approach, 4 open threads' }),
+  ).toBeTruthy();
+  expect(
+    within(outline).getByRole('button', { name: 'Test cases, 2 open threads' }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Open 8' })).toBeTruthy();
   fireEvent.click(
-    within(outline).getByRole('button', { name: 'Verify, 1 open threads' }),
+    within(outline).getByRole('button', { name: 'Verify, 2 open threads' }),
   );
   expect(document.activeElement).toBe(
     container.querySelector('h2:last-of-type'),

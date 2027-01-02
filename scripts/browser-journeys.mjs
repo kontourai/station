@@ -19,16 +19,26 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 
 // Keep the manual runner's privacy checks, including both manifests,
 // account requirements and imports of helpers that pair two Stations.
+const linuxShards = {
+  product: ['product-1', 'product-2', 'product-3'],
+  extended: ['extended-1', 'extended-2'],
+};
 export const groups = [
-  'product-1',
-  'product-2',
-  'product-3',
-  'extended',
+  ...linuxShards.product,
+  ...linuxShards.extended,
   'smoke-live,first-run,starter-clean-install',
+  'macos',
 ];
 
-// Long files measured on hosted Ubuntu on 25 December. Estimate unmeasured
-// work from test declarations, with one worker for exclusive files.
+// These two specs need local Arial and installed Chrome respectively.
+// Keep them behind the same public-file selection as every other spec.
+const macSpecs = new Set([
+  'tests/home-font-swap.spec.ts',
+  'tests/task-review.spec.ts',
+]);
+
+// Estimate unmeasured work from test declarations. Only parallel-safe
+// product files share workers. Extended uses one worker per Station.
 const seconds = {
   'task-first-home': 264,
   'toolbar-reachability': 241,
@@ -36,8 +46,27 @@ const seconds = {
   'new-project-choices': 162,
   'status-token-contrast': 156,
   'project-architecture': 150,
-  'personal-board-authoring': 150,
+  'personal-layouts': 150,
+  // Extended file durations from Ubuntu run 53231400230.
+  'home-dashboard': 354,
+  'notifications-inbox': 190,
+  'automation-restart': 185,
+  'coding-stack-navigation': 133,
+  'task-code-review': 110,
+  'restart-while-asked': 109,
+  'minimal-host': 99,
+  'basis-answer-lifecycle': 95,
+  'enterprise-pane-lifecycle': 92,
 };
+
+function estimateSeconds({ path, bucket }, load) {
+  const cost =
+    seconds[path.slice(6, -8)] ??
+    9.1 * (load(path).match(/\btest\(/g)?.length || 1);
+  return bucket === 'product' && profile.parallelSafe.includes(path)
+    ? cost / profile.parallelWorkers
+    : cost;
+}
 
 export function journeyPlan(source, readSpec) {
   const manifest = readManifest(source);
@@ -57,25 +86,21 @@ export function journeyPlan(source, readSpec) {
       part.specs.split(' '),
     ),
   );
-  const product = manifest
-    .filter((m) => m.bucket === 'product' && eligible.has(m.path))
-    .map(({ path }) => {
-      const cost =
-        seconds[path.slice(6, -8)] ??
-        9.1 * (load(path).match(/\btest\(/g)?.length || 1);
-      return {
-        path,
-        cost:
-          cost /
-          (profile.parallelSafe.includes(path) ? profile.parallelWorkers : 1),
-      };
-    });
-  const totals = [0, 0, 0];
   const shards = new Map();
-  for (const { path, cost } of product.sort((a, b) => b.cost - a.cost)) {
-    const i = totals.indexOf(Math.min(...totals));
-    shards.set(path, groups[i]);
-    totals[i] += cost;
+  for (const path of macSpecs) shards.set(path, 'macos');
+  for (const [bucket, names] of Object.entries(linuxShards)) {
+    const files = manifest
+      .filter(
+        (m) =>
+          m.bucket === bucket && eligible.has(m.path) && !macSpecs.has(m.path),
+      )
+      .map((m) => ({ path: m.path, cost: estimateSeconds(m, load) }));
+    const totals = names.map(() => 0);
+    for (const { path, cost } of files.sort((a, b) => b.cost - a.cost)) {
+      const i = totals.indexOf(Math.min(...totals));
+      shards.set(path, names[i]);
+      totals[i] += cost;
+    }
   }
   return manifest.map((m) => ({
     ...m,
@@ -94,6 +119,23 @@ export function suiteCommands(manifest, group) {
     if (!suites.has(bucket)) suites.set(bucket, [`--suite=${bucket}`]);
     suites.get(bucket).push(`--spec=${path}`);
   }
+  // Select before Playwright plans cases. The Windows benchmark has its own
+  // reference host and the live Claude check requires an explicit account.
+  // A renamed opt-in case fails closed as a skip, just like any other skip.
+  const smoke = suites.get('smoke-live');
+  if (
+    smoke?.includes(
+      '--spec=tests/interactive-workspace-performance-bridge.spec.ts',
+    )
+  )
+    smoke.push(
+      '--grep=^(?!.*interactive-workspace-performance-bridge\\.spec\\.ts .* executes isolated real Station targets and aggregates one build receipt$).*',
+    );
+  const extended = suites.get('extended');
+  if (extended?.includes('--spec=tests/task-review.spec.ts'))
+    extended.push(
+      '--grep=^(?!.*task-review\\.spec\\.ts .* live Claude replies through its bound tool with verified commit evidence$).*',
+    );
   return [...suites.values()];
 }
 
@@ -398,7 +440,7 @@ export function assess(env, readSpec = (path) => sourceFile(env.SOURCE, path)) {
       const path = join(
         dir,
         'parts',
-        `journeys-${attempt}-${i}`,
+        `journeys-${attempt}-${groups[i] === 'macos' ? 'macos' : i}`,
         'counts.json',
       );
       if (statSync(path).size > 256 * 1024) return null;
