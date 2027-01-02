@@ -310,7 +310,17 @@
 
     "src-desktop/src/conversation_mcp.rs",
 
-    "packages/cli/src/desktop-mcp.ts"
+    "packages/cli/src/desktop-mcp.ts",
+
+    "src-desktop/src/fixtures/desktop-update-channels/nightly.pub",
+
+    "src-desktop/src/fixtures/desktop-update-channels/nightly.sig",
+
+    "src-desktop/src/fixtures/desktop-update-channels/package.bin",
+
+    "src-desktop/src/fixtures/desktop-update-channels/stable.pub",
+
+    "src-desktop/src/fixtures/desktop-update-channels/stable.sig"
   ],
 
   "checks": [
