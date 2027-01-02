@@ -1,0 +1,13 @@
+{
+  "revision": "e280388ce703e0a548dd0b90dbbdbcdaface345c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the ProjectIdentity module map, work and projects guide and SDK routes. Discovery, correction and attachment use the shared in-person check, preserving the operator requirement, identity-only read fallback and rechecks at write and response delivery. The request shapes and SDK guidance are unchanged.","inputs":["src-server/routes/projects/project-identity-routes.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the ProjectIdentity module map, work and projects guide and SDK routes. Discovery, correction and attachment use the shared in-person check, preserving the operator requirement, identity-only read fallback and rechecks at write and response delivery. The request shapes and SDK guidance are unchanged.","inputs":["src-server/routes/projects/project-identity-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the ProjectIdentity module map, work and projects guide and SDK routes. Discovery, correction and attachment use the shared in-person check, preserving the operator requirement, identity-only read fallback and rechecks at write and response delivery. The request shapes and SDK guidance are unchanged.","inputs":["src-server/routes/projects/project-identity-routes.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The identity route test uses a real checkout and bound device standing. Only the owner device receives alternate remotes. A narrowed device reads the ordinary identity, receives 403 on both repository changes and leaves the stored identity intact.","inputs":["src-server/services/projects/__tests__/project-identity-service.test.ts"]}
+  ]
+}
