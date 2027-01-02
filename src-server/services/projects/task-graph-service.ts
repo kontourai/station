@@ -2833,15 +2833,20 @@ export class TaskGraphService {
   listWorkspaceRoots(): readonly string[] {
     const paths = this.loadStoreForRead(({ tasks }) => {
       if (this.readCache?.workspaceRoots) return [];
-      return tasks.flatMap(({ workspaceBinding }) =>
-        [
-          workspaceBinding?.workingDirectory,
-          workspaceBinding?.repoRoot,
-          workspaceBinding?.worktreePath,
-        ]
-          .filter((path): path is string => typeof path === 'string')
-          .map((path) => resolve(expandTilde(path))),
-      );
+      return tasks.flatMap((task) => {
+        const binding = task.workspaceBinding;
+        return [
+          typeof binding?.workingDirectory === 'string'
+            ? resolve(expandTilde(binding.workingDirectory))
+            : undefined,
+          typeof binding?.repoRoot === 'string'
+            ? resolve(expandTilde(binding.repoRoot))
+            : undefined,
+          typeof binding?.worktreePath === 'string'
+            ? resolve(expandTilde(binding.worktreePath))
+            : undefined,
+        ].filter((path): path is string => typeof path === 'string');
+      });
     });
     if (this.readCache?.workspaceRoots) return this.readCache.workspaceRoots;
     const roots = Object.freeze([...new Set(paths)]);
