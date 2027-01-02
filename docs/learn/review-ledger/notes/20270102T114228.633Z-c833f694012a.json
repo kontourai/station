@@ -1,0 +1,7 @@
+{
+  "revision": "3bd9ffa4b4666534b60dab8a9cffeb89301f6c9b",
+
+  "notes": [
+    {"path":"docs/guides/operator-passkeys.md","note":"PersonalTokens no longer exports its permission comparison. Nothing else in the file changed, so the token list, its waiting state and the owner steps this guide describes are the same.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/settings/PersonalTokens.tsx"]}
+  ]
+}
