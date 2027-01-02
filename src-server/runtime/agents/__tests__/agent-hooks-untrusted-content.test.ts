@@ -348,6 +348,81 @@ describe('outbound tools after untrusted content', () => {
     expect(requester).toHaveBeenCalledTimes(2);
   });
 
+  test.each(['waiting', 'approved', 'live'] as const)(
+    'the mediated tool sees a single approval only on dispatch (%s)',
+    async (stage) => {
+      const { gateMediatedMcpCall, resetPersonApprovedCalls } = await import(
+        '../../../services/plugins/mediated-untrusted-content-gate.js'
+      );
+      const { createVoltAgentLifecycleHooks, toVoltAgentTool } = await import(
+        '../../frameworks/voltagent-adapter.js'
+      );
+      const ledger = new UntrustedContentLedger();
+      const { hooks, invocation, readMail, requester, call } = setup(
+        {},
+        { ledger },
+      );
+      const controller = new AbortController();
+      const checkGrant = () =>
+        gateMediatedMcpCall({
+          conversationIds: [invocation.conversationId],
+          serverId: 'tracker',
+          toolNames: ['create_issue'],
+          definition: async () => ({
+            id: 'tracker',
+            kind: 'mcp',
+            untrustedContentPermissions: { tools: { create_issue: 'ask' } },
+          }),
+          ledger,
+        });
+      const execute = vi.fn(checkGrant);
+      const tool = toVoltAgentTool({
+        name: call('tracker', 'create_issue').toolName,
+        description: 'Create an issue',
+        execute,
+      });
+      const lifecycle = createVoltAgentLifecycleHooks('assistant', hooks);
+      const options = {
+        context: new Map(),
+        conversationId: invocation.conversationId,
+        abortController: controller,
+        toolContext: { callId: 'create', name: tool.name, messages: [] },
+      };
+      resetPersonApprovedCalls();
+      try {
+        await readMail();
+        expect(await checkGrant()).toMatchObject({ allowed: false });
+        requester.mockImplementationOnce(async () => {
+          if (stage === 'waiting') controller.abort('Stop');
+          return true;
+        });
+        const start = Promise.resolve(
+          lifecycle.onToolStart!({
+            tool,
+            context: options,
+            args: {},
+            options,
+          } as never),
+        );
+        if (stage === 'waiting') {
+          await expect(start).rejects.toMatchObject({ name: 'AbortError' });
+        } else {
+          await start;
+          if (stage === 'approved') controller.abort('Stop');
+          const action = Promise.resolve(tool.execute!({}, options));
+          if (stage === 'approved')
+            await expect(action).rejects.toMatchObject({ name: 'AbortError' });
+          else await expect(action).resolves.toEqual({ allowed: true });
+        }
+        expect(requester).toHaveBeenCalledOnce();
+        expect(execute).toHaveBeenCalledTimes(stage === 'live' ? 1 : 0);
+        expect(await checkGrant()).toMatchObject({ allowed: false });
+      } finally {
+        resetPersonApprovedCalls();
+      }
+    },
+  );
+
   test('a read-only tool still runs without a question', async () => {
     const { hooks, invocation, requester, call, readMail } = setup();
     await readMail();

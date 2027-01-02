@@ -108,6 +108,7 @@ import {
 import { outwardTransportError } from '../../utils/outward-error.js';
 import type {
   BuiltinProviderAdapterMetadata,
+  LocalRelayStart,
   ProviderAdapterShape,
 } from '../adapter-shape.js';
 import {
@@ -197,10 +198,13 @@ interface StationAgentSessionRecord {
   tenantExecutionContext?: TenantExecutionContext;
   activeTurnId?: string;
   activeController?: AbortController;
-  pendingAdmission?: {
-    clientTurnId: string;
+  localRelay?: {
+    turnId: string;
+    clientTurnId?: string;
     controller: AbortController;
     gate: RelayAdmission;
+    stopOpening?: () => void;
+    startSettled?: Promise<void>;
   };
   activeOrigin?: TurnOrigin;
   abortPublished?: boolean;
@@ -1255,6 +1259,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     if (record.activeTurnId === turnId) {
       record.activeTurnId = undefined;
       record.activeController = undefined;
+      record.localRelay = undefined;
       record.activeOrigin = undefined;
       this.updateSession(
         record,
@@ -1383,6 +1388,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
 
   async sendTurn(
     input: ProviderSendTurnInput,
+    relayStart?: LocalRelayStart,
   ): Promise<ProviderTurnStartResult> {
     const invocationId = input.invocationId;
     const origin: TurnOrigin =
@@ -1522,15 +1528,32 @@ export class StationAgentAdapter implements ProviderAdapterShape {
             deadline: startDeadline(),
           }
         : undefined;
-    const admission =
-      gate && input.clientTurnId
-        ? {
-            clientTurnId: input.clientTurnId,
-            controller: startController,
-            gate,
-          }
-        : undefined;
-    record.pendingAdmission = admission;
+    const receipt = {
+      threadId: input.threadId,
+      turnId,
+      resumeCursor: record.session.resumeCursor,
+    };
+    let stoppedWhileOpening = false;
+    let settleOpening: (() => void) | undefined;
+    // The local route can already be waiting for a tool approval while the
+    // adapter is still waiting for SSE. Keep the exact target through both.
+    const relay: StationAgentSessionRecord['localRelay'] = gate
+      ? {
+          turnId,
+          clientTurnId: relayStart?.clientTurnId ?? input.clientTurnId,
+          controller: startController,
+          gate,
+          startSettled: relayStart?.settled,
+          stopOpening: () => {
+            stoppedWhileOpening = true;
+            this.publish(startedEvent);
+            // Stop waits for attribution. A held SSE read can itself be
+            // waiting for the stopped call, even after the signal fired.
+            settleOpening?.();
+          },
+        }
+      : undefined;
+    record.localRelay = relay;
     try {
       // One handoff carries every companion. The workspace and foreground
       // headers below reuse this same id, and the readers on the far side
@@ -1700,6 +1723,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
                 finishNativeKnowledgeTurn(record.session.threadId, turnId);
                 record.activeTurnId = undefined;
                 record.activeController = undefined;
+                record.localRelay = undefined;
                 record.activeOrigin = undefined;
                 this.updateSession(record, 'ready');
               }
@@ -1711,12 +1735,11 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     } catch (error) {
       nativeForeground?.refuse();
       if (turnCorrelation) forgetDurableInvocationIdentity(turnCorrelation);
+      if (stoppedWhileOpening) return receipt;
+      if (record.localRelay === relay) record.localRelay = undefined;
       if (!(error instanceof RelayedTurnRefusedError))
         this.failTurn(record, turnId, controller, origin, rejectionReason);
       throw error;
-    } finally {
-      if (record.pendingAdmission === admission)
-        record.pendingAdmission = undefined;
     }
 
     const consume = (onInvocation?: () => void) =>
@@ -1743,11 +1766,17 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     };
     if (this.#runtimeLocalRelay) {
       await new Promise<void>((resolve, reject) => {
+        if (stoppedWhileOpening) resolve();
+        else settleOpening = resolve;
         void consume(() => {
+          if (stoppedWhileOpening) return resolve();
+          if (relay) relay.stopOpening = undefined;
           this.publish(startedEvent);
           resolve();
         })
           .catch((error: unknown) => {
+            if (stoppedWhileOpening) return resolve();
+            if (record.localRelay === relay) record.localRelay = undefined;
             reject(error);
             reportStreamFailure(error);
             controller.abort();
@@ -1759,6 +1788,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         .catch(reportStreamFailure)
         .finally(() => nativeForeground?.refuse());
     }
+    if (stoppedWhileOpening) return receipt;
     if (nativeForeground) {
       try {
         await nativeForeground.waitForInvocation(controller.signal);
@@ -1774,11 +1804,21 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         throw error;
       }
     }
-    return {
-      threadId: input.threadId,
-      turnId,
-      resumeCursor: record.session.resumeCursor,
-    };
+    return receipt;
+  }
+
+  localRelayTurn(threadId: string) {
+    const record = this.sessions.get(threadId);
+    const relay = record?.localRelay;
+    if (
+      !record ||
+      !relay?.gate.invoked ||
+      record.activeTurnId !== relay.turnId ||
+      !record.activeController ||
+      record.activeController.signal.aborted
+    )
+      return undefined;
+    return { turnId: relay.turnId, clientTurnId: relay.clientTurnId };
   }
 
   cancelPendingAdmission(
@@ -1787,9 +1827,10 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     turnId?: string,
   ): boolean {
     const record = this.sessions.get(threadId);
-    const pending = record?.pendingAdmission;
+    const pending = record?.localRelay;
     if (
       !pending ||
+      pending.turnId !== record?.activeTurnId ||
       pending.gate.closed ||
       pending.clientTurnId !== clientTurnId ||
       (turnId !== undefined && turnId !== record?.activeTurnId)
@@ -1823,10 +1864,24 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     if (turnId && turnId !== activeTurnId) {
       return { outcome: 'target-mismatch', activeTurnId } as const;
     }
+    const relay = record.localRelay;
+    let opening = false;
+    if (relay?.turnId === activeTurnId && relay.gate.invoked) {
+      // A Stop can consume the exact invocation even before SSE confirms it.
+      // Never announce an HTTP open, a refusal or a preparation failure.
+      if (relay.stopOpening) {
+        opening = true;
+        relay.stopOpening();
+        relay.stopOpening = undefined;
+      }
+      relay.controller.abort();
+    }
     if (this.options.durable?.snapshot(threadId, activeTurnId)) {
       await this.options.durable.cancel(threadId, activeTurnId);
-      this.cancelPendingApprovals(record);
+      if (record.activeController === activeController)
+        this.cancelPendingApprovals(record);
       activeController.abort('interrupted');
+      if (opening && relay?.startSettled) await relay.startSettled;
       this.reconcileDurableTerminal(
         threadId,
         activeTurnId,
@@ -1836,6 +1891,14 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     }
     this.cancelPendingApprovals(record);
     activeController.abort('interrupted');
+    if (opening && relay?.startSettled) {
+      await relay.startSettled;
+      if (
+        this.sessions.get(threadId) !== record ||
+        record.activeController !== activeController
+      )
+        return { outcome: 'cancelled', turnId: activeTurnId } as const;
+    }
     if (!record.abortPublished) {
       record.abortPublished = true;
       this.publish({
@@ -1848,6 +1911,13 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         method: 'turn.aborted',
         reason: 'interrupted',
       });
+    }
+    if (opening) {
+      finishNativeKnowledgeTurn(threadId, activeTurnId);
+      record.activeController = undefined;
+      record.localRelay = undefined;
+      record.activeTurnId = undefined;
+      record.activeOrigin = undefined;
     }
     this.updateSession(record, 'ready');
     this.publishState(record, 'running', 'idle');
@@ -2204,6 +2274,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         finishNativeKnowledgeTurn(record.session.threadId, turnId);
         record.activeTurnId = undefined;
         record.activeController = undefined;
+        record.localRelay = undefined;
         record.activeOrigin = undefined;
       }
       return;
@@ -2277,6 +2348,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     finishNativeKnowledgeTurn(record.session.threadId, turnId);
     record.activeTurnId = undefined;
     record.activeController = undefined;
+    record.localRelay = undefined;
     record.activeOrigin = undefined;
   }
 
@@ -2317,6 +2389,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     finishNativeKnowledgeTurn(record.session.threadId, turnId);
     record.activeTurnId = undefined;
     record.activeController = undefined;
+    record.localRelay = undefined;
     record.activeOrigin = undefined;
   }
 

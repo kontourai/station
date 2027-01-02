@@ -77,6 +77,52 @@ describe('CooperativeStop (unit pins)', () => {
     vi.useRealTimers();
   });
 
+  it('only coalesces the same local relay after the adapter has aborted', async () => {
+    const stop = new CooperativeStop(
+      makeDeps({ listSessionProjectionEvents: () => [] }),
+    );
+    const relay = { turnId: 'turn-a', clientTurnId: 'client-a' };
+    let live = true;
+    let release!: () => void;
+    const ack = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const interrupt = vi.fn(async () => {
+      live = false;
+      await ack;
+      return { outcome: 'cancelled', turnId: relay.turnId } as const;
+    });
+    const adapter = {
+      ...makeAdapter(interrupt),
+      localRelayTurn: () => (live ? relay : undefined),
+    };
+    const press = (key: string, turn?: string) =>
+      stop.interruptUserTurnCooperatively(
+        adapter,
+        'unit-thread',
+        turn,
+        'user',
+        true,
+        undefined,
+        key,
+      );
+    const first = press('client-a');
+    await Promise.resolve();
+    expect(live).toBe(false);
+    const duplicate = press('client-a');
+    const wrongClient = press('other');
+    const wrongTurn = press('client-a', 'other');
+    release();
+    const receipt = await first;
+    expect(receipt).toMatchObject({ outcome: 'cooperative', turnId: 'turn-a' });
+    await expect(duplicate).resolves.toEqual(receipt);
+    for (const mismatch of [wrongClient, wrongTurn])
+      await expect(mismatch).resolves.toMatchObject({
+        outcome: 'no-active-turn',
+      });
+    expect(interrupt).toHaveBeenCalledTimes(1);
+  });
+
   it('holds the DEFAULT budget open and forces only after it elapses', async () => {
     const deps = makeDeps();
     const stop = new CooperativeStop(deps);
