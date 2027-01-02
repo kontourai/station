@@ -456,11 +456,10 @@ Choices and differences from the sections above:
   unknown occupancy answer refuses. A resumed Task's first dispatch
   refuses to reuse a kept worktree that has a running turn (the turn may have
   started after the resume); a later dispatch reuses it.
-- **Capability flag.** `taskResume` is a static fact about the build, withdrawn
-  in hosted mode, as `sessionPersonReads` is: with the preview off the route
-  answers `task_resume_unavailable` rather than the handshake dropping the
-  flag, so an older host's 404 and an off preview stay distinguishable. The UI
-  shows nothing while the preview is off.
+- **Capability flag.** Personal Stations advertise `taskResume` and serve
+  both routes without a preview switch. Hosted Stations omit the flag and
+  both routes. The UI also hides Resume when an older Station with its
+  preview off returns `404` with `task_resume_unavailable`.
 - **Own account.** The follow-up store does not record whether an item was
   written with Station's own `gh` account, so the confirmation shows the class
   and association but not that fact.
@@ -490,8 +489,7 @@ dispatch, concurrency, reservation expiry, worktree busy and custody order),
 `task-resume-wakes.test.ts` (queued and new Task-question and tracker wakes
 after resume, with the production placement rule), `task-follow-ups.test.ts`
 (the poller follows by `endedAt`), `runtime-routes-task-resume.test.ts` (the
-mounted route through `configureRuntimeRoutes`: preview off, off/on/off, and
-turned off after the route admits a write or replay, operator resume, dispatch
+mounted route through `configureRuntimeRoutes`, Factory policy, operator resume, dispatch
 and replay, the 14-day edge on both sides, canceled, in-progress and unknown
 Tasks, Station Control and internal-token refusal, read-only and revoked
 devices), `consumed-capability-flags.test.ts`,
