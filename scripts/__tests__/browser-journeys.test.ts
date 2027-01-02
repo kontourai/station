@@ -233,6 +233,7 @@ it('refuses absent, stale, duplicated, incomplete or unsuccessful evidence', () 
     'red bucket',
     'wrong bucket',
     'wrong case',
+    'failure hidden in a passing row',
   ]) {
     const parts = complete();
     const group = parts[0];
@@ -243,7 +244,13 @@ it('refuses absent, stale, duplicated, incomplete or unsuccessful evidence', () 
     if (damage === 'red bucket') group.ok = false;
     if (damage === 'wrong bucket') group.buckets = groups[1];
     if (damage === 'wrong case')
-      Object.assign(group.rows[0], { failed: 1, known: [-2] });
+      Object.assign(group.rows[0], {
+        failed: 1,
+        failedCases: [1],
+        known: [-2],
+      });
+    if (damage === 'failure hidden in a passing row')
+      Object.assign(group.rows[0], { failedCases: [1] });
     expect(verdict(manifest, files, parts, sha, true).green, damage).toBe(
       false,
     );
@@ -265,8 +272,9 @@ it('distinguishes a new failure in a known red spec, blocked, interrupted and mi
   if (!bucket) throw Error('Missing bucket');
   const tests = [
     'failed',
-    'failed',
+    'passed',
     'skipped',
+    'timedOut',
     'interrupted',
     'unfinished',
   ].map((status, i) => ({
@@ -280,7 +288,7 @@ it('distinguishes a new failure in a known red spec, blocked, interrupted and mi
   vi.stubEnv('BROWSER_SPECS_RESULTS', file);
   try {
     reporter.onBegin({}, { allTests: () => tests });
-    for (const test of tests.slice(0, 4))
+    for (const test of tests.slice(0, -1).reverse())
       reporter.onTestEnd(test, {
         status: test.status,
         duration: 123,
@@ -303,7 +311,9 @@ it('distinguishes a new failure in a known red spec, blocked, interrupted and mi
   );
   const target = part.rows.find((r) => r.index === index);
   if (!row || !target) throw Error('No counts for test spec');
-  expect(row.durationMs).toBe(4 * 123);
+  expect(row.durationMs).toBe(5 * 123);
+  expect(row.failedCases).toEqual([1, 4]);
+  expect(JSON.stringify(row)).not.toMatch(/private title|secret/);
   Object.assign(target, row);
   const result = verdict(manifest, files, parts, sha, true);
   expect(result.green).toBe(false);
@@ -312,6 +322,12 @@ it('distinguishes a new failure in a known red spec, blocked, interrupted and mi
   expect(result.body).toContain('Blocked');
   expect(result.body).toContain('Unfinished');
   expect(result.body).not.toMatch(/private title|secret/);
+  for (const failedCases of [[1], [1, 1], [1, 7], [0, 4], [1, 'secret']]) {
+    Object.assign(target, { failedCases });
+    expect(verdict(manifest, files, parts, sha, true).body).toContain(
+      'Missing or invalid group',
+    );
+  }
   expect(() => countCases(manifest, bucket, [events[0], events[0]])).toThrow();
   expect(() => countCases(manifest, bucket, [events.at(-1)])).toThrow();
 });
@@ -442,7 +458,7 @@ it('never expands the dated pre-release list or turns a known failure green', ()
       .flatMap((p) => p.rows)
       .find((r) => manifest[r.index].path === k.path);
     if (!row) throw Error('Remove resolved baseline entries');
-    Object.assign(row, { known: [id], failed: 1 });
+    Object.assign(row, { known: [id], failed: 1, failedCases: [1] });
     const result = verdict(manifest, files, parts, sha, true);
     expect(result.green).toBe(false);
     expect(result.body).toContain(k.date);
