@@ -506,13 +506,14 @@ test('trusted Close and Minimize recover the built-in Chat dock', async ({
   await page.route(chatFile, async (route) => {
     const response = await route.fetch();
     const original = await response.text();
-    // Inject a render failure only while the linked conversation is selected.
-    const renderStart =
-      /function \w+\(\w+\)\{const\{placement:\w+,projectSlug:\w+,layoutSlug:\w+,onRequestAuth:\w+\}=\w+;/g;
-    expect(original.match(renderStart)).toHaveLength(1);
+    // The compiler can insert a translation hook before the pane reads its
+    // props. Inject at the unique props binding wherever it falls in render.
+    const paneProps =
+      /\{placement:[\w$]+,projectSlug:[\w$]+,layoutSlug:[\w$]+,onRequestAuth:[\w$]+\}=[\w$]+;/g;
+    expect(original.match(paneProps) ?? []).toHaveLength(1);
     const body = original.replace(
-      renderStart,
-      (start) => `${start}
+      paneProps,
+      (binding) => `${binding}
         if (new URLSearchParams(location.search).get('chat') === 'failed-chat')
           throw new Error('Required Chat renderer failed');`,
     );
@@ -524,6 +525,7 @@ test('trusted Close and Minimize recover the built-in Chat dock', async ({
   const openFailure = async () => {
     await page.goto(link);
     await expect(unavailable).toBeVisible();
+    await expect(unavailable).toContainText('Required Chat renderer failed');
     // Both controls must work when ordinary click handlers are blocked.
     await page.evaluate(() =>
       window.addEventListener(
