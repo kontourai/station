@@ -505,6 +505,9 @@ Check the workflow run for the revision under review.
 ## Startup cost and Linux graphics
 
 Desktop caches a successful login-shell PATH lookup for the app process.
+In debug WebDriver builds on Unix, the shell test runner sets
+`STATION_DISABLE_LOGIN_PATH_RESOLVE=1` to keep its filtered PATH for the
+registry and server. This keeps the runner's Node first and host engines out.
 A failed lookup uses the current inherited PATH and retries on the next call
 after a 30-second floor, so a slow shell cannot run on every request. An explicit
 built-in server restart clears both the cache and retry floor before the next launch; quitting
