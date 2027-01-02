@@ -16,7 +16,13 @@ import { useUiLabels } from '../../i18n/UiMessages';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { Dialog } from '../Dialog';
-import { AttachedNotice, Empty, ErrorState, SkeletonList } from '../state';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  SkeletonList,
+} from '../state';
 import {
   currentConversation,
   draftTarget,
@@ -547,23 +553,22 @@ function PersonalReview({
         {step === 'added' && (
           <p>Added to your draft. Review it in the chat before sending.</p>
         )}
-        <AttachedNotice
-          notice={
-            error
-              ? { tone: 'warning', text: error, onDismiss: () => warn('') }
-              : busy
-                ? {
-                    tone: 'info',
-                    text:
-                      step === 'draft'
-                        ? text('Loading excerpts…')
-                        : step === 'checks'
-                          ? text('Checking chats…')
-                          : text('Updating your Inbox…'),
-                  }
-                : null
-          }
-        />
+        {error ? (
+          <AttachedNotice
+            notice={{ tone: 'warning', text: error, onDismiss: () => warn('') }}
+          />
+        ) : busy ? (
+          <SkeletonBlock
+            count={1}
+            label={
+              step === 'draft'
+                ? 'Loading excerpts…'
+                : step === 'checks'
+                  ? 'Checking chats…'
+                  : 'Updating your Inbox…'
+            }
+          />
+        ) : null}
       </div>
     </Dialog>
   );
