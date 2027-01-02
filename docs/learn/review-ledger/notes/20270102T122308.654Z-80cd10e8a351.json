@@ -1,0 +1,7 @@
+{
+  "revision": "c5276b71df3dd5b4585e0ee344a61b72ca08a3ba",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the orchestration owners against the mounted Knowledge search. Distinct chat results use the existing transcript scope. A turn waiting on a question can leave the indexer idle without ending the turn. Neither scheduling nor route registration changes who starts, resumes or ends a Session.","inputs":["docs/architecture/modules/orchestration.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}
