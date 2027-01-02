@@ -1761,9 +1761,11 @@ require accounts, cover private areas or pair Stations stay off public
 runners. Gallery and Android have separate workflows. The public summary
 counts exclusions without listing them.
 
-Three Ubuntu groups run the product suite. Two more run extended and
-the remaining public suites. At most three run at once, after giving
-waiting pull requests and merge groups priority. A final macOS group runs
+Three Ubuntu groups run the product suite, two split the extended suite
+by estimated duration, and one runs the remaining public suites. Each
+extended group uses its own Station and one worker. At most three Ubuntu
+groups run at once. Waiting pull requests and merge groups have priority.
+A final macOS group runs
 the font swaps with Arial and Task review with installed Chrome and a
 private walkthrough output directory. This does not qualify Windows fonts.
 

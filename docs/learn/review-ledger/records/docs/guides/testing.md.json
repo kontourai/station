@@ -388,7 +388,13 @@
 
     ".github/workflows/room-copy-platforms.yml",
 
-    "scripts/main-health-comment-policy.mjs"
+    "scripts/main-health-comment-policy.mjs",
+
+    ".github/workflows/browser-journeys.yml",
+
+    "scripts/browser-journeys.mjs",
+
+    "scripts/browser-journeys-report.mjs"
   ],
 
   "checks": [
