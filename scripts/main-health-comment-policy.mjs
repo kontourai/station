@@ -589,8 +589,8 @@ export function trackerTitle(workflowName, jobs = []) {
 }
 
 /**
- * @param {{id: number, run_attempt: number, event: string}} run
- * @param {{name: string, conclusion: string | null, run_id: number, run_attempt: number}[]} jobs
+ * @param {{id: number, run_attempt: number, event: string, run_started_at: string}} run
+ * @param {{name: string, conclusion: string | null, run_id: number, run_attempt: number, started_at: string}[]} jobs
  */
 export function dailyDriverComplete(run, jobs) {
   const packaged = ranPackagedStart(jobs);
@@ -618,7 +618,15 @@ export function dailyDriverComplete(run, jobs) {
           (job.conclusion === 'skipped' && optional.includes(job.name))),
     ) &&
     required.every((name) =>
-      jobs.some((job) => job.name === name && job.conclusion === 'success'),
+      // A partial rerun copies successes under the new attempt number,
+      // retaining the time each job actually started.
+      jobs.some(
+        (job) =>
+          job.name === name &&
+          job.conclusion === 'success' &&
+          (run.run_attempt === 1 ||
+            Date.parse(job.started_at) >= Date.parse(run.run_started_at)),
+      ),
     )
   );
 }

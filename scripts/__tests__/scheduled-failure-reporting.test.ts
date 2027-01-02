@@ -819,6 +819,22 @@ describe('scheduled workflow failure reporting', () => {
       );
       expect(tracker.state, JSON.stringify(change)).toBe('open');
     }
+    // GitHub copies prior successes to attempt 2 with new IDs and
+    // run_attempt, but preserves the original job start timestamps.
+    const rerun = workflowRunEvent(name, 'success', {
+      id: baseline.run_id,
+      run_attempt: 2,
+      run_started_at: '2027-01-02T02:05:14Z',
+    });
+    const copied = full.map((entry) => ({
+      ...entry,
+      run_attempt: 2,
+      started_at:
+        entry === keychain ? '2027-01-02T02:05:34Z' : '2027-01-02T01:31:33Z',
+    }));
+    fake.setRun({ jobs: copied, annotations: {} });
+    await runMainHealth(fake, rerun, { only: REPORT });
+    expect(tracker.state, 'partial rerun').toBe('open');
     await report([...full, job(10, 'another gate', 'skipped')]);
     expect(tracker.state).toBe('open');
 
@@ -830,7 +846,14 @@ describe('scheduled workflow failure reporting', () => {
     const packagedTracker = fake.issues[1];
     expect(tracker.body).toContain('macos (keychain)');
     expect(packagedTracker.body).toContain('packaged-start');
-    await report(full, 'success', 'schedule');
+    fake.setRun({
+      jobs: copied.map((entry) => ({
+        ...entry,
+        started_at: '2027-01-02T02:05:34Z',
+      })),
+      annotations: {},
+    });
+    await runMainHealth(fake, rerun, { only: REPORT });
     expect(tracker.state).toBe('closed');
     expect(packagedTracker.state).toBe('open');
     await report([...packagedOnly, job(10, 'another gate', 'skipped')]);
