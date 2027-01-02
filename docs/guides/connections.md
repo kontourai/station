@@ -1834,8 +1834,9 @@ only if it answers that engine's own format: Claude Code speaks Anthropic's
 Messages format and Codex speaks OpenAI's Responses format. Station asks for it
 instead of assuming. A proxy's page lists **Engines that can use it**, each with
 the format it needs and whether the proxy answered it, and offers **Route Claude
-Code here** (or **Route Codex here**) only once it did. OpenCode keeps its own
-provider setup, and its row says Station cannot route it. On the engine's page the
+Code here** (or **Route Codex here**) only once it did. OpenCode manages its own
+providers. Only someone authorized to administer OpenCode should change them.
+Keep those keys in OpenCode. On the engine's page the
 **Provider** list groups the proxies it can use apart from a disabled **Can't be
 used by Claude Code** group, and each one there says why: the address does not
 answer the format, the format could not be confirmed, it has no key, it has no
@@ -1875,6 +1876,24 @@ engine's proxy route and names the live command, `station config set
 agentConnections <json>` without `--offline`. An older Station that has no format
 check says so, and says to update it; there, a keyed, healthy proxy you added can
 still be chosen and saved as it could before formats were checked.
+
+**Provider limit reached** means the model provider reported a quota or rate
+limit, even if the error says all credentials are cooling down. Wait for the
+reset or choose another model, then select **Send again**. Dismissing the
+notice leaves the failure in the chat. Dismissing or reopening it sends nothing.
+[Opted-in automatic recovery](#continue-a-usage-limited-conversation-on-another-account)
+has its own controls for engines that report a reset.
+
+For OpenCode, **Provider access rejected** means the provider refused access
+to the model. Ask the OpenCode administrator to check that provider. For an
+OpenCode server connection failure, ask the Station operator to check the
+server. A tool sign-in belongs in **Customize → Tools**.
+
+When Station has recorded the connection and provider/model, **Engines** shows
+the latest affected model. **Agents** and the model picker warn about the
+affected choice. A successful reply on that connection and model clears the
+warning. A reply on a different model leaves it in place. A working chat
+doesn't show another chat's sign-in request.
 
 A proxy's HTTP 429 or rate-limit cooldown does not mean its key is invalid and
 does not create a retained sign-in failure. Wait for the provider's reset or

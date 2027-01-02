@@ -69,11 +69,11 @@ const TOOL_COPY: Record<
   { description: string; access: 'read' | 'write' }
 > = {
   list_conversations: {
-    description: 'List your chats with one Agent.',
+    description: 'List visible chat titles and access, optionally by agent.',
     access: 'read',
   },
   read_conversation: {
-    description: 'Read a chat in this Project, or one you linked.',
+    description: 'Read a permitted chat or one you mention with @ Chats.',
     access: 'read',
   },
   search_conversations: {

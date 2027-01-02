@@ -375,6 +375,13 @@ not mean every deployment mounts or admits it.
 
 ## Personal conversation resolution
 
+The ordinary conversation list includes rename and read state. The compact
+`GET /api/conversations?view=discovery` response instead lists permitted
+titles, source coverage, continuation and separate read and settlement
+permissions. The personal owner's `view=review` lists open private chat
+metadata only. See [personal review](session-api.md#review-personal-chats)
+for the optional `canReview` flag, evidence checks and conditional writes.
+
 **Open and Settled inbox** (formerly the `conversation-resolution` Feature
 Preview) adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
@@ -2657,7 +2664,7 @@ sequence. Clients supply no writer identity.
 
 Version 4 adds durable Project-wide writer fences. The optional
 [personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
-requires separate operator enrollment on both Stations and Station Fleet.
+requires separate operator enrollment on both personal Stations.
 
 With no manual mirror, use the operator credential or the desktop's current
 local grant on each personal Windows, macOS or Linux host.
@@ -5206,7 +5213,7 @@ wherever the chat's title does, over a prompt, a generated title and a
 delegation title, and stays through later turns, a continuation and a switch of
 engine. An empty title clears it: the answer carries the automatic title again.
 
-Conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
+Ordinary conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
 and the Session read model answer `canRename` for each chat by this route's own
 rule, and `titleSource: 'user'` for a name a person gave. `canRename` is false
 for a read-only outside chat, a chat a paired Station runs, a chat the caller
@@ -6320,17 +6327,16 @@ items participate in the cross-Project check.
 Use `check` for reconciliation. Only the exact recorded grant and attempt
 can confirm a send. A stale decision can return 409. If the assignment
 changes during the update, the response can be 503. Refresh the record after
-either response before acting. The route is unavailable in
-hosted mode or when the preview is disabled.
+either response before acting. The route is unavailable in hosted mode.
 
 The [receiver](../../src-server/routes/projects/project-contribution-routes.ts)
 serves `GET /api/project-contributions/capacity`. PUT takes `expectedRevision`,
 `draining` and `maxConcurrent` (1–256 or null). Concurrent edits return 409.
-These controls return 403 on insufficient authority and are unavailable when
-disabled. Existing policy remains enforceable. A delegation peer may request
+These controls return 403 on insufficient authority and require a runner
+capacity store. Existing policy remains enforceable. A delegation peer may request
 `POST /api/project-contributions/query?includeRunnerCapacity=1` with only
 `portableProjectId` and `resourceId`. The receiver includes the snapshot only
-for a currently usable offer with the preview enabled. Without that parameter
+for a currently usable offer when capacity data is available. Without that parameter
 the original projection is unchanged.
 
 `GET /api/project-contributions/offer` checks owner access without writing.
@@ -6338,15 +6344,15 @@ With no parameters it returns `{canManage:true}` in the data envelope. With
 both `portableProjectId` and `localProjectId` it returns those IDs and the
 current Project contribution as `expected`, or `null` for a verified absence.
 The owner view excludes checkout paths. A different local Project returns
-404. The review is unavailable with the preview disabled. To confirm one
+404. The review is unavailable in hosted mode. To confirm one
 resource, send that exact review with `resourceId` and `enabled` to
 `PUT /api/project-contributions/offer?reviewed=1`. Include `expectedFolder`
 only when enabling, using the exact bound path shown to the owner by the local
 resolution view. The Station checks the folder again, without storing the path
 in the offer or sharing it with peers. Withdrawal also works for missing folders.
-The Station rechecks owner access and the preview during the write. Stale
+The Station rechecks owner access and review availability during the write. Stale
 consent returns 409.
-The existing PUT without the preview parameter retains its original behavior.
+The existing PUT without `reviewed=1` retains its original behavior.
 
 ## Fleet Inference
 
@@ -9776,8 +9782,8 @@ respective codes; failed/refused outcomes return 422. An indeterminate result
 means work may have started: inspect its run rather than automatically replaying
 the request.
 
-A hold on the job, such as a paused Project or the Project schedules preview
-being off, returns 409 before Station claims a run or looks up the request key.
+If the Project is paused or the `projectSchedules` setting is off, the job is
+held. A hold returns 409 before Station claims a run or looks up the request key.
 This response omits `persisted` because an earlier request with the same key
 may have run. Check the job's history before starting another run.
 
@@ -12247,8 +12253,8 @@ the Node client.
   `{ id, clientId, environmentId, purpose, deviceKey, deviceName, mac }`.
   `id` names a request file the caller created under
   `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`,
-  `cli` or `browser`; `mac` proves the file's nonce over the other fields and the
-  identity pin. The Station takes the file, whatever the outcome, and
+  `cli`, `browser` or `api-docs`; `mac` proves the file's nonce over the
+  other fields and the identity pin. The Station takes the file, whatever the outcome, and
   answers `{ challenge, expiresAt }`.
 - `POST /.well-known/station/v1/host-enrollment/requests/:id/complete` with
   `{ mac, signature }`: the same proof bound to the challenge, and the
@@ -12259,7 +12265,8 @@ the Node client.
   answers `{ environmentId, token, path }`, a single-use browser sign-in
   token that replaces any unspent launcher token, which the browser redeems
   at `path`, the ordinary `pairing/ui-bootstrap` route. `station open` uses
-  it for a home with an identity key.
+  it for a home with an identity key. `api-docs` answers the same way from
+  the API docs slot, which neither link spends for the other (#1259).
 
 Refusals are `{ error }` with one of `invalid_request` (400),
 `enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
@@ -12271,9 +12278,69 @@ three pending; a request that proves nothing is not counted). `pinned_listener_r
 code stays for Station app and CLI releases that predate the setting. The issued credential is accepted only on the pinned
 listener; elsewhere it fails as an unknown credential.
 
+## Device proofs and local host administration (preview)
+
+A `desktop-host` bearer alone is a local operator that may not decide for
+the person: the `/api/pairing` family refuses it, and so does every check
+that requires the desktop approval authority. A request on the pinned
+listener that also carries a device proof holds that authority for that
+request only. [`host-device-proof.ts`](../../packages/shared/src/host-device-proof.ts)
+defines the format.
+
+- `POST /api/auth/device-proof/nonce`, no body, as a `desktop-host`
+  credential on the pinned listener, answers `{ nonce, expiresAt }`. A nonce
+  is good once, for 60 seconds, for that device only, and is discarded if
+  the listener restarts. Eight may be outstanding per device (`429
+  proof_nonce_limited`). Any other caller gets `403 desktop_host_required`.
+- The proof is the header
+  `station-device-proof: v1.<nonce>.<signature>`. The signature is P-256
+  ECDSA (SHA-256, `r || s`, base64url) by the enrolled device key over these
+  length-prefixed UTF-8 fields: `station-host-device-proof/v1`, the identity
+  pin, the device id, the method, the path and query, the nonce and the
+  lowercase hex SHA-256 of the body. A proof that does not hold refuses the
+  request with `401` and `{"error":{"code":"device_proof_invalid"}}`. Its
+  nonce is spent either way.
+
+With a proof, the Station app may use these routes:
+
+- the pending-request routes below;
+- `GET` and `POST /api/pairing/local-host/cutover`. The GET answers
+  `{ cutOver, cutoverAt }`: `cutOver` says whether the home has cut over and
+  `cutoverAt` when, in milliseconds since the epoch. It is `null` before a
+  cutover, and also when the record cannot be read: such a home counts as
+  cut over at an unknown time, and every browser session is refused until
+  the cutover is taken again. The POST, also open to the
+  operator credential, takes the cutover described in the
+  [threat model](../security/remote-access-threat-model.md#pinned-local-listener-and-host-enrollment-setting-2026-12-21)
+  and answers `{ cutoverAt, revokedDevices, deniedRequests }`. Without the
+  pinned listener serving it answers `409 pinned_local_host_required`.
+  Taking it again changes nothing. After a cutover, the per-boot secret's
+  exchanges answer `410` with `{ error: "local_access_retired", remedy }`:
+  update the Station app or CLI and connect again.
+- `POST /api/pairing/devices/self/rotate` with exactly
+  `{ "credential": "<32 random bytes, base64url>" }`, a value the client
+  generated and holds as pending. It answers `{ deviceId,
+  previousValidUntil }`. The replaced credential keeps working until the
+  new one is first used or for 5 minutes, whichever is first. Asking again
+  for the value that is already current changes nothing and answers the
+  same. Refusals are `{ error }`:
+  - `400 invalid_request`;
+  - `403 desktop_host_required`;
+  - `409 rotation_pending`, for another value while the overlap is open;
+  - `409 credential_unavailable`, for a value already held.
+- `DELETE /api/pairing/devices/:deviceId` for the app's own device id
+  revokes its own record. Another device's id is refused as before.
+
+`GET` and `POST /api/pairing/local-host/identity` preview and replace the
+host identity key. Only the operator credential may use them, and never on
+the pinned listener. The POST names the previewed pin as
+`{ "confirmPin": "<pin>" }`. Replacing the key ends every host-enrolled
+record and pending enrollment, and clients must enroll again.
+
 ## Decide a pending paired-device request
 
-A current operator, qualifying local-grant credential, host-issued browser
+A current operator, qualifying local-grant credential, a `desktop-host`
+credential on a request with a device proof, host-issued browser
 session with its private `ui-bootstrap` provenance and effective `access:manage`,
 a Device with owner-device standing, or a Device explicitly promoted with
 `access:approve` can use these exact routes:

@@ -15,7 +15,9 @@ const temp = trackTempDirs();
 type WorkStateEnvelope = {
   data: { settled: Record<string, string>; hidden: Record<string, string> };
 };
-function setup() {
+function setup(
+  review?: Parameters<typeof createConversationWorkStateRoutes>[0]['review'],
+) {
   let current = true;
   const directory = temp('station-work-state-');
   const store = new ConversationWorkStateStore(directory);
@@ -29,6 +31,9 @@ function setup() {
     '/',
     createConversationWorkStateRoutes({
       store,
+      review,
+      canReview: (request) => !request.headers.has('x-tool'),
+      canReviewChat: (id) => id === 'conversation' || id === 'here',
       canRead,
       canReadSession,
       tasks: {
@@ -432,5 +437,91 @@ describe('conversation work-state store growth', () => {
       expect(hidden).not.toHaveProperty([dropped]);
     // The bound is each person's own.
     expect(store.readHidden('b')).toEqual({ other: at(0) });
+  });
+});
+
+describe('personal Inbox review', () => {
+  test('scopes review to the owner, bounds the request and rechecks before writing or undoing', async () => {
+    const revision = 'a'.repeat(64);
+    const review = {
+      currentChat: 'here',
+      requirePullRequest: true,
+      requireWorktree: false,
+    };
+    const check = vi.fn(() => ({ revision, merged: 1, removed: 0 }));
+    const h = setup(check);
+    const route =
+      '/work-state?review=conversation&review=other&currentChat=here&requirePullRequest=1';
+    expect(
+      (
+        await h.app.request(route, {
+          headers: { 'x-person': 'human:other:member' },
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await h.app.request(route, { headers: { 'x-tool': 'true' } })).status,
+    ).toBe(403);
+    expect(
+      (await h.app.request('/work-state?' + 'review=conversation&'.repeat(11)))
+        .status,
+    ).toBe(400);
+    expect(
+      await (
+        await h.app.request('/work-state?share=conversation&destination=here')
+      ).json(),
+    ).toMatchObject({ data: { allowed: true } });
+    expect(
+      await (
+        await h.app.request('/work-state?share=conversation&destination=other')
+      ).json(),
+    ).toMatchObject({ data: { allowed: false } });
+    expect(check).not.toHaveBeenCalled();
+    expect(await (await h.app.request(route)).json()).toMatchObject({
+      data: {
+        review: [
+          { id: 'conversation', revision },
+          { id: 'other', reason: expect.any(String) },
+        ],
+      },
+    });
+    expect(check).toHaveBeenCalledWith(
+      'conversation',
+      review,
+      expect.anything(),
+    );
+    expect(h.write).not.toHaveBeenCalled();
+    const send = (body: unknown) =>
+      h.app.request('/conversation/work-state', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const save = { settled: true, revision, review };
+    check.mockReturnValueOnce({
+      revision: 'b'.repeat(64),
+      merged: 1,
+      removed: 0,
+    });
+    expect((await send(save)).status).toBe(409);
+    expect(h.write).not.toHaveBeenCalled();
+    const receipt = await send(save);
+    expect(receipt.status).toBe(200);
+    const {
+      data: { at },
+    } = (await receipt.json()) as { data: { at: string } };
+    expect((await send(save)).status).toBe(409);
+    expect(
+      (await send({ settled: false, undoAt: '2021-01-01T00:00:00Z' })).status,
+    ).toBe(409);
+    expect(h.write).toHaveBeenCalledTimes(1);
+    expect((await send({ settled: false, undoAt: at })).status).toBe(200);
+    expect(h.write).toHaveBeenCalledTimes(2);
+    h.canRead.mockImplementationOnce(async () => {
+      h.expire();
+      return true;
+    });
+    expect((await send(save)).status).toBe(403);
+    expect(h.write).toHaveBeenCalledTimes(2);
   });
 });

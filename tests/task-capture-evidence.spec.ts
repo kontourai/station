@@ -133,9 +133,6 @@ test.describe
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      await send(page, '/api/feature-previews/task-review', 'PUT', {
-        enabled: true,
-      });
       const repository = join(root, 'pricing-app');
       await createRepository(repository, 'main');
       const commit = execFileSync('git', ['rev-parse', 'HEAD'], {

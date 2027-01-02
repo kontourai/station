@@ -46,6 +46,7 @@ import { PageFrame, PageFrameActions } from '@/components/page-frame/PageFrame';
 import { ProjectFrame } from '@/views/project-page/ProjectFrame';
 import { ChatWorkspaceHeader } from '@/components/chat-dock/ChatWorkspaceHeader';
 import { ChatDockMobileHeader } from '@/components/chat-dock/ChatDockMobileHeader';
+import { ChatDockActiveIdentity } from '@/components/chat-dock/ChatDockActiveIdentity';
 import { ChatDockHeader } from '@/components/chat-dock/ChatDockHeader';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
 import { MobileInboxPanel } from '@/components/chat-dock/MobileInboxPanel';
@@ -84,6 +85,7 @@ function Shell() {
   const full = scene.dock === 'full';
   const chat = scene.showing === 'chat';
   const title = chat ? ${JSON.stringify(TITLE)} : scene.showing === 'start' ? 'New chat' : 'Chat';
+  const scope = scene.scope;
   const chrome = {
     canMaximize: true, isDockMaximized: full, isDockOpen: !collapsed,
     availableDockSlotPlacements: ['bottom'], effectiveDockSlotPlacement: 'bottom',
@@ -135,7 +137,7 @@ function Shell() {
             toolbarHeight={52} collapsedHeight={53} onSnap={noop} onCommitHeight={noop}
             onLiveHeight={noop} onDragStateChange={noop} />
           {bar === 'workspace' ? (
-            <RegionBar full={full}><ChatWorkspaceHeader chrome={chrome} title={title}
+            <RegionBar full={full}><ChatWorkspaceHeader chrome={chrome} scope={scope} title={title}
               meta={chat ? ${JSON.stringify(IDENTITY)} : undefined} isMobile={phone} fullscreen={false}
               paletteAnchor={paletteAnchor}
               inbox={{ column: false, open: false, needsYou: scene.needsYou, othersNeedYou: scene.needsYou, working: scene.working,
@@ -148,7 +150,7 @@ function Shell() {
               actions={scene.bare ? [] : chat ? [{ key: 'rename', label: 'Rename', onSelect: noop }] : paneRows} /></RegionBar>
           ) : bar === 'classic' ? (
             <ChatDockHeader regionVisible={!collapsed}
-              chatIdentity={<span className="chat-dock__active-identity-title">{title}</span>}
+              chatIdentity={scope ? <ChatDockActiveIdentity session={{ id:'test-chat',title, agentName:'Codex',agentSlug:'codex' }} scope={scope} onClose={noop} /> : <span className="chat-dock__active-identity-title">{title}</span>}
               chatControls={{ sessions: [], unreadCount: scene.unread, focusSession: noop,
                 onNewChat: noop, showing: scene.showing, onOpenDetails: noop }}
               workspaceControls={collapsed ? undefined : {
@@ -161,7 +163,7 @@ function Shell() {
               hasConversation={scene.showing !== 'none'}
               draftOpen={scene.showing === 'start'}
               inboxActive={scene.showing === 'inbox'}
-              sessionTitle={title}
+              scope={scope} sessionTitle={title}
               agentIdentity={chat ? { name: 'Codex', slug: 'codex' } : null}
               identityLine={chat ? ${JSON.stringify(IDENTITY)} : undefined}
               othersNeedYou={scene.needsYou} activeCount={scene.working} activeChatWorking={scene.workingHere}
@@ -586,6 +588,91 @@ const ROWS: [
     true,
   ],
 ];
+
+test.each([320, 390, 1440])(
+  'the Project takes priority over the model for chats with the same title at %ipx',
+  async (width) => {
+    const { browser, page, errors } = await mount(width);
+    try {
+      for (const theme of THEMES) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+        for (const bar of width === 1440
+          ? ['workspace', 'classic']
+          : ['workspace', 'dock']) {
+          for (const project of [
+            'Station engineering and product planning review',
+            'No project',
+          ]) {
+            const scope = {
+              project,
+              station: 'Studio',
+              agent: 'Codex',
+              model: 'GPT 6.3 Astra',
+              provider: 'Provider A',
+              access: 'Ask first',
+            };
+            await scene(page, {
+              bar,
+              scope,
+              covered: 'project',
+              showing: 'chat',
+              dock: 'full',
+            });
+            const trigger = page.getByRole('button', {
+              name: `Chat scope, ${project}`,
+            });
+            const label = trigger.getByText(project, { exact: true });
+            const geometry = await label.evaluate((node) => {
+              const box = node.getBoundingClientRect();
+              const parent = node.closest('button')!.getBoundingClientRect();
+              return {
+                width: box.width,
+                within:
+                  box.left >= parent.left &&
+                  box.right <= parent.right &&
+                  box.bottom <= parent.bottom + 1,
+                truncated: node.scrollWidth > node.clientWidth + 1,
+              };
+            });
+            expect(geometry.within).toBe(true);
+            expect(geometry.width).toBeGreaterThan(50);
+            if (project === 'No project')
+              expect(geometry.truncated).toBe(false);
+            await capture(
+              page,
+              `scope-${width}-${bar}-${theme}-${project === 'No project' ? 'none' : 'long'}`,
+            );
+            if (width === 1440) await trigger.click();
+            else await trigger.tap();
+            const dialog = page.getByRole('dialog', { name: 'Chat scope' });
+            await dialog.waitFor();
+            for (const value of Object.values(scope)) {
+              expect(
+                await dialog.getByText(value, { exact: true }).isVisible(),
+              ).toBe(true);
+            }
+            expect(
+              await dialog.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth + 1,
+              ),
+            ).toBe(true);
+            await dialog
+              .getByRole('button', { name: 'Close chat scope' })
+              .click();
+            await dialog.waitFor({ state: 'hidden' });
+          }
+        }
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  90_000,
+);
 
 test('at 390px every state of the dock shows the same controls in the same places in both phone bars', async () => {
   const { browser, page, errors } = await mount(390);

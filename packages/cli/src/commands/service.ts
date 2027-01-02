@@ -94,6 +94,18 @@ import {
   type ServiceSchedulingPolicy,
 } from './service-scheduling.js';
 import {
+  type DesktopOsBackend,
+  describeAppOwnedServiceAction,
+  installSmAppService,
+  parseDesktopOsBackendFlags,
+  readManifestOsBackend,
+  smAppServiceRegistration,
+  smAppServiceStatus,
+  trustedRegistrationHelper,
+  uninstallSmAppService,
+  validManifestOsBackend,
+} from './service-smappservice.js';
+import {
   installSystemd,
   startSystemd,
   stopSystemd,
@@ -203,6 +215,13 @@ export interface ServiceManifest {
   unitName?: string;
   unitPath: string;
   taskName?: string;
+  /**
+   * `smappservice` when the Station app registered the OS agent itself
+   * (desktop host lifecycle L5, #6021). Absent for the CLI's own backends.
+   */
+  osBackend?: DesktopOsBackend['osBackend'];
+  /** The app executable that answers registration calls for that backend. */
+  registrationHelper?: string;
 }
 
 /** Runtime-only rollback hook. JSON persistence deliberately omits functions. */
@@ -625,7 +644,8 @@ function readManifest(
       (!Array.isArray(manifest.allowedOrigins) ||
         manifest.allowedOrigins.some(
           (origin) => typeof origin !== 'string' || origin.length === 0,
-        )))
+        ))) ||
+    !validManifestOsBackend(manifest)
   ) {
     throw new ServiceManifestIntegrityError(
       `Invalid Station service manifest: ${path}`,
@@ -1337,14 +1357,25 @@ export function inspectServiceInstallation(
   const run = dependencies.run ?? defaultRun;
   const instanceId = resolveServiceTarget(lifecycle, fs);
   assertServiceIdentityAvailable(instanceId);
+  const inspectedManifestPath = join(
+    lifecycle.baseDir,
+    'service',
+    `${instanceId}.json`,
+  );
+  const appOwned =
+    platform === 'darwin'
+      ? readManifestOsBackend(fs, inspectedManifestPath)
+      : undefined;
   const registration =
-    platform === 'darwin'
-      ? launchdRegistration(instanceId, lifecycle)
-      : platform === 'linux'
-        ? systemdRegistration(instanceId, lifecycle)
-        : windowsRegistration(instanceId, lifecycle);
+    appOwned !== undefined
+      ? smAppServiceRegistration(instanceId, lifecycle)
+      : platform === 'darwin'
+        ? launchdRegistration(instanceId, lifecycle)
+        : platform === 'linux'
+          ? systemdRegistration(instanceId, lifecycle)
+          : windowsRegistration(instanceId, lifecycle);
   const legacyRegistrations =
-    platform === 'darwin'
+    platform === 'darwin' && appOwned === undefined
       ? legacyLaunchdRegistrations(instanceId, lifecycle)
       : undefined;
   const manifest = readManifest(
@@ -1359,11 +1390,15 @@ export function inspectServiceInstallation(
     readInstanceRegistry(lifecycle.baseDir).instances[instanceId] ?? null;
   const target = manifest ?? registration;
   const unit =
-    platform === 'darwin'
-      ? launchdStatus(target, { fs, run })
-      : platform === 'linux'
-        ? systemdStatus(target, { fs, run })
-        : windowsServiceStatus(target, { fs, run });
+    appOwned !== undefined
+      ? // No caller-supplied app executable here: report app ownership and
+        // never run the path the home's manifest records.
+        smAppServiceStatus(target, undefined, { fs, run })
+      : platform === 'darwin'
+        ? launchdStatus(target, { fs, run })
+        : platform === 'linux'
+          ? systemdStatus(target, { fs, run })
+          : windowsServiceStatus(target, { fs, run });
   return { instanceId, manifest, registry, unit };
 }
 
@@ -1374,6 +1409,11 @@ function createServiceInstancePlatformAdapter(input: {
   lifecycle: ServiceLifecycleArgs;
   run: CommandRunner;
   dependencies: ServiceDependencies;
+  /**
+   * Set for an app-owned registration (#6021): the verified app executable
+   * the caller supplied, or undefined when it supplied none.
+   */
+  appOwned?: { trusted: DesktopOsBackend | undefined };
 }): StationInstancePlatformAdapter {
   const { existing, registration, fs, lifecycle, run, dependencies } = input;
   const target = existing ?? registration;
@@ -1383,11 +1423,13 @@ function createServiceInstancePlatformAdapter(input: {
   // service runs with this same home.
   const stateHome = lifecycle.baseDir;
   const unitStatus = () =>
-    target.platform === 'darwin'
-      ? launchdStatus(target, { fs, run })
-      : target.platform === 'linux'
-        ? systemdStatus(target, { fs, run })
-        : windowsServiceStatus(target, { fs, run });
+    input.appOwned !== undefined
+      ? smAppServiceStatus(target, input.appOwned.trusted, { fs, run })
+      : target.platform === 'darwin'
+        ? launchdStatus(target, { fs, run })
+        : target.platform === 'linux'
+          ? systemdStatus(target, { fs, run })
+          : windowsServiceStatus(target, { fs, run });
   const supervisorState = (
     unit: Record<string, boolean | string | null>,
   ): InstanceState['supervisor'] => ({
@@ -1542,6 +1584,12 @@ export async function runServiceCommand(
     throw new Error(`Station user services are unsupported on ${platform}`);
   }
   assertServiceAction(action);
+  // The app-owned macOS backend (#6021). Parsed before anything else so a
+  // malformed pair refuses without touching the home.
+  const requestedOsBackend =
+    action === 'run' || action === 'update-home' || action === 'recover'
+      ? undefined
+      : parseDesktopOsBackendFlags(args.slice(1), platform).backend;
   if (lifecycle.homeSource === '--temp-home') {
     throw new Error('--temp-home cannot be used with service commands');
   }
@@ -1577,16 +1625,36 @@ export async function runServiceCommand(
   // generation runs with lifecycle.baseDir too: the one home every status
   // read and stop below passes for a prebuilt archive's records (#2675).
   const manifestPath = join(lifecycle.baseDir, 'service', `${instanceId}.json`);
+  // The registration an existing app-owned manifest was written with, so it
+  // validates without the flag; an explicit flag wins.
+  const osBackend =
+    requestedOsBackend ??
+    (platform === 'darwin'
+      ? readManifestOsBackend(fs, manifestPath)
+      : undefined);
   const registration =
-    platform === 'darwin'
-      ? launchdRegistration(instanceId, lifecycle)
-      : platform === 'linux'
-        ? systemdRegistration(instanceId, lifecycle)
-        : windowsRegistration(instanceId, lifecycle);
+    osBackend !== undefined
+      ? smAppServiceRegistration(instanceId, lifecycle)
+      : platform === 'darwin'
+        ? launchdRegistration(instanceId, lifecycle)
+        : platform === 'linux'
+          ? systemdRegistration(instanceId, lifecycle)
+          : windowsRegistration(instanceId, lifecycle);
   const legacyRegistrations =
-    platform === 'darwin'
+    platform === 'darwin' && osBackend === undefined
       ? legacyLaunchdRegistrations(instanceId, lifecycle)
       : undefined;
+  if (
+    requestedOsBackend !== undefined &&
+    fs.existsSync(manifestPath) &&
+    readManifestOsBackend(fs, manifestPath) === undefined
+  ) {
+    // Moving a CLI-installed launchd service under the app would leave its
+    // plist loaded beside the app's agent. CLI installs stay as they are.
+    throw new Error(
+      `Station user service ${instanceId} was installed from the command line. Keep using it as is, or uninstall it with \`station service uninstall --instance=${shellArgument(instanceId)}\` before the Station app manages it.`,
+    );
+  }
   const existing = readManifest(
     fs,
     manifestPath,
@@ -1598,11 +1666,39 @@ export async function runServiceCommand(
   const priorManifestContent = existing
     ? fs.readFileSync(manifestPath, 'utf8')
     : null;
+  // The only app executable any action here may run: the caller's own flag,
+  // positively verified, and matching what the manifest recorded.
+  const recordedOsBackend: DesktopOsBackend | undefined =
+    existing?.osBackend !== undefined &&
+    existing.registrationHelper !== undefined
+      ? {
+          osBackend: existing.osBackend,
+          registrationHelper: existing.registrationHelper,
+        }
+      : undefined;
+  const verifiedOsBackend = (): DesktopOsBackend =>
+    trustedRegistrationHelper(fs, requestedOsBackend, recordedOsBackend);
+  const appOwnedAdapter =
+    osBackend === undefined
+      ? undefined
+      : {
+          trusted:
+            requestedOsBackend === undefined ? undefined : verifiedOsBackend(),
+        };
   const priorRegistryEntry =
     readInstanceRegistry(lifecycle.baseDir).instances[instanceId] ?? null;
 
   if (action === 'run') {
     await superviseService({ ...lifecycle, instanceName: instanceId });
+    return;
+  }
+
+  if (
+    existing?.osBackend !== undefined &&
+    (action === 'start' || action === 'stop')
+  ) {
+    console.error(describeAppOwnedServiceAction(action, instanceId));
+    process.exitCode = 1;
     return;
   }
 
@@ -1614,6 +1710,9 @@ export async function runServiceCommand(
     // the registry write below makes it non-empty. Writing instances.json into
     // an unestablished home would otherwise trip the fresh-home schema guard
     // (STATION_HOME_RESET_REQUIRED) on the subsequent sync.
+    // Verify the app executable before the home or registry changes.
+    const installOsBackend =
+      osBackend === undefined ? undefined : verifiedOsBackend();
     ensureStationHomeSchemaSync(lifecycle.baseDir);
     const registryEntry =
       readInstanceRegistry(lifecycle.baseDir).instances[instanceId] ?? null;
@@ -1816,6 +1915,21 @@ export async function runServiceCommand(
         );
       }
       if (platform === 'win32') placeLauncher();
+      if (platform === 'darwin' && installOsBackend !== undefined)
+        return installSmAppService(instanceId, {
+          ...common,
+          backend: installOsBackend,
+          servicePath: captureServicePath(run, fs, location),
+          ...(priorInstance?.found
+            ? {
+                stopOwnedInstance: () =>
+                  stop({
+                    instanceName: instanceId,
+                    stateHome: lifecycle.baseDir,
+                  }),
+              }
+            : {}),
+        });
       return platform === 'darwin'
         ? installLaunchd(instanceId, {
             ...common,
@@ -1965,17 +2079,23 @@ export async function runServiceCommand(
             );
           }
           const recovered =
-            manifest.platform === 'darwin'
-              ? installLaunchd(instanceId, {
+            manifest.platform === 'darwin' && installOsBackend !== undefined
+              ? installSmAppService(instanceId, {
                   ...common,
+                  backend: installOsBackend,
                   servicePath: captureServicePath(run, fs, location),
                 })
-              : manifest.platform === 'linux'
-                ? installSystemd(instanceId, {
+              : manifest.platform === 'darwin'
+                ? installLaunchd(instanceId, {
                     ...common,
                     servicePath: captureServicePath(run, fs, location),
                   })
-                : installWindowsService(instanceId, common);
+                : manifest.platform === 'linux'
+                  ? installSystemd(instanceId, {
+                      ...common,
+                      servicePath: captureServicePath(run, fs, location),
+                    })
+                  : installWindowsService(instanceId, common);
           recovered.installedAt = (
             dependencies.now ?? (() => new Date())
           )().toISOString();
@@ -2072,7 +2192,10 @@ export async function runServiceCommand(
         run,
       );
     }
-    if (target.platform === 'darwin') uninstallLaunchd(target, { fs, run });
+    if (target.platform === 'darwin' && osBackend !== undefined)
+      uninstallSmAppService(target, verifiedOsBackend(), { fs, run });
+    else if (target.platform === 'darwin')
+      uninstallLaunchd(target, { fs, run });
     else if (target.platform === 'linux') uninstallSystemd(target, { fs, run });
     else uninstallWindowsService(target, { fs, run });
     if (!archiveLauncher)
@@ -2104,6 +2227,7 @@ export async function runServiceCommand(
         lifecycle,
         run,
         dependencies,
+        appOwned: appOwnedAdapter,
       }),
     );
     const outcome = await reconciler.reconcile({
@@ -2151,6 +2275,7 @@ export async function runServiceCommand(
         lifecycle: unitLifecycle,
         run,
         dependencies,
+        appOwned: appOwnedAdapter,
       }),
     ).inspect({ version: STATION_INSTANCE_STATE_VERSION, instanceId });
     observed = { ...unitState, allowedOrigins: staleManifest.allowedOrigins };
@@ -2163,6 +2288,7 @@ export async function runServiceCommand(
       lifecycle,
       run,
       dependencies,
+      appOwned: appOwnedAdapter,
     }),
   ).inspect({ version: STATION_INSTANCE_STATE_VERSION, instanceId });
   const scheduling: ServiceSchedulingPolicy =

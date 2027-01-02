@@ -30,6 +30,7 @@ import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext'
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import type { ChatSession } from '../types';
+import { VerifiedChatHost } from './helpers/verified-chat-host';
 
 type AreaProps = {
   onExecutionModelSelect?: unknown;
@@ -95,21 +96,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
 }));
-// A verified Station: staging an Agent change (graduated 2026-12-21) has
-// settled, so Switch agent is decided by the hold, not "Checking…".
-vi.mock('../contexts/AuthorityPersistenceContext', async (load) => {
-  const actual =
-    await load<typeof import('../contexts/AuthorityPersistenceContext')>();
-  return {
-    ...actual,
-    useAuthorityPersistence: () => ({
-      ...actual.useAuthorityPersistence(),
-      status: 'verified',
-      namespace: 'host-namespace',
-      observation: { principal: { id: 'operator' } },
-    }),
-  };
-});
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,
@@ -324,6 +310,7 @@ async function renderPane(): Promise<AreaProps> {
         </NavigationProvider>
       </KeyboardShortcutsProvider>
     </QueryClientProvider>,
+    { wrapper: VerifiedChatHost },
   );
   await screen.findByTestId('content-area');
   const props = (contentArea as { props: null | AreaProps }).props;

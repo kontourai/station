@@ -96,6 +96,8 @@ Moves so far:
 
 - Chat font size, answer delivery and dock behavior are in `chat`. Open a diff
   to change **Split view** and **Wrap lines**. Neither has a Settings deep link.
+- `/settings?view=appearance&highlight=experimental-language` focuses
+  **Language**. This device setting is available with Developer tools off.
 - Color themes: the theme and accent controls moved to the Appearance page
   (`/appearance`, opened from the command palette and these rows). The `theme` and `accent-color` rows
   stay in `appearance` with their ids, as links to that page (Theme also keeps

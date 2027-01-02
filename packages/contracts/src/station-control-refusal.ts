@@ -49,6 +49,11 @@ export function parseStationControlRefusal(
   value: unknown,
 ): StationControlRefusalView | undefined {
   if (stationControlToolName(toolName) === undefined) return undefined;
+  return stationControlRefusalView(stationControlResult(value));
+}
+
+/** The complete MCP result, either direct or wrapped in a single text block. */
+export function stationControlResult(value: unknown): unknown {
   const body = parseJsonObject(value);
   // An engine may hand back the MCP result itself: one text item that is
   // the envelope.
@@ -58,10 +63,8 @@ export function parseStationControlRefusal(
     content.length === 1 &&
     (content[0] as { type?: unknown })?.type === 'text'
   )
-    return stationControlRefusalView(
-      parseJsonObject((content[0] as { text?: unknown }).text),
-    );
-  return stationControlRefusalView(body);
+    return parseJsonObject((content[0] as { text?: unknown }).text);
+  return body;
 }
 
 function parseJsonObject(value: unknown): unknown {

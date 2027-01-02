@@ -35,7 +35,6 @@ import {
   ACTIONS_GROUP,
   CHATS_GROUP,
   emptyQueryGroups,
-  GO_TO_GROUP,
   leadWithEmptyQueryActions,
   type PaletteCommand,
   rankCommands,
@@ -832,7 +831,7 @@ export function GlobalFind({
         }}
       >
         {(guided
-          ? [GO_TO_GROUP, ACTIONS_GROUP, CHATS_GROUP]
+          ? [...new Set(visible.map((row) => row.group))]
           : [prefixed ? ACTIONS_GROUP : '']
         ).map((label) => {
           const section = guided

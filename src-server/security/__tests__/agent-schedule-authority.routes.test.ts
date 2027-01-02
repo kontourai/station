@@ -4861,7 +4861,7 @@ describe('Project schedule membership', () => {
       for (const attempt of [key, 'weekly-review-2']) {
         const held = await run(attempt);
         expect(held.status).toBe(409);
-        expect(held.body.error).toContain('Enable Project schedules');
+        expect(held.body.error).toContain('Turn on Project schedules');
         expect(held.body).not.toHaveProperty('persisted');
       }
       expect((await request('GET', `${path}/logs`)).body.data).toEqual([

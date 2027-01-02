@@ -399,6 +399,9 @@ describe('ChatDockBody terminal-session marker (station#1827)', () => {
       { name: 'Sign in to tool' },
       { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
     );
+    expect(screen.getByText('Tool sign-in required')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Tool sign-in required')).toBeNull();
     expect(screen.getByText(/Sign in to this tool integration/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     fireEvent.click(action);
@@ -1474,6 +1477,56 @@ describe('a failed turn read back from stored events', () => {
       orchestrationSessionStarted: true,
       messages: [],
     } as Partial<ChatSession>);
+
+  test('reopening a cooldown preserves its failure and only retries when asked', async () => {
+    sdk.fetchWindow.mockResolvedValue(
+      window([
+        {
+          method: 'turn.started',
+          provider: 'opencode',
+          turnId: 'limited',
+          prompt: 'hello',
+        },
+        {
+          method: 'runtime.error',
+          provider: 'opencode',
+          turnId: 'limited',
+          severity: 'error',
+          code: 'engine-turn-failed',
+          message:
+            'The OpenCode turn failed: All credentials for model example are cooling down via provider codex (last error: usage_limit_reached: The usage limit has been reached)',
+        },
+      ]),
+    );
+    const chatInput = buildChatInput();
+    renderDock(
+      {
+        ...reopened(),
+        provider: 'opencode',
+        model: 'codex/example',
+        agentConnectionId: engineConnectionId('work'),
+      },
+      vi.fn(),
+      chatInput,
+    );
+    const retry = await screen.findByRole(
+      'button',
+      { name: 'Send again' },
+      { timeout: LAZY_TRANSCRIPT_TIMEOUT_MS },
+    );
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(
+      screen.getByText(/Provider limit reached · codex\/example/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.getByText(/Provider limit reached/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(chatInput.handleSend).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(chatInput.handleSend).toHaveBeenCalledWith('hello', []),
+    );
+  });
 
   test('keeps Send again and Troubleshoot this, and both act on that turn', async () => {
     sdk.fetchWindow.mockResolvedValue(

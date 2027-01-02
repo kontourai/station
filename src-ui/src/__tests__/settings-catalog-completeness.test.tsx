@@ -152,7 +152,10 @@ const EVERY_SECTION_VIEW = 'every-section';
 vi.mock('../views/settings/settings-pages', async (importOriginal) => {
   const original =
     await importOriginal<typeof import('../views/settings/settings-pages')>();
-  const sections = original.SETTINGS_PAGES.flatMap((page) => page.sections);
+  const sections = original.SETTINGS_PAGES.flatMap((page) => [
+    ...page.sections,
+    ...('behind' in page ? page.behind : []),
+  ]);
   return {
     ...original,
     SETTINGS_PAGES: [
@@ -189,13 +192,8 @@ vi.mock('../views/settings/ApprovalGuardianEditor', async (importOriginal) => {
 const stationHealth = vi.hoisted(() => ({
   current: { status: 'connected' } as { status: string; reason?: string },
 }));
-vi.mock('@kontourai/station-connect', async () => ({
-  // The real wording table, so a test reads the sentence a person reads.
-  connectionFailureCopy: (
-    await vi.importActual<typeof import('@kontourai/station-connect')>(
-      '@kontourai/station-connect',
-    )
-  ).connectionFailureCopy,
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   QRDisplay: () => <div />,
   useConnections: () => ({
     activeConnection: {
@@ -373,7 +371,10 @@ vi.mock('@kontourai/station-sdk', async () => {
                   ],
                 },
               },
-    usePluginsQuery: () => ({ data: [] }),
+    // Privacy only shows Plugin visibility when there is a plugin to share.
+    usePluginsQuery: () => ({
+      data: [{ name: 'calendar', displayName: 'Calendar' }],
+    }),
     useSetPluginVisibilityMutation: () => ({ mutate: vi.fn(), isError: false }),
     // Discriminates on the refusal, not on "any error": a failure that is not
     // a refusal must stay distinguishable, or the failed-operator case below
@@ -1534,15 +1535,6 @@ describe('settings catalog completeness', () => {
         name: 'Project sharing with local accounts',
       });
     }
-    if (sections.includes('telemetry')) {
-      await screen.findByRole('group', { name: 'Usage sharing' });
-      const advanced = container.querySelector(
-        '[data-catalog-id="usage-telemetry"] > details',
-      );
-      if (!advanced) throw new Error('Missing sharing Advanced controls');
-      advanced.setAttribute('open', '');
-      fireEvent(advanced, new Event('toggle'));
-    }
     return [
       ...container.querySelectorAll<HTMLElement>('[data-catalog-id]'),
     ].map((node) => node.dataset.catalogId!);
@@ -1554,7 +1546,10 @@ describe('settings catalog completeness', () => {
    */
   async function renderedCatalogIdsOnEveryPage(): Promise<string[]> {
     const rendered: string[] = [];
-    const views: readonly string[] = SETTINGS_PAGES.map(({ id }) => id);
+    const views: readonly string[] = SETTINGS_PAGES.flatMap((page) => [
+      page.id,
+      ...('behind' in page ? page.behind : []),
+    ]);
     for (const view of views) {
       if (view === EVERY_SECTION_VIEW) continue;
       window.history.replaceState({}, '', `/settings?view=${view}`);
@@ -3287,11 +3282,24 @@ describe('settings catalog completeness', () => {
   );
 
   test.each([
+    ['日本語', 'experimental-language'],
+    ['العربية', 'experimental-language'],
+    ['español', 'experimental-language'],
     ['catppuccin', 'theme'],
     ['color theme', 'theme'],
     ['accent', 'accent-color'],
   ])('Settings search for "%s" still finds the %s row', (query, id) => {
     expect(matchingSettingsRows(query).map((entry) => entry.id)).toContain(id);
+  });
+
+  test('finds localized control labels while preserving operator restrictions', () => {
+    const rows = matchingSettingsRows('Idioma', {
+      text: () => 'Idioma',
+      isOperator: false,
+    });
+    expect(rows.map((entry) => entry.id)).toContain('experimental-language');
+    expect(rows.some((entry) => entry.conditional === 'operator')).toBe(false);
+    expect(rows.some((entry) => entry.requiresDeveloperTools)).toBe(false);
   });
 
   test('focuses a deep-linked editable field in the Agent runs section', async () => {
@@ -4182,9 +4190,9 @@ describe('settings catalog completeness', () => {
   );
 
   test('choices for both receivers are saved one by one', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
     withChoices({ kontour: 'off', operator: 'off' });
     await renderSettings();
+    fireEvent.click(screen.getByText(/^Usage numbers to your own receiver/));
     for (const receiver of ['kontour', 'operator'] as const)
       fireEvent.click(receiverChoice(receiver, 'Daily report'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -4207,6 +4215,7 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Default chat font size'), {
       target: { value: '18' },
     });
+    fireEvent.click(screen.getByText(/^Usage numbers to your own receiver/));
     fireEvent.click(receiverChoice('operator', 'Send nothing'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));

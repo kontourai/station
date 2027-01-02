@@ -1568,11 +1568,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
 
   test('conversations: B’s callers see B’s, never A’s; a bound operator sees A’s; the raw token none', async () => {
     const { base } = await setup();
+    // The route list_conversations reads: the owner-scoped chat discovery.
+    const discovery = '/api/conversations?view=discovery&agent=station';
     for (const [label, caller] of Object.entries(B_CALLERS)) {
-      expect([
-        label,
-        conversationIds(await asTool(caller, '/agents/station/conversations')),
-      ]).toEqual([label, ['b-conv']]);
+      expect([label, conversationIds(await asTool(caller, discovery))]).toEqual(
+        [label, ['b-conv']],
+      );
       expect([
         label,
         transcript(
@@ -1583,17 +1584,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         ).includes('A-PRIVATE-TRANSCRIPT'),
       ]).toEqual([label, true, false]);
     }
-    expect(
-      conversationIds(
-        await asTool(BOUND_OPERATOR, '/agents/station/conversations'),
-      ),
-    ).toEqual(['a-conv']);
-    expect(
-      (await asTool('raw-token', '/agents/station/conversations')).code,
-    ).toBe('station_control_caller_required');
-    expect((await asTool(NO_OWNER, '/agents/station/conversations')).code).toBe(
+    expect(conversationIds(await asTool(BOUND_OPERATOR, discovery))).toEqual([
+      'a-conv',
+    ]);
+    expect((await asTool('raw-token', discovery)).code).toBe(
+      'station_control_caller_required',
+    );
+    expect((await asTool(NO_OWNER, discovery)).code).toBe(
       'station_control_role_required',
     );
+    // No tool reads the per-agent list any more, so it is closed to agents.
+    expect(
+      (await asTool(BOUND_OPERATOR, '/agents/station/conversations')).code,
+    ).toBe('station_control_route_unmapped');
     // The operator's own UI is unchanged: its own conversations.
     expect(
       conversationIds(

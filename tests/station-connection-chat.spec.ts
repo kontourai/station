@@ -293,12 +293,6 @@ test('an authorized sender follows up on a completed peer task from Chats withou
   stations,
 }) => {
   const { source, receiverId, streams } = stations;
-  await stationJson(
-    source,
-    '/api/feature-previews/station-fleet-dashboard',
-    'PUT',
-    { enabled: true },
-  );
   const prompt = 'Prepare the release notes';
   const firstReply = 'The release notes are ready.';
   const dispatch = await page.request.post(
@@ -470,12 +464,6 @@ test('a paired Station shows how its machine is coping only while its owner shar
   stations,
 }) => {
   const { source, receiver, delegationDeviceId } = stations;
-  await stationJson(
-    source,
-    '/api/feature-previews/station-fleet-dashboard',
-    'PUT',
-    { enabled: true },
-  );
   const share = (shared: boolean) =>
     stationJson(
       receiver,

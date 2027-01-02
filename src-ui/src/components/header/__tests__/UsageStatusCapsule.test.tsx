@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { HeaderUsageStatus } from '../HeaderUsageStatus';
 
@@ -128,6 +129,7 @@ function mountHeaderUsage(usedPercent: number) {
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
+  markHomeStartPainted();
   render(tree());
   return { transport, resetsAt };
 }

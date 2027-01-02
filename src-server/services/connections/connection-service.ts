@@ -1045,6 +1045,7 @@ export class ConnectionService {
           | 'dispose'
           | 'knows'
           | 'noteSignedInAgain'
+          | 'routeFailures'
           | 'signInWorkingSince'
         >
       >,
@@ -2179,6 +2180,10 @@ export class ConnectionService {
             }
           : runtime;
       const provider = engineRuntime.config.provider;
+      if (engineRuntime.type === 'acp') {
+        const failures = this.runtimeAuthHealth?.routeFailures?.(runtime.id);
+        if (failures?.length) engineRuntime.routeFailures = failures;
+      }
       const failure =
         typeof provider === 'string'
           ? this.signInRefusal(provider, activeAccounts.get(runtime.id))

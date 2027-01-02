@@ -175,7 +175,7 @@ async function reviewInvitation(
       ).toBeVisible();
       await expectEndAction(
         inviteDialog.getByRole('button', {
-          name: 'Feature previews',
+          name: 'Sign-in address',
           exact: true,
         }),
       );
@@ -674,7 +674,7 @@ test.describe
         );
         await expectEndAction(
           sharing.getByRole('button', {
-            name: 'Feature previews',
+            name: 'Sign-in address',
             exact: true,
           }),
         );
@@ -1150,13 +1150,7 @@ test.describe
             device.id !== admittedDeviceId,
         );
         expect(newDevices).toHaveLength(1);
-        await checkGuestPresence(
-          live.api,
-          operatorHeaders,
-          guest,
-          viewer,
-          capture,
-        );
+        await checkGuestPresence(guest, viewer, capture);
 
         // Grant both browsers participation. Only Project membership should now differ.
         const grant = await fetch(

@@ -15,6 +15,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -123,7 +124,8 @@ function Setup({
       change.isPending ||
       (change.isError && change.variables.kind === 'allow') ||
       (view != null && view.phase !== 'choose'));
-  useEffect(() => {
+  // Keep Open room out of the first paint while the copy check owns the room.
+  useLayoutEffect(() => {
     if (!reserved || !onReservedChange) return;
     onReservedChange(true);
     return () => onReservedChange(false);

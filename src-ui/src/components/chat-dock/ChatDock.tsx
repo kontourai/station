@@ -251,7 +251,11 @@ import {
   type EffectiveModelSource,
   isSessionWorkActive,
 } from '../../utils/execution';
-import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
+import {
+  displayProvider,
+  sessionProjectLabel,
+  sessionTitle,
+} from '../../utils/sessionDisplay';
 import { COMPUTERS_PATH } from '../../views/connections-hub/connection-sections';
 import { withConversationInventory } from '../../views/home/conversation-inventory-facts';
 import {
@@ -301,7 +305,11 @@ import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { LandscapeSlot } from '../LandscapeSlot';
 import { LazyBoundary, noCard } from '../LazyBoundary';
-import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
+import {
+  GLOBAL_CONTEXT,
+  NO_PROJECT_LABEL,
+  PROJECT_PENDING_LABEL,
+} from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneCompanion';
@@ -334,6 +342,7 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
+import { type ChatScope, ChatScopeLine } from './ChatScopeLine';
 import { useListedChats } from './listed-chats';
 import { withOpenRequests } from './row-requests';
 import './ChatWorkspaceHeader.css';
@@ -346,10 +355,11 @@ import type { ContinuedOnStation } from './ConversationStationHandoff';
 import {
   chatIdentityLine,
   chatModelLabel,
+  chatModelProvider,
+  chatProjectLabel,
   effectiveChatModelId,
   inboxPanelMounts,
   resolveNewChatModalDefaultProjectSlug,
-  resolveSessionProjectMismatchLabel,
   shouldRouteScopedChatProject,
 } from './chat-dock-utils';
 import {
@@ -1055,7 +1065,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     chrome;
   const agents = useAgents();
   const agentsLoaded = useAgentsLoaded();
-  const { projects, isConfirmedLoaded: projectsConfirmed } = useProjects();
+  const {
+    projects,
+    isConfirmedLoaded: projectsConfirmed,
+    isLoading: projectsLoading,
+  } = useProjects();
   const { showToast, upsertToast, dismissToast } = useToast();
   // station#3687 seams 3/5: an inbox click that opened nothing says so.
   const showInboxOpenFailure = useCallback(
@@ -2440,12 +2454,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // immutable project) still wins when active — it is a stronger, explicit
   // statement of "only this project's chats" than the dock's ambient memory.
   const dockProjectSlug = scopedProjectSlug ?? dockChromeProjectSlug;
-  const sessionProjectMismatchLabel = resolveSessionProjectMismatchLabel({
-    scopedProjectSlug,
-    dockProjectSlug,
-    sessionProjectSlug: activeSession?.projectSlug,
-    sessionProjectName,
-  });
   const executionSelection = useNewChatSelectionModel({
     agents,
     projects,
@@ -2720,16 +2728,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const importedSession = orchestrationSessions.find(
     (session) => session.threadId === importedSessionId,
   );
-  const visibleSessionProjectMismatchLabel = importedSessionId
-    ? resolveSessionProjectMismatchLabel({
-        scopedProjectSlug,
-        dockProjectSlug,
-        sessionProjectSlug: importedSession?.projectSlug,
-        sessionProjectName: projects.find(
-          (project) => project.slug === importedSession?.projectSlug,
-        )?.name,
-      })
-    : sessionProjectMismatchLabel;
   const importedTitle = importedSession
     ? sessionTitle(importedSession)
     : 'Chat';
@@ -6187,6 +6185,80 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorEngine =
     activeOrchestrationSession?.provider ?? activeSession?.provider;
   const { activeConnection } = useConnections();
+  const [draftScope, setDraftScope] = useState<ChatScope>();
+  const currentStation = activeConnection?.name ?? 'This Station';
+  const chatScope = (): ChatScope | undefined => {
+    if (showNewChatModal)
+      return draftScope ?? { project: PROJECT_PENDING_LABEL };
+    if (importedSessionId) {
+      if (!importedSession)
+        return {
+          project:
+            orchestrationSessionsStatus === 'pending'
+              ? PROJECT_PENDING_LABEL
+              : 'Project unavailable',
+        };
+      const project = sessionProjectLabel(importedSession);
+      return {
+        project:
+          (!importedSession.delegation &&
+            projects.find(({ slug }) => slug === project)?.name) ||
+          project ||
+          NO_PROJECT_LABEL,
+        station: taskStation ?? currentStation,
+        agent: importedSession.assignedAgentSlug,
+        provider: importedSession.modelRoute?.label,
+        model:
+          importedSession.reportedModel ??
+          importedSession.appliedModel ??
+          importedSession.effectiveModel,
+        access: 'View only',
+      };
+    }
+    if (coveringStaleChat)
+      return {
+        project: showOpeningIdentity
+          ? PROJECT_PENDING_LABEL
+          : 'Project unavailable',
+      };
+    if (!activeSession) return;
+    const approval =
+      activeOrchestrationSession?.appliedApprovalMode ??
+      activeSession.lastAppliedApprovalMode;
+    return {
+      project: chatProjectLabel(
+        activeSession,
+        sessionProjectName,
+        activeOrchestrationSession,
+        activeOrchestrationSessionRead,
+      ),
+      station:
+        chatStationName ??
+        conversationConnection?.stationName ??
+        (hostConversation ? currentStation : undefined),
+      agent: activeChatAgent?.name ?? activeSession.agentName,
+      provider:
+        activeOrchestrationSession?.modelRoute?.label ??
+        chatModelProvider(
+          effectiveModels,
+          inspectorModelId,
+          activeSession.providerId,
+        ) ??
+        (activeSession.providerId
+          ? modelConnections.find(({ id }) => id === activeSession.providerId)
+              ?.name
+          : undefined),
+      model: inspectorIdentity.model,
+      access:
+        conversationAccessFor(activeSession, conversationConnection)
+          ?.continue === false
+          ? 'View only'
+          : approval
+            ? approvalModeLabel(approval)
+            : undefined,
+    };
+  };
+  const headerScope = chatScope();
   const chatInspectorData = activeSession?.conversationId
     ? {
         conversationId: activeSession?.conversationId ?? '',
@@ -7621,6 +7693,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     chrome={chrome}
                     fullscreen={isFullscreenPlacement}
                     isMobile={isMobile}
+                    scope={headerScope}
                     title={headerTitle ?? 'Chat'}
                     untitled={headerTitle === 'New chat'}
                     stationName={chatStationName}
@@ -7764,11 +7837,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         />
                       ) : undefined
                     }
-                    sessionProjectMismatchLabel={
-                      showNewChatModal || showOpeningIdentity
-                        ? undefined
-                        : visibleSessionProjectMismatchLabel
-                    }
+                    scope={headerScope}
                     activeCount={openChatsAtWork.size}
                     activeChatWorking={Boolean(
                       frontChat && openChatsAtWork.has(frontChat.id),
@@ -7891,10 +7960,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 ) : (
                   <ChatDockHeader
                     retainIdentityInNamedPane={Boolean(importedSessionId)}
+                    namedPaneScope={
+                      headerScope && <ChatScopeLine scope={headerScope} />
+                    }
                     chatIdentity={
                       showNewChatModal || showOpeningIdentity ? (
                         <div className="chat-dock__active-identity">
-                          <div className="chat-dock__active-identity-text">
+                          <div className="chat-dock__identity-lines">
                             <span className="chat-dock__active-identity-title">
                               {showNewChatModal
                                 ? newChatDraftTitle
@@ -7902,11 +7974,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   ? 'Chat'
                                   : openingLabel}
                             </span>
+                            {headerScope && (
+                              <ChatScopeLine scope={headerScope} />
+                            )}
                           </div>
                         </div>
                       ) : importedSessionId ? (
                         <>
                           <ChatDockActiveIdentity
+                            scope={headerScope}
                             session={{
                               id: importedSessionId,
                               title: importedTitle,
@@ -7927,6 +8003,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         </>
                       ) : activeSession ? (
                         <ChatDockActiveIdentity
+                          scope={headerScope}
                           session={
                             restoredTitle
                               ? { ...activeSession, title: restoredTitle }
@@ -8232,6 +8309,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   onFirstSend: onDraftFirstSend,
                                   startRefusal: newChatRequest?.startRefusal,
                                   onDraftChange: reportNewChatDraft,
+                                  onScopeChange: setDraftScope,
+                                  projectsUnavailable:
+                                    !projectsConfirmed && !projectsLoading,
                                   onProjectChosen: moveDraftToProject,
                                   projectBindable:
                                     !hasImmutableProjectScope && !forkSource,

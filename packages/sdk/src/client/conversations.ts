@@ -117,6 +117,8 @@ export async function searchConversationMessages(
   return result.data ?? [];
 }
 
+export * from './conversation-inventory';
+
 export interface ConversationInventoryPage<T = unknown> {
   /** On a global runtime page, whether a separate file history can be paged. */
   fileHistoryAvailable?: boolean;
@@ -423,6 +425,8 @@ export async function acknowledgeConversation(
  * while the value equals the chat's `settled` time.
  */
 export interface ConversationWorkState {
+  /** A personal Inbox that supports conditional review and Undo. */
+  canReview?: true;
   settled: Record<string, string>;
   hidden?: Record<string, string>;
   autoSettled?: Record<string, string>;

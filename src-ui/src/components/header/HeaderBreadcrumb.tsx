@@ -1,5 +1,6 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useUiLabels } from '../../i18n/UiMessages';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
 import { focusProviderLink } from '../page-frame/provider-breadcrumb-focus';
@@ -61,6 +62,7 @@ export default function HeaderBreadcrumb({
     breadcrumb;
   const isMobile = useIsMobile();
   const pageName = usePageName();
+  const text = useUiLabels();
   if (projectSlug) {
     return (
       <>
@@ -79,7 +81,7 @@ export default function HeaderBreadcrumb({
         )}
         {/* A phone's bar has room for the project's name alone. */}
         {projectPage && !isMobile && (
-          <CurrentCrumb name={projectPage} first={!projectName} />
+          <CurrentCrumb name={text(projectPage)} first={!projectName} />
         )}
         {paneDescriptorId && (
           <PaneCrumb
@@ -95,6 +97,8 @@ export default function HeaderBreadcrumb({
 
   const { sectionRoot, item, under, heading } = sectionCrumbs(view);
   const itemView = item?.view;
+  const sectionLabel = text(section);
+  const itemLabel = item && text(item.label);
   return (
     <>
       <span
@@ -106,7 +110,7 @@ export default function HeaderBreadcrumb({
           },
         )}
       >
-        {section}
+        {sectionLabel}
       </span>
       {item && (
         <>
@@ -121,14 +125,14 @@ export default function HeaderBreadcrumb({
               }
               {...activatable(() => onNavigate(itemView), { role: 'link' })}
             >
-              {item.label}
+              {itemLabel}
             </span>
           ) : (
             <span
               aria-current="page"
               className="app-toolbar__breadcrumb-current"
             >
-              {item.label}
+              {itemLabel}
             </span>
           )}
         </>
@@ -137,7 +141,11 @@ export default function HeaderBreadcrumb({
       {under &&
         pageName &&
         pageName !== (item?.label ?? section) &&
-        pageName !== heading && <CurrentCrumb name={pageName} />}
+        pageName !== (itemLabel ?? sectionLabel) &&
+        pageName !== heading &&
+        (!heading || pageName !== text(heading)) && (
+          <CurrentCrumb name={pageName} />
+        )}
     </>
   );
 }

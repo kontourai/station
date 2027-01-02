@@ -63,8 +63,15 @@ vi.mock('../lib/retryableUiChunk', () => ({
     },
   }),
 }));
-vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibility: () => ({ flags: new Set(), previewsLoading: false }),
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useNotificationPreferencesQuery: () => ({
+    data: { perProject: {} },
+    isLoading: false,
+  }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useProjects: () => ({ projects: [], isLoading: false }),
 }));
 vi.mock('../contexts/ToastContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ToastContext')>()),

@@ -425,7 +425,9 @@ test('with no delegation grant, one quiet line stands in for the section, and Ad
 
   const form = await screen.findByRole('group', { name: 'Add a grant' });
   expect(form.closest('details')?.open).toBe(true);
-  expect(form.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement).toBe(
+    within(form).getByRole('button', { name: 'Access, Confined coding' }),
+  );
   expect(screen.queryByText(QUIET_LINE)).toBeNull();
   for (const [label, value] of [
     ['Agents', 'writer'],

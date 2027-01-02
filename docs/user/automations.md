@@ -104,9 +104,10 @@ paused. If it used somebody else's chat, it gets its own chat. If Station
 can't tell which agent to use, create the automation again.
 
 **Held** means an enabled Project schedule cannot start because its Project is
-unavailable, paused or archived, or because the Project schedules preview is
-off. The schedule keeps its rule, but **Run now** is disabled and there is
-no forecast while the hold lasts. You can still pause or delete it.
+unavailable, paused or archived, or because **Project schedules** is off in
+**Settings → Agent runs**. The schedule keeps its rule, but **Run now** is
+disabled and there is no forecast while the hold lasts.
+You can still pause or delete it.
 
 - **When** shows the schedule in its own zone ("Weekdays at 8:00 AM, Denver
   time"). For a cron schedule it lists up to three upcoming runs on your clock,
@@ -880,7 +881,8 @@ running one:
    every new issue and new pull request rule.
 2. Let their runs settle. Pending runs are refused on the next scheduler
    tick; finish or stop any Task that is running or waiting.
-3. Then turn the preview off and switch.
+3. Turn off **GitHub automation observations** in **Settings → Agent runs**,
+   then switch to the older Station.
 
-Turning the preview off first holds pending runs instead of settling them,
-and the older Station stops at them.
+Turning off observations first holds pending runs. The older Station cannot
+start until those runs settle.

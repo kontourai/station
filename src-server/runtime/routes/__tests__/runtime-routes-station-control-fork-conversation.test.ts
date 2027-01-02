@@ -663,6 +663,7 @@ describe('station-control fork_conversation', () => {
 
     return {
       rawRequest,
+      callTool,
       settleOverHttp,
       fork,
       forkHeldToDefaultSet,
@@ -1016,8 +1017,30 @@ describe('station-control fork_conversation', () => {
   // conversations it delegated) was reached by no test. Through the mounted
   // runtime, with the tool's own credential.
   test("settle_conversation from a chat's default tools: its own chat and a task it delegated, and no other conversation", async () => {
-    const { settleOverHttp } = await setup({
+    const { settleOverHttp, callTool } = await setup({
       realFeaturePreviews: true,
+    });
+    const listing = await callTool(
+      delegated('a-default'),
+      'list_conversations',
+      { source: 'runtime' },
+    );
+    expect(listing.body).toMatchObject({
+      success: true,
+      data: expect.arrayContaining([
+        expect.objectContaining({ id: 'a-default', canSettle: true }),
+        expect.objectContaining({ id: 'a-default-task', canSettle: true }),
+        expect.objectContaining({
+          id: 'a-peer',
+          canRead: true,
+          canSettle: false,
+        }),
+        expect.objectContaining({
+          id: 'a-other',
+          canRead: false,
+          canSettle: false,
+        }),
+      ]),
     });
     const REFUSED =
       '403 station_control_out_of_scope:default-tools-conversation';

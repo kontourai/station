@@ -1,19 +1,30 @@
 import { ExternalSessionHistory } from '../chat/ExternalSessionHistory';
 import { StationHistoryChooser } from '../chat/StationHistoryChooser';
 import { Dialog } from '../Dialog';
+import { ReviewChats } from './ReviewChats';
 
 /** What `useChatListSources` offers, each in its own dialog. */
 export default function ChatListSourceDialogs({
   kind,
+  activeChatSessionId,
   sourceIsCurrent,
   onOpenSession,
   onClose,
 }: {
-  kind: 'import' | 'stations';
+  kind: 'import' | 'stations' | 'review';
+  activeChatSessionId?: string | null;
   sourceIsCurrent: () => boolean;
   onOpenSession: (threadId: string) => void;
   onClose: () => void;
 }) {
+  if (kind === 'review')
+    return (
+      <ReviewChats
+        key={activeChatSessionId}
+        activeChatSessionId={activeChatSessionId ?? null}
+        onClose={onClose}
+      />
+    );
   if (kind === 'import')
     return (
       <ExternalSessionHistory

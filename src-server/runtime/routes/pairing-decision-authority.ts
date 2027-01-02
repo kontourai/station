@@ -10,6 +10,7 @@ import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
+  isCurrentDesktopOperator,
   isDesktopOperatorMintKind,
 } from '../../security/runtime-request-security.js';
 import { deviceBoundPrincipal } from '../../services/access/device-binding-principal.js';
@@ -216,7 +217,9 @@ export function pairingLoginAuthority(
       return undefined;
     if (
       isDesktopOperatorMintKind(actor.mintKind) &&
-      isDesktopOperatorMintKind(pairing.credentialMintKind(actor.credential))
+      (actor.mintKind === 'desktop-host'
+        ? isCurrentDesktopOperator(request, pairing)
+        : pairing.credentialMintKind(actor.credential) === actor.mintKind)
     )
       return { ...owner, desktop: true };
     return actor.mintKind === 'ui-bootstrap' &&

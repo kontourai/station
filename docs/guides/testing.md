@@ -1775,7 +1775,9 @@ workspace performance**. The live Claude reply requires a separate signed-in
 run and remains unqualified. Both are outside the public case selection.
 Each group has 45 minutes for tests. Missing results, blocked cases and
 failed groups turn the run red. The public report omits test titles,
-errors, traces and machine names.
+errors, traces and machine names. This workflow uploads only counts and
+spec identifiers, so it skips Playwright trace recording. Use **Tool:
+Browser specs** or a local run to retain a trace on failure.
 
 To locate a failure, open the group's `counts.json` artifact. Each row's
 `index` is the zero-based manifest position on the tested commit.

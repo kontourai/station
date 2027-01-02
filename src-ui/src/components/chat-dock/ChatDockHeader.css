@@ -8,6 +8,13 @@
   padding-block: 0;
 }
 
+.chat-dock__identity-lines {
+  display: grid;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .chat-dock__active-identity > .station-run-label {
   flex: none;
   max-inline-size: 40%;

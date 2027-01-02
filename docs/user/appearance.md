@@ -10,6 +10,21 @@ swatches. Search Settings for “text size” to change it right there. From
 the command palette, choose **Settings: Text size** to focus the current
 size. Use the arrow keys to change it or **Reset** to return to 100%.
 
+## Language
+
+Choose **Settings → Appearance → Language** or open **Appearance → Text**.
+Pick **English**, **Español**, **日本語** or **العربية**. Arabic switches
+the interface to right-to-left. You can change back at any time.
+
+Station starts in English. **Use device languages** follows the first language
+on your device’s list that Station supports. If none match, Station uses
+English. Your choice stays on this device.
+
+Station translates its controls and instructions. Your chats, file contents
+and project names stay as written. Some labels and messages may still appear
+in English. If Station can’t load a language, it shows English and tells you
+in the language setting.
+
 ## Background
 
 Open **Settings → Appearance → Open Appearance** and go to **Background**.

@@ -35,7 +35,6 @@ const reads = vi.hoisted(() => ({
   attentionError: null as Error | null,
   sessions: vi.fn(),
   inventory: vi.fn(),
-  previews: [] as { id: string; enabled: boolean }[],
   snoozeAttention: vi.fn(),
 }));
 const scope = vi.hoisted(() => ({
@@ -96,7 +95,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useConversationInventoryQuery: () =>
       useQuery({ queryKey: ['inventory'], queryFn: () => reads.inventory() }),
     useNotificationsQuery: () => ({ data: reads.notices }),
-    useFeaturePreviewsQuery: () => ({ data: reads.previews }),
     useSnoozeAttentionItemMutation: () => ({ mutate: reads.snoozeAttention }),
   };
 });
@@ -283,7 +281,6 @@ beforeEach(() => {
   reads.attention = { items: [] };
   reads.attentionError = null;
   reads.notices = [];
-  reads.previews = [];
   reads.jobs.mockResolvedValue([]);
   reads.tasks.mockResolvedValue([]);
   reads.sessions.mockResolvedValue([]);
@@ -340,22 +337,14 @@ describe('Needs you', () => {
     expect(continueWork).toHaveBeenCalledWith(chat);
   });
 
-  test("putting a chat off is one snooze, the bell's, and only where that is offered", () => {
+  test('putting a chat off snoozes the bell item exactly once', () => {
     const chat = work('Which region?', { lifecycleLabel: 'Needs attention' });
     reads.attention = { items: [asks('Which region?')] };
     const snooze = vi.fn();
-    const later = () => {
-      const row = part('Needs you 1').getByText('Which region?');
-      fireEvent.contextMenu(row.closest('button') as HTMLElement);
-      expect(screen.getByRole('menu')).toBeTruthy();
-      return screen.queryByRole('menuitem', { name: /in 1 hour/i });
-    };
-    const view = mount({ needsYou: [chat], snooze });
-    expect(later()).toBeNull();
-    view.unmount();
-
     mount({ needsYou: [chat], snooze });
-    fireEvent.click(later() as HTMLElement);
+    const row = part('Needs you 1').getByText('Which region?');
+    fireEvent.contextMenu(row.closest('button') as HTMLElement);
+    fireEvent.click(screen.getByRole('menuitem', { name: /in 1 hour/i }));
     expect(snooze).not.toHaveBeenCalled();
     expect(reads.snoozeAttention).toHaveBeenCalledOnce();
     expect(reads.snoozeAttention.mock.calls[0]?.[0]).toMatchObject({

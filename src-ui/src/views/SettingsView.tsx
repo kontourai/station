@@ -25,6 +25,7 @@ import {
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
+import { LanguageSetting } from './settings/LanguageSetting';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
 import { YouCard } from './settings/YouCard';
 import './SettingsView.css';
@@ -260,6 +261,7 @@ function AppearanceSettings({
   matches: ReturnType<typeof matchingSettingsRows> | null;
 }) {
   const { isMobile } = usePlatformProfile();
+  const locale = useLocale();
   const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
   return (
@@ -269,6 +271,7 @@ function AppearanceSettings({
       id="section-appearance"
       matches={matches}
     >
+      <LanguageSetting />
       <PageRow
         {...settingsRow('theme')}
         description="Choose colors, fonts and density in Appearance."
@@ -294,7 +297,7 @@ function AppearanceSettings({
               onChange={(checked) =>
                 setDeviceSetting('hapticsEnabled', checked)
               }
-              label={settingsRow('haptic-feedback').title}
+              label={localizedSettingsTargetLabel('haptic-feedback', locale)}
             />
           }
         />
@@ -308,7 +311,10 @@ function AppearanceSettings({
             onChange={(checked) =>
               setDeviceSetting('terminalScreenReader', checked)
             }
-            label={settingsRow('terminal-screen-reader').title}
+            label={localizedSettingsTargetLabel(
+              'terminal-screen-reader',
+              locale,
+            )}
           />
         }
       />
@@ -450,7 +456,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   >([]);
   const [telemetryConsentAuthor, setTelemetryConsentAuthor] =
     useState<string>();
-  const { locale } = useLocale();
+  const locale = useLocale();
 
   const [config, setConfig] = useState<AppConfig>(
     (configData as AppConfig) || {},
@@ -594,6 +600,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
+        text: locale.text,
         isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
@@ -1349,8 +1356,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     !stationSettingsUnavailable && groupVisible(group);
   const stationSectionVisible = (section: string) =>
     !stationSettingsUnavailable && sectionVisible(section);
-  // A member can land on General with every row filtered out when
-  // Overview is off. A search with no matches has its own empty state.
+  // A member can land on General with every row filtered out.
+  // A search with no matches has its own empty state.
   const accountHidesPage =
     accountRefusal != null && !searchQuery.trim() && visibleSections.size === 0;
   const stationSettingsHidden =
@@ -1408,7 +1415,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           to={hrefForSection(pageBehind.id)}
           className="settings__back"
         >
-          <ArrowLeftGlyph /> {pageBehind.title}
+          <ArrowLeftGlyph /> {locale.text(pageBehind.title)}
         </InlineLink>
       )}
       {(stationSettingsHidden || accountHidesPage) &&
@@ -1434,8 +1441,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             <FilteredEmpty
               query={searchQuery}
               title={
-                singleResult?.title ??
-                `No settings match “${searchQuery.trim()}”.`
+                singleResult
+                  ? locale.text(singleResult.title)
+                  : `No settings match “${searchQuery.trim()}”.`
               }
               description={
                 singleResult && requiredPlatform
@@ -1562,7 +1570,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     pending={
                       <SkeletonBlock label="Loading accounts and sign-in" />
                     }
-                    surface={{ id: accountsRow.id, label: accountsRow.title }}
+                    surface={{
+                      id: accountsRow.id,
+                      label: locale.text(accountsRow.title),
+                    }}
                   />
                 </PageSection>
               </div>
@@ -1860,7 +1871,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   <div className="settings__range-row">
                     <input
                       id="chatFontSize"
-                      aria-label={settingsRow('chat-font-size').title}
+                      aria-label={localizedSettingsTargetLabel(
+                        'chat-font-size',
+                        locale,
+                      )}
                       type="range"
                       min="10"
                       max="24"
@@ -1924,7 +1938,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 description={CHAT_RETURN_HINT}
                 control={
                   <Select
-                    aria-label={settingsRow('chat-return-behavior').title}
+                    aria-label={localizedSettingsTargetLabel(
+                      'chat-return-behavior',
+                      locale,
+                    )}
                     value={chatReturnBehavior}
                     onChange={(event) => {
                       const choice = CHAT_RETURN_OPTIONS.find(
@@ -1980,7 +1997,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 description="Show text as it arrives, at a steady pace, or in larger updates between actions."
                 control={
                   <Select
-                    aria-label={settingsRow('smooth-answer-reveal').title}
+                    aria-label={localizedSettingsTargetLabel(
+                      'smooth-answer-reveal',
+                      locale,
+                    )}
                     value={answerDeliveryModeOf(
                       featureSettings?.smoothReveal,
                       featureSettings?.bufferedDelivery,
@@ -2006,7 +2026,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 description="The side of the window where chats open. The tabs beside the chat move with it."
                 control={
                   <Select
-                    aria-label={settingsRow('chat-dock-position').title}
+                    aria-label={localizedSettingsTargetLabel(
+                      'chat-dock-position',
+                      locale,
+                    )}
                     value={chatDockRegion ?? dockSlotPlacement}
                     disabled={isMobile || !regionModel}
                     onChange={(event) => {
@@ -2033,7 +2056,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       onChange={(checked) =>
                         setDeviceSetting('closedPanelBar', checked)
                       }
-                      label={settingsRow('closed-panel-bar').title}
+                      label={localizedSettingsTargetLabel(
+                        'closed-panel-bar',
+                        locale,
+                      )}
                     />
                   }
                 />
@@ -2047,7 +2073,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     onChange={(checked) =>
                       setDeviceSetting('chatDockAutoHide', checked)
                     }
-                    label={settingsRow('chat-dock-auto-hide').title}
+                    label={localizedSettingsTargetLabel(
+                      'chat-dock-auto-hide',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2066,7 +2095,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                         autoFloatAgentBrowserSessions: checked,
                       })
                     }
-                    label={settingsRow('chat-auto-float-browser').title}
+                    label={localizedSettingsTargetLabel(
+                      'chat-auto-float-browser',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2107,7 +2139,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     onChange={(checked) =>
                       setDeviceSetting('developerToolsEnabled', checked)
                     }
-                    label={settingsRow('enable-developer-tools').title}
+                    label={localizedSettingsTargetLabel(
+                      'enable-developer-tools',
+                      locale,
+                    )}
                   />
                 }
               />
@@ -2260,10 +2295,16 @@ function SettingsSectionNav({
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }) {
-  const items = [
-    { key: 'overview', label: 'Overview', href: hrefForSection('overview') },
-    ...settingsSectionNavItems(hrefForSection),
-  ];
+  const locale = useLocale();
+  const items = settingsSectionNavItems(hrefForSection).map((item) => ({
+    ...item,
+    label: locale.text(item.label),
+  }));
+  items.unshift({
+    key: 'overview',
+    label: locale.text('Overview'),
+    href: hrefForSection('overview'),
+  });
   const activePage =
     SETTINGS_PAGES.find((page) => page.id === activeSection) ??
     settingsPageForSection(activeSection);

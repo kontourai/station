@@ -221,7 +221,7 @@ ranked by the shared rule, at most 12 rows. 180 ms after typing stops, a
 number neither list has is looked up and other text of two or more
 characters is searched through the
 [references route](../../src-server/routes/pull-requests/pull-request-routes.ts).
-No repository, no provider, a refused read and the preview being off each
+No repository, no provider, a refused read and an older host with its preview off each
 show a sentence instead of an empty list. A choice becomes a `#123` chip
 (`!123` for a GitLab merge request, through `pullRequestWording`) whose token
 keeps the provider, host, repository, URL and title; sending expands it to a
@@ -1015,8 +1015,7 @@ Retry requires safe non-delivery evidence. **Edit a copy** retains the uncertain
 original; Discard requires confirmation. Legacy chats without a source receipt
 retain text and draft and offer **Reconnect chat**, with explicit source confirmation
 before import and receiver lookup before any possibly dispatched resend.
-Preview off stops non-host operations and streams while keeping local content and
-drafts readable. See [Station connections](station-connection.md) for the full contract.
+On hosts that do not serve paired chats, local content and drafts stay readable. See [Station connections](station-connection.md) for the full contract.
 
 Home and New chat share the Agent & model menu. They remember Agents by
 context and models by binding, but keep separate Project choices. New chat offers
@@ -1024,8 +1023,7 @@ context and models by binding, but keep separate Project choices. New chat offer
 the Project picker in the bar. First-run Home omits the location line
 when no other Station can be chosen. Responsive browser captures establish
 layout only. Two-machine provider execution, reconnect,
-Windows lifecycle, and approval journeys require separate qualification before
-promoting this preview.
+Windows lifecycle and approval journeys require separate qualification.
 
 The shared [start composer](../../src-ui/src/components/chat-start/StartComposer.tsx)
 fits compact drafts to their content, with a 44px minimum and a five-line cap;
@@ -1127,15 +1125,15 @@ Swiping only reveals the actions. Snooze still opens its duration picker.
 Desktop right-click, the menu key and Shift+F10 open the row's own actions.
 Local chats and Tasks with a browser route also offer Open in a new tab and
 Copy link. A right-click on the chat title opens the header's More menu.
-With Inbox row actions preview enabled, the desktop menu adds Pin to top or
+The desktop menu offers Pin to top or
 Unpin, View details and ID copy. Mobile selection adds Pin/Unpin and
 single-row ID copy, and pinned items stay in a Pinned shelf at the top of the
 inbox (waking a snoozed row on pin and preserving folded families and attention
 counts). Settling a pinned conversation moves it to Settled, and reopening
-it returns it to Pinned. Mark done is one verb over three records: with Open and Settled inbox enabled it settles an
-eligible conversation (the person's resolution, across devices) and hides a
-third-party Session per person on the host; otherwise, and for work still
-running or waiting on the person, it dismisses on this device. None of them
+it returns it to Pinned. On a supporting host, Mark done settles an
+eligible conversation across devices or hides a third-party Session for that
+person. For work still running or waiting on the person, or when the host
+lacks the relevant operation, it dismisses on this device. None of them
 stops a running engine (see
 [Inbox shelves](#inbox-shelves-and-conversation-resolution)).
 The Details sheet retains the complete available action set, including actions
@@ -1145,7 +1143,7 @@ discard is sent. Unmounting the discard control or changing authority cancels
 that pending deletion; success is published only after the server confirms it.
 Snooze retains a session copy when browser storage cannot be written, and
 storage events refresh local snoozes in other tabs of the same browser.
-With Open and Settled inbox enabled on a supporting host, a verified
+On a supporting host, a verified
 person's owned conversations use the same work-state snapshot in Home,
 Chats and plugin work lanes. It refreshes on reconnect, focus and every
 15 seconds in the foreground. The client keeps offline changes by verified
@@ -2694,12 +2692,13 @@ Project selection belongs to the New chat composer's Project chip; it does not
 change an existing conversation's binding. The future-project switcher is absent
 from every dock header, including empty and Inbox states. This reflects the October 30 product
 decision to remove a competing project hierarchy, while retaining project
-context in the conversation's session details.
+context in the chat header and session details.
 The mobile **Inbox** is embedded in Chat. Use the leading arrow to return to
 Inbox, or open it from Chat actions. **New chat** floats at the lower right of
-the Inbox list. A tap opens the start composer. The Home and Inbox rows lead
-with the conversation title. The next line shows the project mark and name first, followed by the agent or engine identity. A pencil identifies an unsent draft on this device.
-The right edge aligns the status with one time beneath it. A live clock uses
+the Inbox list. A tap opens the start composer. Inbox rows keep the title visible.
+The Project, when present, can share a line with status, time and an optional
+Agent mark. With no Project the title can move up. A pencil identifies an
+unsent draft on this device. A live clock uses
 the start of the observed activity, a scheduled check shows its due time, and
 other rows show recency. Opening Inbox does not reset these times. On Home,
 hold a row for Details. In Inbox, hold to select, then use Details for a single
@@ -2711,9 +2710,8 @@ Project changes the new-chat default without starting a chat or navigating.
 Selecting a workspace through the sidebar also sets the default project for
 new chats after navigation guards admit the route. It preserves the active
 chat and its original project. Opening an existing conversation also preserves
-this default. Project choice belongs to the start composer. All dock
-headers omit the future-chat Project control; the conversation's own project
-stands on Details' folder line.
+this default. The start composer owns Project selection. Tap the Project name or
+**No project** in an open chat to see its scope.
 
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
 
@@ -2779,18 +2777,26 @@ Discovered Codex rollouts continue through app-server `thread/fork`, returning a
 
 ## Header simplification, October 2026
 
-The desktop chat title leads, with assistant and reported engine/model context
-on a second line. Coding keeps the title in its own breadcrumb. Its bar omits the assistant,
-engine/model, future-chat Project and Git strip; Agent and engine/model controls
-stay beside the composer, while Project and file context remain in their owning
-surfaces. Imported conversations retain their origin. Phone Coding leaves the conversation
-title in the chat header and uses its breadcrumb for Inbox and pane navigation.
+The desktop and phone headers name the chat and show its Project or
+**No project**. The Project gets space before the model. A Project open behind
+the chat has no bearing on this label. New chat reports the start composer's
+current selection, including a Project chosen on a paired Station. A pending
+selection shows **Loading project…**. A failed lookup with no known binding
+shows **Project unavailable**. Imported chats keep their origin and any
+ambiguous Project attribution. Coding can keep the title in its breadcrumb.
+
+Tap or click the Project line in an open chat for **Chat scope**. The
+[shared control](../../src-ui/src/components/chat-dock/ChatScopeLine.tsx)
+shows the full Project name, Station, Agent, provider, model and access.
+Access shows the engine's reported approval setting when available. A draft
+shows the requested setting. Engine approvals grant no additional access to
+other chats. A provider comes from the model route or selected model
+connection. The engine name alone cannot identify a provider.
+
 Working chats are the first rows of the dock's
 keyboard-operable More menu; their count rides the inbox toggle, and is the
 number of distinct running conversations, including folded work chats and
-excluding Task rows. On mobile, the title is one line with assistant context beneath it. The
-Project control is available before a conversation starts. The active
-conversation header leaves Project selection to the start composer.
+excluding Task rows. The start composer owns Project selection.
 
 Earlier Project before/after illustrations on this page are historical
 comparisons. Their duplicate callout and older dock chrome are not current
@@ -2816,8 +2822,7 @@ shrinks.
 
 Press Ctrl+O (Command+O on Mac) to open the chat palette. Type to filter chats by title, use the arrow keys to move, and press
 Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
-dock. Choose **Search messages** to search message contents. With **Side
-chats** enabled, the palette places a side chat beneath its parent when both
+dock. Choose **Search messages** to search message contents. The palette places a side chat beneath its parent when both
 rows are visible. The conversation inventory supplies the parent relationship.
 
 ### Agent-scoped model picker
@@ -2847,6 +2852,14 @@ snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closu
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
 
+**Review chats.** In the personal Open and Settled inbox, select up to ten
+open chats across Projects. Preview titles and dates, optionally choose
+short excerpts and add the quoted text to a draft. This grants no further
+access and sends nothing. A separate review checks for unfinished work,
+verified merges and removed worktrees before confirmation. Station rechecks
+each chat when saving. Undo reopens only unchanged settlements from this
+review. The current chat is excluded.
+
 **Settle when merged.** With the `pullRequestAgentFeedback` setting on, on a
 self-hosted Station, a chat of the Station operator's is settled
 when the Station's own pull request poller sees a pull request it checks for
@@ -2867,17 +2880,11 @@ That setting is the opt-in: there is no separate switch.
   merges later. None of these settles a chat later: a pull request already
   recorded merged before it was linked; one whose record the poller dropped
   (fourteen days after it closed) and made again; a merge stored in a poll
-  that ended with a preview off.
-- **The preview's value at the evaluation decides.** The poller notes a
-  merge whatever the previews say. A merge is acted on only in the poll that
-  first stores it as merged: at the end of that poll, after its feedback is
-  delivered, the two previews are read once, and that read decides. With a
-  preview off at that moment the poll's list is dropped and nothing is kept:
-  the merge is never acted on later, also not after the preview is turned
-  on. So a preview turned on in the seconds between a merge being stored and
-  that poll's evaluation counts as on, and one turned off in those seconds
-  counts as off. That is the intended behaviour, not a race: there is one
-  read and it decides.
+  that ended with the setting off.
+- **The setting at evaluation time decides.** After delivering feedback, the
+  poller reads `pullRequestAgentFeedback` once. If it is off, Station drops
+  that poll’s merge list. Turning the setting on later cannot settle those
+  chats retroactively.
 - **One chat per pull request: the one that holds its claim.** A pull
   request's feedback goes to one chat, the chat that claimed it. With the
   pull request the poller reports the chat that holds the claim at the moment
@@ -2912,9 +2919,8 @@ one file puts both, so both are stored or neither is. The same write drops
 the marks of chats that are no longer settled.
 
 The transcript then ends "Settled 2h ago when its pull requests merged ·
-Reopen", for as long as the two times are equal and both previews are on.
-When the settle preview is switched, the browser reads the work state again;
-with it off the footer reads "Settled 2h ago · Reopen" at once.
+Reopen" while the times match and the host reports automatic settlement.
+With the setting off the footer reads "Settled 2h ago · Reopen".
 
 A mark says the Station settled the chat and nobody has touched that
 settlement since. Reopen is the ordinary Reopen, and a settle by hand the
@@ -2929,8 +2935,7 @@ more from the feedback store, in the same step as the write, and adds a line
 to the list. It calls nothing else and reads no file while it reads. After
 that poll's deliveries and head reviews have finished,
 and only if the list is not empty, it passes the list on, inside a guard.
-The two previews are read then, once, from one read of the preview file;
-with either off the list is discarded. In a poll that sees no merge, and on a
+Station checks the feedback setting then and discards the list if it is off. In a poll that sees no merge, and on a
 hosted Station, the poller does what it does without the feature, apart from
 that empty list. Nothing the feature does or throws delays or changes a read
 or a delivery. Settling and reopening by hand store what they store without
@@ -2942,14 +2947,13 @@ What is not covered, on purpose:
   the decision loses that settle: the chat stays open, and nothing recovers
   it.
 - A merge the poller did not see happen, one stored in a poll that ended
-  with a preview off, and one stored for a chat that was busy when
+  with the setting off, and one stored for a chat that was busy when
   evaluated: none settles the chat later.
 - A device is not told when a chat is settled this way. It shows at its next
   read, as a settle made on another device does.
 - Pull requests the poller does not read; a chat that does not hold the pull
   request's claim; chats recorded to anyone but the operator; linked issues.
-- Hosted Stations: the preview is not registered there, so it is not listed
-  and cannot be switched on.
+- Hosted Stations do not settle chats automatically.
 
 Settled stays a decision about the conversation's current state, so the host
 clears it when the conversation needs the person again. The person's own

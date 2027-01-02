@@ -196,8 +196,8 @@ The [revision evidence composition suite](../../src-server/services/orchestratio
 
 ## Guest presence
 
-The [guest presence check](../../tests/helpers/guest-task-presence.ts) uses
-the operator API to enable the preview and reloads both guest browsers.
+The [guest presence check](../../tests/helpers/guest-task-presence.ts) reloads
+both guest browsers. Each participant chooses whether to appear.
 It checks a publication shared by two accounts, separately from the Task
 workspace's automatic room announcement.
 
@@ -220,9 +220,9 @@ workspace's automatic room announcement.
    has exactly six fields and no draft text. The Viewer must see the same
    label followed by **is typing…** and no draft. The writer keeps focus.
 7. Tab out of the reply. The indicator must clear and the draft must remain.
-   Open **Visible here** and verify the choice is still checked. Disabling
-   the preview must clear both guests’ presence controls within 15 seconds
-   and leave the unsent reply editable.
+   Open **Visible here** and verify the choice is still checked. Choose
+   **Hide me** and press Escape. The Viewer’s count must disappear within
+   15 seconds and the unsent reply must remain editable.
 
 The [three-computer recheck](../plans/multiplayer-validation.md#three-computer-recheck-on-december-14-2026)
 covers expiry after network loss. The [typing and feedback run](../plans/multiplayer-validation.md#selected-feedback-and-typing-on-december-12-2026)
@@ -240,7 +240,6 @@ isolated Station, approved compute and synthetic content. The operator API sets
 the provider and roles.
 The operator [creates the Agent](../guides/agent-configuration.md#inspect-shared-task-models)
 in Project settings and checks the saved audience, connection and model.
-The helper enables **Task review** after checking its disabled state.
 Use disposable local accounts. The admin can also manage the Project.
 The Playwright attachment `handoff-metrics` reports elapsed milliseconds
 and the number of decisions. Set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR`
@@ -249,8 +248,8 @@ after the runner cleans up. Keep account and invitation details private.
 
 | Step | Required observation |
 | --- | --- |
-| Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
-| Writer promoted to Contributor, reviewer to Project admin | Decision reads return 404 before **Task review** is enabled. Then `canApprove` is true for the reviewer and false for the writer. Both can open **Ask agent**. The writer asks about the edited Brief. Both read the same published answer naming Friday at 11. Check that each submission carries the Agent definition fingerprint offered to its sender. |
+| Agent configured | The Viewer and Commenter cannot discover models or read answers. Both reads return 404. |
+| Writer promoted to Contributor, reviewer to Project admin | On the decision read, `canApprove` is true for the reviewer and false for the writer. Both can open **Ask agent**. The writer asks about the edited Brief. Both read the same published answer naming Friday at 11. Check that each submission carries the Agent definition fingerprint offered to its sender. |
 | [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote** and **Post**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post**. The writer sees the reply. |
 | Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
 | Preview one note | In both browsers, choose **Select feedback**, select only “Begin with the exact words Support confirmed.” and open **Preview**. Check the original Agent and model spelling at both widths. Expand **Plan and selected answer**. The preview includes the selected note and omits the reply. The writer goes back and cancels. The reviewer stays in the preview. Only one answer exists. |
@@ -260,13 +259,13 @@ after the runner cleans up. Keep account and invitation details private.
 | Writer returns | From the shared Task, choose **Open accepted answer 2**. Compare the exact text, publication and approver. Follow the link from the original discussion to the same revision. Use **Copy decision link** to reopen it from another Contributor browser. Change the digest and verify no other answer opens. |
 | Copy a discussion | Copy the link on the original answer. Open it as the Project admin. Verify focus on the thread after the answer renders. Demote the reviewer to Viewer. The answer, comments and decision disappear. Decision reads and replay return 404. Try the same link again and verify the discussion stays unavailable. Return through **Tasks** (accessible name **Shared Tasks**) and verify the original Task bookmark. |
 | Stop shared requests | The operator checks **Manage models** and confirms **Turn off**. While confirmation is open the Contributor still sees the offer. After saving, the personal binding remains and the offer disappears. Read both references through the API and both answers in **Past answers**. Inspect the original comments. Check that model actions are absent and human **Reply** still works. |
-| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. After both previews are disabled, each browser reloads and receives a successful Brief snapshot for the same Project, Task and publication. It displays the saved text with neither **Ask agent** nor **Past answers**. Check that no account session request received HTTP 429. |
+| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. After the writer returns to Commenter, each browser reloads and receives a successful Brief snapshot for the same Project, Task and publication. It displays the saved text with neither **Ask agent** nor **Past answers**. Check that no account session request received HTTP 429. |
 
 Separate controlled tests check boundaries the browser journey cannot establish.
 
 - [Member routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
   reject mismatched actors, quotes and answer versions, and withhold response
-  bodies after a preview cycle or role downgrade. Inspect model input for
+  bodies after a role downgrade. Inspect model input for
   no comments in ordinary refinement and only the chosen note in an explicit
   request. Verify one publication after a lost acknowledgement.
 - [Inbox recovery](../../src-server/services/identity/__tests__/local-account-provider.test.ts)

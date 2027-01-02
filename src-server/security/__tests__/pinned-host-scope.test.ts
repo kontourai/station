@@ -3,8 +3,11 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  isHostDeviceProven,
+  markHostDeviceProven,
   markPinnedHostRequest,
   openPinnedHostScope,
+  pinnedHostScopeListener,
   pinnedHostScopePin,
   runAsRequest,
   runInPinnedHostScope,
@@ -132,18 +135,41 @@ describe('pinned host scope', () => {
       transferPinnedHostRequest(original, replacement),
     );
     expect(pin(replacement)).toBeUndefined();
-    markPinnedHostRequest(original, PIN);
+    const listener = (request: Request) =>
+      runAsRequest(request, pinnedHostScopeListener);
+    markPinnedHostRequest(original, PIN, 'first');
+    markHostDeviceProven(original, 'desktop');
     for (const other of [
       new Request(url),
       new Request(url + '?x', { method: 'POST' }),
+      new Request(url + '/other', { method: 'POST' }),
     ]) {
       transferPinnedHostRequest(original, other);
       expect(pin(other)).toBeUndefined();
+      expect(listener(other)).toBeUndefined();
+      expect(isHostDeviceProven(other, 'desktop')).toBe(false);
       expect(pin(original)).toBe(PIN);
+      expect(listener(original)).toBe('first');
+      expect(isHostDeviceProven(original, 'desktop')).toBe(true);
     }
+    const another = new Request(url, { method: 'POST' });
+    markPinnedHostRequest(another, PIN, 'second');
+    transferPinnedHostRequest(original, another);
+    expect(listener(another)).toBe('second');
+    expect(isHostDeviceProven(another, 'desktop')).toBe(false);
+
     transferPinnedHostRequest(original, replacement);
     expect(pin(original)).toBeUndefined();
+    expect(listener(original)).toBeUndefined();
+    expect(isHostDeviceProven(original, 'desktop')).toBe(false);
     expect(pin(replacement)).toBe(PIN);
+    expect(listener(replacement)).toBe('first');
+    expect(isHostDeviceProven(replacement, 'desktop')).toBe(true);
+    expect(isHostDeviceProven(replacement, 'other')).toBe(false);
+    const replay = new Request(url, { method: 'POST' });
+    transferPinnedHostRequest(original, replay);
+    expect(pin(replay)).toBeUndefined();
+    expect(isHostDeviceProven(replay, 'desktop')).toBe(false);
   });
 
   it('leaves nothing pinned behind a later check either', async () => {

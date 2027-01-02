@@ -30,9 +30,6 @@ const unlinkConversationPullRequest = vi.fn(async () => ({}));
 const openExternalLink = vi.fn(async (_url: string) => {});
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [],
-  }),
   useCheckoutPullRequestPages: (
     _scope: unknown,
     _filter: unknown,
@@ -202,7 +199,7 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
-test('the workspace preview groups observed branches and searches the loaded rows', () => {
+test('the workspace groups observed branches and searches the loaded rows', () => {
   listQuery.data = result([
     pullRequest({
       draft: true,
@@ -522,23 +519,30 @@ describe('PullRequestsPanel', () => {
   test('the state filter is a choice sent to the list read', () => {
     listQuery.data = result([
       pullRequest(),
-      pullRequest({ ref: '18', title: 'Closed PR', state: 'closed' }),
-      pullRequest({ ref: '19', title: 'Locked PR', state: 'locked' }),
+      pullRequest({
+        ref: '18',
+        title: 'Closed PR',
+        state: 'closed',
+        sourceBranch: 'fix/closed',
+      }),
+      pullRequest({
+        ref: '19',
+        title: 'Locked PR',
+        state: 'locked',
+        sourceBranch: 'fix/locked',
+      }),
     ]);
     mount();
-    const select = screen.getByRole('combobox', {
-      name: 'Pull request state',
-    }) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      'Open',
-      'Merged',
-      'Closed',
-      'All',
-    ]);
-    expect(select.value).toBe('OPEN');
+    const filter = within(
+      screen.getByRole('group', { name: 'Pull request state' }),
+    );
+    expect(
+      filter.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Open', 'Merged', 'Closed', 'All']);
+    filter.getByRole('button', { name: 'Open', pressed: true });
     expect(listQueries.at(-1)).toEqual({ state: 'OPEN' });
-    fireEvent.change(select, { target: { value: 'ALL' } });
-    expect(select.value).toBe('ALL');
+    fireEvent.click(filter.getByRole('button', { name: 'All' }));
+    filter.getByRole('button', { name: 'All', pressed: true });
     expect(listQueries.at(-1)).toEqual({ state: 'ALL' });
     // An enum the pane does not know is still a word, never raw.
     expect(screen.getByRole('img', { name: 'Locked' })).toBeTruthy();
@@ -694,7 +698,7 @@ describe('PullRequestsPanel', () => {
     listQuery.data = result([]);
     mount();
     expect(screen.getByRole('region', { name: 'Pull requests' })).toBeTruthy();
-    expect(screen.getByText('No open pull requests')).toBeTruthy();
+    expect(screen.getByText('Pull requests will appear here')).toBeTruthy();
   });
 
   test('a GitLab stack names the merge request it is based on as !n', async () => {
@@ -721,7 +725,7 @@ describe('PullRequestsPanel', () => {
         (title) => title.textContent,
       ),
     ).toEqual(['!16 Base layer', '!17 Child layer']);
-    fireEvent.click(screen.getByRole('button', { name: 'Child layer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Child layer, Open' }));
     const review = await screen.findByRole('region', {
       name: 'Pull request review',
     });

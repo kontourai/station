@@ -230,6 +230,59 @@ describe('translateChatError', () => {
     });
   });
 
+  it.each([
+    [
+      'The OpenCode turn failed: Invalid API key',
+      'Provider access rejected',
+      /access in OpenCode/,
+    ],
+    [
+      'The OpenCode turn failed: OpenCode server returned 401',
+      'OpenCode connection failed',
+      /OpenCode server/,
+    ],
+    [
+      'The OpenCode turn failed: 429. Login expired',
+      'Provider limit reached',
+      /limit to reset/,
+    ],
+  ] as const)('offers the relevant repair for %s', (message, title, hint) => {
+    const error = translateChatError({ message, code: 'engine-turn-failed' });
+    expect(error.title).toBe(title);
+    expect(error.hint).toMatch(hint);
+    expect(error.signIn).toBeUndefined();
+  });
+
+  it.each([
+    ['authentication_required', 'authentication_required'],
+    ['account_authentication_required', 'account_authentication_required'],
+    [
+      'authentication_required',
+      'Station refused the request: authentication_required (HTTP 401)',
+    ],
+    ['http_401', 'Station refused the request (HTTP 401)'],
+    ['rate_limited', 'Station refused the request: rate_limited (HTTP 429)'],
+  ])(
+    'does not blame a provider for a refusal by Station (%s, %s)',
+    (code, message) => {
+      const error = translateChatError({ code, message });
+      expect(error.title).not.toMatch(/^Provider/);
+      expect(error.incident).toBeUndefined();
+    },
+  );
+
+  it('honors an explicit usage limit even when the message mentions expired credentials', () => {
+    expect(
+      translateChatError({
+        code: 'usage_limit_reached',
+        message: 'The request failed: expired credentials',
+      }),
+    ).toMatchObject({
+      title: 'Provider limit reached',
+      incident: 'provider',
+    });
+  });
+
   it('classifies a 401 status as a bad-credentials failure', () => {
     const result = translateChatError({
       status: 401,

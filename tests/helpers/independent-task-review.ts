@@ -75,7 +75,6 @@ export async function exerciseReview(
       key: generateKeyPairSync('ed25519').privateKey,
     };
     const b = taskReviewer(reviewer);
-    const preview = '/api/feature-previews/task-review';
     const { id: taskId } = await request(
       api,
       auth.credential,
@@ -85,10 +84,6 @@ export async function exerciseReview(
     );
     const expires = Date.now() + 300_000;
     const yes = async () => true;
-    await expect(a.invite(taskId, b.identity, expires, yes)).rejects.toThrow(
-      'Enable Task review',
-    );
-    await request(api, auth.credential, preview, 'PUT', { enabled: true });
     const room = await discoverProjectTaskRoom(api, taskId, auth);
     expect(['opened', 'existing']).toContain(room.kind);
     async function edit(desiredText: string) {
@@ -133,12 +128,6 @@ export async function exerciseReview(
     mkdirSync(cwd);
     const selection = { agent: fixture.museAgentSlug, cwd, funding } as const;
     const baseline = (await fixture.museExecLaunches()).length;
-    await expect(
-      b.start(invitation, a.identity, release, selection, yes),
-    ).rejects.toThrow('Enable Task review');
-    await request(reviewer.api, reviewer.credential, preview, 'PUT', {
-      enabled: true,
-    });
     await expect(
       b.start(
         invitation,

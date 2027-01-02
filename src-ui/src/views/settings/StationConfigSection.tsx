@@ -1,5 +1,6 @@
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useUiLabels } from '../../i18n/UiMessages';
 /**
  * The registry-driven rows of the Station document, rendered under whichever
  * settings section owns each one.
@@ -277,6 +278,7 @@ export function StationConfigSection({
   operatorAddresses?: Partial<Record<keyof AppConfig, string>>;
   projectOverride?: StationConfigProjectOverride;
 }) {
+  const text = useUiLabels();
   const developerFeatures = useDeveloperFeatures();
   const { developerToolsEnabled: developerTools } = useDeviceSettings();
   const rows = (settingKeys as readonly (keyof AppConfig)[]).map((key) => {
@@ -307,6 +309,7 @@ export function StationConfigSection({
         ? config.isolatedGitHubRepairsUnavailable
         : undefined;
     return renderSettingRow({
+      text,
       readOnly: readOnly || (!!unavailable && config[key] !== true),
       unavailable,
       definition: operatorAddress

@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { File as NodeFile } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import {
@@ -74,6 +75,7 @@ import { MessageContextContext } from '../contexts/MessageContextContext';
 import * as modelsContext from '../contexts/ModelsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import { PreviewProvider } from '../contexts/PreviewContext';
 import {
   RegionModelProvider,
   type RegionModelValue,
@@ -700,7 +702,7 @@ function mountDock({
       </AccountPreferencesContext.Provider>
     </QueryClientProvider>
   );
-  const mounted = render(tree());
+  const mounted = render(tree(), { wrapper: PreviewProvider });
   return () => mounted.rerender(tree());
 }
 
@@ -3243,11 +3245,12 @@ async function writeInStartBox() {
   });
   fireEvent.paste(draftField(), {
     clipboardData: {
-      files: [new File(['image'], 'tide-table.png', { type: 'image/png' })],
+      // The thumbnail uses Node's URL.createObjectURL under jsdom.
+      files: [new NodeFile(['image'], 'tide-table.png', { type: 'image/png' })],
       items: [],
     },
   });
-  await screen.findByText('tide-table.png');
+  await screen.findByRole('button', { name: 'Preview tide-table.png' });
   return draftField();
 }
 

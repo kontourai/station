@@ -83,6 +83,7 @@ export function DelegationGrantSettings() {
  */
 function GrantControls({ authority }: { authority: GrantAuthority }) {
   const id = useId();
+  const accessId = `${id}-access`;
   const [adding, setAdding] = useState(false);
   const addForm = useRef<HTMLDetailsElement>(null);
   const [invalidPaths, setInvalidPaths] = useState(false);
@@ -102,8 +103,8 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
     const disclosure = addForm.current;
     if (!adding || !disclosure) return;
     disclosure.open = true;
-    disclosure.querySelector<HTMLElement>('select, input')?.focus();
-  }, [adding]);
+    disclosure.ownerDocument.getElementById(accessId)?.focus();
+  }, [adding, accessId]);
   const save = useMutation({
     mutationFn: async (
       change:
@@ -298,7 +299,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
               disabled={save.isPending}
             >
               <GrantChoice
-                fieldId={`${id}-access`}
+                fieldId={accessId}
                 name="access"
                 label="Access"
                 value={access}

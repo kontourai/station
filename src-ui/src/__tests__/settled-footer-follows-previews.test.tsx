@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { ConversationWorkStateProvider } from '../components/chat-dock/useConversationWorkState';
 import { SettledConversationFooter } from '../components/conversation/SettledConversationNotes';
 
@@ -74,6 +75,7 @@ const AUTOMATIC = 'Settled 2h ago when its pull requests merged·Reopen';
 const BY_HAND = 'Settled 2h ago·Reopen';
 
 beforeEach(() => {
+  markHomeStartPainted();
   host.previews = new Set(['settle-when-done']);
   host.settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
   host.marked = true;

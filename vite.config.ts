@@ -5,12 +5,18 @@ import { ServerResponse } from 'node:http';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { type Alias, defineConfig, type ProxyOptions } from 'vite';
+import {
+  type Alias,
+  defineConfig,
+  type ProxyOptions,
+  type UserConfig,
+} from 'vite';
 import {
   UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
+import { uiMessages } from './scripts/ui-messages';
 import { importRetry } from './scripts/vite-import-retry';
 import { managedPolicyHost } from './scripts/vite-managed-host';
 import { offlineShell } from './scripts/vite-offline-shell';
@@ -343,6 +349,17 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      uiMessages(__dirname),
+      {
+        name: 'station-build-source-maps',
+        apply: 'build' as const,
+        config(config: UserConfig) {
+          // Vite otherwise keeps decoded esbuild maps for every TS/TSX
+          // module through chunk rendering, even on memory-limited CI.
+          if (!config.build?.sourcemap && config.esbuild !== false)
+            return { esbuild: { sourcemap: false } };
+        },
+      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),

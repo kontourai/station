@@ -83,6 +83,7 @@ export function startStartupAnimation(
   let water: WaterColor;
   let mask: HTMLCanvasElement;
   let image = new Image();
+  let markPath = '';
   let ready = false;
   let painted = false;
   let stopped = false;
@@ -101,16 +102,19 @@ export function startStartupAnimation(
   }
 
   function loadMark() {
-    const next = new Image();
     const root = document.documentElement;
     // Before the host report arrives, the mark startup-theme.js remembered.
     const variant = root.classList.contains('is-dev-build')
       ? 'dev'
       : (root.dataset.appChannel ?? root.dataset.startupMark);
-    next.src = ['dev', 'nightly'].includes(variant ?? '')
+    const path = ['dev', 'nightly'].includes(variant ?? '')
       ? `/favicon-${variant}.png`
       : '/favicon.png';
-    if (next.src === image.src) return;
+    // Assigning src starts a download, even on a discarded Image. The root
+    // also changes for language, direction and theme updates.
+    if (path === markPath) return;
+    markPath = path;
+    const next = new Image();
     ready = false;
     image = next;
     next.onload = () => {
@@ -143,9 +147,11 @@ export function startStartupAnimation(
       schedule();
     };
     next.onerror = () => {
+      if (stopped || image !== next) return;
       dispose();
       onUnavailable();
     };
+    next.src = path;
   }
 
   function draw(time: number) {

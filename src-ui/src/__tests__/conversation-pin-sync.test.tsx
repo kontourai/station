@@ -8,6 +8,7 @@ import {
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import {
   ConversationWorkStateProvider,
   useConversationWorkState,
@@ -56,6 +57,7 @@ let puts: string[];
 let keepsPins: boolean;
 
 beforeEach(() => {
+  markHomeStartPainted();
   localStorage.clear();
   records = {};
   status = 200;

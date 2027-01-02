@@ -61,7 +61,10 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import type { RuntimeContext } from '../../runtime/types.js';
 import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import type { CurrentRuntimeRequestPrincipalSecurity } from '../../security/runtime-request-security.js';
-import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
+import {
+  isPrincipalScopedAgentRequest,
+  stationControlRequestAuthority,
+} from '../../security/station-control-request-authority.js';
 import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
@@ -3830,6 +3833,7 @@ export function createGlobalConversationRoutes(
   ) => Promise<
     ReadonlyMap<string, NonNullable<ConversationListItem['automation']>>
   >,
+  discover?: (c: Context) => Promise<Response>,
 ) {
   const app = new Hono();
   const authorityFor =
@@ -3958,6 +3962,20 @@ export function createGlobalConversationRoutes(
   // records with indexed runtime records; file stores have no shared cursor.
   app.get('/', async (c) => {
     try {
+      // Station Control receives only the compact owner-scoped projection,
+      // even when a tool omits or changes the view parameter.
+      if (
+        c.req.query('view') === 'discovery' ||
+        c.req.query('view') === 'review' ||
+        stationControlRequestAuthority(c.req.raw)?.kind === 'caller'
+      ) {
+        if (!discover)
+          return c.json(
+            { success: false, error: 'Chat discovery unavailable' },
+            503,
+          );
+        return await discover(c);
+      }
       const authority = authorityFor(c.req.raw);
       const hosted = isHostedSessionReadAuthority(authority);
       const pageQuery = conversationHistoryPageQuerySchema.safeParse({

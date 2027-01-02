@@ -161,6 +161,10 @@ chats an agent started and hosted Stations never get the set. See
 This setting replaced the **Station tools in chats** preview on December 21,
 2026; a Station that had the preview on starts with the setting on.
 
+**[Language](appearance.md#language)** in **Settings → Appearance** changes
+the interface on this device. Choose English, Spanish, Japanese or Arabic,
+or follow your device’s language preferences.
+
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
 page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See
@@ -847,6 +851,13 @@ Station home; the credential it receives works only on this listener and
 appears under Devices with access, where you can remove it. A credential
 unused for 90 days stops working until the client connects again. See
 [how the app trusts a local Station](https://github.com/kontourai/station/blob/main/docs/design/local-host-trust.md).
+
+In **Devices with access**, the Station app asks you to confirm in a system
+dialog before you approve or deny a request or retire the old local sign-in.
+The dialog names the device or explains what will stop working. **Retiring
+the old sign-in is permanent.** Browser tabs must sign in again. Older
+Station apps and CLIs stop working. If an older CLI reports only
+`authentication_required`, update Station there and connect again.
 
 Once the home has an identity, turning this off stops the private listener
 and blocks new sign-ins through `station open`.
@@ -1764,12 +1775,13 @@ Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.
 
 If you installed the server through the app-only desktop preview, open
-**Updates → Station server → Local server updates (preview)**. The setting
-starts **Off**. Choose **Restart when idle** to download signed updates and
-restart after running turns finish. Choose **Ask me** to download updates
-and wait for you to request a restart. Confirm the first time you turn it
-on. You can change it back to **Off** before a restart begins. This setting
-only affects the local server on this computer.
+**Updates → Station server → Local server updates (preview)**. The switch
+starts off. Turn it on to download signed updates and restart after running
+turns finish. This is the default, shown as **Restart when idle** under
+**When an update is ready**. To wait until you request a restart, choose
+**Ask me** there, before or after you turn the switch on. Confirm the first
+time you turn it on. You can turn it off before a restart begins. This
+setting only affects the local server on this computer.
 
 When **Restart Station now** is available, choose it to review which turns
 would stop. Station lists conversations you can read and counts the others.
@@ -1789,6 +1801,22 @@ The app-only preview currently has no app update channel. If you see
 **Update the Station app first** without **Update all**, install a
 compatible app before checking again. **Rolled back** means Station restored your previous server
 and data. It won't automatically retry that release.
+
+**Background Station preview on this device**, in **Settings → Advanced →
+System**, is off by default. In this build, turning it on shows **Station
+runs only while the app is open** and explains why background mode is
+unavailable. **Updates** shows the same status for the active local Station
+managed by the app. First-run setup still starts Station only while the app
+is open. Background mode requires a separate review of
+[how the app trusts a local Station](https://github.com/kontourai/station/blob/main/docs/decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given).
+
+Once a later build offers it, **Local Station** in Settings and **Updates**
+will let you choose **Keep Station running when you close the app**
+(recommended) or **Only while the app is open**. Switching will keep the
+same Station, data and settings. If agent turns are running, the app will
+ask before switching, then restart to hand over. On macOS, **Open login
+items** will appear when you need to allow Station there. Switching to
+background will never connect the app to that Station by itself.
 
 Enable **Station updates preview** under **Settings → Advanced → Developer
 tools** to see the selected Station and other saved Stations together in

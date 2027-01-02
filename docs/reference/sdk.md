@@ -834,6 +834,24 @@ describes admission, context and retry behavior.
 
 ## Setup
 
+The React-free `/client` entry exports
+`listConversationDiscovery(apiBase, query?, options?)` for an owner-scoped
+page of chat summaries. `query` accepts `agent`, `source` (`runtime` or
+`store`), `inboxState` (`open` or `settled`), `limit` (1–50, default
+10) and `cursor`. Pass the returned `nextCursor` with the same filters.
+`ConversationDiscoveryPage` includes `items`, `sources`, `coverage`,
+`hasMore` and `currentChat` (null outside a calling chat). The `canRead`
+and `canSettle` fields describe separate permissions at listing time.
+Older hosts that ignore `view=discovery` return an incompatible inventory,
+which the client rejects. See [chat discovery](../guides/self-configuring-agent.md#reading-a-referenced-conversation)
+for transcript access.
+
+For the personal Inbox, `listConversationReviewPage(apiBase, { cursor, limit }, options?)`
+returns open private chats across Projects. Its `ConversationReviewItem`
+contains only `id`, `title`, `updatedAt` and optional `projectSlug`.
+Only request it when `canReview` is true. A Station Control credential cannot
+use this view. Each page rechecks the person.
+
 The React-free `/client` entry supports chat discovery with
 `listConversationInventory(apiBase, {source: 'runtime', limit, cursor})`.
 Follow `nextCursor` for that source. If `fileHistoryAvailable` is true,
@@ -6925,7 +6943,7 @@ reads as `unsupported`.
 `useKeepAwakeQuery(apiBase?, config?)` and `fetchKeepAwake(apiBase?)`, from the
 package root, read whether Station keeps its computer awake and for what. They
 return `null` for a host that answers 404. The query does not poll by default.
-The Fleet preview shows drive space only when the host includes `storage`
+Station Fleet shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 
 ### Plugin publisher counts
@@ -9302,6 +9320,20 @@ Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
 because its pull requests merged (Settle when merged, part of the
 `pullRequestAgentFeedback` setting); that settlement stands while the value
 equals the chat's `settled` time. It is absent with it off.
+
+Before previewing messages or appending quotes to a draft, check
+`canQuoteConversations(apiBase, ids, destination, options?)`. A true result
+confirms the personal scope of those chats without granting access.
+
+When `ConversationWorkState.canReview` is true, the personal owner can
+call `reviewConversationWork(apiBase, ids, checks, options?)` for one to
+ten private chats. Supply `currentChat` (or null), `requirePullRequest`
+and `requireWorktree`. Each result carries either a skip reason or a
+revision and the counts of verified merges and removals. After confirmation
+call `changeReviewedConversation(apiBase, id, { settled: true, review: checks, revision }, options?)`
+once per eligible chat. Its returned timestamp is the `undoAt` for a
+conditional `{ settled: false, undoAt }` change. On conflict, review again.
+An unconfirmed write needs a refreshed Inbox before another decision.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
 existing Session digest; it returns `null` when that host route is

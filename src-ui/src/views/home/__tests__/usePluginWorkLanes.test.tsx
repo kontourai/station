@@ -20,12 +20,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import { ConversationWorkStateProvider } from '../../../components/chat-dock/useConversationWorkState';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { clearSnooze, writeSnooze } from '../../../utils/activity-snooze-store';
 import { usePluginWorkLanes } from '../usePluginWorkLanes';
 
 const host = vi.hoisted(() => ({
+  settled: {} as Record<string, string>,
   scope: {
     apiBase: 'https://station.test',
     authorityKey: 'operator',
@@ -109,7 +111,9 @@ const task: TaskListRecord = {
 };
 
 beforeEach(() => {
+  markHomeStartPainted();
   host.scope = scope;
+  host.settled = {};
   _setApiBase(scope.apiBase);
   setClientCredentialResolver((selector) => {
     const requested = selector?.requestScope?.authorityKey;
@@ -157,7 +161,7 @@ function mount(
       unavailable: [],
       authenticationRequired: [],
     },
-    [routes.settlement]: { settled: { idle: date }, hidden: {} },
+    [routes.settlement]: { settled: host.settled, hidden: {} },
   };
   const responses = new Map(Object.entries(bodies));
   const failures = new Map<string, number>();
@@ -267,9 +271,13 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
     session('draft', { draft: true }),
     session('third-party', { controlMode: 'read-only-attached' }),
   ]);
-  await waitFor(() => expect(result.current.state).toBe('current'));
+  await waitFor(() =>
+    expect(result.current).toMatchObject({
+      state: 'current',
+      settlementAvailable: true,
+    }),
+  );
   expect(result.current).toMatchObject({
-    settlementAvailable: false,
     lanes: {
       needsYou: [
         {
@@ -322,6 +330,7 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
 });
 
 test('applies personal settlement only when the authority matches', async () => {
+  host.settled = { idle: date };
   const { result, client, rerender } = mount([
     session('idle'),
     session('done', { lifecycleState: 'completed' }),
@@ -372,6 +381,7 @@ test('drops the projection when a previously authorized session read is refused'
 });
 
 test('drops refused remote rows and keeps local work visible', async () => {
+  host.settled = { idle: date };
   const { result, client, failures } = mount([session('idle')]);
   await waitFor(() =>
     expect(result.current).toMatchObject({

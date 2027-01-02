@@ -389,12 +389,18 @@ beforeAll(async () => {
             : undefined,
       localOperator: isBoundRuntimeLocalOperator(c.req.raw),
     });
-    return c.json({ success: true, data: { items: [], hasMore: false } });
+    return c.json({
+      success: true,
+      data: {
+        items: [],
+        hasMore: false,
+        coverage: 'complete',
+        sources: ['runtime'],
+        currentChat: null,
+      },
+    });
   };
-  app.get(
-    '/agents/:slug/conversations',
-    observe('GET /agents/:slug/conversations'),
-  );
+  app.get('/api/conversations', observe('GET /api/conversations'));
   app.get('/api/diagnostics/logs', observe('GET /api/diagnostics/logs'));
   app.get(
     '/scheduler/jobs/:target/logs',
@@ -744,7 +750,7 @@ const ROWS: readonly Row[] = [
   {
     tool: 'list_conversations',
     args: { agent: 'station' },
-    route: 'GET /agents/:slug/conversations',
+    route: 'GET /api/conversations',
     expect: {
       'bound person-': 'allowed',
       'delegated-custody person-': 'allowed',

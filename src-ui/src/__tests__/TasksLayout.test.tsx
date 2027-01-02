@@ -25,6 +25,9 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
   useNavigationActions: () => ({ updateParams: vi.fn() }),
 }));
+vi.mock('../views/project-page/FlowFleetDispatch', () => ({
+  FlowFleetDispatch: () => null,
+}));
 vi.mock('../views/project-page/ProjectTaskSharingControl', () => ({
   ProjectTaskSharingControl: () => null,
 }));

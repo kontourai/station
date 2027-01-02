@@ -404,7 +404,7 @@ export function ProxyEngineRows({
         }
         title="OpenCode"
         status={<StatusChip tone="neutral">Not offered</StatusChip>}
-        description="OpenCode keeps its own provider setup. Station can't route it."
+        description="OpenCode manages its providers. Ask its administrator to make changes there."
       />
       <ConfirmModal
         isOpen={confirming !== null}

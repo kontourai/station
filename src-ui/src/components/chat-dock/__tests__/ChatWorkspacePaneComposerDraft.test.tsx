@@ -189,9 +189,6 @@ vi.mock('../ChatDockMobileHeader', async (importOriginal) => {
           <div data-testid="mobile-dock-identity-line">
             {props.identityLine}
           </div>
-          <div data-testid="mobile-dock-mismatch">
-            {props.sessionProjectMismatchLabel}
-          </div>
           <button type="button" onClick={props.onToggleInbox}>
             Open task switcher
           </button>
@@ -2995,22 +2992,63 @@ test('a phone draft dismissed from a half sheet restores the half sheet', async 
   expect(navigationStore.lastDockMaximized).toBe(true);
 });
 
-// The covered chat's project-mismatch note stands down while a draft is open.
-test('the phone header hides the chat’s project facts only while a draft is open', async () => {
-  dockProbe.mobile = true;
-  openForeignChatInPulseBoundDock();
-  await screen.findByTestId('mobile-dock-mismatch');
-  const mismatch = () =>
-    screen.getByTestId('mobile-dock-mismatch').textContent ?? '';
-  expect(mismatch()).not.toBe('');
-  act(() => {
-    dispatchNewChatIntent({});
-  });
-  await screen.findByRole('region', { name: 'New chat picker' });
-  expect(mismatch()).toBe('');
-  act(() => pickerProps.at(-1)!.onClose());
-  await waitFor(() => expect(mismatch()).not.toBe(''));
-});
+test.each([
+  { mobile: true, workspace: false },
+  { mobile: true, workspace: true },
+  { mobile: false, workspace: false },
+  { mobile: false, workspace: true },
+])(
+  'the header follows identically titled chats and their draft over a different Project ($mobile, $workspace)',
+  async ({ mobile, workspace }) => {
+    dockProbe.mobile = mobile;
+    dockProbe.realMobileHeader = true;
+    dockProbe.chatWorkspace = workspace;
+    deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
+    dockProbe.sessions = [
+      {
+        ...chatSession('chat-a'),
+        projectSlug: 'other',
+        projectName: 'Other',
+        lastAppliedApprovalMode: 'ask',
+        model: 'glm-5.4',
+        orchestrationProvider: 'opencode',
+      },
+      {
+        ...chatSession('chat-b'),
+        projectSlug: undefined,
+        executionScope: 'global',
+      },
+    ];
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await screen.findByTestId('active-chat-body');
+    const scope = (project: string) =>
+      screen.findByRole('button', { name: `Chat scope, ${project}` });
+    fireEvent.click(await scope('Other'));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Chat scope' }),
+    );
+    expect(dialog.getByText('Other')).toBeTruthy();
+    expect(dialog.getByText('Assistant')).toBeTruthy();
+    expect(dialog.queryByText('Pulse')).toBeNull();
+    expect(dialog.getByText('Ask first')).toBeTruthy();
+    expect(dialog.getByText('Provider').nextElementSibling?.textContent).toBe(
+      'Not reported',
+    );
+    fireEvent.click(dialog.getByRole('button', { name: /Close/ }));
+    act(() => navigationStore.updateParams({ chat: 'chat-b' }));
+    await scope('No project');
+    act(() => {
+      dispatchNewChatIntent({});
+    });
+    await screen.findByRole('region', { name: 'New chat picker' });
+    await scope('Loading project…');
+    act(() => pickerProps.at(-1)!.onScopeChange({ project: 'Pulse' }));
+    await scope('Pulse');
+    act(() => pickerProps.at(-1)!.onClose());
+    await scope('No project');
+  },
+);
 
 // Leaving a phone draft for a chat is going to that chat: the dock that the
 // draft opened full height must stay open, not fold back to how it was.

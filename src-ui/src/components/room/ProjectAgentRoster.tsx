@@ -10,8 +10,7 @@ import './RoomAgentProfile.css';
 
 /**
  * The Project's own Agents, who maintains each, and any that need an answer.
- * Hidden while there is nothing to say. With the preview off it still shows an
- * Agent someone already maintains or suspended, so a hold can be lifted.
+ * An empty roster stays hidden unless the person asked to see it.
  */
 export default function ProjectAgentRoster({
   scope,

@@ -18,16 +18,6 @@ test('repo-free Tasks keep human review available without showing code-specific 
 }) => {
   await page.goto('/');
   const slug = `document-task-${Date.now()}`;
-  const preview = await apiJson<{ success: boolean }>(
-    page,
-    '/api/feature-previews/task-review',
-    {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: true }),
-    },
-  );
-  expect(preview.success).toBe(true);
   const project = await apiJson<{ success: boolean }>(page, '/api/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -83,16 +73,6 @@ async function fixture(page: Page, info: TestInfo) {
     timeout: 5000,
   });
   await page.goto('/');
-  const preview = await apiJson<{ success: boolean }>(
-    page,
-    '/api/feature-previews/task-review',
-    {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: true }),
-    },
-  );
-  expect(preview.success).toBe(true);
   const slug = `code-review-${Date.now()}`;
   await createProject(page, slug, directory);
   const result = await apiJson<{

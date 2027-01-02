@@ -187,6 +187,12 @@ preview" outcomes are superseded.
 | `side-chats` | Side chats | Chat | Graduated. |
 
 
+## Earlier reviews
+
+The December 21 inventory above supersedes the recommendations and deadlines
+below. These notes preserve the evidence behind the earlier decisions.
+Use the [current records](../../config/feature-previews/) for the 15 remaining previews.
+
 ## January 8 decisions after #6601
 
 Two of the original 14 reviews remain due **January 8, 2027**.
@@ -333,10 +339,11 @@ For CLI Session reads, #6601 fixed missing `waitingOnPerson` details and
 interrupted replies reported as complete. The 30-day window runs through January 17,
 2027 (UTC), if no further fix lands. Repeat the pending approval and mid-turn
 restart checks, then verify access loss and Project visibility across people.
-The disabled cases are “off, the preview refuses both leaves with its typed
-answer” in [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-and “off, the preview refuses with its typed answer and waits for nothing” in
-[Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+The retired switch no longer controls either operation.
+[Project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+checks that callers see only their own Project, owner and host.
+[Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts)
+checks that a caller can wait only on Sessions belonging to the same owner.
 
 ## Stale checkout warning
 

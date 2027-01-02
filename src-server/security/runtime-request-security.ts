@@ -21,6 +21,7 @@ import type { ClientProtocolPolicy } from './client-protocol-admission.js';
 import { devicePersonCount } from './device-person.js';
 import {
   type HostEnrolledMintKind,
+  isHostDeviceProven,
   runAsRequest,
 } from './pinned-host-scope.js';
 import type { StationOriginPolicy } from './station-browser-origins.js';
@@ -489,8 +490,21 @@ export interface RuntimeHttpSecurityOptions {
       path: string;
       tenant?: TenantRequestContext;
       activity?: RuntimeCredentialActivityContext;
+      /**
+       * #6019: the request carried a device proof that held for this
+       * credential ({@link RuntimeHttpSecurityOptions.verifyHostDeviceProof}).
+       */
+      deviceProven?: true;
     },
   ) => boolean | Promise<boolean>;
+  /**
+   * #6019: whether a device proof holds for a host-enrolled credential on
+   * this request. Absent, every proof is refused.
+   */
+  verifyHostDeviceProof?: (
+    credential: string,
+    proof: import('./host-device-proof.js').HostDeviceProofInput,
+  ) => boolean;
   /**
    * Whether `credential` is a live Station credential, independent of route
    * admission. Production `verifyCredential` is admission
@@ -930,8 +944,17 @@ export function bindRuntimeLocalOperator(
   // their credentials exist in, or are reachable from, JS contexts where
   // same-origin plugin code runs, so they must not be able to APPROVE.
   // #6019: `desktop-host` proves the same thing over the pinned listener, to
-  // a client no browser context can reach. `cli-host` never approves.
-  if (local && principal && isDesktopOperatorMintKind(principal.mintKind)) {
+  // a client no browser context can reach, on a request carrying a device
+  // proof. `cli-host` never approves.
+  if (
+    local &&
+    principal &&
+    isDesktopOperatorMintKind(principal.mintKind) &&
+    // #6019: the enrolled Station app decides only on a request its device
+    // key signed; the bearer alone is a local operator that may not.
+    (principal.mintKind !== 'desktop-host' ||
+      isHostDeviceProven(request, principal.credential))
+  ) {
     boundDesktopApprovals.set(request, {
       credential: principal.credential,
       mintKind: principal.mintKind,
@@ -1041,16 +1064,21 @@ export function requestAccountSignedIn(request: Request): boolean {
   }
 }
 
-/**
- * The approve-capable local predicate (archive#3677 PR 3): bound true only
- * for a caller whose credential was minted through the LOCAL-GRANT path —
- * the per-boot owner-only secret file that no browser or webview JS can
- * read. This is the authority the native consent broker requires; the
- * read-only local predicate above stays sufficient for log reads. Bound by
- * the same {@link bindRuntimeLocalOperator} write; absent means refuse.
- */
+// A buffered request moves its proof. The old request must lose approval
+// even if a caller retained its original principal.
+function desktopApproval(request: Request) {
+  const bound = boundDesktopApprovals.get(request);
+  if (
+    bound?.mintKind === 'desktop-host' &&
+    !isHostDeviceProven(request, bound.credential)
+  )
+    return undefined;
+  return bound;
+}
+
+/** The native consent broker requires a local grant or a proven desktop request. */
 export function isBoundLocalGrantMintedOperator(request: Request): boolean {
-  return boundDesktopApprovals.has(request);
+  return desktopApproval(request) !== undefined;
 }
 
 /** Recheck desktop custody after asynchronous work. The caller still checks the required scope. */
@@ -1060,7 +1088,7 @@ export function isCurrentDesktopOperator(
     credentialMintKind(credential: string): CredentialMintKind | undefined;
   },
 ): boolean {
-  const bound = boundDesktopApprovals.get(request);
+  const bound = desktopApproval(request);
   const principal = getRuntimeAuthenticatedRequestPrincipal(request);
   return (
     !!bound &&
@@ -1621,7 +1649,7 @@ export interface CurrentRuntimeRequestPrincipalSecurity {
   verifyOperatorCredential?(credential: string): boolean;
   authorizeCredential(
     credential: string,
-    request: { method: string; path: string },
+    request: { method: string; path: string; deviceProven?: true },
   ): boolean;
   resolveGrantedScope(credential: string): string | undefined;
   /** Live owner standing; absent means none (fail closed). */
@@ -1678,7 +1706,15 @@ function principalMayAccessHttpRoute(
   if (requestDevicePersonChanged(request)) return false;
   const { path } = route;
   const method = route.method;
-  if (!security.authorizeCredential(principal.credential, { method, path })) {
+  // #6019: a request whose device proof held keeps that standing on recheck.
+  const deviceProven = isHostDeviceProven(request, principal.credential);
+  if (
+    !security.authorizeCredential(principal.credential, {
+      method,
+      path,
+      ...(deviceProven ? { deviceProven: true as const } : {}),
+    })
+  ) {
     return false;
   }
   // Match ingress exactly: an unmapped capability or a no-longer-granted

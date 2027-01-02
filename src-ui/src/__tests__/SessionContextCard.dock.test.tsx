@@ -44,6 +44,7 @@ import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatSession } from '../types';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { findDialogWithControl } from './fixtures/dialog-with-control';
+import { VerifiedChatHost } from './helpers/verified-chat-host';
 
 const fixture = vi.hoisted(() => ({
   session: null as unknown,
@@ -723,9 +724,9 @@ afterEach(() => {
 
 function renderDock(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  withPalette = false,
+  { withPalette = false, verified = false } = {},
 ) {
-  render(
+  const dock = (
     <QueryClientProvider client={client}>
       <KeyboardShortcutsProvider>
         <NavigationProvider>
@@ -733,8 +734,9 @@ function renderDock(
           {withPalette && <CommandPaletteHost />}
         </NavigationProvider>
       </KeyboardShortcutsProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  render(dock, { wrapper: verified ? VerifiedChatHost : undefined });
   expect(
     document.querySelector('.chat-dock__conversation-surface'),
   ).not.toBeNull();
@@ -2366,7 +2368,7 @@ describe('This chat in the command palette', () => {
       fixture.chatWorkspace = true;
       fixture.authority = AUTHORITY;
       fixture.session = { ...SESSION, ...session };
-      renderDock(undefined, true);
+      renderDock(undefined, { withPalette: true });
       const more = await screen.findByRole('button', {
         name: /^More$/,
       });
@@ -2380,9 +2382,14 @@ describe('This chat in the command palette', () => {
         expect(screen.queryByRole('menu', { name: 'More' })).toBeNull(),
       );
       act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
-      const palette = await screen.findByRole('dialog', {
-        name: 'Command palette',
-      });
+      const { dialog: palette, control: search } = await findDialogWithControl(
+        'Search this Station',
+        'combobox',
+        'Search',
+      );
+      expect(search.getAttribute('aria-activedescendant')).toBe(
+        within(palette).getAllByRole('option')[0].id,
+      );
       const details = await within(palette).findByRole('option', {
         name: /^Details/,
       });
@@ -2397,32 +2404,21 @@ describe('This chat in the command palette', () => {
         ).toBeNull();
       // An empty query lists only the group's leading rows; Rename is found
       // by searching, inside This chat rather than another group's Rename.
-      fireEvent.change(
-        within(palette).getByRole('combobox', {
-          name: 'Search commands, projects and chats',
-        }),
-        { target: { value: 'Rename' } },
-      );
-      const thisChatGroup = () =>
-        within(palette)
-          .queryAllByText('This chat')
-          .find((label) =>
-            label.classList.contains('command-palette__group-label'),
-          )?.parentElement;
+      fireEvent.change(search, { target: { value: 'Rename' } });
       // The search has applied once Details, which it does not match, leaves.
       await waitFor(() =>
         expect(
           within(palette).queryByRole('option', { name: /^Details/ }),
         ).toBeNull(),
       );
-      expect(
-        Boolean(
-          thisChatGroup() &&
-            within(thisChatGroup()!).queryByRole('option', {
-              name: /^Rename/,
-            }),
-        ),
-      ).toBe(writable);
+      // Chromium separates the highlighted text and its context, jsdom joins them.
+      const rename = { name: /^Rename\s*This chat$/ };
+      if (writable) {
+        const option = within(palette).getByRole('option', rename);
+        expect(search.getAttribute('aria-activedescendant')).toBe(option.id);
+      } else {
+        expect(within(palette).queryByRole('option', rename)).toBeNull();
+      }
     },
   );
 
@@ -2430,11 +2426,13 @@ describe('This chat in the command palette', () => {
     let current = true;
     fixture.chatWorkspace = true;
     fixture.authority = { ...AUTHORITY, isCurrent: () => current };
-    renderDock(undefined, true);
+    renderDock(undefined, { withPalette: true });
     act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
-    const palette = await screen.findByRole('dialog', {
-      name: 'Command palette',
-    });
+    const { dialog: palette } = await findDialogWithControl(
+      'Search this Station',
+      'combobox',
+      'Search',
+    );
     const details = await within(palette).findByRole('option', {
       name: /^Details/,
     });
@@ -2442,7 +2440,7 @@ describe('This chat in the command palette', () => {
     fireEvent.click(details);
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Command palette' }),
+        screen.queryByRole('dialog', { name: 'Search this Station' }),
       ).toBeNull(),
     );
     expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
@@ -2563,11 +2561,11 @@ describe('Chat workspace owns only what it adds', () => {
     'with the workspace preview and %s, the chat menu’s Switch agent is held for the handoff’s reason or opens the Switch agent dialog, never the model picker',
     async (_label, queuedMessages, outboundQueue, held) => {
       fixture.chatWorkspace = true;
-      fixture.authority = AUTHORITY;
+      fixture.authority = { ...AUTHORITY, draftRecoveryKey: 'test-host' };
       fixture.session = { ...SESSION, queuedMessages: [...queuedMessages] };
       fixture.outboundQueue = outboundQueue && { ...outboundQueue, turns: [] };
       fixture.derivedSessions = [fixture.session];
-      renderDock();
+      renderDock(undefined, { verified: true });
       fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
       const row = within(screen.getByRole('menu', { name: 'More' })).getByRole(
         'menuitem',

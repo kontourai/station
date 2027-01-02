@@ -766,7 +766,11 @@ export function handleRuntimeErrorEvent(
     event.code === ENGINE_MEMORY_EXHAUSTED_CODE ||
     event.code === ENGINE_SIGN_IN_REQUIRED_CODE ||
     event.code === ENGINE_TURN_FAILED_CODE
-      ? translateChatError({ message: event.message, code: event.code })
+      ? translateChatError({
+          message: event.message,
+          code: event.code,
+          engineId: event.provider,
+        })
       : undefined;
   // This text stays in the chat's past. The card and the notice at the box
   // say what to do now, and stop saying it once the engine is signed in.

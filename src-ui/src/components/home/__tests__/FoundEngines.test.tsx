@@ -16,8 +16,10 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { messageFormatter, UiMessages } from '../../../i18n/UiMessages';
 
 const sdk = vi.hoisted(() => ({
+  hostName: 'Studio Mac',
   authorityKey: 'a',
   connections: [] as unknown[],
   connectionsLoading: false,
@@ -157,7 +159,7 @@ vi.mock('../../../hooks/useSystemStatus', () => ({
 vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({
     deviceClass: 'paired',
-    hostName: 'Studio Mac',
+    hostName: sdk.hostName,
   }),
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
@@ -274,6 +276,10 @@ async function renderChoices(element: React.ReactElement) {
   return view;
 }
 
+function Computer() {
+  return <output>{useFoundEngines().hostName}</output>;
+}
+
 function Harness({
   onAddProject = vi.fn(),
   onConnectElse = vi.fn(),
@@ -341,6 +347,7 @@ beforeEach(() => {
   sdk.connectionsLoading = false;
   sdk.connectionsError = false;
   sdk.connectionsErrorKeepsRows = false;
+  sdk.hostName = 'Studio Mac';
   sdk.detected = [];
   sdk.statusAnswered = true;
   sdk.statusRefetch.mockClear();
@@ -365,6 +372,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Home — what Station found', () => {
+  test('only the fallback computer label goes through the translation lookup', () => {
+    const words = messageFormatter((source) => `[${source}]`, false);
+    const show = () => (
+      <UiMessages.Provider value={words}>
+        <Computer />
+      </UiMessages.Provider>
+    );
+    sdk.hostName = '';
+    const view = render(show());
+    expect(view.container.textContent).toBe('[the computer Station runs on]');
+    sdk.hostName = 'the computer Station runs on';
+    view.rerender(show());
+    expect(view.container.textContent).toBe('the computer Station runs on');
+  });
+
   test('empty Home preserves keyboard focus on Next steps as engine actions arrive', async () => {
     const view = render(<Harness />);
     expect(screen.queryByRole('status')).toBeNull();

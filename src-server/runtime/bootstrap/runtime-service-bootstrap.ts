@@ -182,6 +182,8 @@ export function createRuntimeServiceBundle(
     ? undefined
     : new RuntimeAuthHealthMonitor(context.eventBus, {
         persistPath: join(context.projectHomeDir, 'runtime-auth-health.json'),
+        routeOf: (threadId, eventId) =>
+          context.orchestrationEventStore.readModelRouteAt(threadId, eventId),
         accountKeyOf: (threadId) =>
           context.orchestrationEventStore.readSessionAccountKey(threadId),
         loginChangedAt: async (engine) =>
