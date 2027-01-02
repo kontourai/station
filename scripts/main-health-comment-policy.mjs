@@ -569,9 +569,58 @@ export function closedRecently(issue, now, holdMs = CLOSE_HOLD_MS) {
   );
 }
 
-/** Every tracker's title: the dedupe key, one issue per watched workflow. */
-export function trackerTitle(workflowName) {
-  return `Main pipeline red: ${workflowName}`;
+// The manual packaged start and weekly baseline never run together. Keep
+// their failures independent so neither can overwrite or clear the other.
+/** @param {{name: string, conclusion: string | null}[]} jobs */
+function ranPackagedStart(jobs) {
+  return jobs.some(
+    (job) => job.name === 'packaged-start' && job.conclusion !== 'skipped',
+  );
+}
+
+/**
+ * @param {string} workflowName
+ * @param {{name: string, conclusion: string | null}[]} jobs
+ */
+export function trackerTitle(workflowName, jobs = []) {
+  const packaged =
+    workflowName === 'Main: Daily-driver baseline' && ranPackagedStart(jobs);
+  return `Main pipeline red: ${workflowName}${packaged ? ' (packaged start)' : ''}`;
+}
+
+/**
+ * @param {{id: number, run_attempt: number, event: string}} run
+ * @param {{name: string, conclusion: string | null, run_id: number, run_attempt: number}[]} jobs
+ */
+export function dailyDriverComplete(run, jobs) {
+  const packaged = ranPackagedStart(jobs);
+  if (packaged && run.event !== 'workflow_dispatch') return false;
+  const required = packaged
+    ? ['packaged-start']
+    : [
+        'baseline',
+        'ui-journeys (chromium)',
+        'ui-journeys (webkit)',
+        'macos (speech)',
+        'macos (keychain)',
+      ];
+  // GitHub skips a conditional matrix before expanding its jobs.
+  const optional = packaged
+    ? ['baseline', 'ui-journeys', 'macos']
+    : ['packaged-start'];
+  return (
+    Boolean(run.run_attempt) &&
+    jobs.every(
+      (job) =>
+        job.run_id === run.id &&
+        job.run_attempt === run.run_attempt &&
+        (job.conclusion === 'success' ||
+          (job.conclusion === 'skipped' && optional.includes(job.name))),
+    ) &&
+    required.every((name) =>
+      jobs.some((job) => job.name === name && job.conclusion === 'success'),
+    )
+  );
 }
 
 /** Labels every tracker carries, whether or not `ci:red` exists yet. */

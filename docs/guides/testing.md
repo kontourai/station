@@ -745,6 +745,12 @@ landing verdict to pass on the same attempt of a push to `main`. Only the
 PR input classifier may skip. A green verdict with a skipped floor leaves
 the tracker open, even if the merge queue already verified that commit.
 
+For `Main: Daily-driver baseline`, the baseline, Chromium, WebKit, speech and
+Keychain jobs must all pass in one attempt. Only `packaged-start` may skip.
+A manual packaged start runs separately and has its own tracker with the
+suffix `(packaged start)`. Each mode can clear only its own tracker. The
+one-day hold still covers the whole workflow.
+
 Known gap: the failure and success jobs of one workflow share a concurrency
 group, so a newer queued job replaces an older pending one. A failure that is
 followed by a success before it could be reported is not reported, when no
