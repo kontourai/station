@@ -6,7 +6,10 @@ import type {
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
-import { agentConnectionFixture } from './helpers/connection-fixtures';
+import {
+  agentConnectionFixture,
+  stationToolReads,
+} from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -713,6 +716,28 @@ test.describe('Task-first Home (#332, mocked)', () => {
             )
           : rejectUnexpectedFixtureRequest(route),
     );
+    await page.route(
+      (url) => url.pathname === '/api/connections/agent/claude/accounts',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                engine: 'claude',
+                activeProfileRef: null,
+                allowed: { signIn: true },
+                accounts: [
+                  {
+                    ref: null,
+                    label: 'Default account',
+                    authState: 'unauthenticated',
+                    login: 'browser-code',
+                    signInAllowed: true,
+                  },
+                ],
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
     const releaseHistory = await holdHomeHistory(page);
     try {
       await page.goto('/');
@@ -735,13 +760,19 @@ test.describe('Task-first Home (#332, mocked)', () => {
       });
       await expect(loading).toBeVisible();
       await expect(
+        form.getByRole('button', { name: 'Sign in to Claude Code' }),
+      ).toBeVisible();
+      await expect(
         form.getByRole('button', { name: 'Start', exact: true }),
-      ).toBeDisabled();
+      ).toBeEnabled();
       releaseHistory();
       await expect(loading).toHaveCount(0);
       await expect(
         form.getByRole('button', { name: 'Sign in and start' }),
       ).toBeEnabled();
+      await expect(
+        form.getByText(/while you sign in to Claude Code/),
+      ).toBeVisible();
       await expect(composer).toHaveValue(draft);
     } finally {
       releaseHistory();
@@ -1107,6 +1138,15 @@ test.describe('Task-first Home (#332, mocked)', () => {
   }) => {
     const commands: Array<Record<string, unknown>> = [];
     await mockTaskFirstHome(page, { commands });
+    await page.route(
+      (url) => Object.hasOwn(stationToolReads, url.pathname),
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: stationToolReads[new URL(route.request().url()).pathname],
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
     // Engines asks what the listed engine's account has left.
     await page.route(
       '**/api/connections/agent/codex/account-usage?**',
