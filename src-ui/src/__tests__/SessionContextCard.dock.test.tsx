@@ -18,7 +18,11 @@
 
 import { WORKTREE_DISCARD_REFUSAL_DETAIL } from '@kontourai/station-contracts/workspace-isolation';
 import { ChatHttpError, StationHttpError } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -1522,11 +1526,40 @@ describe('the chat’s own worktree', () => {
     expect(result.closest('li')?.textContent).toContain('Workspace');
   });
 
-  test('Discard says what is lost, then sends the head shown and the loss accepted', async () => {
+  test('Discard sends the accepted loss and closes while a folder diff is still loading', async ({
+    onTestFinished,
+  }) => {
     fixture.authority = AUTHORITY;
     fixture.worktree = kept;
     fixture.worktreeInspection = present;
-    const row = await worktreeRow();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const queryKey = [
+      'coding-diff',
+      kept.worktree.path,
+      'demo',
+      AUTHORITY.apiBase,
+    ];
+    client.setQueryData(queryKey, 'prior diff');
+    let finish!: (patch: string) => void;
+    const refreshed = new Promise<string>((resolve) => {
+      finish = resolve;
+    });
+    const diff = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+      queryFn: () => refreshed,
+    });
+    const unsubscribe = diff.subscribe(() => {});
+    onTestFinished(() => {
+      unsubscribe();
+      finish('');
+    });
+    await renderDetailsDock(client);
+    await screen.findByRole('button', { name: 'Discard worktree' });
+    const row = within(card()!);
+    expect(diff.getCurrentResult().fetchStatus).toBe('idle');
     fireEvent.click(row.getByRole('button', { name: 'Discard worktree' }));
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Discard this chat’s worktree?',
@@ -1554,6 +1587,7 @@ describe('the chat’s own worktree', () => {
     expect(
       within(card()!).queryByRole('button', { name: 'Discard worktree' }),
     ).toBeNull();
+    expect(diff.getCurrentResult().fetchStatus).toBe('fetching');
   });
 
   test('collapsing Setup from the device setting keeps a worktree discard open', async () => {

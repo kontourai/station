@@ -1,0 +1,43 @@
+{
+  "revision": "82c310f51965234274bf71173713de6656d46053",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Compared main rulesets 21782867 and 21688396 with the PR and confirmation commands. No merge queue rule applies. Merge commits and squash are allowed and Landing proof is required. The governance block and test instructions are unchanged.","inputs":["AGENTS.md","scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the active main rules, workflow admissions and the publisher for PR head checks, platform exclusions, replacement Macs and post-merge checks. Verified the reminder now gives the explicit merge method and state check.","inputs":["docs/guides/development.md","scripts/starved-pr-report.mjs","scripts/__tests__/starved-pr-report.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Compared the composition and handoff guidance with the rulesets, CI events and gate:for. Branches can land without a refresh when compatible. Main push checks judge the combined changes.","inputs":["docs/guides/code-quality.md","AGENTS.md"]},
+
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["docs/guides/code-quality.md"]},
+
+    {"path":"AGENTS.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"scripts/README.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Reviewed affected contributor references for the landing change. The procedure now checks the PR head and confirms auto-merge with an explicit method. Hook commands, local gate selection, implementation examples, issue intake, scope routes and verification budgets remain unchanged. Dated design references retain their historical context.","inputs":["scripts/gate-for.mjs"]}
+  ]
+}

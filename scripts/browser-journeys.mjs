@@ -1,4 +1,4 @@
-// The matrix sends counts and known case numbers only. Never send Playwright
+// The matrix sends counts and numeric case positions only. Never send Playwright
 // titles, errors, screenshots, traces or arbitrary strings to the issue writer.
 import {
   appendFileSync,
@@ -218,8 +218,8 @@ export const known = baseline.map(([name, line, title, parent]) => ({
   date: '2026-12-27',
 }));
 
-// One append per event survives an interrupted suite. Only the final counts
-// leave the runner. An uncompleted test never becomes an implicit success.
+// One append per event survives an interrupted suite. An uncompleted test
+// never becomes an implicit success.
 export default class JourneyReporter {
   onBegin(_config, suite) {
     for (const test of suite.allTests()) {
@@ -253,7 +253,7 @@ function selected(manifest, buckets) {
   return manifest.flatMap((m, index) => (m.group === buckets ? [index] : []));
 }
 
-/** @returns {Array<{index:number, durationMs:number, passed:number, failed:number, blocked:number, missing:number, known:number[]}>} */
+/** @returns {Array<{index:number, durationMs:number, passed:number, failed:number, failedCases:number[], blocked:number, missing:number, known:number[]}>} */
 export function countCases(manifest, buckets, events) {
   const byFile = new Map(
     selected(manifest, buckets).map((index) => [
@@ -263,6 +263,7 @@ export function countCases(manifest, buckets, events) {
         durationMs: 0,
         passed: 0,
         failed: 0,
+        failedCases: [],
         blocked: 0,
         missing: 0,
         known: [],
@@ -282,6 +283,8 @@ export function countCases(manifest, buckets, events) {
       test.durationMs = (test.durationMs ?? 0) + (e.durationMs ?? 0);
     }
   }
+  // Map iteration follows the plan, even when workers finish out of order.
+  // Count every planned case in its own file, including skips and interruptions.
   for (const { file, status, prior, durationMs } of tests.values()) {
     const row = byFile.get(file);
     row.durationMs += durationMs ?? 0;
@@ -289,6 +292,7 @@ export function countCases(manifest, buckets, events) {
     else if (status === 'skipped') row.blocked++;
     else if (status === 'failed' || status === 'timedOut') {
       row.failed++;
+      row.failedCases.push(row.passed + row.failed + row.blocked + row.missing);
       if (known[prior]?.path === file && !row.known.includes(prior))
         row.known.push(prior);
     } else row.missing++;
@@ -319,6 +323,20 @@ function collect({
   );
 }
 
+function validFailurePositions(row) {
+  const total = row.passed + row.failed + row.blocked + row.missing;
+  return (
+    Array.isArray(row.failedCases) &&
+    row.failedCases.length === row.failed &&
+    row.failedCases.every(
+      (value, i, positions) =>
+        Number.isSafeInteger(value) &&
+        value > (i === 0 ? 0 : positions[i - 1]) &&
+        value <= total,
+    )
+  );
+}
+
 function validRows(part, manifest, buckets, sha) {
   const expected = selected(manifest, buckets);
   return (
@@ -331,7 +349,7 @@ function validRows(part, manifest, buckets, sha) {
     part.rows.every(
       (row, i) =>
         row?.index === expected[i] &&
-        Object.keys(row).length === 7 &&
+        Object.keys(row).length === 8 &&
         [
           row.passed,
           row.failed,
@@ -339,6 +357,7 @@ function validRows(part, manifest, buckets, sha) {
           row.missing,
           row.durationMs,
         ].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 86_400_000) &&
+        validFailurePositions(row) &&
         Array.isArray(row.known) &&
         row.known.length <= known.length &&
         row.known.length <= row.failed &&

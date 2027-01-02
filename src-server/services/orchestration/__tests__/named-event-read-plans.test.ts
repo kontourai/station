@@ -129,6 +129,33 @@ test('named event reads seek their methods and keep history order', () => {
   }
 });
 
+test('event pages seek past the cursor by method and stop in history order without sorting', () => {
+  const methods = [
+    'turn.completed',
+    'turn.started',
+    'turn.started',
+    'session.started',
+  ];
+  const plans = eventReadPlans(() => {
+    expect(
+      store
+        .listEventsByMethodsAfterSequence(THREAD, methods, 1, 2)
+        .map((event) => event.method),
+    ).toEqual(['turn.started', 'turn.completed']);
+  }, /FROM orchestration_events\b/);
+  expect(plans).toHaveLength(1);
+  expect(plans[0]).toContain('(thread_id=? AND method=? AND sequence>?)');
+  expect(plans[0]).not.toContain('TEMP B-TREE');
+
+  // A caller may supply more methods than SQLite allows in a compound query.
+  const many = Array.from({ length: 501 }, (_, index) => `other.${index}`);
+  expect(
+    store
+      .listEventsByMethodsAfterSequence(THREAD, [...many, ...methods], 1, 1)
+      .map((event) => event.method),
+  ).toEqual(['turn.started']);
+});
+
 test('usage keeps a non-Station provider and the latest event outside the named methods', () => {
   const threadId = 'relay';
   for (const [eventId, provider] of [

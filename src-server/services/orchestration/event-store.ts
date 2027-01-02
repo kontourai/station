@@ -11939,11 +11939,27 @@ export class EventStore extends SessionListingReader {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1_000) {
       throw new Error('An event-method page limit must be between 1 and 1000');
     }
+    const select = `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+                    FROM orchestration_events`;
+    // Merge ordered method seeks so sparse pages skip unrelated events and
+    // dense pages stop at the limit without sorting payloads. Bound the SQL
+    // size for larger lists and preserve IN semantics for repeated methods.
+    if (methods.length <= 8) {
+      const unique = [...new Set(methods)];
+      const seek = `${select} INDEXED BY idx_events_history_projection
+                    WHERE thread_id = ? AND method = ? AND sequence > ?`;
+      const query = unique.map(() => seek).join(' UNION ALL ');
+      return this.cachedStatement(`${query} ORDER BY sequence ASC LIMIT ?`)
+        .all(
+          ...unique.flatMap((method) => [threadId, method, afterSequence]),
+          limit,
+        )
+        .map((row) => this.mapEventRow(row));
+    }
     const placeholders = methods.map(() => '?').join(', ');
     return this.db
       .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
-           FROM orchestration_events
+        `${select}
            WHERE thread_id = ? AND method IN (${placeholders}) AND sequence > ?
            ORDER BY sequence ASC
            LIMIT ?`,
@@ -14933,6 +14949,38 @@ export class EventStore extends SessionListingReader {
     return (
       one !== undefined && isDeepStrictEqual(one, binding.get(otherThreadId))
     );
+  }
+
+  /**
+   * The route at a particular outcome. OpenCode's step emits a model-only
+   * configuration after the start metadata that names the saved connection.
+   */
+  readModelRouteAt(
+    threadId: string,
+    eventId: string,
+  ): { connectionId: string; model: string } | undefined {
+    const row = this.cachedStatement(
+      `SELECT
+        (SELECT json_extract(config.payload, '$.metadata.connectionId')
+           FROM orchestration_events config
+          WHERE config.thread_id = terminal.thread_id AND config.sequence <= terminal.sequence
+            AND config.method IN ('session.configured','session.started')
+            AND json_type(config.payload, '$.metadata.connectionId') = 'text'
+          ORDER BY config.sequence DESC LIMIT 1) AS connectionId,
+        (SELECT json_extract(config.payload, '$.model')
+           FROM orchestration_events config
+          WHERE config.thread_id = terminal.thread_id AND config.sequence <= terminal.sequence
+            AND config.method = 'session.configured' AND json_type(config.payload, '$.model') = 'text'
+          ORDER BY config.sequence DESC LIMIT 1) AS model
+        FROM orchestration_events terminal
+       WHERE terminal.id = ? AND terminal.thread_id = ?`,
+    ).get(eventId, threadId) as
+      | { connectionId?: unknown; model?: unknown }
+      | undefined;
+    return typeof row?.connectionId === 'string' &&
+      typeof row.model === 'string'
+      ? { connectionId: row.connectionId, model: row.model }
+      : undefined;
   }
 
   /** The engine connection this thread's Session was started on. */

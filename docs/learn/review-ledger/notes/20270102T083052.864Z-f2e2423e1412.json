@@ -1,0 +1,7 @@
+{
+  "revision": "bfb7bf205945d3256918f4a79b3aa858eacd4261",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Reviewed this branch together with the merged folder writers. The list read gains an optional position callback used only by chat discovery, and the settle check for a busy chat moves into one shared helper with the same conditions. Session inventory, folder writer and control claims on this page remain accurate.","inputs":["docs/architecture/modules/orchestration.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

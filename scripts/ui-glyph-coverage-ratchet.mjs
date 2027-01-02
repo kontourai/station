@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 
-// Gate for #1649. The UI's `--font-sans` resolves to `"DM Sans", system-ui,
-// sans-serif` and `src-ui/src/fonts.css` bundles latin + latin-ext subsets
-// only, so every codepoint outside those subsets is drawn by whatever the
-// host's fontconfig picks — or by nothing, as a tofu box. That dependency was
-// real and invisible: nothing derived which codepoints it applied to, and a
-// manual count of a source tree got it badly wrong in both directions
-// (thousands of `─` that are `// ── section ──` comment banners and render
-// zero times; ~30 glyphs that ARE drawn and were missing from the tally).
+// Gate for #1649. Station ships Latin UI fonts and loads Japanese and
+// Arabic subsets with the picker and corresponding catalogs. Missing glyphs
+// still depend on host fonts. Counting raw occurrences gets this wrong in
+// both directions (for example, comment banners never reach the screen).
 //
 // This gate re-derives the inventory on every run: parse the `unicode-range`
 // declarations out of `fonts.css`, strip comments from the shipped UI sources,
-// and require every remaining codepoint at or above U+2000 to be either
+// and require every remaining codepoint at or above U+0600 to be either
 // covered by a bundled range or listed in
 // `scripts/ui-glyph-coverage-allowlist.json` under a category with a written
 // reason.
@@ -57,6 +53,7 @@ import {
 } from './lib/ui-glyph-coverage.mjs';
 
 const FONTS_CSS = 'src-ui/src/fonts.css';
+const SCRIPT_FONTS_CSS = 'src-ui/src/i18n/fonts.css';
 const ALLOWLIST = 'scripts/ui-glyph-coverage-allowlist.json';
 
 // The whole tree, filtered by extension in `selectScanFiles`. A pathspec of
@@ -93,7 +90,8 @@ const SCOPE_SENTINELS = [
 export function selectScanFiles(files) {
   return files.filter(
     (file) =>
-      SCANNED_EXTENSIONS.some((extension) => file.endsWith(extension)) &&
+      (SCANNED_EXTENSIONS.some((extension) => file.endsWith(extension)) ||
+        (file.startsWith('src-ui/src/i18n/') && file.endsWith('.json'))) &&
       !EXCLUDED.some((pattern) => pattern.test(file)),
   );
 }
@@ -106,7 +104,9 @@ export function inspectFiles(files, readFile, ranges) {
     // codepoint in its raw bytes cannot produce one afterwards. Skipping
     // those keeps the TypeScript parser off ~95% of the corpus.
     if (!hasCandidateCodepoint(raw, ranges)) continue;
-    findings.push(...collectUncovered(stripComments(raw, file), ranges, file));
+    // JSON has no comments. Keep the original line numbers for diagnostics.
+    const source = file.endsWith('.json') ? raw : stripComments(raw, file);
+    findings.push(...collectUncovered(source, ranges, file));
   }
   return findings;
 }
@@ -114,10 +114,14 @@ export function inspectFiles(files, readFile, ranges) {
 function main() {
   const reportOnly = process.argv.includes('--report');
 
-  const { ranges, declarationCount } = parseUnicodeRanges(
-    readFileSync(FONTS_CSS, 'utf8'),
-  );
-  assertCoverageIntegrity({ ranges, declarationCount });
+  const base = parseUnicodeRanges(readFileSync(FONTS_CSS, 'utf8'));
+  assertCoverageIntegrity(base);
+  const scripts = parseUnicodeRanges(readFileSync(SCRIPT_FONTS_CSS, 'utf8'));
+  const ranges = [...base.ranges, ...scripts.ranges];
+  assertCoverageIntegrity({
+    ranges,
+    declarationCount: base.declarationCount + scripts.declarationCount,
+  });
 
   const tracked = gitLsFiles(['--', ...SCAN_PATHSPECS]);
   const files = selectScanFiles(tracked);

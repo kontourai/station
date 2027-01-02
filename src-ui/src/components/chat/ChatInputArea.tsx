@@ -542,6 +542,7 @@ interface ChatInputAreaProps {
   };
   /** A quiet line above the draft about what the next send also does. */
   composerNotice?: string;
+  folderNotice?: React.ReactNode;
   stagedAgentNotice?: {
     label: string;
     onUndo?: () => void;
@@ -1225,6 +1226,7 @@ function ChatInputAreaContent({
   sendFailureNotice,
   continuationRecovery,
   composerNotice,
+  folderNotice,
   stagedAgentNotice,
   attachUnavailableReason,
   onAttachUnavailable,
@@ -2655,6 +2657,7 @@ function ChatInputAreaContent({
         )}
         <div className="chat-input__activity">
           {activity}
+          {folderNotice}
           {phoneCompact &&
             autopilotSummary?.active &&
             !phoneWhisperStop &&

@@ -1,0 +1,27 @@
+{
+  "revision": "2684605872e022ae8e85ca8a5aa2e8d990940c7e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Since the review at 3300e373df1 this file only replaces three copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The rendered text, conditions and behavior described on this page are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

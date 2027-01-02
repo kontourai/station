@@ -424,7 +424,15 @@
 
     "src-ui/src/views/project-settings/WorkspaceSection.tsx",
 
-    "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"
+    "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx",
+
+    "src-ui/src/views/settings/CoreUpdateCheck.tsx",
+
+    "src-ui/src/components/updates/UpdateJourney.tsx",
+
+    "src-ui/src/components/updates/UpdateJourney.css",
+
+    "src-ui/src/views/project-settings/CopiedChatsRow.tsx"
   ],
 
   "checks": [

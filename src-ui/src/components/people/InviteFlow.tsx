@@ -4,6 +4,7 @@ import { Popover } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type Ref,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,12 +15,15 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
+import { ChoiceMenu } from '../ChoiceMenu';
 import {
   ArrowDownGlyph,
   CopyGlyph,
   InfoGlyph,
   LockGlyph,
 } from '../icons/Glyph';
+import { AttachedNotice, type AttachedNoticeMessage } from '../state';
+import type { InvitationRoutes } from './InvitationRoutes';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
 import { InvitationAccess } from './InvitationAccess';
@@ -29,6 +33,8 @@ export interface InviteRequest {
   /** Null makes a single-use link anyone signed in can accept. */
   email: string | null;
   role: GrantableProjectRole;
+  /** Used only to build the link. */
+  route?: string;
 }
 
 /** The link a recipient opens to accept `token`; the token rides in the hash. */
@@ -48,7 +54,9 @@ export function invitationLink(
 function InvitationAddress({
   invitationOrigin,
   addressAction,
+  notice,
 }: {
+  notice: AttachedNoticeMessage | null;
   invitationOrigin?: string;
   addressAction?: ReactNode;
 }) {
@@ -65,10 +73,12 @@ function InvitationAddress({
               </p>
             ))
           ) : (
-            <p>
-              Guests must be able to reach this address. Creating a link does
-              not make this Station public.
-            </p>
+            <AttachedNotice notice={notice}>
+              <p>
+                Guests must be able to reach this address. Creating a link does
+                not make this Station public.
+              </p>
+            </AttachedNotice>
           )}
         </>
       ) : (
@@ -79,6 +89,7 @@ function InvitationAddress({
 }
 
 export function InviteFlow({
+  routes,
   invitationOrigin,
   fromTask = false,
   headingRef,
@@ -89,6 +100,7 @@ export function InviteFlow({
   create,
 }: {
   invitationOrigin?: string;
+  routes?: InvitationRoutes;
   fromTask?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
   addressAction?: ReactNode;
@@ -99,6 +111,15 @@ export function InviteFlow({
   /** Resolves true when the invitation was created, which clears the draft. */
   create: (request: InviteRequest) => Promise<boolean>;
 }) {
+  const addressId = useId();
+  const focusAfterRetry = useRef(false);
+  const settings = useRef<HTMLDetailsElement>(null);
+  const [selected, setRoute] = useState<string>();
+  // Turning the preview off also clears a draft's alternate address.
+  const route = routes ? selected : undefined;
+  if (selected && !routes) setRoute(undefined);
+  const [checking, setChecking] = useState(false);
+  const [routeFailed, setRouteFailed] = useState(false);
   const [email, setEmail] = useState('');
   const [restrictEmail, setRestrictEmail] = useState(false);
   const [role, setRole] = useState<GrantableProjectRole>(
@@ -106,16 +127,127 @@ export function InviteFlow({
   );
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
-  const unavailable = busy || readOnly || !invitationOrigin;
+  const loadFailed = !!routes?.failure;
+  const removed = !!route && !routes?.origins.includes(route);
+  const needsDefault = !!route && restrictEmail;
+  const routeIssue = removed
+    ? 'Choose another route.'
+    : needsDefault
+      ? 'Verified email needs the default address.'
+      : route && routeFailed
+        ? 'Couldn’t verify this route.'
+        : undefined;
+  useLayoutEffect(() => {
+    if (routeIssue && settings.current) settings.current.open = true;
+    if (!loadFailed && focusAfterRetry.current) {
+      focusAfterRetry.current = false;
+      if (document.activeElement === document.body)
+        document.getElementById(addressId)?.focus();
+    }
+  }, [routeIssue, loadFailed, addressId]);
+  const unavailable = busy || readOnly || !invitationOrigin || checking;
   const assignable = canGrant(role);
-  const canInvite = !unavailable && assignable;
+  const canInvite = !unavailable && assignable && !removed && !needsDefault;
+
+  let notice: AttachedNoticeMessage | null = null;
+  if (routes?.failure) {
+    const { retryable, retrying, detail } = routes.failure;
+    notice = {
+      tone: retryable ? 'warning' : 'danger',
+      text: "Couldn't load routes",
+      detail,
+      action: retryable
+        ? {
+            label: 'Retry',
+            pending: retrying,
+            onClick: () => {
+              setRouteFailed(false);
+              focusAfterRetry.current = true;
+              routes.retry();
+            },
+          }
+        : undefined,
+    };
+  } else if (routeIssue) {
+    notice = {
+      tone: 'warning',
+      text: routeIssue,
+      action: unavailable
+        ? undefined
+        : {
+            label: 'Use default',
+            onClick: () => {
+              setRoute(undefined);
+              setRouteFailed(false);
+              document.getElementById(addressId)?.focus();
+            },
+          },
+    };
+  }
 
   const linkSettings = (
     <>
-      <InvitationAddress
-        invitationOrigin={invitationOrigin}
-        addressAction={addressAction}
-      />
+      {invitationOrigin && (route || routes?.origins.length) ? (
+        <div className="invite-flow__route">
+          <span className="invite-flow__caption">
+            <label htmlFor={addressId}>Guest sign-in address</label>
+            {route && !routeIssue && (
+              <span className="invite-flow__method" id={`${addressId}-method`}>
+                <LockGlyph /> Password only
+              </span>
+            )}
+          </span>
+          <ChoiceMenu
+            fieldId={addressId}
+            label="Guest sign-in address"
+            describedBy={
+              notice
+                ? `${addressId}-issue`
+                : route
+                  ? `${addressId}-hint ${addressId}-method`
+                  : `${addressId}-hint`
+            }
+            value={route ?? invitationOrigin}
+            disabled={unavailable}
+            options={[
+              {
+                id: invitationOrigin,
+                label: `${new URL(invitationOrigin).host} · Default`,
+              },
+              ...(removed
+                ? [
+                    {
+                      id: route,
+                      label: loadFailed
+                        ? new URL(route).host
+                        : 'Route unavailable',
+                      unavailable: routeIssue,
+                    },
+                  ]
+                : []),
+              ...(routes?.origins ?? []).map((id) => ({
+                id,
+                label: new URL(id).host,
+              })),
+            ]}
+            onChange={(value) => {
+              setRoute(value === invitationOrigin ? undefined : value);
+              setRouteFailed(false);
+            }}
+          />
+          <AttachedNotice notice={notice} id={`${addressId}-issue`}>
+            <small id={`${addressId}-hint`}>
+              Guests must be able to reach this address.
+            </small>
+          </AttachedNotice>
+        </div>
+      ) : (
+        <InvitationAddress
+          invitationOrigin={invitationOrigin}
+          addressAction={addressAction}
+          notice={notice}
+        />
+      )}
       <Checkbox
         checked={restrictEmail}
         disabled={unavailable}
@@ -142,15 +274,24 @@ export function InviteFlow({
     <>
       <form
         className="invite-flow"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          if (canInvite)
-            void create({
-              email: restrictEmail ? email.trim() : null,
-              role,
-            }).then((created) => {
-              if (created) setEmail('');
-            });
+          if (!canInvite) return;
+          if (route) {
+            const form = event.currentTarget;
+            setChecking(true);
+            const valid = await routes?.confirm(route).catch(() => false);
+            if (!form.isConnected) return;
+            setChecking(false);
+            setRouteFailed(!valid);
+            if (!valid) return;
+          }
+          const created = await create({
+            email: restrictEmail ? email.trim() : null,
+            role,
+            ...(route ? { route } : {}),
+          });
+          if (created) setEmail('');
         }}
       >
         {!fromTask && (
@@ -205,6 +346,7 @@ export function InviteFlow({
         )}
         {fromTask ? (
           <details
+            ref={settings}
             className="invite-flow__settings"
             open={
               !invitationOrigin ||
@@ -214,7 +356,13 @@ export function InviteFlow({
           >
             <summary>
               <LockGlyph />
-              {restrictEmail ? 'Email required' : 'Link settings'}
+              {route ? (
+                <bdi>{new URL(route).host}</bdi>
+              ) : restrictEmail ? (
+                'Email required'
+              ) : (
+                'Link settings'
+              )}
               <ArrowDownGlyph />
             </summary>
             <div>{linkSettings}</div>
@@ -225,10 +373,10 @@ export function InviteFlow({
         <Button
           type="submit"
           variant="primary"
-          pending={busy}
+          pending={busy || checking}
           disabled={!canInvite || (restrictEmail && !email.trim())}
           title={readOnly ? writeDisabledReason : undefined}
-          pendingLabel="Creating link…"
+          pendingLabel={checking ? 'Checking route…' : 'Creating link…'}
         >
           Create link
         </Button>

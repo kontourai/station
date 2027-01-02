@@ -1,0 +1,7 @@
+{
+  "revision": "5b8cae3f3e0cd336dfe399c106c6aa286a6f493a",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the connection-recovery description against chatErrorTranslation. The contract's classification is unchanged. The UI now skips it when Station itself refuses a request, so such a refusal is not shown as a provider failure. The runtime-routes edit swaps in isOperatorActingInPerson, which calls the previous check directly.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/utils/chatErrorTranslation.ts"]}
+  ]
+}

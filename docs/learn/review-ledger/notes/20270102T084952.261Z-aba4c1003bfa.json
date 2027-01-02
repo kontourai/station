@@ -1,0 +1,123 @@
+{
+  "revision": "5b8cae3f3e0cd336dfe399c106c6aa286a6f493a",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Since the review at 0dc08b9416d this file changes one line: the invitation routes use isOperatorActingInPerson, which calls isOperatorInPersonNotAgent directly. The same callers are admitted and refused, so the behavior this page describes is unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

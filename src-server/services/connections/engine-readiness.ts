@@ -247,6 +247,7 @@ function savedFacts(
   } = row.config;
   return JSON.stringify([
     row.enabled,
+    row.routeFailures,
     account,
     settings,
     handshakeEnded(acpProbeStatus) ? acpProbeStatus : 'open',

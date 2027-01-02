@@ -1,0 +1,7 @@
+{
+  "revision": "bfb7bf205945d3256918f4a79b3aa858eacd4261",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Checked Review personal chats against the contracts and work-state routes, next to the merged section on other writers in the same folder. The new discovery types are separate from the Session list and its optional workspaceWriters field, so both sections remain accurate.","inputs":["docs/reference/session-api.md","packages/contracts/src/orchestration.ts"]}
+  ]
+}

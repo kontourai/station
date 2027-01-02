@@ -603,7 +603,7 @@ async function runHostEnrollment(input: {
  */
 export async function enrollWithPinnedHost(input: {
   home: string;
-  purpose: Exclude<HostEnrollmentPurpose, 'browser'>;
+  purpose: Exclude<HostEnrollmentPurpose, 'browser' | 'api-docs'>;
   /** This client install's stable id. */
   clientId: string;
   deviceName: string;
@@ -651,11 +651,13 @@ const BROWSER_SIGN_IN_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export async function requestPinnedBrowserSignIn(input: {
   home: string;
   deviceName: string;
+  /** Which link: the Station UI's (the default) or the API docs page's. */
+  purpose?: Extract<HostEnrollmentPurpose, 'browser' | 'api-docs'>;
   now?: () => number;
 }): Promise<{ environmentId: string; token: string }> {
   const { environmentId, result } = await runHostEnrollment({
     ...input,
-    purpose: 'browser',
+    purpose: input.purpose ?? 'browser',
     // Nothing is recorded for this request, so nothing needs to recognize
     // it again: a fresh id and key each time.
     clientId: randomUUID(),

@@ -14,6 +14,7 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { reportPanelChat } from '../../regions/panel-marks';
 import { usePanelRows } from '../../regions/panel-rows';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
@@ -35,6 +36,7 @@ import {
 import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
+import { type ChatScope, ChatScopeLine } from './ChatScopeLine';
 import { ChatsBackMark } from './ChatsBackMark';
 import { ChatsMark } from './ChatsMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
@@ -66,6 +68,7 @@ interface ChatWorkspaceHeaderProps {
   /** Nothing is in it yet, so beside the list its name says nothing. */
   untitled?: boolean;
   meta?: string;
+  scope?: ChatScope;
   stationName?: string;
   showMeta?: boolean;
   flowStatus?: ReactNode;
@@ -254,6 +257,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const coarse = useCoarsePointer();
+  const text = useUiLabels();
   const { isMobile, chrome, inbox } = props;
   // A phone host's own leading control (the Coding view's tool picker), as
   // the dock's mobile header draws it: the same place on every chat screen.
@@ -287,9 +291,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const inboxLabel =
     inbox &&
     (compactInboxOpen
-      ? 'Back to chat'
+      ? text('Back to chat')
       : isMobile
-        ? 'Back to chats'
+        ? text('Back to chats')
         : inboxToggleLabel(
             inbox.open,
             inbox.needsYou,
@@ -306,7 +310,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const named = compactInboxOpen
     ? !folded
     : !childTrail && (props.showing ?? 'chat') === 'chat';
-  const title = compactInboxOpen ? 'Chats' : props.title;
+  const title = compactInboxOpen ? text('Chats') : props.title;
   const tabTitle = named ? title : null;
   const behind =
     isMobile && inbox
@@ -337,7 +341,8 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     inboxBeside: props.inboxBeside || Boolean(inbox?.column && inbox.open),
   });
   const foldedMark = folded && inbox ? chatsMark(inbox) : undefined;
-  const foldedLabel = foldedMark && inbox ? closedChatsLabel(inbox) : undefined;
+  const foldedLabel =
+    foldedMark && inbox ? closedChatsLabel(inbox, text) : undefined;
   const menu = bar.order.includes('menu') && !folded;
   const region = model.panel ? chrome.effectiveDockSlotPlacement : null;
   const needsYou = othersNeedYou || Boolean(props.needsYou);
@@ -417,7 +422,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       ) : (
         <>
           {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-          {inbox.column && inbox.open && 'Chats'}
+          {inbox.column && inbox.open && text('Chats')}
           {!inbox.open && (
             <ChatsMark mark={chatsMark({ ...inbox, working: listWorking })} />
           )}
@@ -425,7 +430,17 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       )}
     </button>
   );
-  const meta = (isMobile || props.showMeta) && props.meta;
+  const scope =
+    compactInboxOpen || childTrail || folded ? undefined : props.scope;
+  const meta = (scope || isMobile || props.showMeta) && props.meta;
+  const context =
+    !compactInboxOpen && (props.stationName || meta) ? (
+      <small>
+        {props.stationName && <StationRunLabel label={props.stationName} />}
+        {props.stationName && meta && ' · '}
+        {meta}
+      </small>
+    ) : null;
   const header = (
     <div
       ref={model.header}
@@ -477,22 +492,21 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       >
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
-        ) : model.panel ? (
-          !folded && !compactInboxOpen && props.flowStatus
-        ) : namesNothing ? null : (
+        ) : model.panel || namesNothing ? (
+          <>
+            {model.panel && !folded && !compactInboxOpen && props.flowStatus}
+            {scope && <ChatScopeLine scope={scope} />}
+          </>
+        ) : (
           <div className="chat-workspace-header__title">
             <span title={title} {...titleGesture}>
               {title}
             </span>
             {!compactInboxOpen && props.flowStatus}
-            {!compactInboxOpen && (props.stationName || meta) && (
-              <small>
-                {props.stationName && (
-                  <StationRunLabel label={props.stationName} />
-                )}
-                {props.stationName && meta && ' · '}
-                {meta}
-              </small>
+            {scope ? (
+              <ChatScopeLine scope={scope}>{context}</ChatScopeLine>
+            ) : (
+              context
             )}
           </div>
         )}

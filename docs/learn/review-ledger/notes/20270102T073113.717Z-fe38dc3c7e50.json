@@ -1,0 +1,9 @@
+{
+  "revision": "67a87b404d0ad686ce6dfe327c3132574b635e41",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the optional cards below the Home composer. They may be absent while their code recovers. The first message, project selection and engine setup remain available, and no consent is saved when a card is absent.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the optional cards below the Home composer. They may be absent while their code recovers. The first message, project selection and engine setup remain available, and no consent is saved when a card is absent.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}

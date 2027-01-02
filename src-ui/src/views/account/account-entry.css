@@ -321,6 +321,7 @@
   background: var(--st-selected);
   border-color: var(--st-accent);
 }
+.account-entry__actions + .account-entry__account,
 .account-entry__guest-home + .account-entry__actions,
 .account-entry__guest-access + .account-entry__actions,
 .account-entry__credentials + .account-entry__actions:not(:empty),

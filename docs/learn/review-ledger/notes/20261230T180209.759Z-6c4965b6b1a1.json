@@ -1,0 +1,23 @@
+{
+  "revision": "dd2537574d86f4498140d833382e3bff805f005f",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Updates and changelogs against the requesting card, its matching progress and the shared preparation dialog. Make smaller keeps the progress in the card. Typing, short windows and other screens stay compact. These changes preserve the existing confirmation and install choices. This review covers the source. The Gallery checks the expanded and compact layouts separately.","inputs":["docs/user/settings.md","src-ui/src/views/settings/CoreUpdateCheck.tsx","src-ui/src/components/updates/UpdateJourney.tsx","src-ui/src/components/updates/UpdateJourney.css"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the server update comparison, scoped host predicate and progress correlation against CoreUpdateCheck. The card still passes the host predicate and follows the accepted request ID. The presentation does not change SDK methods, responses or polling eligibility.","inputs":["docs/reference/sdk.md","src-ui/src/views/settings/CoreUpdateCheck.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery subset, fixture fidelity and baseline instructions against the four update scenes. Each attempt intercepts the update routes before navigation, rejects unmodeled requests, uses ordinary clicks and removes its handler. Both themes use reduced motion. The shared identity response and default update fixture retain their values. The capture and comparison commands are unchanged. The capture results are separate from this source review.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The existing reduced-motion navigation, Schedule, notification and phone chat checks remain intact. The update scenes additionally request reduced motion and wait for the Station mark. They make no computed motion or timing claim.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Gallery sample automation against createSampleWorkspaceSeed().firstRun. The update routes and new scenes leave that selection untouched.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the three privacy scenes and their desktop and phone variants. The update scenes have separate route cleanup and leave those consent fixtures and telemetry claims unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the link to Feature previews in Settings. The restart status paragraph is under Updates and changelogs and leaves permissions and the feature switch unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Settings links and the desktop channel guidance. The server card only presents an existing restart. No new capability, preview, update source or defaults changed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Coordinator in #general link still identifies the same Settings section. Restart presentation changes no channel behavior, routing or authority.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]}
+  ]
+}

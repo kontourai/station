@@ -1060,7 +1060,10 @@ The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
-choose **Select conversations** to select rows. The tray offers Snooze,
+choose **Select conversations** to select rows. Folding a section or a chat
+removes hidden rows from the selection. Rows that stay visible keep their
+selection. Reopening the group does not select those hidden rows again.
+The tray offers Snooze,
 Mark done and Pin; More holds Details, the IDs and Delete…. Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
 Starting or ending a selection moves no row
@@ -1070,9 +1073,9 @@ the finger that started it is still on the list.
 The answer's **⋯** sheet lists the answer's actions itself (Provenance,
 Reasoning, Add to Task) below its summary row, instead of a second **⋯** whose
 popup covered the sheet title. Notifications open as a bottom sheet over a
-dimmed page, exposed as a dialog; desktop keeps the anchored popover. A phone
-Chats row's second line reads the engine mark, the engine's name and then the
-project, from the start of the row.
+dimmed page, exposed as a dialog; desktop keeps the anchored popover. Phone
+Chats rows keep the title visible. The Project can share a line with
+status, time and an optional Agent mark. Without a Project the title can move up.
 
 A short window with a fine pointer (a desktop browser emulating a phone held
 sideways) keeps the desktop shell, as `MOBILE_MEDIA_QUERY` decides. Its open

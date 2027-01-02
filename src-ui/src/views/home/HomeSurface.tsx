@@ -10,8 +10,6 @@ import {
   useFoundEngines,
 } from '../../components/home/FoundEngines';
 import { FirstRunStartProvider } from '../../components/home/first-run-start';
-import { HomeCardSlot } from '../../components/home/HomeCardSlot';
-import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
@@ -38,6 +36,7 @@ const loadHomeInstallDialog = () =>
   }));
 // Everything under the message box loads after the first view: a cold Home
 // waits on neither its code nor its reads.
+const loadHomeSurfaceCards = () => import('./HomeSurfaceCards');
 const loadHomeBoard = () =>
   import('./dashboard/HomeBoard').then((module) => ({
     default: module.HomeBoard,
@@ -222,10 +221,6 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
     </div>
   );
 
-  // The one card under the composer. On a first visit it follows the found
-  // engines and their links; with work on the page it follows the composer.
-  const card = <HomeCardSlot fresh={showWelcome} onNavigate={onNavigate} />;
-
   const pageRef = useRef<HTMLDivElement>(null);
   const page = (
     <>
@@ -266,18 +261,16 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
           lede={found.lede}
         />
       </div>
-      {showWork ? (
-        <>
-          {board}
-          {card}
-        </>
-      ) : (
-        <>
-          {actions}
-          {card}
-        </>
-      )}
-      <HomeCoordinatorCard />
+      {showWork ? board : actions}
+      {/* Both cards sit below the start form. Let it paint before loading
+          the cards, their translations and their independent reads. */}
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadHomeSurfaceCards}
+          quiet
+          componentProps={{ fresh: showWelcome, onNavigate }}
+        />
+      </AfterFirstView>
     </>
   );
   // First run: the composer and the engine rows start one message together.

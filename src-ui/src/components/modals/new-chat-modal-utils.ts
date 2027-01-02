@@ -53,6 +53,8 @@ export const GLOBAL_CONTEXT = '__global__';
  * folder is the project's), so it is not a separate "workspace" concept.
  */
 export const NO_PROJECT_LABEL = 'No project';
+/** Stands in for a Project's name until Station has read it. */
+export const PROJECT_PENDING_LABEL = 'Loading project…';
 
 /**
  * Where the chat about to be started will actually run.

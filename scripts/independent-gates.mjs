@@ -62,6 +62,7 @@ export const INDEPENDENT_GATES = {
     'ui-copy-length:ratchet',
     'ui-copy-style:ratchet',
     'ui-css-slop:ratchet',
+    'i18n:check',
   ],
   'gate:platform': [
     'knowledge-kit-import:gate',

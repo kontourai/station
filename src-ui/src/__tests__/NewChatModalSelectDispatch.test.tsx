@@ -1744,7 +1744,9 @@ describe('the start composer in the dock', () => {
         if (openFails) throw new Error('Could not open the chat.');
       });
       const onTaskStarted = vi.fn();
+      const onScopeChange = vi.fn();
       const onSelect = start(vi.fn(), {
+        onScopeChange,
         initialPrompt: 'Which machine is this?',
         onConversationStarted,
         onTaskStarted,
@@ -1770,6 +1772,12 @@ describe('the start composer in the dock', () => {
         await screen.findByRole('button', { name: /Windows checkout/ }),
       );
       await waitFor(() => expect(startButton().disabled).toBe(false));
+      expect(onScopeChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          project: 'Windows checkout',
+          station: startConnection.stationName,
+        }),
+      );
       fireEvent.click(startButton());
       expect(onConversationStarted).toHaveBeenCalledWith(
         profile,
@@ -2143,7 +2151,9 @@ describe('the start composer in the dock', () => {
       workingDirectory: '/w/station',
     } as unknown as ProjectMetadata;
     const onSelect = vi.fn();
+    const onScopeChange = vi.fn();
     const props = {
+      onScopeChange,
       startSurface: true,
       agents: selectionModelState.agents,
       onSelect,
@@ -2162,6 +2172,21 @@ describe('the start composer in the dock', () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(onSelect).not.toHaveBeenCalled();
+    expect(onScopeChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ project: 'Loading project…' }),
+    );
+    view.rerender(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        {...props}
+        projects={[]}
+        projectsLoaded={false}
+        projectsUnavailable
+      />,
+    );
+    expect(onScopeChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ project: 'Project unavailable' }),
+    );
     selectionModelState.isGlobal = false;
     selectionModelState.selectedProject = station;
     view.rerender(
@@ -2173,6 +2198,9 @@ describe('the start composer in the dock', () => {
       />,
     );
     await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(onScopeChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ project: 'Station' }),
+    );
     expect(onSelect.mock.calls[0][1]).toBe('station');
     expect(onSelect.mock.calls[0][3]).toBe('From Home');
   });

@@ -75,6 +75,8 @@ beforeAll(() => {
   repo = mkdtempSync(join(tmpdir(), 'ui-glyph-coverage-'));
   execFileSync('git', ['-C', repo, 'init', '--quiet'], { windowsHide: true });
   write('src-ui/src/fonts.css', FONTS_CSS);
+  write('src-ui/src/i18n/fonts.css', '@font-face { unicode-range: U+65E5; }');
+  write('src-ui/src/i18n/interface.ja.json', '{"Day":"日"}');
   write(
     'scripts/ui-glyph-coverage-allowlist.json',
     `${JSON.stringify(ALLOWLIST, null, 2)}\n`,
@@ -94,6 +96,20 @@ describe('the gate exits 0 on a tree whose glyphs are all declared', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('0 undeclared');
   });
+});
+
+it('reports a catalog glyph missing from the on-demand font', () => {
+  const file = 'src-ui/src/i18n/interface.ja.json';
+  write(file, '{"Month":"月","A":"ا"}');
+  try {
+    const result = run();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(file);
+    expect(result.stderr).toContain('U+6708');
+    expect(result.stderr).toContain('U+0627');
+  } finally {
+    write(file, '{"Day":"日"}');
+  }
 });
 
 describe('the gate exits non-zero on an undeclared codepoint', () => {

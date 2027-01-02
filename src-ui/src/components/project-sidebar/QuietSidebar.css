@@ -2,6 +2,11 @@
   position: relative;
 }
 
+.sidebar__footer--quiet .sidebar__project-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sidebar__quiet-dot {
   flex: none;
   width: var(--k-space-2);

@@ -60,6 +60,31 @@ describe('connection recovery decision table', () => {
     });
   });
 
+  test.each([
+    [
+      'engine-turn-failed',
+      'The OpenCode turn failed: All credentials for model example are cooling down via provider codex (last error: usage_limit_reached: The usage limit has been reached)',
+      'rate-limit',
+    ],
+    [
+      'engine-turn-failed',
+      'The OpenCode turn failed: Invalid API key',
+      'authentication',
+    ],
+    ['401', 'All credentials are cooling down', 'authentication'],
+    ['engine-turn-failed', 'Authentication request interrupted', 'unknown'],
+    ['429', 'Credentials rejected', 'rate-limit'],
+    [
+      'engine-turn-failed',
+      'The OpenCode turn failed: Provider returned credentials info',
+      'unknown',
+    ],
+    ['engine-turn-failed', 'Credentials rejected: quota exceeded', 'capacity'],
+    ['mcp_sign_in_required', 'Please sign in', 'unknown'],
+  ])('classifies %s %s for recovery', (code, message, kind) => {
+    expect(classifyConnectionFailure({ code, message }).kind).toBe(kind);
+  });
+
   test('#3157: an adapter usage-limit report is a rate limit whose reset decides the wait', () => {
     // Provider wording that matches none of the text patterns: only the
     // explicit flag classifies it.

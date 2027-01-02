@@ -1165,6 +1165,8 @@ export interface AgentConnectionView extends ConnectionConfig {
   modelLaunch?: import('./provider.js').ModelLaunchCapabilities;
   /** Absent while the engine is still being asked for its models. */
   runtimeCatalog?: RuntimeCatalogStatus;
+  /** Last provider refusals on this connection, by model. Never a launch gate. */
+  routeFailures?: import('./connection-recovery.js').ModelRouteFailure[];
   /** Live ACP provider-routing evidence; absent on non-ACP connections. */
   providerRouting?: ACPProviderRoutingStatus;
   capabilityInventory?: ProviderCapabilityInventory;

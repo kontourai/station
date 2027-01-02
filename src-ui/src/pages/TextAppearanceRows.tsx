@@ -2,6 +2,7 @@ import { Input, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { PageRow } from '../components/PageRow';
 import { AppearanceResetButton } from '../components/TextSizeControl';
+import { useUiLabels } from '../i18n/UiMessages';
 import {
   CUSTOM_FAMILY_MAX_LENGTH,
   customFontChoice,
@@ -32,6 +33,7 @@ export function FontChoiceRow({
   value: unknown;
   onChange: (choice: string) => void;
 }) {
+  const text = useUiLabels();
   const id = useId();
   const resolved = resolveFont(kind, value);
   const committed = resolved.kind === 'custom' ? resolved.family : '';
@@ -93,7 +95,7 @@ export function FontChoiceRow({
           >
             {FONT_PRESETS[kind].map((preset) => (
               <option key={preset.id} value={preset.id}>
-                {preset.label}
+                {text(preset.label)}
               </option>
             ))}
             <option value={CUSTOM}>Custom…</option>

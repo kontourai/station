@@ -1,0 +1,15 @@
+{
+  "revision": "bb455bcff6b15d006d8f8c6e34955720eff0fac7",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked both desktop reconnect entry points. The pinned recovery module now loads on click. The existing in-flight guard, native confirmation, active profile refresh on success and refusal handling remain in place. There is no change to first-run choices, pairing channel, capability grants or telemetry.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked both desktop reconnect entry points. The pinned recovery module now loads on click. The existing in-flight guard, native confirmation, active profile refresh on success and refusal handling remain in place. There is no change to first-run choices, pairing channel, capability grants or telemetry.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked both desktop reconnect entry points. The pinned recovery module now loads on click. The existing in-flight guard, native confirmation, active profile refresh on success and refusal handling remain in place. There is no change to first-run choices, pairing channel, capability grants or telemetry.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked both desktop reconnect entry points. The pinned recovery module now loads on click. The existing in-flight guard, native confirmation, active profile refresh on success and refusal handling remain in place. There is no change to first-run choices, pairing channel, capability grants or telemetry.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked both desktop reconnect entry points. The pinned recovery module now loads on click. The existing in-flight guard, native confirmation, active profile refresh on success and refusal handling remain in place. There is no change to first-run choices, pairing channel, capability grants or telemetry.","inputs":["src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

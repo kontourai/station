@@ -1423,8 +1423,10 @@ kind of work and its status.
 
 When a delegation identifies a paired Station or an SSH destination, show
 that Station’s display name with a monitor icon. An unnamed destination gets
-a generic label. Keep internal IDs out of the label. A local dispatch record
-alone does not tell us which engine or model ran on the other Station.
+a generic label. Keep internal IDs out of the label. For a running task
+sent to a paired Station, show **View only** beside the destination.
+The row opens the local progress record. That record cannot stop the task
+or tell us which engine or model ran on the other Station.
 
 A writable Codex parent can receive a visible, addressed request when direct
 steering is unavailable.
@@ -1640,6 +1642,11 @@ that a user can find: a Boards row or a project's Layout chip is right-clicked
 and its menu offers **Open in Left / Open in Right / Open in Bottom**. The pill
 stays a destination — a plain click still navigates, and a `contextmenu` never
 does.
+
+On a phone, choosing **Open beside chat** for an app or **Open in Bottom**
+for a Board or Project view closes the drawer once the panel opens. If the
+placement is refused, the drawer stays open. Dismissing the menu alone
+leaves the drawer open too.
 
 **The drag is #2175.** The owner asked for both routes and this sequences them.
 The menu is the route every device gets, and the only one a keyboard or a
@@ -2540,7 +2547,7 @@ crowded and that nothing said what belonged in it. The rule:
 
 | In the bar | Where it went instead |
 | --- | --- |
-| Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
+| The title leads. The Agent and engine give way as space narrows. The next line shows the chat’s Project or **No project**. Open [Chat scope](chat-composer.md#header-simplification-october-2026) here to see the full identity and access. | The composer owns model and approval changes. |
 | Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with one mark when the list is closed. Its accessible name and tooltip give the counts. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
 | Details and one overflow (⋯). The overflow groups working chats, Open chat…, chat commands, panels including **Agents**, Copy actions and origin information. Details also links to **Agents** when this chat has agent work. Open in Coding stays beside Open terminal in the composer menu. | Region Move, Add pane and maximize actions use the same overflow when the host supplies them. |

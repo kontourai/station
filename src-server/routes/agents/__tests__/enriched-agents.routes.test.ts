@@ -1378,6 +1378,39 @@ describe('registry-backed enriched Agent routes', () => {
     expect(codexAlias.enable).toBeUndefined();
   });
 
+  test('a provider warning on the bound connection leaves the agent available', async () => {
+    const id = engineConnectionId('work');
+    const routeFailures = [
+      { model: 'codex/example', reason: 'limit' as const },
+    ];
+    const { app } = setup({
+      loadAgent: async () => ({
+        name: 'Writer',
+        prompt: 'Write.',
+        execution: { agentConnectionId: id, modelId: 'codex/example' },
+      }),
+      getRuntimeConnections: async () => [
+        runtimeConnectionSummary({
+          id,
+          name: 'OpenCode',
+          type: 'acp',
+          enabled: true,
+          status: 'ready',
+          config: { engineId: 'opencode', provider: 'opencode' },
+          routeFailures,
+          parseEngineId,
+        }),
+      ],
+    });
+    const { data } = await json(await app.request('/'));
+    const writer = data.find(
+      (agent: EnrichedAgentProjection) => agent.slug === 'writer',
+    );
+    expect(writer.routeFailures).toEqual(routeFailures);
+    expect(writer.available).not.toBe(false);
+    expect(writer.signInExpired).toBeUndefined();
+  });
+
   test('an expired sign-in is said, and the Agent may still be tried', async () => {
     const { app } = setup({
       loadAgent: vi.fn(async () => ({

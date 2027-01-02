@@ -7905,3 +7905,15 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   white-space: nowrap;
   margin-inline-start: 8px;
 }
+
+/* Keep commands and paths readable inside an Arabic interface. Let a draft
+   or pasted paragraph establish its own direction without changing its text. */
+:root:dir(rtl)
+  :where(pre, code, kbd, samp, input[type="url"], input[type="email"]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:root:dir(rtl) :where(textarea, [contenteditable="true"]) {
+  unicode-bidi: plaintext;
+}

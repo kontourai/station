@@ -1,0 +1,7 @@
+{
+  "revision": "dcf47e979a2fc67a6a48cde9e4da15c8cebf5dc1",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked connection onboarding and the pinned reconnect refusal. The test expects a shorter Devices cleanup instruction after a failed reconnect and still requires no profile refresh on refusal. Windows passed all 170 selected UI cases. The sign-in flow is unchanged.","inputs":["src-ui/src/__tests__/OnboardingGate.test.tsx"]}
+  ]
+}

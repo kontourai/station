@@ -27,7 +27,7 @@ function adapterFor(
       calls.push({ command, args });
       if (command === 'native_capability_report') {
         return {
-          platform: 'macos',
+          platform: report.platform,
           capabilities: report.capabilities,
         } as never;
       }
@@ -70,6 +70,32 @@ describe('native consent broker host capability', () => {
       });
     },
   );
+
+  it('returns Android cancellation as a denial after one requester review', async () => {
+    const calls: Array<{ command: string; args?: unknown }> = [];
+    const adapter = adapterFor(
+      completeNativeCapabilityReport('android'),
+      calls,
+      {
+        status: 'denied',
+      },
+    );
+    await expect(adapter.getCapabilityReport()).resolves.toMatchObject({
+      status: 'ok',
+      value: { platform: 'android' },
+    });
+    await expect(
+      adapter.reviewConsentNatively('sharing-1', 'requester-session'),
+    ).resolves.toEqual({ status: 'ok', value: { status: 'denied' } });
+    expect(
+      calls.filter(({ command }) => command !== 'native_capability_report'),
+    ).toEqual([
+      {
+        command: 'station_native_consent_review',
+        args: { requestId: 'sharing-1', requesterOnly: true },
+      },
+    ]);
+  });
 
   it('does not invoke anything while the host does not report the capability', async () => {
     const calls: Array<{ command: string; args?: unknown }> = [];

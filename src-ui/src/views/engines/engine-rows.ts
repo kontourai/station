@@ -19,6 +19,7 @@ import {
 } from '../../components/home/found-engines';
 import { connectionEngineId } from '../../utils/execution';
 import { joinNames } from '../../utils/joinNames';
+import { modelRouteFailureLabel } from '../../utils/modelRouteFailure';
 import {
   type ConnectionHealth,
   deriveConnectionHealth,
@@ -413,7 +414,12 @@ export function describeEngine(
   const health = deriveConnectionHealth(engineHealthInput(connection), {
     policyDisallowed,
   });
-  return savedEngineRow(connection, health, providers, policyDisallowed);
+  const row = savedEngineRow(connection, health, providers, policyDisallowed);
+  const failure = connection.routeFailures?.at(-1);
+  if (failure && health.verdict === 'ready') {
+    row.reason = `${modelRouteFailureLabel(failure.reason)} · ${failure.model}`;
+  }
+  return row;
 }
 
 /**

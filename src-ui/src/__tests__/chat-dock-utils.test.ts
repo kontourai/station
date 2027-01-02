@@ -6,7 +6,6 @@ import {
   firstRunDockNudge,
   markDockFirstRunSeen,
   resolveNewChatModalDefaultProjectSlug,
-  resolveSessionProjectMismatchLabel,
   shouldOpenDockForFirstRun,
   splitWorkingDirectoryPath,
 } from '../components/chat-dock/chat-dock-utils';
@@ -203,81 +202,6 @@ describe('chatModelLabel (#3309)', () => {
     expect(chatModelLabel(undefined, CATALOG)).toBeNull();
     expect(chatModelLabel('', CATALOG)).toBeNull();
   });
-});
-
-describe('resolveSessionProjectMismatchLabel (station#4525 review MED-1)', () => {
-  const cases: {
-    name: string;
-    input: Parameters<typeof resolveSessionProjectMismatchLabel>[0];
-    expected: string | null;
-  }[] = [
-    {
-      name: 'a project chat-scope filter suppresses the mismatch label entirely',
-      input: {
-        scopedProjectSlug: 'beta',
-        dockProjectSlug: 'alpha',
-        sessionProjectSlug: 'gamma',
-        sessionProjectName: 'Gamma',
-      },
-      expected: null,
-    },
-    {
-      name: 'no active session (or a projectless one) -> no label',
-      input: {
-        scopedProjectSlug: null,
-        dockProjectSlug: 'alpha',
-        sessionProjectSlug: undefined,
-        sessionProjectName: undefined,
-      },
-      expected: null,
-    },
-    {
-      name: 'session matches the bound project -> no label (the common, coherent case)',
-      input: {
-        scopedProjectSlug: null,
-        dockProjectSlug: 'alpha',
-        sessionProjectSlug: 'alpha',
-        sessionProjectName: 'Alpha',
-      },
-      expected: null,
-    },
-    {
-      name: "session belongs to a DIFFERENT project than the bound badge -> the session's own name, muted",
-      input: {
-        scopedProjectSlug: null,
-        dockProjectSlug: 'alpha',
-        sessionProjectSlug: 'beta',
-        sessionProjectName: 'ProjectB',
-      },
-      expected: 'ProjectB',
-    },
-    {
-      name: 'mismatch but the session has no resolved name -> falls back to its own slug, never blank',
-      input: {
-        scopedProjectSlug: null,
-        dockProjectSlug: 'alpha',
-        sessionProjectSlug: 'beta',
-        sessionProjectName: '',
-      },
-      expected: 'beta',
-    },
-    {
-      name: 'no binding at all but the session HAS a project -> still a mismatch (undefined !== null)',
-      input: {
-        scopedProjectSlug: null,
-        dockProjectSlug: null,
-        sessionProjectSlug: 'beta',
-        sessionProjectName: 'ProjectB',
-      },
-      expected: 'ProjectB',
-    },
-  ];
-
-  for (const { name, input, expected } of cases) {
-    test(name, () => {
-      expect(resolveSessionProjectMismatchLabel(input)).toBe(expected);
-    });
-  }
 });
 
 describe('resolveNewChatModalDefaultProjectSlug (station#4525 review MED-3)', () => {

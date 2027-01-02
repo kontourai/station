@@ -216,13 +216,7 @@ export function registerSessionSearchTools(server: StationControlToolRegistry) {
 
   server.tool(
     'settle_conversation',
-    "Settle or reopen a conversation in the person's Open and Settled inbox. " +
-      'Only when the person asks you to; never settle on your own judgment. ' +
-      "`settled: true` moves it to Settled, `false` reopens it. It is the person's own record " +
-      "(their inbox, not anyone else's) and changes nothing in the conversation. The person's next message, " +
-      'a question, a failure or a stop reopens it on its own. ' +
-      'Refused with `conversation_needs_you` while it waits on the person (an open approval or question): tell them, do not answer it for them. ' +
-      'Refused with `feature_preview_disabled` while the Open and Settled inbox preview is off.',
+    'Only on a person’s request, mark done or reopen in their Open and Settled inbox (preview). Default tools reach only this chat and tasks it delegated. Leave pending questions and approvals to the person.',
     {
       conversationId: z.string().min(1).max(512),
       settled: z.boolean().describe('true to settle, false to reopen'),

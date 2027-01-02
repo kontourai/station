@@ -170,7 +170,9 @@ const ModelRow = memo(function ModelRow({
             .join(' · ')}
           {model.available === false
             ? ` · ${model.unavailableReason ?? 'Unavailable'}`
-            : ''}
+            : model.routeWarning
+              ? ` · ${model.routeWarning}`
+              : ''}
         </small>
         {(model.capabilities?.contextWindow ||
           model.supportsVision === true ||

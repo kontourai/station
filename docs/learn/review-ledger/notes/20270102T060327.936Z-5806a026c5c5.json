@@ -1,0 +1,33 @@
+{
+  "revision": "20dab2baf26b0423dae69e49df0f3cfa1481d3f3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rechecked the Accounts and sign-in instructions and Chat defaults on the merged tree. Denial after expiry discards the draft. Removal only appears after saving copying off, and the action asks for a fresh count before confirmation.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/CopiedChatsRow.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the saved switch and separate confirmation against the Project editor and deletion service. Continued, needed and shared chats stay. Busy chats wait, and resuming copying stops remaining deletion.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/CopiedChatsRow.tsx","src-server/services/orchestration/copied-chats-deletion.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the two client exports, encoded Project query and request scope against the operator-only GET and DELETE handlers. The client preserves the copying_is_on response code and rejects stale authority.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/copied-chats.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The saved copying choice now explains a separate removal step for the operator. Preview controls, Task channels and Agent defaults are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The saved copying choice now explains a separate removal step for the operator. Preview controls, Task channels and Agent defaults are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The saved copying choice now explains a separate removal step for the operator. Preview controls, Task channels and Agent defaults are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"The client reference documents two methods on the existing React-free entry point. Integration setup, credential selection and package imports are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The client reference documents two methods on the existing React-free entry point. Integration setup, credential selection and package imports are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The client reference documents two methods on the existing React-free entry point. Integration setup, credential selection and package imports are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The added cancellation case checks a denied response through the same requester-only command and existing capability report. It does not establish device coverage.","inputs":["src-ui/src/platform/native/__tests__/native-consent-broker-capability.test.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The new row uses the saved copying choice and Project name in Chat defaults. Pending writes and edits to the switch or working folder block removal. The Settings layout and loading boundaries are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The new row uses the saved copying choice and Project name in Chat defaults. Pending writes and edits to the switch or working folder block removal. The Settings layout and loading boundaries are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The new row uses the saved copying choice and Project name in Chat defaults. Pending writes and edits to the switch or working folder block removal. The Settings layout and loading boundaries are unchanged.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Two client helpers expose count and deletion for the existing copied-chats route. The HTTP methods, operator check and Project query remain unchanged.","inputs":["packages/sdk/src/client/index.ts"]}
+  ]
+}

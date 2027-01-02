@@ -1,3 +1,4 @@
+import { CHANNEL_VERSION } from '../../packages/shared/src/release-manifest.mjs';
 import { STATION_RELEASE_MANIFEST_KEYS } from '../../packages/shared/src/release-manifest-keys.generated.js';
 import { activateHost } from './activation.js';
 import {
@@ -41,6 +42,23 @@ async function run() {
     return JSON.stringify(
       await prepareHostUpdate(options, { action: 'stage', offer }),
     );
+  // Developer host version (#6025): `pin <version> install|offline`. The
+  // version must be one the channel can sign, and the pinned root holds no
+  // other release.
+  if (
+    mode === 'pin' &&
+    offer &&
+    CHANNEL_VERSION[channel].test(offer) &&
+    extra.length === 1 &&
+    (extra[0] === 'install' || extra[0] === 'offline')
+  ) {
+    await acquireHost({
+      ...options,
+      allowDownload: extra[0] === 'install',
+      version: offer,
+    });
+    return 'verified';
+  }
   if (offer !== undefined) throw new Error('Unexpected installer arguments.');
   if (mode === 'check')
     return JSON.stringify(

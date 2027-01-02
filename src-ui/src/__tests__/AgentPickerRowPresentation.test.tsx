@@ -78,6 +78,30 @@ function row(slug: string): HTMLElement {
 afterEach(cleanup);
 
 describe('Agent picker row presentation', () => {
+  test('the provider warning follows the affected model and keeps it selectable', () => {
+    const routeFailures = [
+      { model: 'codex/example', reason: 'limit' as const },
+    ];
+    renderRows(
+      [
+        { ...PROXIED_CLAUDE, routeFailures, model: 'codex/example' },
+        { ...REVIEWER_ON_PROXY, routeFailures, model: 'zai/example' },
+      ],
+      (agent) => ({ label: agent.model!, unavailable: false }),
+    );
+    expect(
+      within(row(PROXIED_CLAUDE.slug)).getByText('Provider limit reached'),
+    ).toBeTruthy();
+    expect(
+      within(row(REVIEWER_ON_PROXY.slug)).queryByText('Provider limit reached'),
+    ).toBeNull();
+    expect(
+      document.querySelector<HTMLButtonElement>(
+        `[data-agent-slug="${PROXIED_CLAUDE.slug}"]`,
+      )?.disabled,
+    ).toBe(false);
+  });
+
   test('a row whose engine has not answered yet says so and can be chosen', () => {
     renderRows(
       [

@@ -81,6 +81,7 @@ import { ConfirmWithPasskey } from './ConfirmWithPasskey';
 import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { NearbyDiscovery } from './NearbyDiscovery';
+import { OldSignInRetirement } from './OldSignInRetirement';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { stationSectionPath } from './station-sections';
 import { devicesWithAccess } from './useStationData';
@@ -1168,6 +1169,7 @@ function DeviceInventory({
       {nearbyDiscoveryOffered ? (
         <NearbyDiscovery stationName={stationName} />
       ) : null}
+      <OldSignInRetirement />
       {/* Loads late, so it stays last: nothing below it can move. */}
       {!managedRemoteClientsLimit && devices && !query.isError ? (
         <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />

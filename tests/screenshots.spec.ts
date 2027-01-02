@@ -21,9 +21,13 @@ import {
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
 import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
+import type { WorkspaceWriter } from '@kontourai/station-contracts/orchestration';
 import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type {
+  ExternalEngineReadinessProjection,
+  ServiceUpdateProgress,
+} from '@kontourai/station-contracts/system-status';
 import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type {
@@ -286,15 +290,15 @@ function fulfillGalleryStationHandshake(
   });
 }
 
+const GALLERY_STATION_IDENTITY = {
+  environmentId: GALLERY_ENVIRONMENT_ID,
+  instanceId: 'screenshot-gallery-instance',
+  bootId: 'screenshot-gallery-boot',
+  sha: '0000000000000000000000000000000000000531',
+};
+
 function fulfillGalleryStationIdentity(route: Route): Promise<void> {
-  return route.fulfill({
-    json: {
-      environmentId: GALLERY_ENVIRONMENT_ID,
-      instanceId: 'screenshot-gallery-instance',
-      bootId: 'screenshot-gallery-boot',
-      sha: '0000000000000000000000000000000000000531',
-    },
-  });
+  return route.fulfill({ json: GALLERY_STATION_IDENTITY });
 }
 
 /**
@@ -1349,51 +1353,52 @@ function seedActiveChatSession(
  */
 async function withRoute(
   page: Page,
-  pattern: string,
+  pattern: string | RegExp,
   handler: (route: Route) => Promise<void> | void,
 ): Promise<() => Promise<void>> {
   await page.route(pattern, handler);
   return () => page.unroute(pattern, handler);
 }
 
-/**
- * `GET /api/orchestration/sessions/read-model` fixture overriding the
- * gallery's global empty-array mock (registered once, before every screen)
- * with one durable session — the canonical-provider reconciliation path
- * `seedActiveChatSession` pairs with needs to durably CONFIRM the fixture
- * chat via this endpoint or it prunes it as unconfirmed.
- */
-function orchestrationSessionFixture(session: {
+type GallerySession = {
   threadId: string;
   cwd?: string;
   /** Where a delegated chat came from (its Details' From line). */
   inputOrigin?: { kind: 'delegation'; taskId: string };
-}): (route: Route) => Promise<void> {
-  return (route) =>
-    route.fulfill({
+  projectSlug?: string;
+  status?: 'running';
+  lifecycleState?: 'running';
+  hasActiveTurn?: boolean;
+  eventCount?: number;
+  workspaceWriters?: WorkspaceWriter[];
+};
+
+/** Confirm the seeded chats in the durable list so reconciliation keeps them. */
+function orchestrationSessionFixture(
+  ...sessions: [GallerySession, ...GallerySession[]]
+): (route: Route) => Promise<void> {
+  return (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
       json: {
         success: true,
-        data: [
-          {
-            provider: 'claude',
-            threadId: session.threadId,
-            status: 'idle',
-            lifecycleState: 'needs_input',
-            controlMode: 'station-owned',
-            answerability: { answerable: true },
-            isLoaded: true,
-            isPersisted: true,
-            eventCount: 1,
-            cwd: session.cwd,
-            ...(session.inputOrigin
-              ? { inputOrigin: session.inputOrigin }
-              : {}),
-            createdAt: new Date(0).toISOString(),
-            updatedAt: new Date(0).toISOString(),
-          },
-        ],
+        data: sessions.map((session) => ({
+          provider: 'claude',
+          status: 'idle',
+          lifecycleState: 'needs_input',
+          controlMode: 'station-owned',
+          answerability: { answerable: true },
+          isLoaded: true,
+          isPersisted: true,
+          eventCount: 1,
+          createdAt: new Date(0).toISOString(),
+          updatedAt: new Date(0).toISOString(),
+          ...session,
+        })),
       },
     });
+  };
 }
 
 /**
@@ -2723,6 +2728,31 @@ async function expectChatDetailsReady(details: Locator) {
   await expect(details.getByText('Couldn’t read checks')).toHaveCount(0);
 }
 
+// The live host's snapshot would clear the fixture transcript. Limit the
+// silent stream to this chat's URL because gallery init scripts outlive a screen.
+function holdGalleryChatStream(page: Page, id: string) {
+  return page.addInitScript((conversation) => {
+    if (new URLSearchParams(location.search).get('chat') !== conversation)
+      return;
+    const original = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url, location.href).pathname !== '/api/orchestration/events')
+        return original(input, init);
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () => controller.close(), {
+              once: true,
+            });
+          },
+        }),
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    };
+  }, id);
+}
+
 /**
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
  * in two states: the authored input read back from a host that advertises
@@ -2749,40 +2779,7 @@ function inventoryDrilldownScreens(): Screen[] {
           beforeGoto: async (page) => {
             await clearDockGalleryStorage(page);
             await page.emulateMedia({ colorScheme: theme });
-            // The live server's event stream does not know this fixture
-            // chat; left open, its snapshot raced the fixture transcript and
-            // sometimes emptied the chat behind the reader. Hold the stream
-            // open and silent, on this chat's URL only (init scripts outlive
-            // the screen).
-            await page.addInitScript((conversation) => {
-              if (
-                new URLSearchParams(location.search).get('chat') !==
-                conversation
-              )
-                return;
-              const original = window.fetch.bind(window);
-              window.fetch = async (input, init) => {
-                const url =
-                  input instanceof Request ? input.url : String(input);
-                if (
-                  new URL(url, location.href).pathname !==
-                  '/api/orchestration/events'
-                )
-                  return original(input, init);
-                return new Response(
-                  new ReadableStream<Uint8Array>({
-                    start(controller) {
-                      init?.signal?.addEventListener(
-                        'abort',
-                        () => controller.close(),
-                        { once: true },
-                      );
-                    },
-                  }),
-                  { headers: { 'Content-Type': 'text/event-stream' } },
-                );
-              };
-            }, INVENTORY_CONVERSATION);
+            await holdGalleryChatStream(page, INVENTORY_CONVERSATION);
             await seedActiveChatSession(page, {
               conversationId: INVENTORY_CONVERSATION,
               agentSlug: 'demo-agent',
@@ -3033,6 +3030,224 @@ function chatDetailsCasesScreens(): Screen[] {
           },
           cleanup: async () => {
             await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+function folderWriterScreens(): Screen[] {
+  const project = {
+    slug: 'harbor',
+    name: 'Harbor',
+    workingDirectory: '/repos/harbor',
+  };
+  const other = 'Timetable reviewer';
+  const receipt = 'I checked the Friday departures.';
+  const anonymous = 'Somebody else is working in this folder.';
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['anonymous', 'shared'] as const).map((state): Screen => {
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const id = `chat-folder-writers-${state}-${theme}-${device}`;
+        const shared = state === 'shared';
+        const cleanups: (() => Promise<void>)[] = [];
+        const notice = (page: Page) =>
+          page
+            .locator('#chat-dock .chat-input')
+            .getByRole('status')
+            .filter({ hasText: 'in this folder.' });
+        const hooks = withGalleryProjectsList(
+          [project],
+          async (page) => {
+            const dock = page.locator('#chat-dock');
+            await expect(
+              dock.getByText('I found the spring tide dates.', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              dock.getByRole('textbox', { name: 'Message', exact: true }),
+            ).toBeEditable();
+            const status = notice(page);
+            await expect(status).toBeVisible();
+            await expect(status).toBeInViewport({ ratio: 1 });
+            if (!shared) {
+              await expect(status).toHaveText(anonymous);
+              await expect(
+                status.locator('a, button, [role="link"], [role="button"]'),
+              ).toHaveCount(0);
+              return;
+            }
+            await expect(status).toHaveText(
+              `${other} and 2 more are working in this folder.`,
+            );
+            for (const name of [other, '2 more']) {
+              const action = status.getByRole('button', { name, exact: true });
+              await action.click({ trial: true });
+              if (viewport === MOBILE) {
+                await expectTouchTarget(action, name);
+                // A full-sized box can still have its lower half covered by text.
+                expect(
+                  await action.evaluate((button) => {
+                    const { x, y, width, height } =
+                      button.getBoundingClientRect();
+                    return [2, height / 2, height - 2].every((offset) =>
+                      button.contains(
+                        document.elementFromPoint(x + width / 2, y + offset),
+                      ),
+                    );
+                  }),
+                  `${name} receives taps across its height`,
+                ).toBe(true);
+              }
+            }
+          },
+          true,
+          true,
+        );
+        return {
+          ...hooks,
+          name: id,
+          title: `Folder writers — ${state}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${id}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await hooks.beforeGoto?.(page);
+            await page.emulateMedia({ colorScheme: theme });
+            const stream = await holdGalleryChatStream(page, id);
+            cleanups.push(() => stream.dispose());
+            const seed = await seedActiveChatSession(page, {
+              conversationId: id,
+              agentSlug: 'station',
+              title: 'Spring tides',
+              projectSlug: project.slug,
+              projectName: project.name,
+              urlScoped: true,
+            });
+            cleanups.push(() => seed.dispose());
+            const peer = `${id}-review`;
+            const session = (
+              threadId: string,
+              workspaceWriters: WorkspaceWriter[],
+            ) => ({
+              threadId,
+              projectSlug: project.slug,
+              cwd: project.workingDirectory,
+              status: 'running' as const,
+              lifecycleState: 'running' as const,
+              hasActiveTurn: true,
+              eventCount: 3,
+              workspaceWriters,
+            });
+            const writers: WorkspaceWriter[] = [{ kind: 'anonymous' }];
+            if (shared) {
+              writers.push(
+                { kind: 'chat', name: other, id: peer },
+                {
+                  kind: 'task',
+                  name: 'Editor',
+                  id: 'review-tides',
+                  waitingFor: 'approval',
+                },
+              );
+            }
+            const sessions: [GallerySession, ...GallerySession[]] = [
+              session(id, writers),
+            ];
+            if (shared) {
+              sessions.push(
+                session(peer, [{ kind: 'chat', name: 'Tide planner', id }]),
+              );
+            }
+            for (const { threadId } of sessions) {
+              const source = threadId === id;
+              const turns = buildLongSessionTurns({
+                threadId,
+                provider: 'claude',
+                turnCount: 2,
+                promptText: (index) =>
+                  index ? 'Update the sailing notes.' : 'Check the timetable.',
+                replyText: () =>
+                  source ? 'I found the spring tide dates.' : receipt,
+              });
+              // Leave the second turn running in the transcript and the read model.
+              turns[1].pop();
+              await mockRuntimeConversation(page, {
+                id: threadId,
+                agentSlug: 'station',
+                title: source ? 'Spring tides' : 'Friday departures',
+                provider: 'claude',
+                model: 'gallery-model',
+                projectSlug: project.slug,
+                canContinue: true,
+                turns: () => turns,
+                messageCount: turns.flat().length,
+                cleanups,
+              });
+            }
+            cleanups.push(
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture(...sessions),
+              ),
+            );
+          },
+          afterAudit: shared
+            ? async (page) => {
+                const status = notice(page);
+                const more = status.getByRole('button', {
+                  name: '2 more',
+                  exact: true,
+                });
+                // On phones the chat itself owns the previous history entry.
+                const reader = await galleryDialogMarker(page);
+                await more.press('Enter');
+                const dialog = page.getByRole('dialog', {
+                  name: 'Working in this folder',
+                  exact: true,
+                });
+                await expect(dialog).toBeVisible();
+                const rows = dialog.locator('p');
+                await expect(rows).toHaveText([
+                  anonymous,
+                  `${other} is also working in this folder.`,
+                  'Editor is waiting for approval in this folder.',
+                ]);
+                await expect(
+                  rows
+                    .filter({ hasText: anonymous })
+                    .locator('a, button, [role="link"], [role="button"]'),
+                ).toHaveCount(0);
+                await dialog
+                  .getByRole('button', { name: 'Editor', exact: true })
+                  .click({ trial: true });
+                await page.keyboard.press('Escape');
+                await expect(dialog).toBeHidden();
+                await expect(more).toBeFocused();
+                await expect.poll(() => galleryDialogMarker(page)).toBe(reader);
+                await status
+                  .getByRole('button', { name: other, exact: true })
+                  .click();
+                await expect(page).toHaveURL(
+                  (url) => url.searchParams.get('chat') === `${id}-review`,
+                );
+                await expect(
+                  page
+                    .locator('#chat-dock')
+                    .getByText(receipt, { exact: true }),
+                ).toBeVisible();
+                await expect(notice(page)).toHaveText(
+                  'Tide planner is also working in this folder.',
+                );
+              }
+            : undefined,
+          cleanup: async () => {
+            await runCleanups([
+              ...cleanups.splice(0).reverse(),
+              async () => hooks.cleanup?.(),
+            ]);
           },
         };
       }),
@@ -5891,16 +6106,16 @@ function overlaps(
   );
 }
 
+function galleryDialogMarker(page: Page): Promise<string | null> {
+  return page.evaluate(
+    (key) => window.history.state?.[key] ?? null,
+    DIALOG_HISTORY_KEY,
+  );
+}
+
 async function waitForRoomDialogHistory(page: Page) {
   // A dialog can disappear before its cleanup Back commits.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        (key) => window.history.state?.[key] ?? null,
-        DIALOG_HISTORY_KEY,
-      ),
-    )
-    .toBeNull();
+  await expect.poll(() => galleryDialogMarker(page)).toBeNull();
 }
 
 function roomConversationScreens(): Screen[] {
@@ -10849,6 +11064,131 @@ function shareAnswerPairingScreens(): Screen[] {
   );
 }
 
+// Keep the launcher in its trial. Only the poll after the accepted request
+// reports a restart, so the offer alone cannot satisfy either capture.
+function routeUpdateJourney(page: Page) {
+  const trial = {
+    state: 'updating',
+    phase: 'trial',
+    requestId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+    fromVersion: '0.8.0-preview.1',
+    targetVersion: '0.8.0-preview.2',
+    attempts: 1,
+  } satisfies ServiceUpdateProgress;
+  let accepted = false;
+  return withRoute(page, /\/api\/system\/core-update(?:[/?]|$)/, (route) => {
+    const request = route.request();
+    const { pathname, search } = new URL(request.url());
+    const endpoint = pathname + search;
+    const base = '/api/system/core-update';
+    if (request.method() === 'GET') {
+      if (endpoint === `${base}?staged=1`)
+        return route.fulfill({
+          json: {
+            installKind: 'archive-service',
+            applyMethod: 'service-update',
+            channel: 'preview',
+            currentVersion: trial.fromVersion,
+            latestVersion: trial.targetVersion,
+            releaseCheck: 'verified',
+            updateAvailable: true,
+            serverIdentity: GALLERY_STATION_IDENTITY,
+            provenanceIssue: null,
+            technicalDetail: null,
+            selfUpdateUnavailableReason: null,
+            selfUpdateUnavailableCode: null,
+            serviceUpdate: { state: 'idle' },
+          },
+        });
+      if (endpoint === `${base}/running-turns`)
+        return route.fulfill({ json: { turns: [], hiddenCount: 0 } });
+      if (accepted && endpoint === `${base}/service-update?staged=1`)
+        return route.fulfill({ json: trial });
+    }
+    if (!accepted && request.method() === 'POST' && endpoint === base) {
+      accepted = true;
+      return route.fulfill({
+        status: 202,
+        json: {
+          success: true,
+          serviceUpdate: { requestId: trial.requestId },
+        },
+      });
+    }
+    return rejectUnexpectedFixtureRequest(route);
+  });
+}
+
+function updateJourneyScreens(): Screen[] {
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme): Screen => {
+      const compact = viewport === MOBILE;
+      let release: (() => Promise<void>) | undefined;
+      return {
+        name: compact
+          ? `update-journey-compact-${theme}-mobile`
+          : `update-journey-restart-${theme}-desktop`,
+        title: compact ? 'Updates — Restart made smaller' : 'Updates — Restart',
+        path: '/station',
+        viewport,
+        expectedTheme: theme,
+        reducedMotion: true,
+        beforeGoto: async (page) => {
+          release = await routeUpdateJourney(page);
+        },
+        afterGoto: async (page) => {
+          await applyScreenTheme(page, theme);
+          await page
+            .getByRole('button', { name: 'Server updates', exact: true })
+            .click();
+          const panel = page.getByRole('dialog', {
+            name: 'Updates',
+            exact: true,
+          });
+          await panel
+            .getByRole('button', { name: 'Update server', exact: true })
+            .click();
+          const review = page.getByRole('alertdialog');
+          await expect(
+            review.getByText('Nothing is running right now.'),
+          ).toBeVisible();
+          await review
+            .getByRole('button', { name: 'Update and restart' })
+            .click();
+          const journey = page.getByRole('dialog', {
+            name: 'Updating Station',
+          });
+          const smaller = journey.getByRole('button', { name: 'Make smaller' });
+          const phase = journey.getByRole('status');
+          await expect(phase).toHaveText('Starting the new version');
+          await expect(phase).toBeVisible();
+          await expect(
+            journey.getByRole('img', { name: 'Station' }),
+          ).toHaveAttribute('data-ready', 'true');
+          await expect(smaller).toBeFocused();
+          await expect(smaller).toBeInViewport({ ratio: 1 });
+          if (compact) {
+            await smaller.click();
+            await expect(journey).toBeHidden();
+            const progress = panel
+              .getByRole('status')
+              .filter({ hasText: 'Trying Station' });
+            await expect(progress).toHaveText(
+              'Trying Station 0.8.0-preview.2 (attempt 1). The server restarts during the trial.',
+            );
+            await expect(progress).toBeVisible();
+            await expect(progress).toBeInViewport({ ratio: 1 });
+          }
+        },
+        cleanup: async () => {
+          await release?.();
+          release = undefined;
+        },
+      };
+    }),
+  );
+}
+
 const SCREENS: Screen[] = [
   ...[DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).map(
@@ -10881,6 +11221,7 @@ const SCREENS: Screen[] = [
       }),
     ),
   ),
+  ...updateJourneyScreens(),
   ...pairingReviewScreens(),
   ...pairingRequesterScreens(),
   ...pairingManagerScreens(),
@@ -12994,6 +13335,7 @@ const SCREENS: Screen[] = [
   })(),
   ...inventoryDrilldownScreens(),
   ...chatDetailsCasesScreens(),
+  ...folderWriterScreens(),
   ...waitingMessagesScreens(),
   ...childChatScreens(),
   ...agentsSheetScreens(),

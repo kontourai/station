@@ -8982,6 +8982,7 @@ fn station_native_device_binding_self_receipt_blocking(
         request,
         &mut collector,
         Some(body_deadline),
+        None,
     );
 
     // Keep both owner locks held through response validation and the durable

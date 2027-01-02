@@ -11,6 +11,7 @@ import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -92,6 +93,7 @@ function QuietFooter({
     navigate(path);
     if (isMobile) onAfterNavigate?.();
   };
+  const text = useUiLabels();
   const customize = APP_DESTINATION_REGISTRY.get('customize');
   const settings = APP_DESTINATION_REGISTRY.get('settings');
   return (
@@ -109,11 +111,11 @@ function QuietFooter({
         <QuietRow
           // The dot's meaning joins the name: a dot alone says nothing to
           // assistive technology.
-          label={customize.label()}
+          label={text(customize.label())}
           accessibleLabel={
             needsAttention
-              ? `${customize.label()}, needs attention`
-              : customize.label()
+              ? `${text(customize.label())}, needs attention`
+              : text(customize.label())
           }
           icon={SIDEBAR_ICONS.customize}
           current={customizeCurrent}
@@ -130,7 +132,7 @@ function QuietFooter({
       <div className="sidebar__quiet-settings">
         {settings && (
           <QuietRow
-            label={settings.label()}
+            label={text(settings.label())}
             icon={SIDEBAR_ICONS.settings}
             current={view.type === 'settings'}
             collapsed={collapsed}
@@ -194,7 +196,8 @@ function QuietNewChat({
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const { setDockState } = useNavigationActions();
   const shortcut = useShortcutDisplay('dock.newChat');
-  const label = 'New chat';
+  const text = useUiLabels();
+  const label = text('New chat');
   const hint = isMobile || shortcut === 'Not set' ? '' : shortcut;
   return (
     <QuietRow

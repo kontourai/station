@@ -15,9 +15,13 @@ import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
 
 /** Only a desktop Reconnect action needs the native provisioning command. */
-async function reconnectLocalService() {
+async function reconnectLocalStation(
+  connection: Parameters<
+    typeof import('../platform/native/localServiceReconnect').reconnectLocalStation
+  >[0],
+) {
   const service = await import('../platform/native/localServiceReconnect');
-  return service.reconnectLocalService();
+  return service.reconnectLocalStation(connection);
 }
 
 const loadStationExtensionsAccess = () =>
@@ -100,7 +104,9 @@ export default function OnboardingConnections({
       allowManualCredentials={!profile.isDesktop}
       authenticatedRequest={profile.isDesktop ? authenticatedFetch : undefined}
       onReconnectLocalService={
-        profile.isDesktop ? reconnectLocalService : undefined
+        profile.isDesktop
+          ? () => reconnectLocalStation(activeConnection)
+          : undefined
       }
     />
   );

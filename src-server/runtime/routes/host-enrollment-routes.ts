@@ -15,11 +15,13 @@
  * credential nor use up the limits and lock the owner out. The limits (five
  * reservations a minute, three pending) apply to proven requests.
  *
- * The `browser` purpose issues no credential. It mints the single-use
- * browser sign-in link `station open` prints, into the same slots the
- * per-boot secret's `pairing/mint-ui-bootstrap` exchange uses, so the
- * browser redeems it on the ordinary `pairing/ui-bootstrap` route and never
- * holds a host-enrolled bearer.
+ * The `browser` and `api-docs` purposes issue no credential. Each mints a
+ * single-use browser sign-in link, `browser` the one `station open` prints
+ * and `api-docs` the one the tray's API docs launcher carries, into the same
+ * slots the per-boot secret's `pairing/mint-ui-bootstrap` exchange uses, so
+ * the browser redeems it on the ordinary `pairing/ui-bootstrap` route and
+ * never holds a host-enrolled bearer. Each purpose has its own slot, so one
+ * link never spends the other (#1259).
  */
 
 import {
@@ -76,8 +78,8 @@ export interface HostEnrollmentRouteOptions {
   /** The runtime's pinned listener, absent until the runtime has one. */
   listener: () => PinnedHostListener | undefined;
   /**
-   * Where the `browser` purpose mints its sign-in link. Without it that
-   * purpose is refused.
+   * Where the `browser` and `api-docs` purposes mint their sign-in links.
+   * Without it both are refused.
    */
   uiBootstrap?: UiBootstrapCapabilities;
   audit?: (record: HostEnrollmentAuditRecord) => void;
@@ -217,16 +219,23 @@ export function configureHostEnrollmentRoutes(
         return refuse(c, completion.reason);
       }
       const { transcript } = completion;
-      if (transcript.purpose === 'browser') {
+      if (
+        transcript.purpose === 'browser' ||
+        transcript.purpose === 'api-docs'
+      ) {
         if (!options.uiBootstrap) {
-          return refuse(c, 'enrollment_refused', { purpose: 'browser' });
+          return refuse(c, 'enrollment_refused', {
+            purpose: transcript.purpose,
+          });
         }
-        // A fresh link replaces any unspent launcher link, as the
+        // A fresh link replaces any unspent link for the same slot, as the
         // per-boot secret's mint does.
-        const token = options.uiBootstrap.mint('launcher');
+        const token = options.uiBootstrap.mint(
+          transcript.purpose === 'browser' ? 'launcher' : 'api-docs',
+        );
         options.audit?.({
           event: 'station.host_enrollment.issued',
-          purpose: 'browser',
+          purpose: transcript.purpose,
           timestamp: now(),
         });
         return c.json(

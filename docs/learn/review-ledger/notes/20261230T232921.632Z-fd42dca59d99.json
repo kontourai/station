@@ -1,0 +1,17 @@
+{
+  "revision": "5c2c0abf07e8dc2be44f0995544e063c811f3e6a",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked Child transcripts in Chat in Pane relationships and the parent return, phone gesture and instruction guidance in Getting started. The ancestor stack, return focus, draft map, Back handlers, read-only Station binding and instruction eligibility stay in the mounted owner. LiveChildReader loads inside that binding. Its reader body and per-Station lookups are unchanged. The loading placeholder and shared recovery do not change those instructions.","inputs":["src-ui/src/components/chat-dock/ChildChatNavigation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Child transcripts in Chat in Pane relationships and the parent return, phone gesture and instruction guidance in Getting started. The ancestor stack, return focus, draft map, Back handlers, read-only Station binding and instruction eligibility stay in the mounted owner. LiveChildReader loads inside that binding. Its reader body and per-Station lookups are unchanged. The loading placeholder and shared recovery do not change those instructions.","inputs":["src-ui/src/components/chat-dock/ChildChatNavigation.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the new module registration with the boundary scanner and the Station connection, architecture, shared Task, shell, testing, qualification, quality, frontend and contributor references. LiveChildReader joins the scan alongside ChildChatNavigation. No owner, surface, permission, exception, fingerprint, route, published theme, testing command or release policy changed. The manifest addition preserves the scope of the existing guidance.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared the new module registration with the boundary scanner and the Station connection, architecture, shared Task, shell, testing, qualification, quality, frontend and contributor references. LiveChildReader joins the scan alongside ChildChatNavigation. No owner, surface, permission, exception, fingerprint, route, published theme, testing command or release policy changed. The manifest addition preserves the scope of the existing guidance.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the new module registration with the boundary scanner and the Station connection, architecture, shared Task, shell, testing, qualification, quality, frontend and contributor references. LiveChildReader joins the scan alongside ChildChatNavigation. No owner, surface, permission, exception, fingerprint, route, published theme, testing command or release policy changed. The manifest addition preserves the scope of the existing guidance.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Compared the new module registration with the boundary scanner and the Station connection, architecture, shared Task, shell, testing, qualification, quality, frontend and contributor references. LiveChildReader joins the scan alongside ChildChatNavigation. No owner, surface, permission, exception, fingerprint, route, published theme, testing command or release policy changed. The manifest addition preserves the scope of the existing guidance.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}

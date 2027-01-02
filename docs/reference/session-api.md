@@ -2418,6 +2418,35 @@ It records no decision, completion time or failure. The generic
 `GET /api/runs?source=orchestration` and `GET /api/runs/:runId` readers
 use the same status and carry the observation in `metadata.answerability`.
 
+### Other writers in the same folder
+
+`GET /api/orchestration/sessions/read-model` can include
+`data[].workspaceWriters` on a Project chat with live work. This optional
+field is for a current personal Station reader with a person's credential
+and access to folder information. Hosted requests, Station Control Agents,
+requests forwarded by a paired Station, readers restricted to Project
+roles and requests with `limit` omit it.
+
+The [Session summary](../../packages/contracts/src/orchestration.ts) lists
+up to five distinct entries for other work in the same folder.
+
+| Entry | Fields |
+| --- | --- |
+| Readable chat | `kind: "chat"`, Conversation `id` and display `name` |
+| Readable Task | `kind: "task"`, Task `id` and display `name` |
+| One or more hidden writers | Only `kind: "anonymous"` |
+
+The single-line name comes from the Agent’s display name or slug, with
+`Another agent` as a fallback. Station never substitutes the chat’s title.
+A named entry can include `waitingFor` (`"approval"` or `"answer"`).
+Only a wait on a Session whose recorded owner matches the reader can
+include `yours: true`. Opening the target and responding to a request each
+require their usual authorization.
+
+Use the latest list response. Drop earlier entries if the field disappears.
+Older hosts can omit it entirely. A missing list gives no assurance that a
+folder is idle, and sharing a folder says nothing about which files changed.
+
 ### Parallel worktree changes
 
 Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
@@ -3113,6 +3142,30 @@ request state before making an explicit decision. Send `respondToRequest` with
 `expectedRequestEventId`. A pending request can prevent the walkthrough from
 completing; the diagnostic deliberately does not answer it for you.
 
+
+## Review personal chats
+
+The **Open and Settled inbox** preview exposes `canReview` on
+`GET /api/conversations/work-state` for the personal owner. Station Control
+callers cannot use personal review. Page eligible open chat metadata with
+`GET /api/conversations?view=review&limit=40` and the returned `nextCursor`
+as `cursor`. Before copying text, the work-state read with repeated `share`
+IDs and a `destination` checks that every chat is still private and owned.
+Its `data.allowed` grants no transcript access. Reads still require their own permission.
+
+Repeat the `review` query parameter on the work-state read for up to ten
+conversation IDs. Include the active conversation as `currentChat` when
+present. Use `requirePullRequest=1` or `requireWorktree=1` to skip chats
+without that evidence. Each entry in `data.review` has an ID and either
+a reason or a revision with verified counts. The check reads recorded
+evidence without contacting a forge or changing a checkout.
+
+After the person confirms, `PUT /api/conversations/:id/work-state` with
+`{ settled: true, review: { currentChat, requirePullRequest, requireWorktree }, revision }`
+rechecks ownership, activity, evidence and the revision. Use null for
+no active chat and booleans for both requirements. Send the returned
+`data.at` in `{ settled: false, undoAt }` to reopen an unchanged settlement.
+A stale review or undo returns 409. Each chat has its own result.
 
 ## Review work in the attention inbox
 

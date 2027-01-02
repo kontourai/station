@@ -24,6 +24,14 @@ The React-free client exports `mutateBinary(url, method, options, blob)` for
 binary requests. Pass a captured `requestScope` to bind dispatch and response
 reads to that Station authority; the helper sends `application/octet-stream`.
 
+For one Project, `readCopiedProjectChats(apiBase, projectSlug, options)` from
+`@kontourai/station-sdk/client` returns `CopiedChats` with eligible and retained
+counts and the current or last deletion. After confirmation,
+`deleteCopiedProjectChats` takes the same arguments and starts or joins the job.
+Both calls require the Station operator in the app. Pass the same
+`requestScope` to both. With copying on, deletion returns `copying_is_on`
+(409). Read progress until the job is done or stopped.
+
 Credential and raw-egress resolvers receive an optional request selector with
 the destination URL and a snapshotted `requestScope`. Scoped consumers retain
 the captured scope rather than select credentials by URL: profiles can share
@@ -824,6 +832,23 @@ describes admission, context and retry behavior.
 
 ## Setup
 
+The React-free `/client` entry exports
+`listConversationDiscovery(apiBase, query?, options?)` for an owner-scoped
+page of chat summaries. `query` accepts `agent`, `source` (`runtime` or
+`store`), `inboxState` (`open` or `settled`, preview), `limit` (1–50, default
+10) and `cursor`. Pass the returned `nextCursor` with the same filters.
+`ConversationDiscoveryPage` includes `items`, `sources`, `coverage`,
+`hasMore` and `currentChat` (null outside a calling chat). The `canRead`
+and `canSettle` fields describe separate permissions at listing time.
+Older hosts that ignore `view=discovery` return an incompatible inventory,
+which the client rejects. See [chat discovery](../guides/self-configuring-agent.md#reading-a-referenced-conversation)
+for transcript access.
+
+For the personal Inbox, `listConversationReviewPage(apiBase, { cursor, limit }, options?)`
+returns open private chats across Projects. Its `ConversationReviewItem`
+contains only `id`, `title`, `updatedAt` and optional `projectSlug`.
+Only request it when `canReview` is true. A Station Control credential cannot
+use this view. Each page rechecks the person and the Inbox preview.
 The React-free `/client` entry supports chat discovery with
 `listConversationInventory(apiBase, {source: 'runtime', limit, cursor})`.
 Follow `nextCursor` for that source. If `fileHistoryAvailable` is true,
@@ -2889,6 +2914,12 @@ when the host answers without a `window-v1` page, as an older host does.
 newest `limit` sessions, still oldest first; an older host ignores it and
 answers every session. A `limit` that is not an integer from 1 to 1,000
 rejects with `RangeError` before any request is sent.
+
+On a full Session list, treat
+[`workspaceWriters`](session-api.md#other-writers-in-the-same-folder) as
+an optional snapshot for this reader. Replace it on refresh, including
+when a newer row omits it. Only named entries provide a Conversation or
+Task id. A limited list or an older Station can omit the entire field.
 
 ### `useAgentsQuery(config?)`
 
@@ -9278,6 +9309,20 @@ Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
 because its pull requests merged (the `settle-when-done` preview); that
 settlement stands while the value equals the chat's `settled` time. It is
 absent with the preview off.
+
+Before previewing messages or appending quotes to a draft, check
+`canQuoteConversations(apiBase, ids, destination, options?)`. A true result
+confirms the personal scope of those chats without granting access.
+
+When `ConversationWorkState.canReview` is true, the personal owner can
+call `reviewConversationWork(apiBase, ids, checks, options?)` for one to
+ten private chats. Supply `currentChat` (or null), `requirePullRequest`
+and `requireWorktree`. Each result carries either a skip reason or a
+revision and the counts of verified merges and removals. After confirmation
+call `changeReviewedConversation(apiBase, id, { settled: true, review: checks, revision }, options?)`
+once per eligible chat. Its returned timestamp is the `undoAt` for a
+conditional `{ settled: false, undoAt }` change. On conflict, review again.
+An unconfirmed write needs a refreshed Inbox before another decision.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
 existing Session digest under `session-cli-reads`; it returns `null` when that
