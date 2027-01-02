@@ -968,6 +968,16 @@ are marked as usable only on the same computer; choose an address the recipient
 can reach before sending a link elsewhere. An address or a generated link is
 not proof of network reachability, TLS setup or public hosting.
 
+With **Dynamic HTTPS routes** on, an operator using local accounts can
+choose a **Guest sign-in address** for one link. From a Task, open **Link
+settings** first. The default must use HTTPS. Alternatives must already be in
+`STATION_AUTHENTICATION_BROWSER_ORIGINS` and allowed by the Station's browser
+origin policy. Station checks that the address serves this Station, the guest
+page and its password provider before creating the link. If the check fails,
+try again or choose **Use default**. Use the default for verified email,
+external sign-in and passkeys. The choice leaves the Station's settings and
+the next invitation unchanged. With the preview off, only the default is used.
+
 Choose the Project role and create the invitation. **Share this invitation**
 shows its actual expiry and **Copy link**, with the link available behind
 a disclosure for manual selection. Send it privately. In **People and access**,
@@ -989,8 +999,10 @@ Confirm the intended browser and account before entering the number. The
 browser starts read-only even for a Commenter. See [reply access](#browser-invitation-entry)
 below. Account sign-in and Project membership alone do not approve a Device.
 
-Use **Project members** to change roles or revoke membership, and **Invitations**
-to inspect acceptance or cancel a pending link. Account recovery and session
+**Pending invitations** lists links in order of expiry, soonest first. Choose
+**Cancel invitation** to withdraw a link. Open **Invitation history** to see
+accepted, expired and cancelled links. Use **Project members** to change roles
+or revoke membership. Account recovery and session
 revocation remain in **Settings → Advanced → System**. A guest Project admin needs
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account
@@ -1034,6 +1046,13 @@ declares passkey operations and the browser supports WebAuthn, the same page
 offers passkey registration, sign-in, recovery and management. A passkey
 registration or recovery signs the person in directly.
 
+When you open a saved Project, Task or discussion link and sign in through
+an external provider, Station returns you to that selection. This tab remembers
+it for ten minutes, including when you cancel sign-in and try again. Opening
+another link replaces the selection. If the tab cannot use session storage or
+the return expires, open the link again after signing in. Station checks your
+access when it opens the shared work.
+
 A new invitation fragment received in an already open tab replaces the current
 entry and clears its form state. An earlier acceptance finishing afterward clears
 only its own saved continuation, never the newly received invitation.
@@ -1052,6 +1071,12 @@ username, or **Passkey** if offered. Check the signed-in account, Project and
 role before choosing **Accept invitation**. If you see the wrong name, choose
 **Sign out** and use the invited account. Email verification and external
 sign-in follow the provider's own steps.
+
+If the invitation names an email address, sign in with an account verified for
+that address. A new local username cannot verify an email address. When Station
+offers a provider first, use **Other sign-in methods** for an existing password
+or passkey. If you're signed in with a different address, choose **Sign out**.
+The invitation stays in this tab while you switch accounts.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
