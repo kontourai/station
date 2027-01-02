@@ -1,0 +1,43 @@
+{
+  "revision": "eab704e7c4b93be06a57e6488806e84ba7ae5dae",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked pairSavedStation and the device pairing actions in the Inbox. The prompt names the Inbox and still prints an explicit host address only for loopback.","inputs":["docs/reference/cli.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked both approval entry points from the guide. The bell opens the Inbox. Review evidence still belongs to the Project Review layout.","inputs":["docs/guides/starter-work.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Starter route and the inline request in the Inbox. The full command must be visible for once and session grants. If the content read fails, the row points to chat and a permitted denial still works.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the disabled approval and Deny against the pending request walkthrough. The new chat direction appears only when content fails to load. The recorded file read loads successfully, so its command, Details and session menu remain as shown.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the disabled approval and Deny against the pending request walkthrough. The new chat direction appears only when content fails to load. The recorded file read loads successfully, so its command, Details and session menu remain as shown.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the disabled approval and Deny against the pending request walkthrough. The new chat direction appears only when content fails to load. The recorded file read loads successfully, so its command, Details and session menu remain as shown.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the disabled approval and Deny against the pending request walkthrough. The new chat direction appears only when content fails to load. The recorded file read loads successfully, so its command, Details and session menu remain as shown.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the pairing prompt against the host Inbox device actions. Only the destination name changed. The same host approves the six-digit request, with the same command, scope, credential storage and loopback rules.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"README.md","note":"Reviewed the host pairing instructions against the printed request. The Inbox and Devices with access are the two UI destinations. Command flags, deployment steps and the approval flow are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the host pairing instructions against the printed request. The Inbox and Devices with access are the two UI destinations. Command flags, deployment steps and the approval flow are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Reviewed the host pairing instructions against the printed request. The Inbox and Devices with access are the two UI destinations. Command flags, deployment steps and the approval flow are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the host pairing instructions against the printed request. The Inbox and Devices with access are the two UI destinations. Command flags, deployment steps and the approval flow are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed the host pairing instructions against the printed request. The Inbox and Devices with access are the two UI destinations. Command flags, deployment steps and the approval flow are unchanged.","inputs":["docs/reference/cli.md"]}
+  ]
+}

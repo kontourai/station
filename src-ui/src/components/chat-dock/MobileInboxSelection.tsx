@@ -144,6 +144,10 @@ export function MobileInboxSelection({
   const [asking, setAsking] = useState(false);
   const current = useRef({ available, mayMarkDone, settleId, isCurrent });
   current.current = { available, mayMarkDone, settleId, isCurrent };
+  const stillSelected = (id: string) =>
+    mounted.current &&
+    current.current.isCurrent() &&
+    current.current.available.has(id);
   const apply = async (
     operation: 'done' | 'snooze',
     trigger: HTMLButtonElement,
@@ -159,10 +163,7 @@ export function MobileInboxSelection({
     for (const { item } of entries) {
       if (!mounted.current) return;
       const fresh = current.current.available.get(item.id);
-      if (!current.current.isCurrent() || !fresh) {
-        failed.add(item.id);
-        continue;
-      }
+      if (!current.current.isCurrent() || !fresh) continue;
       try {
         const conversationId = current.current.settleId(fresh);
         if (operation === 'done' && current.current.mayMarkDone(fresh)) {
@@ -199,11 +200,13 @@ export function MobileInboxSelection({
           else restore(entry.item);
         }
       });
-    if (interrupted.length) cutOff?.done(interrupted);
+    const remaining = interrupted.filter((item) => stillSelected(item.id));
+    if (remaining.length) cutOff?.done(remaining);
     if (!mounted.current) return;
     busy.current = false;
     setPending(false);
     if (!current.current.isCurrent()) return;
+    for (const id of failed) if (!stillSelected(id)) failed.delete(id);
     if (failed.size) {
       onChange(failed);
       setNotice(`Couldn’t update ${failed.size} selected. Try again.`);
@@ -314,11 +317,13 @@ export function MobileInboxSelection({
       {asking && (
         <ChatDeleteConfirm
           chats={asked}
+          stillSelected={stillSelected}
           onClose={() => setAsking(false)}
-          onDeleted={(failed) => {
-            if (!mounted.current) return;
+          onDeleted={(failures) => {
+            if (!mounted.current || !current.current.isCurrent()) return;
             setAsking(false);
-            onChange(failed.size ? new Set(failed) : null);
+            const failed = new Set([...failures].filter(stillSelected));
+            onChange(failed.size ? failed : null);
             if (failed.size)
               setNotice(
                 `Couldn’t delete ${failed.size} of ${deletable.length}.`,
