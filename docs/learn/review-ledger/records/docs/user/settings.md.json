@@ -430,7 +430,9 @@
 
     "src-ui/src/components/updates/UpdateJourney.tsx",
 
-    "src-ui/src/components/updates/UpdateJourney.css"
+    "src-ui/src/components/updates/UpdateJourney.css",
+
+    "src-ui/src/views/project-settings/CopiedChatsRow.tsx"
   ],
 
   "checks": [
