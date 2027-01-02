@@ -197,46 +197,15 @@ export async function discoverProjectIconCandidates(
     });
   }
 
-  // Bounded, shallow monorepo scan; readCandidate confines every real path.
-  const publicPaths: Array<[string, ProjectIconCandidate['source']]> = [];
-  for (const parent of ['', 'apps', 'packages']) {
-    const entries = await cachedEntries(resolve(root, parent));
-    for (const entry of entries
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .slice(0, 64)) {
-      if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-      for (const file of [
-        'favicon.ico',
-        'favicon.png',
-        'apple-touch-icon.png',
-      ]) {
-        publicPaths.push([
-          resolve(root, parent, entry.name, 'public', file),
-          'favicon',
-        ]);
-      }
-    }
-  }
-  const ranked: Array<[string, ProjectIconCandidate['source']]> = [
-    ...(await manifestPaths(root)).map(
-      (path) => [path, 'manifest'] as [string, ProjectIconCandidate['source']],
-    ),
-    ...COMMON_PATHS.map(
-      ([path, source]) =>
-        [resolve(root, path), source] as [
-          string,
-          ProjectIconCandidate['source'],
-        ],
-    ),
-  ];
-  ranked.push(...publicPaths);
   const stamps = new Map<string, Promise<string>>();
   const seen = new Set<string>();
   const candidates: ProjectIconCandidate[] = [];
-  for (const [candidatePath, source] of ranked) {
+  async function consider(
+    candidatePath: string,
+    source: ProjectIconCandidate['source'],
+  ): Promise<void> {
     const relativePath = safeRelativePath(root, candidatePath);
-    if (!relativePath || seen.has(relativePath)) continue;
+    if (!relativePath || seen.has(relativePath)) return;
     seen.add(relativePath);
     const candidate = await readCandidate(
       root,
@@ -250,7 +219,48 @@ export async function discoverProjectIconCandidates(
       Buffer.byteLength(candidate.dataUrl.split(',')[1], 'base64') <= maxBytes
     )
       candidates.push(candidate);
-    if (candidates.length >= limit) break;
+  }
+
+  for (const path of await manifestPaths(root)) {
+    await consider(path, 'manifest');
+    if (candidates.length >= limit) return candidates;
+  }
+  for (const [path, source] of COMMON_PATHS) {
+    await consider(resolve(root, path), source);
+    if (candidates.length >= limit) return candidates;
+  }
+
+  // Only the shallow fallback needs directory listings. Probe one bounded
+  // parent at a time, preserving rank regardless of stat completion order.
+  for (const parent of ['', 'apps', 'packages']) {
+    const directory = resolve(root, parent);
+    const entries = await cachedEntries(directory);
+    const children = entries
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 64);
+    const paths = await Promise.all(
+      children.map(async (entry) => {
+        const path = resolve(directory, entry.name, 'public');
+        try {
+          if (!(await stat(path, { throwIfNoEntry: false }))) return null;
+        } catch {
+          // Only definite absence skips the usual confined file lookup.
+        }
+        return path;
+      }),
+    );
+    for (const path of paths) {
+      if (!path) continue;
+      for (const file of [
+        'favicon.ico',
+        'favicon.png',
+        'apple-touch-icon.png',
+      ]) {
+        await consider(resolve(path, file), 'favicon');
+        if (candidates.length >= limit) return candidates;
+      }
+    }
   }
   return candidates;
 }
