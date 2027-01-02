@@ -1,11 +1,11 @@
-import { Select } from '@kontourai/ui/react';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { PageRow } from '../../components/PageRow';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { loadLanguageFonts, useLocale } from '../../i18n/LocaleContext';
-import { isLanguage } from '../../i18n/language';
+import type { LanguagePreference } from '../../i18n/language';
 import { SettingsPageRow } from './SettingsPageRow';
 import {
   formatSettingsMessage,
@@ -39,33 +39,24 @@ export function LanguageSetting({
         )
       }
       control={
-        <Select
-          className="editor-select"
-          aria-label={title}
+        <ChoiceMenu<LanguagePreference>
+          fieldId="interface-language"
+          label={title}
           value={settings.experimentalLanguage ?? 'off'}
-          onChange={(event) => {
-            const choice = event.target.value;
-            if (choice === 'off' || choice === 'auto' || isLanguage(choice)) {
-              setDeviceSetting('experimentalLanguage', choice);
-            }
-          }}
-        >
-          <option value="off" lang="en" dir="ltr">
-            English
-          </option>
-          <option value="auto">
-            {formatSettingsMessage('deviceLanguages', locale)}
-          </option>
-          <option value="es" lang="es" dir="ltr">
-            Español
-          </option>
-          <option value="ja" lang="ja" dir="ltr">
-            日本語
-          </option>
-          <option value="ar" lang="ar" dir="rtl">
-            العربية
-          </option>
-        </Select>
+          options={[
+            { id: 'off', label: 'English', lang: 'en' },
+            {
+              id: 'auto',
+              label: formatSettingsMessage('deviceLanguages', locale),
+            },
+            { id: 'es', label: 'Español', lang: 'es' },
+            { id: 'ja', label: '日本語', lang: 'ja' },
+            { id: 'ar', label: 'العربية', lang: 'ar' },
+          ]}
+          onChange={(choice) =>
+            setDeviceSetting('experimentalLanguage', choice)
+          }
+        />
       }
     />
   );

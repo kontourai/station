@@ -1,4 +1,3 @@
-import { LocaleProvider } from '../i18n/LocaleContext';
 /** @vitest-environment jsdom */
 
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
@@ -12,6 +11,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { LocaleProvider } from '../i18n/LocaleContext';
 import { messageFormatter, UiMessages } from '../i18n/UiMessages';
 import {
   bindColorThemeToSettings,
@@ -129,15 +129,27 @@ describe('Appearance page', () => {
         </KeyboardShortcutsProvider>
       </LocaleProvider>,
     );
-    const picker = screen.getByRole('combobox', { name: 'Language' });
+    const picker = screen.getByRole('button', { name: 'Language, English' });
     expect(deviceSettingsStore.get('developerToolsEnabled')).toBe(false);
-    fireEvent.change(picker, { target: { value: 'ar' } });
+    fireEvent.keyDown(picker, { key: 'ArrowDown' });
+    const option = await screen.findByRole('menuitemradio', {
+      name: 'العربية',
+    });
+    expect(option.lang).toBe('ar');
+    fireEvent.click(option);
     expect(deviceSettingsStore.get('experimentalLanguage')).toBe('ar');
-    const arabic = await screen.findByRole('combobox', { name: 'اللغة' });
+    const arabic = await screen.findByRole('button', {
+      name: 'اللغة, العربية',
+    });
     expect(document.documentElement.dir).toBe('rtl');
-    fireEvent.change(arabic, { target: { value: 'off' } });
+    fireEvent.click(arabic);
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'English' }),
+    );
     expect(document.documentElement.dir).toBe('ltr');
-    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Language, English' }),
+    ).toBeTruthy();
     view.unmount();
   });
 
