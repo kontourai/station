@@ -23,7 +23,10 @@ import {
 import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type {
+  ExternalEngineReadinessProjection,
+  ServiceUpdateProgress,
+} from '@kontourai/station-contracts/system-status';
 import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type {
@@ -286,15 +289,15 @@ function fulfillGalleryStationHandshake(
   });
 }
 
+const GALLERY_STATION_IDENTITY = {
+  environmentId: GALLERY_ENVIRONMENT_ID,
+  instanceId: 'screenshot-gallery-instance',
+  bootId: 'screenshot-gallery-boot',
+  sha: '0000000000000000000000000000000000000531',
+};
+
 function fulfillGalleryStationIdentity(route: Route): Promise<void> {
-  return route.fulfill({
-    json: {
-      environmentId: GALLERY_ENVIRONMENT_ID,
-      instanceId: 'screenshot-gallery-instance',
-      bootId: 'screenshot-gallery-boot',
-      sha: '0000000000000000000000000000000000000531',
-    },
-  });
+  return route.fulfill({ json: GALLERY_STATION_IDENTITY });
 }
 
 /**
@@ -1349,7 +1352,7 @@ function seedActiveChatSession(
  */
 async function withRoute(
   page: Page,
-  pattern: string,
+  pattern: string | RegExp,
   handler: (route: Route) => Promise<void> | void,
 ): Promise<() => Promise<void>> {
   await page.route(pattern, handler);
@@ -10700,6 +10703,131 @@ function shareAnswerPairingScreens(): Screen[] {
   );
 }
 
+// Keep the launcher in its trial. Only the poll after the accepted request
+// reports a restart, so the offer alone cannot satisfy either capture.
+function routeUpdateJourney(page: Page) {
+  const trial = {
+    state: 'updating',
+    phase: 'trial',
+    requestId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+    fromVersion: '0.8.0-preview.1',
+    targetVersion: '0.8.0-preview.2',
+    attempts: 1,
+  } satisfies ServiceUpdateProgress;
+  let accepted = false;
+  return withRoute(page, /\/api\/system\/core-update(?:[/?]|$)/, (route) => {
+    const request = route.request();
+    const { pathname, search } = new URL(request.url());
+    const endpoint = pathname + search;
+    const base = '/api/system/core-update';
+    if (request.method() === 'GET') {
+      if (endpoint === `${base}?staged=1`)
+        return route.fulfill({
+          json: {
+            installKind: 'archive-service',
+            applyMethod: 'service-update',
+            channel: 'preview',
+            currentVersion: trial.fromVersion,
+            latestVersion: trial.targetVersion,
+            releaseCheck: 'verified',
+            updateAvailable: true,
+            serverIdentity: GALLERY_STATION_IDENTITY,
+            provenanceIssue: null,
+            technicalDetail: null,
+            selfUpdateUnavailableReason: null,
+            selfUpdateUnavailableCode: null,
+            serviceUpdate: { state: 'idle' },
+          },
+        });
+      if (endpoint === `${base}/running-turns`)
+        return route.fulfill({ json: { turns: [], hiddenCount: 0 } });
+      if (accepted && endpoint === `${base}/service-update?staged=1`)
+        return route.fulfill({ json: trial });
+    }
+    if (!accepted && request.method() === 'POST' && endpoint === base) {
+      accepted = true;
+      return route.fulfill({
+        status: 202,
+        json: {
+          success: true,
+          serviceUpdate: { requestId: trial.requestId },
+        },
+      });
+    }
+    return rejectUnexpectedFixtureRequest(route);
+  });
+}
+
+function updateJourneyScreens(): Screen[] {
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme): Screen => {
+      const compact = viewport === MOBILE;
+      let release: (() => Promise<void>) | undefined;
+      return {
+        name: compact
+          ? `update-journey-compact-${theme}-mobile`
+          : `update-journey-restart-${theme}-desktop`,
+        title: compact ? 'Updates — Restart made smaller' : 'Updates — Restart',
+        path: '/station',
+        viewport,
+        expectedTheme: theme,
+        reducedMotion: true,
+        beforeGoto: async (page) => {
+          release = await routeUpdateJourney(page);
+        },
+        afterGoto: async (page) => {
+          await applyScreenTheme(page, theme);
+          await page
+            .getByRole('button', { name: 'Server updates', exact: true })
+            .click();
+          const panel = page.getByRole('dialog', {
+            name: 'Updates',
+            exact: true,
+          });
+          await panel
+            .getByRole('button', { name: 'Update server', exact: true })
+            .click();
+          const review = page.getByRole('alertdialog');
+          await expect(
+            review.getByText('Nothing is running right now.'),
+          ).toBeVisible();
+          await review
+            .getByRole('button', { name: 'Update and restart' })
+            .click();
+          const journey = page.getByRole('dialog', {
+            name: 'Updating Station',
+          });
+          const smaller = journey.getByRole('button', { name: 'Make smaller' });
+          const phase = journey.getByRole('status');
+          await expect(phase).toHaveText('Starting the new version');
+          await expect(phase).toBeVisible();
+          await expect(
+            journey.getByRole('img', { name: 'Station' }),
+          ).toHaveAttribute('data-ready', 'true');
+          await expect(smaller).toBeFocused();
+          await expect(smaller).toBeInViewport({ ratio: 1 });
+          if (compact) {
+            await smaller.click();
+            await expect(journey).toBeHidden();
+            const progress = panel
+              .getByRole('status')
+              .filter({ hasText: 'Trying Station' });
+            await expect(progress).toHaveText(
+              'Trying Station 0.8.0-preview.2 (attempt 1). The server restarts during the trial.',
+            );
+            await expect(progress).toBeVisible();
+            await expect(progress).toBeInViewport({ ratio: 1 });
+          }
+        },
+        cleanup: async () => {
+          await release?.();
+          release = undefined;
+        },
+      };
+    }),
+  );
+}
+
 const SCREENS: Screen[] = [
   ...[DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).map(
@@ -10732,6 +10860,7 @@ const SCREENS: Screen[] = [
       }),
     ),
   ),
+  ...updateJourneyScreens(),
   ...pairingReviewScreens(),
   ...pairingRequesterScreens(),
   ...pairingManagerScreens(),

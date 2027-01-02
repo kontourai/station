@@ -378,6 +378,15 @@ test.describe('Release archive run by the service launcher (#2675 D3)', () => {
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Update and restart' })
       .click();
+    const journey = page.getByRole('dialog', { name: 'Updating Station' });
+    await expect(journey.getByRole('status')).toHaveText(
+      'Starting the new version',
+    );
+    await expect(
+      journey.getByRole('button', { name: 'Make smaller' }),
+    ).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(journey).toBeHidden();
     await expect(
       serverCard.getByText(
         'Trying Station 0.8.0-preview.2 (attempt 1). The server restarts during the trial.',

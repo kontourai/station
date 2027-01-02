@@ -358,6 +358,14 @@ export class TerminalJournal {
       Math.floor(this.options.segmentBytes / 8),
     );
     const lineLimit = Math.min(this.options.maxLines, this.options.tailLines);
+    // Even all newlines fit. Copy each record so a short retained tail
+    // cannot keep an entire output burst alive through string slices.
+    if (lineLimit > limit && Buffer.byteLength(data) === data.length) {
+      const ascii = Buffer.from(data);
+      for (let start = 0; start < ascii.length; start += limit)
+        yield ascii.toString('ascii', start, start + limit);
+      return;
+    }
     let text = '';
     let bytes = 0;
     let newlines = 0;
@@ -433,6 +441,16 @@ export class TerminalJournal {
         data: item.data,
         ...(item.resize && { resize: item.resize }),
       };
+      // Only disk segments need encoded lengths. Keep the original string
+      // length checks for oversized batches with a custom writer budget.
+      if (
+        !this.options.persist &&
+        this.queuedBytes <= defaults.maxPendingBytes
+      ) {
+        records.push(record);
+        if (record.resize) size = record.resize;
+        continue;
+      }
       const length = Buffer.byteLength(`${JSON.stringify(record)}\n`);
       const newlines = lineBreaks(item.data);
       if (
