@@ -3,6 +3,7 @@ import {
   fchmodSync,
   constants as fsConstants,
   fstatSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -73,8 +74,35 @@ export function tightenToOwnerOnly(dir: string): void {
 }
 
 /**
+ * An engine's own updater can keep starting downloads in one folder (Kiro:
+ * `kiro-cli-updates-<uid>/*.part`, ~130 MB each). Every new one refreshes the
+ * folder's mtime, so the folder never ages out and the dead ones pile up.
+ * Only unfinished downloads go: a live engine still reads its other old files.
+ */
+function reapStaleDownloads(
+  folder: string,
+  maxAgeMs: number,
+  now: number,
+): number {
+  let reaped = 0;
+  for (const name of readdirSync(folder)) {
+    if (!name.endsWith('.part')) continue;
+    const path = join(folder, name);
+    try {
+      const stat = lstatSync(path);
+      if (!stat.isFile() || now - stat.mtimeMs < maxAgeMs) continue;
+      rmSync(path, { force: true });
+      reaped += 1;
+    } catch {
+      // Best-effort, as for the entries above it.
+    }
+  }
+  return reaped;
+}
+
+/**
  * Deletes every entry directly under `dir` whose mtime is at least
- * `maxAgeMs` old. Age-based, not per-process-exit: it reclaims orphans left
+ * `maxAgeMs` old, and unfinished downloads of that age one folder down. Age-based, not per-process-exit: it reclaims orphans left
  * by a crashed or force-killed engine child exactly the same way it
  * reclaims a clean exit's leftovers, and it is the only mechanism that can
  * reach a child the Claude Agent SDK spawns and manages internally (Station
@@ -100,7 +128,12 @@ export function reapEngineSpawnTmpDir(
     const entryPath = join(dir, entry);
     try {
       const stat = statSync(entryPath);
-      if (now - stat.mtimeMs < maxAgeMs) continue;
+      if (now - stat.mtimeMs < maxAgeMs) {
+        // Never through a link, which could lead outside Station's folder.
+        if (lstatSync(entryPath).isDirectory())
+          reaped += reapStaleDownloads(entryPath, maxAgeMs, now);
+        continue;
+      }
       rmSync(entryPath, { recursive: true, force: true });
       reaped += 1;
     } catch {
