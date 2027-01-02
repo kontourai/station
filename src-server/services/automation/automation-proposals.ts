@@ -182,7 +182,7 @@ const stepSchema = z
       .optional(),
   })
   .strict();
-/** Read only while the `automation-steps` preview is on. */
+/** Read only while the `githubAutomationTasks` setting is on. */
 const steppedDispatchActionSchema = dispatchActionSchema
   .extend({ steps: z.array(stepSchema).optional() })
   .strict();
@@ -285,7 +285,7 @@ export interface AutomationProposalPlanContext {
   /** The proposing chat had read untrusted content (#3483). */
   readonly untrusted: boolean;
   /**
-   * #5869: the `automation-steps` preview is on. Off or absent, a proposed
+   * #5869: the `githubAutomationTasks` setting is on. Off or absent, a proposed
    * action's `steps` is refused as any unknown field is.
    */
   readonly stepsEnabled?: boolean;
@@ -747,7 +747,7 @@ function sourceWatches(source: AutomationSourceProposalInput): string {
   }
   const interval =
     source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
-  return `Station checks ${source.repository} for events its observing or live rules use. These can be completed workflow runs or, with the new item preview, new issues or pull requests. Poll interval: ${minutes(interval)}. This source stores no credential, so issue and pull request checks are each at least 15 minutes apart.`;
+  return `Station checks ${source.repository} for events its observing or live rules use. These can be completed workflow runs, new issues or pull requests. Poll interval: ${minutes(interval)}. This source stores no credential, so issue and pull request checks are each at least 15 minutes apart.`;
 }
 
 function describeSourceProposal(
@@ -777,7 +777,7 @@ function describeSourceProposal(
       : 'Created disabled: it polls nothing until it is enabled.',
     ifEnabled: isWebhook
       ? 'Enabled now: Station accepts signed GitHub webhook deliveries for this source. Its rules act only once they are live.'
-      : 'Enabled now: Station polls it while GitHub automation observations are on in Feature previews. Its rules act only once they are live.',
+      : 'Enabled now: Station polls it while GitHub automation observations is on in Settings → Agent runs. Its rules act only once they are live.',
     ...untrustedPart(context),
   };
 }
@@ -841,9 +841,9 @@ const NEW_ITEM_WORDS: Readonly<Partial<Record<string, string>>> = {
 function rulePresentation(rule: AutomationRuleProposalInput) {
   const item = NEW_ITEM_WORDS[rule.match.type];
   const noun = item ?? 'run';
-  const previews = item
-    ? 'GitHub automation observations, GitHub automation Tasks and GitHub new issue and pull request triggers'
-    : 'GitHub automation observations and GitHub automation Tasks';
+  // New issue and pull request triggers are part of GitHub automation
+  // observations since the previews became settings.
+  const settings = 'GitHub automation observations and GitHub automation Tasks';
   const outsideAuthors = outsideAuthorsWarning(
     rule.match.type,
     rule.match.where,
@@ -855,7 +855,7 @@ function rulePresentation(rule: AutomationRuleProposalInput) {
       : 'Open a Task when a matching GitHub run arrives',
     ...(outsideAuthors ? { outsideAuthors } : {}),
     startsAs: `Created observing: it records what it would have done for each matching ${noun} but never starts a Task.`,
-    ifEnabled: `Live now: matching ${noun}s open Tasks once its source is enabled and ${previews} are on in Feature previews.`,
+    ifEnabled: `Live now: matching ${noun}s open Tasks once its source is enabled and ${settings} are on in Settings → Agent runs.`,
   };
 }
 

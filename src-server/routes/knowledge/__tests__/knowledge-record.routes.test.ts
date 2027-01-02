@@ -451,7 +451,6 @@ describe('knowledge-record routes', () => {
         adapterId: 'kit-default-store',
         displayName: 'Notes',
       });
-      let enabled = true;
       const guard = vi.fn(
         async (
           _request: Request,
@@ -461,7 +460,6 @@ describe('knowledge-record routes', () => {
       );
       const app = createKnowledgeRecordRoutes({
         store: actual,
-        scopedRecallEnabled: () => enabled,
         guardReadResponse: guard,
       });
       const {
@@ -493,10 +491,7 @@ describe('knowledge-record routes', () => {
         'readRecordBatch',
       );
       expect((await app.request(`${url}stale`)).status).toBe(409);
-      enabled = false;
-      expect((await app.request(url + root.registrationId)).status).toBe(404);
       expect(read).not.toHaveBeenCalled();
-      enabled = true;
       const response = await app.request(url + root.registrationId);
       expect(response.status).toBe(200);
       const { data } = await readJson<{
@@ -560,7 +555,6 @@ describe('knowledge-record routes', () => {
         '/api/knowledge',
         createKnowledgeRecordRoutes({
           store: actual,
-          scopedRecallEnabled: enabled,
           mayUseRoot: async (_, id, action) =>
             id === root.id && action === 'view',
           guardReadResponse: (_, [expected], response) =>
@@ -647,7 +641,6 @@ describe('knowledge-record routes', () => {
       const root = await actual.createRoot(options);
       const app = createKnowledgeRecordRoutes({
         store: actual,
-        scopedRecallEnabled: () => true,
         guardReadResponse: async (_req, _roots, res) => res,
         mayUseRoot: async () => {
           await actual.removeRoot(root.id);

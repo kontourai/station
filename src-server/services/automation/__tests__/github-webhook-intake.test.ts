@@ -4,17 +4,13 @@ import { ManualClock } from '@kontourai/telltale';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createInboundWebhookRoutes } from '../../../routes/webhooks/inbound-webhooks.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewSelector } from '../../feature-previews/feature-preview-registry.js';
 import {
   createAutomationLedger,
   SharedAutomationLedger,
 } from '../automation-ledger.js';
 import { planSourceProposal } from '../automation-proposals.js';
 import { AutomationStore } from '../automation-store.js';
-import {
-  bindGitHubAutomationObservationsPreview,
-  bindGitHubNewItemsPreview,
-} from '../github-poll.js';
 import { GitHubWebhookIntake } from '../github-webhook-intake.js';
 import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
 
@@ -374,17 +370,19 @@ describe('GitHubWebhookIntake (Telltale 0.1.4)', () => {
     }
   });
 
-  test('gates POST /github/:sourceId behind github-automation-observations and new-item ledger intake behind github-automation-new-items', async () => {
+  test('gates POST /github/:sourceId behind the githubAutomationObservations setting and new-item ledger intake behind its new-item switch', async () => {
     const home = makeHome('station-gh-webhook-preview-');
-    const registry = new FeaturePreviewRegistry(home, {
-      info: () => undefined,
-      warn: () => undefined,
-    } as never);
-    const obsPreview = bindGitHubAutomationObservationsPreview(
-      registry,
-      false,
-    )!;
-    const newItemsPreview = bindGitHubNewItemsPreview(registry, false)!;
+    // Production passes the one `githubAutomationObservations` setting for
+    // both; the intake reads them apart, so each is a switch of its own here.
+    const settings = { observations: false, newItems: false };
+    const obsPreview: FeaturePreviewSelector = {
+      select: (branches) =>
+        settings.observations ? branches.enabled() : branches.disabled(),
+    };
+    const newItemsPreview: FeaturePreviewSelector = {
+      select: (branches) =>
+        settings.newItems ? branches.enabled() : branches.disabled(),
+    };
     const store = new AutomationStore(home);
     const created = await store.createSource({
       kind: 'github-webhook',
@@ -429,7 +427,7 @@ describe('GitHubWebhookIntake (Telltale 0.1.4)', () => {
     });
 
     const wfBody = JSON.stringify(workflowRunPayload());
-    // Preview OFF -> typed 404 feature_preview_disabled, zero side effects
+    // Setting OFF -> typed 404 setting_disabled, zero side effects
     const offRes = await app.request(`/github/${sourceId}`, {
       method: 'POST',
       headers: {
@@ -444,17 +442,19 @@ describe('GitHubWebhookIntake (Telltale 0.1.4)', () => {
     const offJson = (await offRes.json()) as {
       success: boolean;
       code: string;
-      previewId: string;
+      setting: string;
       settingsPath: string;
     };
     expect(offJson.success).toBe(false);
-    expect(offJson.code).toBe('feature_preview_disabled');
-    expect(offJson.previewId).toBe('github-automation-observations');
-    expect(offJson.settingsPath).toContain('/settings?view=feature-previews');
+    expect(offJson.code).toBe('setting_disabled');
+    expect(offJson.setting).toBe('githubAutomationObservations');
+    expect(offJson.settingsPath).toBe(
+      '/settings?view=agent-runs&highlight=github-automation-observations',
+    );
     expect(receivedEvents).toHaveLength(0);
 
     // Enable observations, keep new-items OFF -> workflow_run accepted, pull_request.opened ignored by ledger
-    await registry.setEnabled('github-automation-observations', true);
+    settings.observations = true;
     const onWfRes = await app.request(`/github/${sourceId}`, {
       method: 'POST',
       headers: {

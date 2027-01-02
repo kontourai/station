@@ -125,7 +125,8 @@ not fit the tool recorded for its call (a Code Mode nested call names the
 may not grant approvals. A native deny reaches the model as the tool's failure with its reason
 ([OpenCode native transport](../decisions/opencode-native-transport.md#governance)).
 Codex owns approval for its native tools and ordinary MCP delivery. The matrix
-declares a separate path for the **Codex browser and device tools** preview.
+declares a separate path for the **Codex browser and device tools** setting
+(`codexBoundTools`, which replaced a Feature Preview).
 Station checks the staged policy for browser, device and other Station Control
 calls offered through that bound channel. Eligible rules show **Partial** in
 Permissions while the preview is on. The adapter still enforces session
@@ -372,7 +373,7 @@ ask; `canUseTool` also excludes it from automatic, guardian and session grants.
 Adapter tests exercise both callbacks, including repeated calls after a session
 answer. This is not fresh live-provider proof of every Claude permission mode;
 the earlier quota-blocked live run did not execute a tool. Codex, Muse, ACP
-and the GitHub Copilot (SDK) preview engine cannot deliver this contract and refuse resolved Agents with nonempty Ask rules.
+and the GitHub Copilot (SDK) engine cannot deliver this contract and refuse resolved Agents with nonempty Ask rules.
 Their picker labels approval as **Engine controlled**.
 
 ## Selected MCP tools
@@ -431,7 +432,7 @@ This is an MCP tool-selection probe for Station, Claude and Codex. The separate
 `nativeToolPolicy` cell always renders unverified; an MCP selection pass cannot
 verify native-tool disabling or the pre-tool blocking/grant chain. The ACP passthrough probe cannot carry restricted MCP
 selection and reports that probe unsupported. The separate
-[plugin tool gateway](../guides/plugins.md) preview filters the catalog in
+[plugin tool gateway](../guides/plugins.md) setting filters the catalog in
 Station before an HTTP-capable engine can list it. Unsupported skills and missing
 passing evidence are not promoted to delivered. Cleanup failure remains a failed
 result, and an unreachable third-party dependency is skipped with a reason.

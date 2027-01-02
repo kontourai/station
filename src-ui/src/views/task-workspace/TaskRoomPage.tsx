@@ -118,7 +118,6 @@ export function TaskRoomHeader({
   task,
   projectSlug,
   projectId,
-  collaborationEnabled,
   presentation,
   saysWhatHappens = true,
   onDetails,
@@ -126,7 +125,7 @@ export function TaskRoomHeader({
   task: TaskRecord;
   projectSlug: string;
   projectId: string;
-  collaborationEnabled?: boolean;
+  derivation?: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
   /** Not on the Overview: what happens now has its own place there. */
   saysWhatHappens?: boolean;
@@ -262,11 +261,7 @@ export function TaskRoomHeader({
             now={saysWhatHappens ? presentation?.beside : undefined}
             tone={presentation?.tone}
           />
-          <ProjectTaskRoomPresence
-            taskId={task.id}
-            compact
-            showMembers={collaborationEnabled}
-          />
+          <ProjectTaskRoomPresence taskId={task.id} compact />
           <ProjectTaskSharingControl
             slug={projectSlug}
             projectId={projectId}
@@ -342,7 +337,7 @@ function TaskStatusControl({
         <StatusReason
           reason={
             task.status === 'done'
-              ? "A done Task can't be moved back."
+              ? "A done Task's status can't be changed here."
               : "A canceled Task can't be moved back."
           }
         >

@@ -1,0 +1,7 @@
+{
+  "revision": "fe07d7ffd02e979fadd7604eb9a23a98d46ed200",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Checked the pages citing this source after the copy sweep: texts for retired previews now name the setting's place (Host options, Agent runs) or say a personal Station serves the graduated feature; texts for the 14 kept previews still point to Feature previews. The pages' claims still hold.","inputs":["src-ui/src/components/voice/DictationDestination.tsx"]}
+  ]
+}

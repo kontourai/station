@@ -20,6 +20,7 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
@@ -332,10 +333,8 @@ export function createSchedulerRoutes(
      * Absent when this Station cannot create Project jobs.
      */
     maySetProjectJob?: (projectId: string, creatorId: string) => boolean;
-    /** The `project-schedules` preview: off refuses a body with `projectId`. */
-    projectJobsPreview?: {
-      select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-    };
+    /** The `projectSchedules` setting: off refuses a body with `projectId`. */
+    projectJobsSetting?: { enabled(): boolean };
     /**
      * Takes these chats' cut-off work off this caller's list of what needs
      * them. Whoever pauses or deletes an automation is done with the run of it
@@ -894,22 +893,21 @@ export function createSchedulerRoutes(
         }
         if (
           body.projectId !== undefined &&
-          options.projectJobsPreview?.select({
-            enabled: () => false,
-            disabled: () => true,
-          })
+          options.projectJobsSetting?.enabled() === false
         ) {
           approval?.revert();
           return c.json(
             {
-              success: false,
-              error:
-                'Enable Project schedules in Settings → Advanced → Feature previews.',
-              code: 'feature_preview_disabled',
+              ...settingDisabledRefusal(
+                'projectSchedules',
+                'Project schedules',
+                {
+                  section: 'Agent runs',
+                  view: 'agent-runs',
+                  highlight: 'project-schedules',
+                },
+              ),
               persisted: false,
-              previewId: 'project-schedules',
-              settingsPath:
-                '/settings?view=feature-previews&highlight=feature-previews',
             },
             404,
           );

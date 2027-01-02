@@ -3,7 +3,6 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { StationAgentAdapter } from '../../providers/adapters/station-agent-adapter.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { builtinStationAgentSpec } from '../../services/orchestration/session-agent-resolution.js';
 import type { Logger } from '../../utils/logger.js';
@@ -36,7 +35,8 @@ export function configureDurableAgentRecovery(options: {
   owner: ReturnType<typeof stationAgentRuntimeOwner>;
   adapter: StationAgentAdapter;
   orchestration: OrchestrationService;
-  preview: FeaturePreviewSelector;
+  /** The `durableStationAgent` setting, read at each use. */
+  enabled: () => boolean;
   conversationIdentity?: (sessionId: string) => string;
   approvalRegistry: ApprovalRegistry;
   agentHooks?: Map<string, unknown>;
@@ -48,7 +48,7 @@ export function configureDurableAgentRecovery(options: {
   const failed = (error: unknown) =>
     options.logger.error('Durable Station turn failed', { error });
   owner.configure({
-    preview: options.preview,
+    enabled: options.enabled,
     conversationIdentity: options.conversationIdentity,
     recoveryReady: (input) =>
       !!input.correlation &&

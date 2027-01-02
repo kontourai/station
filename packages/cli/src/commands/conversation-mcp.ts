@@ -35,7 +35,7 @@ import {
 import { cliRequestScope } from './core-api.js';
 
 const disabled =
-  'feature_preview_disabled: Enable Station in other apps (conversation-mcp) in Settings → Advanced → Feature previews.';
+  'station_unavailable: Check that the Station is running and allows chat access from other apps.';
 const failure = (text: string) => ({
   isError: true,
   content: [{ type: 'text' as const, text }],

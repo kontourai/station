@@ -212,7 +212,6 @@ describe('API host discovery lifecycle', () => {
       network: async () => network,
       intervalMs: 25,
     });
-    lan.setPreview(() => true);
     await lan.configure({ lanListenerEnabled: true });
     await lan.recordNetwork();
     const provider = host(discovery, '127.0.0.1', lan);

@@ -1,0 +1,11 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Checked every citing page: the test only expects the renamed steps revocation sentence.","inputs":["src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked every citing page: the test only expects the renamed steps revocation sentence.","inputs":["src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked every citing page: the test only expects the renamed steps revocation sentence.","inputs":["src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]}
+  ]
+}

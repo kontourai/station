@@ -2,7 +2,6 @@ import { requestInstanceKey } from '@kontourai/station-contracts/attention-reque
 import type { Notification } from '@kontourai/station-contracts/notification';
 import {
   type AttentionItem,
-  useFeaturePreviewsQuery,
   useSnoozeAttentionItemMutation,
   useSnoozeNotificationMutation,
   useUnsnoozeAttentionItemMutation,
@@ -15,9 +14,6 @@ import { errorText } from '../../utils/errorText';
 import { wakeTime } from '../../utils/relativeTime';
 import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
-
-/** The server Feature Preview every snooze control is gated on. */
-export const ATTENTION_SNOOZE_PREVIEW = 'attention-snooze';
 
 /** When a snooze ends, in the snooze list's own form (`wakeTime`). */
 export function formatSnoozeUntil(iso: string, now = new Date()): string {
@@ -41,19 +37,15 @@ export function isDeferredNotification(
 }
 
 /**
- * Everything a list needs to offer snooze: whether the preview is on, and the
+ * Everything a list needs to offer snooze: whether this Station takes it, and the
  * two snooze paths — attention items through the attention snooze, stored
  * notifications through their own. Each success says when the row comes
  * back; an attention snooze offers Undo, which removes the snooze.
  */
 export function useInboxSnooze() {
   const { apiBase } = useApiBase();
-  const previews = useFeaturePreviewsQuery();
-  const enabled = Boolean(
-    previews.data?.some(
-      (preview) => preview.id === ATTENTION_SNOOZE_PREVIEW && preview.enabled,
-    ),
-  );
+  // Graduated on 2026-12-21 from the `attention-snooze` preview.
+  const enabled = true;
   const snoozeAttention = useSnoozeAttentionItemMutation(apiBase);
   const unsnoozeAttention = useUnsnoozeAttentionItemMutation(apiBase);
   const wakingInstanceKey = useRef<string>(undefined);

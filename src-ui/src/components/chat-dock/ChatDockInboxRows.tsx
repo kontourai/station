@@ -22,7 +22,6 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
@@ -57,7 +56,7 @@ import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
-  ModelComparisonPreview,
+  ShowModelComparison,
 } from '../chat-start/startChatSelection';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
@@ -665,7 +664,7 @@ export function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
 }
 
 function ComparedChatModel({ item }: { item: HomeWorkItem }) {
-  const enabled = useContext(ModelComparisonPreview);
+  const enabled = useContext(ShowModelComparison);
   if (!enabled || !item.chatSessionId) return null;
   return (
     <ComparedChatLabelForChat
@@ -704,9 +703,8 @@ function ComparedChatModelLabel({
   model: string;
   effort?: string;
 }) {
-  const previews = useSurfaceVisibilityFlags();
   const label = comparisonModelLabel(model, effort);
-  return previews.has('several-model-start') && label ? (
+  return label ? (
     <span className="inbox-row__comparison-model">{label}</span>
   ) : null;
 }

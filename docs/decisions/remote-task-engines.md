@@ -126,11 +126,11 @@ The second, stacked on the first, composes the chat adapter:
 - **Agent and picker.** The adapter is registered always, and every start
   and turn passes the service's gate. Its model catalog lists only the
   connections ready for a chat. The engine connection and its same-id Agent
-  are adopted into the agent registry once a connection is ready (preview
-  on, the managed engine list allows `remote-task`, the vendor allowed,
+  are adopted into the agent registry once a connection is ready (the
+  managed engine list allows `remote-task`, the vendor allowed,
   acknowledged, token set), through the registry's native adoption, which
-  honours a recorded decline. Adoption runs at boot, after an
-  acknowledgement or a token, and when the preview's choice changes.
+  honours a recorded decline. Adoption runs at boot and after an
+  acknowledgement or a token.
 
 ### Capabilities
 
@@ -166,19 +166,19 @@ stream opens, and a replay cannot store a fragment twice.
 
 The work leaves the host, so Station's confinement and approval policy do
 not apply to it. Instead, every call passes these checks in order, and a
-refusal sends nothing:
+refusal sends nothing. A `remote-task-engines` Feature Preview came first
+until it graduated on 2026-12-21 (owner decision: retire every preview but
+Chat workspace); the per-connection acknowledgement is the opt-in.
 
-1. **The Feature Preview** `remote-task-engines`, which is off by default and
-   read at each call.
-2. **The managed policy** `limits.engines.remoteTasks`, a list of vendor
+1. **The managed policy** `limits.engines.remoteTasks`, a list of vendor
    ids. Unlike every other engine key, absence restricts: on a machine with
    a managed policy, a vendor the list does not name is off. A policy can
-   only allow what the preview and the acknowledgement then still gate.
-3. **The acknowledgement**, per connection. A person accepts a statement that
+   only allow what the acknowledgement then still gates.
+2. **The acknowledgement**, per connection. A person accepts a statement that
    names the vendor and says that prompts and code leave this computer. The
    service requires the current statement word for word, and the
    acknowledgement stops counting when the statement's version changes.
-4. **The credential**, kept only in the engine host-auth vault
+3. **The credential**, kept only in the engine host-auth vault
    ([engine credential provider](engine-credential-provider.md)) in one bucket
    per connection, in its own family (`remote-task-credential`):
    - Removing an engine connection of the same id never reaches that family,
@@ -190,7 +190,7 @@ refusal sends nothing:
    - The value reaches a binding only as the auth header for one call.
    - It is never returned to a client, logged, or passed on in a vendor's
      error text: the vendor's message and error code are redacted of it.
-5. **Who asks.** A request that may be an agent's is refused on every route.
+4. **Who asks.** A request that may be an agent's is refused on every route.
    In a chat, only a session a person started in the composer and a message a
    person typed reach the engine (see **Who may send**), so neither an agent
    nor any automatic path can send host code off the machine.
@@ -248,7 +248,7 @@ vendor's refusal in the vendor's own words.
   the rest; one whose own read says neither its result nor how it ended is
   refused as malformed.
 - **What is retried.** Only failures that resolve on their own: a rate
-  limit, an unreachable vendor, and the preview or policy turned off, which
+  limit, an unreachable vendor, and the policy turned off, which
   rechecks at the ceiling. Anything else stops polling until a client writes
   to or syncs the task again (a read does not restart it): no acknowledgement
   or credential, a connection that is gone,
@@ -293,14 +293,13 @@ selected organizations only".
 Tests:
 
 - [Route gates](../../src-server/routes/remote-task-engines/__tests__/remote-task-engine-routes.test.ts):
-  every route with the preview off, the policy off and no acknowledgement;
+  every route with the policy off and no acknowledgement;
   credential isolation between two connections; polling bounds.
 - [Who may call](../../src-server/routes/remote-task-engines/__tests__/remote-task-engine-routes-authority.test.ts):
   the production check refuses an agent-origin header, the internal principal
   and an unauthenticated request on every route.
 - [Runtime composition](../../src-server/runtime/routes/__tests__/runtime-routes-remote-task-engines.test.ts):
-  the preview the runtime binds and the runtime's managed policy reach the
-  routes.
+  the runtime serves the routes and its managed policy reaches them.
 - [Devin](../../src-server/services/remote-task-engines/__tests__/remote-task-devin.test.ts),
   [Copilot](../../src-server/services/remote-task-engines/__tests__/remote-task-github-copilot.test.ts)
   and [Cursor](../../src-server/services/remote-task-engines/__tests__/remote-task-cursor.test.ts):

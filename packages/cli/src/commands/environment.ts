@@ -2373,7 +2373,7 @@ const HOST_IDENTITY_ERROR_TEXT: Record<string, string> = {
   authentication_required:
     "The Station did not accept this home's operator credential.",
   feature_preview_disabled:
-    "This Station is not serving the Station app's private connection (the pinned local host Feature Preview is off), so it has no identity key to replace.",
+    'Private connection for the Station app is off. Turn it on in Settings → Host options before replacing the identity key.',
   host_identity_absent: 'This Station has no identity key yet.',
   identity_changed:
     "This Station's identity changed after the preview. Nothing was replaced; run the command again to review the current identity.",
@@ -2504,7 +2504,7 @@ async function runHostIdentityCommand(
   } catch (error) {
     const { code, status } = error as { code?: unknown; status?: unknown };
     // An older Station has no identity route at all (src-server/AGENTS.md):
-    // its 404, JSON or plain text, is not the preview refusal, which names
+    // its 404, JSON or plain text, is not the private connection refusal, which names
     // its code.
     const notFound =
       status === 404 ||

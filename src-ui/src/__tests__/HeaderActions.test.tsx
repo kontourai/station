@@ -276,6 +276,9 @@ function renderHeader(
   onOpenStation = vi.fn(),
   queryClient?: QueryClient,
 ) {
+  const client =
+    queryClient ??
+    new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <HeaderActions
       showHelp={false}
@@ -294,13 +297,14 @@ function renderHeader(
       onViewAllNotifications={vi.fn()}
     />,
     {
-      wrapper: queryClient
-        ? ({ children }) => (
-            <QueryClientProvider client={queryClient}>
-              <KeyboardShortcutsProvider>{children}</KeyboardShortcutsProvider>
-            </QueryClientProvider>
-          )
-        : KeyboardShortcutsProvider,
+      // The Station menu reads whether a second Station exists (Manage
+      // fleet), so the header always renders under a query client, as the
+      // app does.
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <KeyboardShortcutsProvider>{children}</KeyboardShortcutsProvider>
+        </QueryClientProvider>
+      ),
     },
   );
   return onOpenNotifications;

@@ -222,7 +222,7 @@ it.each(['revision', 'disabled', 'expired', 'revoked'] as const)(
     await expect(run).rejects.toThrow(
       {
         revision: 'Plan changed',
-        disabled: 'Enable Task review',
+        disabled: 'Task review is unavailable',
         expired: 'expired',
         revoked: 'revoked',
       }[change],
@@ -348,7 +348,7 @@ it.each(['revision', 'revoked', 'preview'] as const)(
       {
         revision: 'Plan changed',
         revoked: 'revoked',
-        preview: 'Enable Task review',
+        preview: 'Task review is unavailable',
       }[change],
     );
     expect(state.posts.size).toBe(1);

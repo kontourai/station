@@ -105,7 +105,7 @@ async function setup(asks: Asks) {
             ],
     // The access still stands when the list goes out.
     projectCatalogueCurrent: async () => true,
-    roomCoordinatorPreview: { select: ({ enabled }) => enabled() },
+    roomCoordinatorServed: true,
   } as Parameters<typeof createProjectRoutes>[3]);
   const send = (method: string, path: string, body?: unknown) =>
     app.request(path, {

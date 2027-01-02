@@ -5,8 +5,6 @@ import {
   effectiveExecutionStationId,
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import type { StartPickerMenu } from './StartPickerMenus';
@@ -44,11 +42,13 @@ export function useStartStationChoice({
   projectSelected = false,
   offerConnected = false,
 }: StationChoiceInput) {
-  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const { stations, nameFor, settled, stationsUnavailable, peers } =
     useExecutionStations({
       projectSelected,
     });
+  // Manage fleet shows once a second Station exists; `stations` already
+  // lists the paired ones.
+  const fleet = stations.length > 1;
   const selectedId = effectiveExecutionStationId(
     environmentId,
     defaultEnvironment,

@@ -1,21 +1,16 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { createFeaturePreviewRoutes } from '../../../routes/system/feature-previews.js';
+import { pinnedHostListenerFor } from '../../../services/connections/pinned-host-listener.js';
 import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../../../services/feature-previews/feature-preview-registry.js';
+import { liftRetiredPreviewChoices } from '../../../services/feature-previews/retired-preview-choices.js';
 import {
   engineSessionTmpDir,
   installSessionTmpDirPolicy,
@@ -40,8 +35,11 @@ vi.mock(
   },
 );
 
-const directories: string[] = [];
 const makeTempDir = trackTempDirs();
+/** The startup lift as the runtime runs it; a failure fails the test. */
+const failOnLift = (previewId: string, error: unknown) => {
+  throw new Error(`${previewId} was not lifted: ${String(error)}`);
+};
 const logger = {
   trace: vi.fn(),
   debug: vi.fn(),
@@ -58,42 +56,99 @@ function runtimeFor(registry: FeaturePreviewRegistry) {
   const runtime = Object.create(StationRuntime.prototype) as any;
   runtime.featurePreviews = registry;
   runtime.logger = logger;
-  runtime.bindFleetConsumerProbesPreview();
   return runtime;
 }
 
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
+/**
+ * Fleet consumer probes became the default-off `fleetConsumerProbes` setting.
+ * These run the runtime's own startup lift and its routing consumer over a
+ * real registry and app config store in one Station home; the "older
+ * Station" is the preview's former binding saving the operator's choice.
+ */
+describe('Fleet consumer probes as a setting', () => {
+  async function olderStationSaved(home: string, enabled: boolean) {
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'fleet-consumer-probes',
+      label: 'Fleet consumer probes',
+      description: 'The binding a Station before the change offered.',
+    });
+    await older.setEnabled('fleet-consumer-probes', enabled);
   }
-});
 
-test('Fleet consumer probes toggle the actual runtime consuming path', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'station-runtime-previews-'));
-  directories.push(directory);
-  const registry = new FeaturePreviewRegistry(directory, logger);
-  const runtime = runtimeFor(registry);
+  function upgradedRuntime(home: string) {
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    const runtime = runtimeFor(new FeaturePreviewRegistry(home, logger));
+    runtime.configLoader = configLoader;
+    runtime.composeFleetConsumerProbesSetting();
+    return { runtime, configLoader };
+  }
 
-  expect(registry.list()).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ id: 'fleet-consumer-probes', enabled: false }),
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-    ]),
-  );
-  expect(runtime.fleetProbes()).toBeUndefined();
-  await registry.setEnabled('fleet-consumer-probes', true);
+  test('is off by default, and turning it on and off follows at the next routing decision', async () => {
+    const home = makeTempDir('station-fleet-probes-default-');
+    const { runtime, configLoader } = upgradedRuntime(home);
+    await liftRetiredPreviewChoices(home, runtime.configLoader, failOnLift);
+    expect(runtime.fleetProbes()).toBeUndefined();
+    await configLoader.updateAppConfig({ fleetConsumerProbes: true });
+    // This invokes StationRuntime.fleetProbes itself: the observed service is
+    // the production object passed to FleetCandidateService.
+    expect(runtime.fleetProbes()).toBeDefined();
+    await configLoader.updateAppConfig({ fleetConsumerProbes: false });
+    expect(runtime.fleetProbes()).toBeUndefined();
+    configLoader.dispose();
+  });
 
-  // This invokes StationRuntime.fleetProbes itself: the observed service is
-  // the production object passed to FleetCandidateService, not fixture data.
-  expect(runtime.fleetProbes()).toBeDefined();
+  test('a saved preview choice of on turns the setting on once, and clearing it later keeps it off', async () => {
+    const home = makeTempDir('station-fleet-probes-saved-on-');
+    await olderStationSaved(home, true);
+    const first = upgradedRuntime(home);
+    // Before the lift runs, the setting decides and is still off.
+    expect(first.runtime.fleetProbes()).toBeUndefined();
+    await liftRetiredPreviewChoices(
+      home,
+      first.runtime.configLoader,
+      failOnLift,
+    );
+    expect((await first.configLoader.loadAppConfig()).fleetConsumerProbes).toBe(
+      true,
+    );
+    expect(first.runtime.fleetProbes()).toBeDefined();
+    expect(first.runtime.featurePreviews.graduated()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'fleet-consumer-probes',
+          enabled: true,
+          graduated: true,
+        }),
+      ]),
+    );
 
-  // Rebuild the runtime-owned registry from the same Station home, mirroring
-  // the part of a server restart that owns preview state and consumption.
-  const restartedRuntime = runtimeFor(
-    new FeaturePreviewRegistry(directory, logger),
-  );
-  expect(restartedRuntime.fleetProbes()).toBeDefined();
+    // Reset Station settings clears the key; the next start keeps it off.
+    await first.configLoader.updateAppConfig({
+      fleetConsumerProbes: undefined,
+    });
+    first.configLoader.dispose();
+    const restarted = upgradedRuntime(home);
+    await liftRetiredPreviewChoices(
+      home,
+      restarted.runtime.configLoader,
+      failOnLift,
+    );
+    expect(restarted.runtime.fleetProbes()).toBeUndefined();
+    restarted.configLoader.dispose();
+  });
+
+  test('a saved preview choice of off leaves the setting off', async () => {
+    const home = makeTempDir('station-fleet-probes-saved-off-');
+    await olderStationSaved(home, false);
+    const { runtime, configLoader } = upgradedRuntime(home);
+    await liftRetiredPreviewChoices(home, runtime.configLoader, failOnLift);
+    expect(
+      (await configLoader.loadAppConfig()).fleetConsumerProbes,
+    ).toBeUndefined();
+    expect(runtime.fleetProbes()).toBeUndefined();
+    configLoader.dispose();
+  });
 });
 
 /**
@@ -240,7 +295,11 @@ describe('Chat images from the host after graduation', () => {
     );
     expect(existsSync(join(home, 'config', 'app.json'))).toBe(false);
     // The catalog route reports the unreadable store; the entry reads off.
-    expect(start.registry.graduated()).toEqual([
+    expect(
+      start.registry
+        .graduated()
+        .filter((entry) => entry.id === 'chat-host-images'),
+    ).toEqual([
       expect.objectContaining({ id: 'chat-host-images', enabled: false }),
     ]);
   });
@@ -271,5 +330,167 @@ describe('Chat images from the host after graduation', () => {
     expect(() => start.registry.bind(OLD_BINDING)).toThrow(
       /both offered and graduated/,
     );
+  });
+});
+
+describe('Private connection for the Station app as a setting', () => {
+  const loaders: ConfigLoader[] = [];
+  afterEach(() => {
+    for (const loader of loaders.splice(0)) loader.dispose();
+  });
+
+  /** One start of the upgraded Station over `home`, with its migration. */
+  async function upgradedStart(home: string) {
+    const registry = new FeaturePreviewRegistry(home, logger);
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    loaders.push(configLoader);
+    await liftRetiredPreviewChoices(home, configLoader, failOnLift);
+    const runtime = runtimeFor(registry);
+    runtime.configLoader = configLoader;
+    runtime.composePinnedLocalHost();
+    return {
+      registry,
+      configLoader,
+      listener: pinnedHostListenerFor(configLoader),
+    };
+  }
+
+  test('a new home leaves it off and offers no preview switch for it', async () => {
+    const { registry, listener } = await upgradedStart(
+      makeTempDir('station-pinned-setting-'),
+    );
+    expect(listener.switchedOn()).toBe(false);
+    expect(listener.enrollment()).toBeUndefined();
+    expect(registry.list().map(({ id }) => id)).not.toContain(
+      'pinned-local-host',
+    );
+  });
+
+  test('a saved preview choice of on carries over, and turning the setting off switches the listener off', async () => {
+    const home = makeTempDir('station-pinned-setting-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'pinned-local-host',
+      label: 'Private connection for the Station app',
+      description: 'The binding a Station before the setting offered.',
+    });
+    await older.setEnabled('pinned-local-host', true);
+
+    const { configLoader, listener } = await upgradedStart(home);
+    expect((await configLoader.loadAppConfig()).pinnedLocalHost).toBe(true);
+    expect(listener.switchedOn()).toBe(true);
+
+    await configLoader.updateAppConfig({ pinnedLocalHost: false });
+    expect(listener.switchedOn()).toBe(false);
+    expect(listener.enrollment()).toBeUndefined();
+  });
+
+  test('a saved preview choice of off stays off', async () => {
+    const home = makeTempDir('station-pinned-setting-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'pinned-local-host',
+      label: 'Private connection for the Station app',
+      description: 'The binding a Station before the setting offered.',
+    });
+    await older.setEnabled('pinned-local-host', false);
+
+    const { configLoader, listener } = await upgradedStart(home);
+    expect(
+      (await configLoader.loadAppConfig()).pinnedLocalHost,
+    ).toBeUndefined();
+    expect(listener.switchedOn()).toBe(false);
+  });
+});
+
+/**
+ * Station tools in chats became the default-off `stationDefaultTools`
+ * setting. These run the runtime's own composition and the startup lift over
+ * a real registry and app config store in one Station home.
+ */
+describe('Station tools in chats after it became a setting', () => {
+  async function start(home: string) {
+    const registry = new FeaturePreviewRegistry(home, logger);
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    const runtime = runtimeFor(registry);
+    runtime.configLoader = configLoader;
+    runtime.composeStationDefaultToolsSetting();
+    await liftRetiredPreviewChoices(home, configLoader, failOnLift);
+    const enabled = runtime.stationDefaultToolsEnabled as () => boolean;
+    const catalogEntry = async () => {
+      const response = await createFeaturePreviewRoutes(
+        registry,
+        logger,
+      ).request('/');
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { id: string; enabled: boolean; graduated?: boolean }[];
+      };
+      return data.filter((entry) => entry.id === 'station-default-tools');
+    };
+    return { registry, configLoader, enabled, catalogEntry };
+  }
+
+  test('a new home starts with it off and lists it for Settings as graduated', async () => {
+    const home = makeTempDir('station-default-tools-new-');
+    const first = await start(home);
+    expect(first.enabled()).toBe(false);
+    expect(await first.catalogEntry()).toEqual([
+      expect.objectContaining({ enabled: false, graduated: true }),
+    ]);
+    expect(
+      (await first.configLoader.loadAppConfig()).stationDefaultTools,
+    ).toBeUndefined();
+  });
+
+  test('a saved on preview choice turns the setting on, and turning it off stops new chats from getting the tools', async () => {
+    const home = makeTempDir('station-default-tools-saved-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'station-default-tools',
+      label: 'Station tools in chats',
+      description: 'The binding a Station before the retirement offered.',
+    });
+    await older.setEnabled('station-default-tools', true);
+    const upgraded = await start(home);
+    expect(upgraded.enabled()).toBe(true);
+    expect(
+      (await upgraded.configLoader.loadAppConfig()).stationDefaultTools,
+    ).toBe(true);
+    expect(await upgraded.catalogEntry()).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    await upgraded.configLoader.updateAppConfig({ stationDefaultTools: false });
+    // Read at each start: the next chat gets none, with no restart.
+    expect(upgraded.enabled()).toBe(false);
+    expect(await upgraded.catalogEntry()).toEqual([
+      expect.objectContaining({ enabled: false }),
+    ]);
+    // The old switch is gone: a preview write is refused, nothing changes.
+    const toggled = await createFeaturePreviewRoutes(
+      upgraded.registry,
+      logger,
+    ).request('/station-default-tools', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(toggled.status).toBe(404);
+    expect(upgraded.enabled()).toBe(false);
+    // A later start does not lift the old choice again.
+    const restarted = await start(home);
+    expect(restarted.enabled()).toBe(false);
+  });
+
+  test('a saved off preview choice leaves it off', async () => {
+    const home = makeTempDir('station-default-tools-off-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'station-default-tools',
+      label: 'Station tools in chats',
+      description: 'The binding a Station before the retirement offered.',
+    });
+    await older.setEnabled('station-default-tools', false);
+    expect((await start(home)).enabled()).toBe(false);
   });
 });

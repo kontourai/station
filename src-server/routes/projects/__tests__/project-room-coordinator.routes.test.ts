@@ -1,14 +1,13 @@
 /**
  * #5063: the coordinator's HTTP leaves. The Project's limits are written
- * through `PUT /:slug/room-coordinator` into the real Project store, and the
- * `#general` leaves refuse with the preview's 404 while it is off.
+ * through `PUT /:slug/room-coordinator` into the real Project store, and a
+ * Station that does not serve the coordinator refuses the write.
  */
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { DEFAULT_PROJECT_ROOM_COORDINATOR_SETTINGS } from '@kontourai/station-contracts/project-room-coordinator';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
 import { ProjectRoomService } from '../../../services/projects/project-room-service.js';
 import { createProjectRoomRuntime } from '../../../services/projects/project-room-store.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
@@ -18,14 +17,8 @@ import { createProjectRoutes } from '../projects.js';
 const NOW = '2026-11-17T00:00:00.000Z';
 const makeTempDir = trackTempDirs();
 
-function preview(on: { value: boolean }): FeaturePreviewSelector {
-  return {
-    select: (branches) => (on.value ? branches.enabled() : branches.disabled()),
-  } as FeaturePreviewSelector;
-}
-
 describe('PUT /:slug/room-coordinator', () => {
-  async function harness() {
+  async function harness(served = true) {
     const home = makeTempDir('room-coordinator-settings-');
     const store = new FileStorageAdapter(home);
     const project: ProjectConfig = {
@@ -36,10 +29,9 @@ describe('PUT /:slug/room-coordinator', () => {
       updatedAt: NOW,
     };
     await store.createProject(project);
-    const on = { value: true };
     const app = createProjectRoutes(new ProjectService(store), store, home, {
       listAgents: async () => [],
-      roomCoordinatorPreview: preview(on),
+      roomCoordinatorServed: served,
     });
     const put = (body: unknown) =>
       app.request('/p/room-coordinator', {
@@ -47,7 +39,7 @@ describe('PUT /:slug/room-coordinator', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-    return { store, on, put };
+    return { store, put };
   }
 
   it('stores the limits the coordinator then enforces', async () => {
@@ -90,15 +82,10 @@ describe('PUT /:slug/room-coordinator', () => {
     expect(store.getProject('p').roomCoordinator).toBeUndefined();
   });
 
-  it('refuses with the preview off and stores nothing', async () => {
-    const { store, on, put } = await harness();
-    on.value = false;
+  it('refuses where the coordinator is not served and stores nothing', async () => {
+    const { store, put } = await harness(false);
     const response = await put(DEFAULT_PROJECT_ROOM_COORDINATOR_SETTINGS);
     expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'project-room-coordinator',
-    });
     expect(store.getProject('p').roomCoordinator).toBeUndefined();
   });
 });
@@ -122,7 +109,6 @@ describe('the #general coordinator leaves', () => {
       current: async () => true,
     });
     const { roomId } = runtime.store.ensureRoom(scope, () => {});
-    const on = { value: true };
     const view = {
       projectSlug: 'project',
       settings: { ...DEFAULT_PROJECT_ROOM_COORDINATOR_SETTINGS },
@@ -157,7 +143,6 @@ describe('the #general coordinator leaves', () => {
         });
       },
       coordinator: {
-        enabled: () => on.value,
         service: coordinator as never,
         roomId: () => roomId,
         post: (_authority, text) => {
@@ -180,7 +165,6 @@ describe('the #general coordinator leaves', () => {
     return {
       runtime,
       routes,
-      on,
       coordinator,
       publishedAnswer,
       posted,
@@ -286,33 +270,6 @@ describe('the #general coordinator leaves', () => {
         data: { messageId: 'sweep-message', tasks: 0 },
       });
       expect(h.posted).toEqual(['**Status:** nothing open.']);
-    } finally {
-      h.runtime.close();
-    }
-  });
-
-  it('refuses every leaf with the preview off, and starts nothing', async () => {
-    const h = harness();
-    h.on.value = false;
-    try {
-      for (const response of [
-        await h.routes.request('/project/room/coordinator'),
-        await h.post(
-          '/project/room/coordinator/proposals/card-1/start',
-          h.guards,
-        ),
-        await h.post(proposals, { ...h.guards, ...input }),
-        await h.post('/project/room/coordinator/sweep', h.guards),
-      ]) {
-        expect(response.status).toBe(404);
-        expect(await response.json()).toMatchObject({
-          code: 'feature_preview_disabled',
-          previewId: 'project-room-coordinator',
-        });
-      }
-      expect(h.coordinator.start).not.toHaveBeenCalled();
-      expect(h.coordinator.sweep).not.toHaveBeenCalled();
-      expect(h.coordinator.proposeAnswer).not.toHaveBeenCalled();
     } finally {
       h.runtime.close();
     }

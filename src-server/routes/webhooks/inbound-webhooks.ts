@@ -523,16 +523,16 @@ export function createInboundWebhookRoutes(options: {
         c.header('Retry-After', String(result.retryAfterSeconds));
       }
       if (
-        result.reason === 'feature_preview_disabled' &&
-        result.previewId &&
+        result.reason === 'setting_disabled' &&
+        result.setting &&
         result.settingsPath
       ) {
         return c.json(
           {
             success: false,
-            error: result.error ?? 'Feature preview is disabled.',
-            code: 'feature_preview_disabled',
-            previewId: result.previewId,
+            error: result.error ?? 'This setting is off.',
+            code: 'setting_disabled',
+            setting: result.setting,
             settingsPath: result.settingsPath,
           },
           404,

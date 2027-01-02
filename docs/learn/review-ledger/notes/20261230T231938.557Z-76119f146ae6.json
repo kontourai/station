@@ -1,0 +1,7 @@
+{
+  "revision": "2bb5001f9d570c34d4ef051efb0483af3373a32c",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Compared the config route changes for Wi-Fi and Windows eligibility with the queue exclusion rule. The general app write still rejects a payload containing logLevel before any sibling write. The separate revisioned log-level endpoint is unchanged. No additional settings enter the offline queue.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]}
+  ]
+}

@@ -34,7 +34,6 @@ class World {
     maxConcurrentTasks: 2,
     pullRequests: 'when-asked',
   };
-  enabled = true;
   tasks = new Map<
     string,
     {
@@ -73,7 +72,6 @@ class World {
     const db = new DatabaseSync(join(this.dir, 'coordinator.sqlite'));
     const store = new ProjectRoomCoordinatorStore(db);
     const ports: ProjectRoomCoordinatorPorts = {
-      enabled: () => this.enabled,
       settings: () => this.settings,
       placement: () => 'worktree',
       agentLabel: async (id) => (id === 'reviewer' ? 'Reviewer' : undefined),
@@ -804,10 +802,10 @@ describe('ProjectRoomCoordinator', () => {
     expect(asked!.tasks[0]!.mayOpenPullRequest).toBe(true);
   });
 
-  it('with the preview off it routes nothing and starts nothing', async () => {
+  it('once closed for shutdown it routes nothing and starts nothing', async () => {
     const w = new World();
-    w.enabled = false;
     const { coordinator } = w.open();
+    await coordinator.close();
     const publication = await propose(coordinator, THREE);
     expect(publication.text).toBe('Here is my plan.');
     expect(coordinator.view(scope, ROOM).proposals).toEqual([]);

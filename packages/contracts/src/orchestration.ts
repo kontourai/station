@@ -197,9 +197,6 @@ export type ExternalSessionHistoryRefusalReason =
   | 'history_off'
   | 'provider_not_consented';
 
-/** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
-export const SIDE_CHATS_PREVIEW = 'side-chats';
-
 /**
  * What a fork is to its source beyond a copy. `side-chat`: a question asked
  * beside the source conversation, in its Project, and nested under it in a
@@ -2132,13 +2129,6 @@ export interface OrchestrationConversationEventWindow
   contextBoundaries: import('./conversation-context-boundary.js').ConversationContextBoundaryTranscriptMarker[];
 }
 
-export const STAGED_CONVERSATION_HANDOFF_PREVIEW = Object.freeze({
-  id: 'staged-agent-changes',
-  label: 'Stage chat Agent changes',
-  description:
-    'Choose the Agent and model for the next message. Sending starts a fresh Session with bounded conversation text.',
-});
-
 /** Send-time approval for a fresh Session seeded with bounded conversation text. */
 export interface StagedConversationHandoff {
   expectedCurrentSessionId: string;
@@ -2992,12 +2982,12 @@ export interface ConversationForkProvenance {
   continuation?: 'native' | 'replay-seed';
   /**
    * Absent on an ordinary fork and on older hosts. Where the fork is a side
-   * chat, the conversation list rows and the conversation point read carry it,
-   * and only while the Side chats preview is on. `read_conversation` and every
-   * other read of fork provenance are an ordinary fork's and never carry it.
-   * With the preview off those two reads do not look at side chats at all, so a
-   * side chat has no fork facts in them (`read_conversation`'s provenance still
-   * names its parent, without the marker). A side chat's fact carries
+   * chat, the conversation list rows and the conversation point read carry it.
+   * `read_conversation` and every other read of fork provenance are an
+   * ordinary fork's and never carry it (`read_conversation`'s provenance still
+   * names its parent, without the marker). A Station from before side chats
+   * graduated on 2026-12-21 leaves a side chat's fork facts out of those two
+   * reads while its Side chats preview is off. A side chat's fact carries
    * `branchPointTurnId` but not `sourceSessionId`: both are optional here, and
    * no list reader uses the second.
    */

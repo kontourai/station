@@ -1373,8 +1373,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
   }) => {
     const handoffs: unknown[] = [];
     let settled = false;
-    let conversationResolution = false;
-    let workStateReads = 0;
+    // A Station from before Open and Settled inbox graduated, with it off.
     const shell = await seedDailyDriverShell(page, {
       agents: SHELL_AGENTS.map((agent) => ({
         ...agent,
@@ -1437,18 +1436,12 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
                   label: 'Chat workspace',
                   enabled: true,
                 },
-                {
-                  id: 'conversation-resolution',
-                  label: 'Open and Settled inbox',
-                  enabled: conversationResolution,
-                },
               ],
             },
           });
           return true;
         }
         if (path === '/api/conversations/work-state' && method === 'GET') {
-          workStateReads++;
           await route.fulfill({
             json: {
               success: true,
@@ -1576,10 +1569,6 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expectSettled(page);
     await more.click();
     await expect(page.getByRole('menuitem', { name: 'Details' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Mark done' })).toHaveCount(
-      0,
-    );
-    expect(workStateReads).toBe(0);
 
     await page.getByRole('menuitem', { name: 'Jump to a turn…' }).click();
     const turnBrowser = page.getByRole('dialog', { name: 'Browse turns' });
@@ -1601,6 +1590,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await fork.getByRole('button', { name: 'Cancel fork' }).click();
     await expect(fork).toBeHidden();
 
+    // Open and Settled inbox graduated on 2026-12-21: after a reload the
+    // work state is read and the chat can be marked done.
     const reloadWithResolution = async () => {
       const workStateReady = page.waitForResponse(
         (response) =>
@@ -1613,7 +1604,6 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await workStateReady;
       await expect(transcriptLocator(page)).toContainText(reply);
     };
-    conversationResolution = true;
     await reloadWithResolution();
     const markDone = await openMenuItem('Mark done');
     await expect(

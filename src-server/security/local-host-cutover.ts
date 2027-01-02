@@ -4,7 +4,7 @@
  *
  * Until cutover, a Station writes its per-boot secret and serves the five
  * exchanges that accept it, as it always has. Cutover is one explicit,
- * recorded step, taken only while the `pinned-local-host` preview is on, by
+ * recorded step, taken only while the `pinnedLocalHost` setting is on, by
  * the operator or the enrolled Station app with a device proof. From then
  * on:
  *

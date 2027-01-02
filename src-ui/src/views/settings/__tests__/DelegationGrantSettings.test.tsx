@@ -50,8 +50,18 @@ async function mount() {
   return summary;
 }
 
+/** With no grant, one quiet line stands in; its Add a grant opens the form. */
 async function openForm() {
-  fireEvent.click(await mount());
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DelegationGrantSettings />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a grant' }));
+  const summary = await screen.findByText('Add a grant', {
+    selector: 'summary',
+  });
+  await waitFor(() => expect(summary.closest('details')?.open).toBe(true));
   return screen.getByRole('button', { name: 'Add grant' });
 }
 

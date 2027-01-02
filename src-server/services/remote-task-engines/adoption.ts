@@ -1,7 +1,7 @@
 /**
  * Offers the remote task engine as an engine connection and a same-id Agent,
- * once the person has a connection ready for chats (preview on, policy
- * allows it, acknowledged, token set). Uses the registry's own native-engine
+ * once the person has a connection ready for chats (the policy allows it,
+ * acknowledged, token set). Uses the registry's own native-engine
  * adoption, so it is idempotent and honours a recorded decline: removing the
  * engine from the Agents page keeps it removed.
  */

@@ -456,13 +456,20 @@ describe('replacing the host identity key (#6019)', () => {
     expect(station.identityAudit[0]).not.toHaveProperty('pin');
   });
 
-  test('with the preview off there is nothing to replace', async () => {
-    const station = await startStation({ preview: false });
+  test('with the private connection off there is nothing to replace', async () => {
+    const station = await startStation({ privateConnection: false });
     const response = await plain(station, {
       method: 'GET',
       credential: operatorCredential(station),
     });
     expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'pinned-local-host',
+      setting: 'pinnedLocalHost',
+      settingsPath:
+        '/settings?view=host-runtime&highlight=private-local-connection',
+    });
     expect(existsSync(hostIdentityPaths(station.homeDir).keyPath)).toBe(false);
   });
 });
@@ -679,10 +686,10 @@ describe('station environment identity (#6019)', () => {
     },
   );
 
-  test('a Station with the preview off is named as the reason', async () => {
-    const station = await startStation({ preview: false });
+  test('a Station with the private connection off is named as the reason', async () => {
+    const station = await startStation({ privateConnection: false });
     await expect(cli(station, ['rotate', '--force']).done).rejects.toThrow(
-      /Feature Preview is off/,
+      /Private connection for the Station app is off/,
     );
   });
 });

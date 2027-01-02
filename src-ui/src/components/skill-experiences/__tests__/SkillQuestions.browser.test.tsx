@@ -16,7 +16,7 @@ const reads: Record<string, string> = {
   AuthorityPersistenceContext:
     'export const useAuthorityPersistence=()=>({status:"verified",namespace:"test"})',
   useSurfaceVisibilityFlags:
-    'export const useSurfaceVisibilityFlags=()=>new Set(["adaptive-skill-questions"])',
+    'export const useSurfaceVisibilityFlags=()=>new Set()',
   useApprovalAnswering:
     'export const useApprovalAnswering=()=>({input:async (...args)=>window.answers.push(args)})',
   RichExperiencePane:

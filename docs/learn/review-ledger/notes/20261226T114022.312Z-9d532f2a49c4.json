@@ -1,0 +1,9 @@
+{
+  "revision": "de7461a77d67d54c3fa3b832125c2cb45b4411d8",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked every citing page: the GitHub webhook refusal now uses the setting_disabled body (setting githubAutomationObservations) instead of feature_preview_disabled; pages that describe the route now say the setting must be on.","inputs":["src-server/routes/webhooks/inbound-webhooks.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked every citing page: the GitHub webhook refusal now uses the setting_disabled body (setting githubAutomationObservations) instead of feature_preview_disabled; pages that describe the route now say the setting must be on.","inputs":["src-server/routes/webhooks/inbound-webhooks.ts"]}
+  ]
+}

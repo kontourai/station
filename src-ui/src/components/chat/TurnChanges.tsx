@@ -1,4 +1,3 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useContext, useState } from 'react';
 import {
   useApiBase,
@@ -43,16 +42,7 @@ export function TurnChanges({
     (!target?.station ||
       (target.station.isCurrent() &&
         target.station.capabilities.checkpointRestore.state === 'allowed'));
-  const previews = useFeaturePreviewsQuery(
-    apiBase,
-    { enabled: allowed },
-    scope,
-  );
-  const enabled =
-    allowed &&
-    previews.data?.some(
-      (preview) => preview.id === 'parallel-worktree' && preview.enabled,
-    ) === true;
+  const enabled = allowed;
   const [expanded, setExpanded] = useState(false);
   const patch =
     enabled && scope

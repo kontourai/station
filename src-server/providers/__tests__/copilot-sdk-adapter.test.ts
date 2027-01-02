@@ -93,31 +93,20 @@ if (RELATIVE_LINKS) {
 const COPILOT_HOME = join(ROOT, 'copilot-home');
 const BINDING = nativeResumeBindingKey('copilot-sdk', COPILOT_HOME, null);
 
-function previewSwitch(initial: boolean) {
-  const state = { enabled: initial };
-  return {
-    state,
-    selector: {
-      select: <T>(branches: { enabled: () => T; disabled: () => T }): T =>
-        state.enabled ? branches.enabled() : branches.disabled(),
-    },
-  };
-}
-
 function harness(
   options: {
-    enabled?: boolean;
+    available?: boolean;
     env?: NodeJS.ProcessEnv;
     clientFactory?: (launch: CopilotSdkLaunch) => Promise<CopilotSdkClientPort>;
     binaryPath?: string;
   } = {},
 ) {
-  const preview = previewSwitch(options.enabled ?? true);
+  const availability = { available: options.available ?? true };
   const client = new FakeCopilotClient();
   const launches: CopilotSdkLaunch[] = [];
   let id = 0;
   const adapter = new CopilotSdkAdapter({
-    preview: preview.selector,
+    available: () => availability.available,
     clientFactory:
       options.clientFactory ??
       (async (launch) => {
@@ -139,7 +128,7 @@ function harness(
     for await (const event of adapter.streamEvents()) events.push(event);
   })();
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-  return { adapter, client, launches, events, preview, pump, settle };
+  return { adapter, client, launches, events, availability, pump, settle };
 }
 
 function at(seconds: number): string {
@@ -276,9 +265,9 @@ function write(
   };
 }
 
-describe('Copilot SDK adapter: Feature Preview gate', () => {
-  test('refuses a start while the preview is off and launches nothing', async () => {
-    const h = harness({ enabled: false });
+describe('Copilot SDK adapter: a Station that does not offer it', () => {
+  test('refuses a start and launches nothing', async () => {
+    const h = harness({ available: false });
     await expect(
       h.adapter.startSession({
         threadId: 't',
@@ -287,61 +276,28 @@ describe('Copilot SDK adapter: Feature Preview gate', () => {
       }),
     ).rejects.toMatchObject({
       name: 'SessionStartRefusedError',
-      code: 'feature_preview_disabled',
+      code: 'engine_not_offered',
     });
     expect(h.launches).toHaveLength(0);
     const prerequisites = await h.adapter.getPrerequisites();
     expect(prerequisites).toEqual([
-      expect.objectContaining({ id: 'copilot-sdk-preview', status: 'missing' }),
+      expect.objectContaining({
+        id: 'copilot-sdk-not-offered',
+        status: 'missing',
+      }),
     ]);
   });
 
-  test('lists no models and launches no runtime while the preview is off', async () => {
-    const h = harness({ enabled: false });
+  test('lists no models and launches no runtime', async () => {
+    const h = harness({ available: false });
     h.client.models = [{ id: 'gpt-5', name: 'GPT-5' } as ModelInfo];
     expect(await h.adapter.listModels()).toEqual([]);
     expect(h.launches).toHaveLength(0);
-    h.preview.state.enabled = true;
+    h.availability.available = true;
     expect(await h.adapter.listModels()).toEqual([
       { id: 'gpt-5', name: 'GPT-5', originalId: 'gpt-5' },
     ]);
     expect(h.launches).toHaveLength(1);
-    expect(h.client.stopped).toBe(1);
-  });
-
-  test('a choice changed after composition applies to the next operation', async () => {
-    const h = harness({ enabled: false });
-    await expect(
-      h.adapter.startSession({
-        threadId: 'thread-1',
-        provider: 'copilot-sdk',
-        cwd: CWD,
-      }),
-    ).rejects.toBeInstanceOf(SessionStartRefusedError);
-    h.preview.state.enabled = true;
-    const session = await start(h);
-    const turnId = await sendAndEcho(h, session);
-    h.preview.state.enabled = false;
-    await expect(
-      h.adapter.steerTurn('thread-1', 'more', turnId),
-    ).rejects.toMatchObject({ kind: 'unavailable' });
-    expect(session.sends).toHaveLength(1);
-    session.emit(idle(session));
-    await expect(
-      h.adapter.sendTurn({ threadId: 'thread-1', input: 'more' }),
-    ).rejects.toMatchObject({ kind: 'unavailable' });
-    await expect(h.adapter.rewindSession('thread-1', turnId)).resolves.toEqual({
-      kind: 'refused',
-      reason: 'unsupported',
-    });
-    await expect(
-      h.adapter.reconnectMcpServer('thread-1', 'github', { startOAuth: false }),
-    ).resolves.toMatchObject({ kind: 'failed' });
-    expect(session.rewinds).toHaveLength(0);
-    expect(session.restarted).toHaveLength(0);
-    expect(h.adapter.sessionContinuity('thread-1').rewind).toBe('none');
-    // Stopping stays available so nothing is stranded.
-    await h.adapter.stopSession('thread-1');
     expect(h.client.stopped).toBe(1);
   });
 });

@@ -257,7 +257,7 @@ describe('Diagnostics Routes — GET /storage authority', () => {
         mockLogger,
         createServerLogReader({ directory: createTempLogDir() }),
         {
-          storage: { preview: { select: ({ enabled }) => enabled() }, report },
+          storage: { report },
         },
       ),
     );

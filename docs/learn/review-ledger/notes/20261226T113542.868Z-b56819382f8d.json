@@ -1,0 +1,7 @@
+{
+  "revision": "de7461a77d67d54c3fa3b832125c2cb45b4411d8",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked the new webhook, watch and post-to-thread paragraph against the merged code: the routes now read the githubAutomationObservations and githubAutomationTasks settings, and the text names those settings.","inputs":["docs/design/automations.md","src-server/routes/webhooks/inbound-webhooks.ts"]}
+  ]
+}

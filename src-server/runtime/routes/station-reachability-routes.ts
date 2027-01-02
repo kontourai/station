@@ -4,11 +4,8 @@
  * `configureDevicePairingHostRoutes`, which supplies the caller checks; the
  * Tailscale work lives in `services/connections/tailscale-serve-exposure.ts`.
  *
- * The read and publish routes are behind the `host-reachability` Feature
- * Preview and answer the typed 404 refusal while it is off. Removal stays
- * available after the preview is turned off, so a mapping made while it was
- * on can still be undone (the retained-disable exception in
- * docs/guides/feature-previews.md); it keeps the same authority and only
+ * Graduated from the `host-reachability` Feature Preview on 2026-12-21; a
+ * hosted runtime never mounts the options and answers 404. Removal only
  * ever turns a mapping off. Publishing and removal are refused under a
  * managed policy that keeps Station on this computer, and to anyone but the
  * operator on this computer.
@@ -31,20 +28,9 @@ import {
   type TailscaleRunner,
   unpublishStationFromTailnet,
 } from '../../services/connections/tailscale-serve-exposure.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 
-const HOST_REACHABILITY_PREVIEW = {
-  id: 'host-reachability',
-  label: 'Reachable from Connect a device',
-} as const;
-
 export interface StationReachabilityRouteOptions {
-  readonly preview: FeaturePreviewSelector;
   /** True under a managed policy that allows no remote clients. */
   readonly localClientsOnly: () => boolean;
   /** This Station's API port: what a Serve mapping proxies to. */
@@ -105,22 +91,9 @@ export function configureStationReachabilityRoutes(
 ): void {
   const options = input.reachability;
   const queue = createTailnetExposureQueue();
-  /** The typed preview refusal, or `undefined` when the routes may run. */
-  const unavailable = (c: Context): Response | undefined => {
-    if (!options) return c.json({ error: 'not_found' }, 404);
-    try {
-      requireFeaturePreview(
-        options.preview,
-        HOST_REACHABILITY_PREVIEW.id,
-        HOST_REACHABILITY_PREVIEW.label,
-      );
-    } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
-      throw error;
-    }
-    return undefined;
-  };
+  /** 404 where this Station does not serve the routes (hosted). */
+  const unavailable = (c: Context): Response | undefined =>
+    options ? undefined : c.json({ error: 'not_found' }, 404);
   const refuseChange = (c: Context): Response | undefined => {
     if (!input.isPrincipalCurrent(c.req.raw))
       return c.json({ error: 'unauthorized' }, 401);
@@ -194,7 +167,6 @@ export function configureStationReachabilityRoutes(
   });
 
   app.post(STATION_TAILNET_UNPUBLISH_PATH, async (c) => {
-    // Not preview-gated: see the module comment.
     const refusal = options
       ? refuseChange(c)
       : c.json({ error: 'not_found' }, 404);

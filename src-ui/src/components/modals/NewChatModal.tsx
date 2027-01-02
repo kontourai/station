@@ -1036,10 +1036,8 @@ export function NewChatModal({
     memoryMode && !memoryAvailable
       ? 'Choose a chat on this Station or reset private memory.'
       : undefined;
-  const workspaceEnabled = previewFlags.has('start-workspace-choice');
   const workspace = useStartWorkspaceChoice(
     JSON.stringify([namespace, selectedContext]),
-    workspaceEnabled,
     selectionModel.projectChatDefaults,
     startSelection?.context === selectedContext
       ? startSelection?.workspaceMode
@@ -1050,11 +1048,7 @@ export function NewChatModal({
     !shaping &&
     !experience &&
     stationIdForEnvironment(environmentId) === 'current'
-      ? workspaceEnabled
-        ? workspace.mode
-        : startSelection?.context === selectedContext
-          ? startSelection.workspaceMode
-          : undefined
+      ? workspace.mode
       : undefined;
   const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
     worktreeBaseNoteForStation(
@@ -2025,9 +2019,7 @@ export function NewChatModal({
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
   const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
   const workspaceMode = workspaceModeFor(startEnvironmentId);
-  const availability = workspaceEnabled
-    ? selectionModel.projectChatDefaults?.workspaceChoice
-    : undefined;
+  const availability = selectionModel.projectChatDefaults?.workspaceChoice;
   const severalModelsOffered = Boolean(
     onSelectSeveral &&
       draftAgent &&

@@ -1,6 +1,6 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
-import { useApiQuery, useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import { useApiQuery } from '@kontourai/station-sdk';
 import {
   fetchUsageRollup,
   useUsageRollupQuery,
@@ -11,6 +11,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useFleetVisible } from '../../hooks/useSecondStation';
 import {
   formatCostBuckets,
   useShowEstimatedCosts,
@@ -21,7 +22,7 @@ import { InlineLink } from '../InlineLink';
 import { ChartGlyph, ChecklistGlyph, FolderGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
-import { DelegatedRuns, useDelegatedRunsEnabled } from './DelegatedRuns';
+import { DelegatedRuns } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsagePeriod } from './UsagePeriod';
@@ -51,40 +52,25 @@ export function UsageViews() {
   const personOnStation = observation
     ? `v1|env=${encodeURIComponent(observation.environmentId)}|principal=${encodeURIComponent(observation.principal.kind)}:${encodeURIComponent(observation.principal.id)}`
     : undefined;
-  const previews = useFeaturePreviewsQuery();
-  const agentEnabled =
-    previews.data?.some(
-      (preview) => preview.id === 'usage-by-agent' && preview.enabled,
-    ) ?? false;
   if (!scope?.isCurrent())
     return <Empty label="Connect to this Station to view usage." />;
   return (
     <StationUsageViews
       key={JSON.stringify([scope.apiBase, scope.authorityKey, personOnStation])}
       scope={scope}
-      agentEnabled={agentEnabled}
     />
   );
 }
 
-function StationUsageViews({
-  scope,
-  agentEnabled,
-}: {
-  scope: Scope;
-  agentEnabled: boolean;
-}) {
+function StationUsageViews({ scope }: { scope: Scope }) {
   const tabId = useId();
-  const fleet = useDelegatedRunsEnabled();
+  const fleet = useFleetVisible();
   const stationName = useActiveStationName();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
   const [selected, setSelected] = useState<string>('day');
   const [draft, setDraft] = useState<UsageViewDefinition>(defaultUsageView);
-  const agentHidden =
-    !agentEnabled && (draft.groupBy === 'agent' || selected === 'agent');
-  const active =
-    agentHidden || (!fleet && selected === 'delegated') ? 'day' : selected;
+  const active = !fleet && selected === 'delegated' ? 'day' : selected;
   const delegated = active === 'delegated';
   const config =
     active !== selected
@@ -96,15 +82,14 @@ function StationUsageViews({
               ? ('tokens' as const)
               : draft.measure,
         };
-  const allowedGroups = (Object.keys(groupLabels) as UsageGroup[]).filter(
-    (group) => group !== 'agent' || agentEnabled,
-  );
+  const allowedGroups = Object.keys(groupLabels) as UsageGroup[];
   const tabs: {
     key: (typeof usagePresets)[number] | 'delegated';
     label: string;
-  }[] = usagePresets
-    .filter((group) => group !== 'agent' || agentEnabled)
-    .map((key) => ({ key, label: `By ${groupLabels[key].toLowerCase()}` }));
+  }[] = usagePresets.map((key) => ({
+    key,
+    label: `By ${groupLabels[key].toLowerCase()}`,
+  }));
   if (fleet) tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
   const select = (key: string) => {
     setSelected(key);

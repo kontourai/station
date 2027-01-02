@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-connect';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy-status';
 import { authenticatedFetch } from '@kontourai/station-sdk';
+import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { useConnectionLabel } from '../hooks/useActiveStationName';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
@@ -62,11 +63,14 @@ export default function OnboardingConnections({
   const { activeConnection } = useConnections();
   const profile = usePlatformProfile();
   const connectionLabel = useConnectionLabel();
+  // Make reachable on my tailnet is one of the Developer tools (2026-12-24).
+  const { developerToolsEnabled } = useDeviceSettings();
   return (
     <ConnectionManagerModal
       {...props}
       isOpen
       connectionLabel={connectionLabel}
+      developerTools={developerToolsEnabled}
       checkHealth={checkServerHealthDetailed}
       guardConnectionChange={(proceed) =>
         navigationStore.runNavigationGuards(proceed)

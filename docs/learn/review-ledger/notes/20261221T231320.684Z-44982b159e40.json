@@ -1,0 +1,7 @@
+{
+  "revision": "3625ba6ff42e80e92f25aeb99fe218ee547aaa33",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped MCP topics after the chat-1 preview retirements; generated text matches the reviewed documents.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

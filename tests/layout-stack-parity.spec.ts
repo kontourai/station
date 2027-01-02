@@ -80,12 +80,6 @@ const railItem = (page: Page, name: string) =>
   rail(page).getByRole('button', {
     name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`),
   });
-const setOpsCockpitPreview = (enabled: boolean) =>
-  authenticatedE2EFetch(`${api}/api/feature-previews/ops-cockpit`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enabled }),
-  });
 
 const chatPage = (page: Page) => page.locator('.coding-workbench__page--chat');
 const drillInPage = (page: Page) =>
@@ -136,7 +130,6 @@ test.describe('layout contract fields a plugin layout declares (#2995)', () => {
   });
 
   test.afterAll(async () => {
-    expect((await setOpsCockpitPreview(false)).ok).toBe(true);
     const removed = await authenticatedE2EFetch(
       `${api}/api/registry/plugins/ops-cockpit`,
       { method: 'DELETE' },
@@ -282,7 +275,7 @@ test.describe('layout contract fields a plugin layout declares (#2995)', () => {
     }
   });
 
-  test('Ops Cockpit gates the work rail and keeps Chat available on desktop and phone', async ({
+  test('Installed Ops Cockpit shows the work rail and keeps Chat available on desktop and phone', async ({
     page,
   }, testInfo) => {
     const source = resolve('examples/ops-cockpit');
@@ -292,21 +285,7 @@ test.describe('layout contract fields a plugin layout declares (#2995)', () => {
     await applyLayout('plugin:ops-cockpit:ops-cockpit');
     const route = `/projects/${projectSlug}/layouts/ops-cockpit`;
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(route);
-    await railItem(page, 'Work lanes').click();
     const work = drillInPage(page);
-    await expect(
-      work.getByText(
-        'Enable Ops Cockpit in Settings → Advanced → Feature previews.',
-      ),
-    ).toBeVisible();
-    await expect(work.getByRole('heading', { name: /^Needs you/ })).toHaveCount(
-      0,
-    );
-    await expect(work.getByRole('button', { name: 'Orbit' })).toHaveCount(0);
-    await railItem(page, 'Work lanes').click();
-    await expect(work).toBeHidden();
-
     const taskTitle = 'Review the Ops Cockpit rollout';
     const task = await authenticatedE2EFetch(`${api}/api/tasks`, {
       method: 'POST',
@@ -314,7 +293,6 @@ test.describe('layout contract fields a plugin layout declares (#2995)', () => {
       body: JSON.stringify({ projectId: projectSlug, title: taskTitle }),
     });
     expect(task.status, await task.text()).toBe(201);
-    expect((await setOpsCockpitPreview(true)).ok).toBe(true);
     await page.goto(route);
     await expect(centreChat(page)).toBeVisible();
     await railItem(page, 'Work lanes').click();

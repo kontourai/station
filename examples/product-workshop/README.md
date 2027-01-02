@@ -18,7 +18,7 @@ Choose **New chat → More start options → Use a visual skill → Product work
 Try “Let a customer reschedule without losing the original booking.” Pick
 **Prototype an interaction** and review the draft before sending it. Then ask
 what happens if the new time is taken. The agent needs publishing tools for
-clickable pages. You can use the skill without the Draft references preview.
+clickable pages. You can use the skill without adding references to drafts.
 
 The package owns the instructions and focus options. To customize it, edit
 [the Skill](skills/product-workshop/SKILL.md) and its

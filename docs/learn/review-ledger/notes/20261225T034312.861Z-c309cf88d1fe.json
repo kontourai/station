@@ -1,0 +1,7 @@
+{
+  "revision": "9ec0b3c3e55f112e7e83f71be6c7f033a62f11d9",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The fixture adds an explicit /api/conversations/work-state answer (read after the first view since Open and Settled graduated); the page's rule, explicit shapes and omitted reads failing the test, still holds.","inputs":["tests/helpers/station-shell-fixtures.ts"]}
+  ]
+}

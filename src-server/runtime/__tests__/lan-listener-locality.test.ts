@@ -77,7 +77,6 @@ async function startStation() {
       },
     }),
   });
-  lan.setPreview(() => true);
   await lan.configure({ lanListenerEnabled: true });
   await lan.recordNetwork();
   const provider = stationHttpServer(

@@ -1,0 +1,115 @@
+{
+  "revision": "51c7e884f4606eeecd6f7a586f10748d84bd6bf7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The title gap in the app bar does not change the composer toolbar, dock controls or child transcript breadcrumb.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The changed connection instructions leave the curated MCP catalog, review flow and Gmail client requirements intact.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/motion.md","note":"The gap change leaves the connection tooltip, chat loading animations and reduced motion rules intact.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"The app bar keeps its height, safe area and control sizes. The title has more horizontal room with Back and Forward present.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The change is confined to app bar spacing. Replay events, controls and positioning within the viewer are unchanged.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The tighter app bar does not alter settings navigation, answer width or the separate developer tools switches.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified the task access review, OpenCode engine, repository sign-in check and desktop discovery admission against the graduated features and saved settings. The connection chip still passes its Chromium reflow test.","inputs":["docs/guides/connections.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked Knowledge list, detail and search instructions. App bar spacing changes neither result filtering nor narrow stacking.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Other Stations, task setup and Fleet visibility against the connection guide. Request and approval are still separate operations.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The 769–1000 px rule affects horizontal gaps only. Checked long titles at 800 and 1024 px in Chromium and focus return on phones.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Starter Work entry points and optional Task capabilities inspection are unchanged by the spacing adjustment.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The new gaps consume existing spacing tokens. No theme, font scale, density or dialog token changed.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the illustrated steps and narrow Knowledge view. Toolbar spacing does not move the cited commands or alter selection.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The entry stylesheet change has no effect on HTTP headers, route composition or client protocol.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The app bar keeps its height and button dimensions. The refresh gesture below it and header action behavior remain unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked published Task and Device permissions against the mounted tests. Full owner sessions can inspect Resume with a live Project. The narrowed device is refused and signing in on the owner browser gives a member no extra Task access. Removed obsolete preview prerequisites.","inputs":["docs/plans/multiplayer-access-control.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The agent smoke evidence and runtime checks do not depend on spacing between the desktop history controls and title.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the member and owner checks against the guest acceptance steps. Device approval, participation, presence consent and publication still apply. Only the operator in person can inspect Resume. The app bar adjustment leaves the room controls intact.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked navigation, search and the separate Chat workspace switch. The desktop gap change leaves the actions and phone instructions intact.","inputs":["docs/user/getting-started.md","src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The wide and narrow Knowledge views still illustrate list and detail selection, independent of the global title gap.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The change uses existing spacing tokens in the app toolbar and does not change channel colors, icons or their generation.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed a frame from this recording. Desktop title spacing can differ, but the illustrated controls and action remain in place. Kept the original dated recording.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed a frame from this recording. Desktop title spacing can differ, but the illustrated controls and action remain in place. Kept the original dated recording.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Inspected the captured panel. Its controls and content are independent of the gap in the desktop navigation bar.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the narrow capture. The desktop toolbar gap change leaves the phone layout and controls shown here unchanged.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the dated screenshot. The desktop title has more room now. The page content and illustrated action are unchanged by that spacing adjustment.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}

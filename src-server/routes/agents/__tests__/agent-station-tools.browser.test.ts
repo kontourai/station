@@ -401,13 +401,13 @@ test.each(SIZES)(
       expect(
         await stationRow.locator('.page-row__description').textContent(),
       ).toBe(
-        'Station tools in chats is off for this Station. Open Feature previews',
+        'Station tools in chats is off for this Station. Open the setting',
       );
       expect(
         await stationRow
-          .getByRole('link', { name: 'Open Feature previews' })
+          .getByRole('link', { name: 'Open the setting' })
           .getAttribute('href'),
-      ).toBe('/settings?view=feature-previews&highlight=feature-previews');
+      ).toBe('/settings?view=permissions&highlight=station-default-tools');
       // Still the person's to choose and remove.
       expect(
         await stationRow

@@ -5,7 +5,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentModelPicker } from '../components/agent-model/AgentModelPicker';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { SessionModelPicker } from '../components/session/SessionModelPicker';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import type { AgentModelEntry } from '../hooks/useAgentModelCatalog';
@@ -36,18 +35,16 @@ const hide = { name: 'Hide until it changes' };
 function withWarnings(node: ReactNode) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <HiddenWarningsPreviewContext.Provider value={true}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'partial-read-test',
-            observation: null,
-          }}
-        >
-          {node}
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'partial-read-test',
+          observation: null,
+        }}
+      >
+        {node}
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
 }

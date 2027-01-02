@@ -152,11 +152,7 @@ export async function checkLiveConversation(
       route.fulfill({
         json: {
           success: true,
-          data: [
-            'visual-assistance',
-            'browser-artifacts',
-            'browser-experience',
-          ].map((id) => ({ id, enabled: true })),
+          data: [{ id: 'visual-assistance', enabled: true }],
         },
       }),
     );

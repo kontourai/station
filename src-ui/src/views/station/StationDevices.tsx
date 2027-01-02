@@ -40,7 +40,6 @@ import {
 import {
   StationHttpError,
   useAttentionQuery,
-  useFeaturePreviewsQuery,
   usePairedDeviceInventoryQuery,
   useSchedulerJobs,
   useStationPeopleQuery,
@@ -1285,7 +1284,7 @@ function DeviceInventory({
       <OldSignInRetirement />
       {/* Loads late, so it stays last: nothing below it can move. */}
       {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
+        <ConversationMcpSetup local={hasLocalStationForProfile(platform)} />
       ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}
@@ -1334,16 +1333,10 @@ function DeviceInventory({
 const loadConversationMcpAccess = () => import('./ConversationMcpAccess');
 const mcpSurface = { id: 'conversation-mcp', label: 'Station in other apps' };
 
-function ConversationMcpPreview({ local }: { local: boolean }) {
+/** Station in other apps graduated on 2026-12-21. */
+function ConversationMcpSetup({ local }: { local: boolean }) {
   const scope = useHostRequestAuthorityScope();
-  const enabled = !!scope?.isCurrent();
-  const previews = useFeaturePreviewsQuery(scope?.apiBase, { enabled }, scope);
-  if (
-    !enabled ||
-    previews.isError ||
-    !previews.data?.some((p) => p.id === mcpSurface.id && p.enabled)
-  )
-    return null;
+  if (!scope?.isCurrent()) return null;
   return (
     <LazyBoundary
       load={loadConversationMcpAccess}

@@ -25,7 +25,7 @@ import {
   UsageRollupService as UsageRollupServiceImpl,
   type UsageTaskOutcomeSource,
 } from '../../analytics/usage-rollup-service.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import type { AuthorityObservationRequestContext } from '../../services/identity/authority-observation.js';
 import type { PeerCredential } from '../../services/peers/peer-credential-store.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
@@ -68,7 +68,6 @@ export function createAnalyticsRoutes(
   ) => Promise<{ page: UsageExportPage; assertCurrent(): Promise<void> }>,
   taskOutcomesForRequest?: (context: Context) => UsageTaskOutcomeSource,
   agentUsage?: {
-    preview: FeaturePreviewSelector;
     listAgents(): Promise<readonly { slug: string; name: string }[]>;
   },
   landing?: {
@@ -259,26 +258,6 @@ export function createAnalyticsRoutes(
       );
     }
     const groupBy = c.req.query('groupBy');
-    if (
-      groupBy === 'agent' &&
-      !agentUsage?.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      })
-    ) {
-      return c.json(
-        {
-          success: false,
-          error:
-            'Enable Usage by agent in Settings → Advanced → Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'usage-by-agent',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-        },
-        404,
-      );
-    }
     const provider = c.req.query('provider');
     const profileQuery = c.req.query('credentialProfileRef');
     if (
@@ -479,11 +458,10 @@ export function createAnalyticsRoutes(
     c.header('Cache-Control', 'no-store');
     if (!landing?.enabled())
       return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'pull-request-agent-feedback',
-        },
+        settingDisabledRefusal(
+          'pullRequestAgentFeedback',
+          'Pull request agent feedback',
+        ),
         404,
       );
     if (!canReadStationUsage?.(c.req.raw))

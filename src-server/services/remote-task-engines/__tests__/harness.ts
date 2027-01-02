@@ -1,7 +1,6 @@
 /**
  * A real service over a temporary home: the real engine vault, the real
- * connection and task stores, a preview switch and a managed policy the test
- * flips, and vendor fakes in place of the network.
+ * connection and task stores, a managed policy the test flips, and vendor fakes in place of the network.
  */
 import { join } from 'node:path';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy';
@@ -35,17 +34,12 @@ export function harness(
   home ??= makeTempDir('remote-task-engines-');
   const vault = new EngineHostAuthVault(join(home, 'vault-home'));
   const switches = {
-    preview: true,
     /** null: no managed policy installed. */
     policy: null as { engines?: ManagedPolicyEngineLimits } | null,
   };
   const service = new RemoteTaskEngineService({
     homeDir: home,
     credentials: new RemoteTaskCredentials(() => vault),
-    preview: {
-      select: (branches) =>
-        switches.preview ? branches.enabled() : branches.disabled(),
-    },
     managedPolicy: () =>
       switches.policy
         ? {

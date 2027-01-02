@@ -7,24 +7,15 @@ import { runCli } from '../cli.js';
 const temp = trackTempDirs();
 const api = 'http://127.0.0.1:41817';
 let folder: string;
-let enabled: boolean;
 const source = vi.fn<typeof fetch>();
 beforeEach(() => {
   folder = join(temp('knowledge-snapshot-'), 'snapshot');
-  enabled = true;
   source.mockReset();
   vi.spyOn(console, 'log').mockImplementation(() => {});
+  // Scoped recall graduated on 2026-12-21: only the source is read.
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>(async (input, init) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url === `${api}/api/feature-previews`)
-        return Response.json({
-          success: true,
-          data: [{ id: 'scoped-recall', enabled }],
-        });
-      return source(input, init);
-    }),
+    vi.fn<typeof fetch>(async (input, init) => source(input, init)),
   );
 });
 afterEach(() => {
@@ -42,14 +33,6 @@ function snapshot(provider: string, ref: string) {
     `--api-base=${api}`,
   ]);
 }
-test('preview off prevents source reads and file creation', async () => {
-  enabled = false;
-  await expect(snapshot('github', 'test/notes/15')).rejects.toThrow(
-    /Scoped recall/,
-  );
-  expect(source).not.toHaveBeenCalled();
-  expect(existsSync(folder)).toBe(false);
-});
 test('a custom record is copied once without publishing or overwriting it', async () => {
   const file = join(folder, '..', 'custom.json');
   writeFileSync(

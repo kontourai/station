@@ -1,0 +1,7 @@
+{
+  "revision": "fcf4dcf6e91d252d48b6d67e412997ceb35e459b",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"whole-app-ux-campaign.md cites the matrix as where journeys route to their specs. The only change is the Settings / Customize row naming the Overview, rail and Global find checks, so the citation stays accurate.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

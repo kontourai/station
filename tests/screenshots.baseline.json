@@ -554,30 +554,6 @@
       "sha256": "97887dd9a887c0fbe578c748189a070a409b293bf35a82fc28e3ef3524ad8e10"
     },
     {
-      "name": "notifications-for-you-dark-desktop",
-      "width": 1440,
-      "height": 900,
-      "sha256": "254db4a4a91335cbab3d02b01ecec50f27406180731c7eb238c5a933633f3ab6"
-    },
-    {
-      "name": "notifications-for-you-dark-mobile",
-      "width": 390,
-      "height": 844,
-      "sha256": "15d29b49f73e0b9dc21487a67304169aea332e7c180d2ca384cebf7991be8283"
-    },
-    {
-      "name": "notifications-for-you-light-desktop",
-      "width": 1440,
-      "height": 900,
-      "sha256": "3fcd71afe23dc15c9c914e2b57c593c9167471d3bda696ad7eabae3aecda90e0"
-    },
-    {
-      "name": "notifications-for-you-light-mobile",
-      "width": 390,
-      "height": 844,
-      "sha256": "f15b5045b30be597a57f5e58df24fcf913137376bd836c9aafc3a7ad62d464bd"
-    },
-    {
       "name": "overlay-add-job-modal",
       "width": 1440,
       "height": 900,

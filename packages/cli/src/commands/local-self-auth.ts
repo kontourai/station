@@ -63,12 +63,13 @@ import {
  * refuses the exchange outright.
  *
  * #6019: a home with a host identity key (its Station has had the
- * `pinned-local-host` Feature Preview on) never takes the per-boot secret path.
+ * `pinnedLocalHost` setting, formerly the `pinned-local-host` Feature Preview,
+ * on) never takes the per-boot secret path.
  * The CLI enrolls over the pinned TLS listener instead, with purpose `cli`,
  * and keeps the credential with its identity pin under a
  * `host-enrolled:cli:` reference; `pinned-local-host.ts` sends every later
- * request there. A home with no key is exactly the case before: the preview
- * was never on, or the Station predates it.
+ * request there. A home with no key is exactly the case before: the private
+ * connection was never on, or the Station predates it.
  */
 
 export type LocalSelfAuthOutcome =

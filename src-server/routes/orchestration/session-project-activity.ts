@@ -211,20 +211,7 @@ export interface SessionPersonActivityDeps extends SessionProjectActivityDeps {
    * read (its folder is gone) is still visible to its owner.
    */
   personViewsEveryProject(userId: string): boolean;
-  /**
-   * The Feature Preview selector: the leaves answer only while it is on, and
-   * a typed `feature_preview_disabled` refusal otherwise.
-   */
-  preview: {
-    select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-  };
 }
-
-/** The Feature Preview that gates the person-facing Session reads. */
-const SESSION_PERSON_READS_PREVIEW = {
-  id: 'session-cli-reads',
-  label: 'Session reads from the station CLI',
-} as const;
 
 /**
  * Refuses a request that is not a person's own: every internal request (a
@@ -242,21 +229,6 @@ export function refuseNonPersonRequest(c: Context): Response | undefined {
         "This read answers a person's own credential. Agents use their Station Control tools.",
     },
     403,
-  );
-}
-
-/** The Feature Preview refusal every person-facing Session read answers while off. */
-export function sessionPersonReadsDisabled(c: Context): Response {
-  return c.json(
-    {
-      success: false,
-      error: `Enable ${SESSION_PERSON_READS_PREVIEW.label} in Settings → Advanced → Feature previews.`,
-      code: 'feature_preview_disabled',
-      previewId: SESSION_PERSON_READS_PREVIEW.id,
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
-    },
-    404,
   );
 }
 
@@ -735,8 +707,6 @@ export function personSessionScope(
  *   answers `project_not_found` alike. Without it, the list is every visible
  *   Session;
  * - no remote host or other Station is ever returned, and nothing is `self`.
- *
- * Gated by the `session-cli-reads` Feature Preview.
  */
 export function createSessionPersonActivityRoutes(
   deps: SessionPersonActivityDeps,
@@ -777,35 +747,30 @@ export function createSessionPersonActivityRoutes(
   app.get('/activity', (c) => {
     const refused = refuseNonPersonRequest(c);
     if (refused) return refused;
-    return deps.preview.select<Response | Promise<Response>>({
-      disabled: () => sessionPersonReadsDisabled(c),
-      enabled: () => {
-        const userId = resolveActorPrincipal(deps, c).userId;
-        const slug = c.req.query('projectSlug');
-        let projectId: string | undefined;
-        if (slug !== undefined) {
-          projectId = undefined;
-          try {
-            if (slug.length > 0 && slug.length <= 256)
-              projectId = deps.projectIdForSlug(slug);
-          } catch {
-            // A slug Station cannot read names no Project it may list.
-          }
-          if (!projectId || !deps.personMayView(userId, projectId))
-            return projectNotFound(c);
-        }
-        const activeOnly = c.req.query('activeWithinMinutes') !== undefined;
-        return core.listActivity(
-          c,
-          personViewer(userId, projectId),
-          activeOnly,
-          () =>
-            projectId === undefined
-              ? undefined
-              : deps.eventStore.listThreadIdsStartedIn(projectId),
-        );
-      },
-    });
+    const userId = resolveActorPrincipal(deps, c).userId;
+    const slug = c.req.query('projectSlug');
+    let projectId: string | undefined;
+    if (slug !== undefined) {
+      projectId = undefined;
+      try {
+        if (slug.length > 0 && slug.length <= 256)
+          projectId = deps.projectIdForSlug(slug);
+      } catch {
+        // A slug Station cannot read names no Project it may list.
+      }
+      if (!projectId || !deps.personMayView(userId, projectId))
+        return projectNotFound(c);
+    }
+    const activeOnly = c.req.query('activeWithinMinutes') !== undefined;
+    return core.listActivity(
+      c,
+      personViewer(userId, projectId),
+      activeOnly,
+      () =>
+        projectId === undefined
+          ? undefined
+          : deps.eventStore.listThreadIdsStartedIn(projectId),
+    );
   });
 
   app.get('/:sessionId/turn-directory', (c) => {
@@ -821,11 +786,7 @@ export function createSessionPersonActivityRoutes(
   app.get('/:sessionId/digest', (c) => {
     const refused = refuseNonPersonRequest(c);
     if (refused) return refused;
-    return deps.preview.select<Response | Promise<Response>>({
-      disabled: () => sessionPersonReadsDisabled(c),
-      enabled: () =>
-        core.digest(c, personViewer(resolveActorPrincipal(deps, c).userId)),
-    });
+    return core.digest(c, personViewer(resolveActorPrincipal(deps, c).userId));
   });
 
   return app;

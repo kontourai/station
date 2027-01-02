@@ -19,7 +19,7 @@ export function chatUsageSource({
   apiBase,
   modelLabel,
   poll,
-  cachePreview,
+  developerTools,
 }: {
   chat: ChatSession | null | undefined;
   session?: OrchestrationSessionSummary | null;
@@ -30,7 +30,8 @@ export function chatUsageSource({
   apiBase: string;
   modelLabel?: { id: string; name: string };
   poll: boolean;
-  cachePreview: boolean;
+  /** Developer tools on this device: the cache numbers show only then. */
+  developerTools: boolean;
 }) {
   if (!chat?.conversationId) return;
   const provider = session?.provider ?? chat.orchestrationProvider;
@@ -77,6 +78,11 @@ export function chatUsageSource({
       engine?.name ?? (session ? displayProvider(session) : undefined),
     modelLabel,
     poll,
-    showContextCache: canShowContextCache(cachePreview, chat, session, station),
+    showContextCache: canShowContextCache(
+      chat,
+      session,
+      station,
+      developerTools,
+    ),
   };
 }

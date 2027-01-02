@@ -213,6 +213,8 @@ afterEach(() => {
   personGate.open = false;
 });
 
+/** The `privateMemory` setting (it replaced the private-memory preview). */
+let privateMemorySetting = false;
 // The gate for other people. Held open for an address a test adds itself,
 // which no list can name.
 const personGate = vi.hoisted(() => ({ open: false }));
@@ -804,6 +806,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       monitoringEvents?: EventEmitter;
     } = {},
   ) {
+    privateMemorySetting = false;
     const { pairing, paired } = pairRealDevice(
       searchMode === 'whois' ? 'theirs' : 'mine',
       searchMode === 'home',
@@ -1028,6 +1031,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       configLoader: {
         getProjectHomeDir: () => roomHomeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => ({ privateMemory: privateMemorySetting }),
         ...(orchestrationExtras.chatFiles
           ? {
               loadAgent: async (slug: string) => ({
@@ -1328,7 +1332,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   }
 
   test('tracker reads and account changes use the signed-in operator at the Project routes', async () => {
-    const { app, featurePreviews, roomHomeDir } = await setup('operator', true);
+    const { app, roomRuntime, roomHomeDir } = await setup('operator', true);
+    cleanup.unshift(async () => {
+      await roomRuntime.close();
+    });
     const key = vi.spyOn(trackerAccount, 'trackerKey').mockResolvedValue({
       read: async () => null,
       write: vi.fn(),
@@ -1348,9 +1355,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         },
         REMOTE_TAILNET_ENV,
       );
-    expect((await call('account')).status).toBe(404);
-    expect(key).not.toHaveBeenCalled();
-    await featurePreviews.setEnabled('tracker-issues', true);
     for (const op of ['account', 'disconnect'] as const) {
       const response = await call(op);
       expect(response.status, await response.clone().text()).toBe(200);
@@ -6930,21 +6934,15 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     );
 
     test.each(OUTSIDERS)(
-      'private memory preview keeps pending proposals out of search (outsider: %s)',
+      'private memory setting keeps pending proposals out of search (outsider: %s)',
       async (outsider) => {
         const embedded: string[][] = [];
-        const {
-          app,
-          pairing,
-          paired,
-          knowledgeProvider,
-          roomHomeDir,
-          featurePreviews,
-        } = await principalSetup({
-          knowledge: true,
-          ownerDeviceStanding: true,
-          onKnowledgeEmbed: (texts) => embedded.push(texts),
-        });
+        const { app, pairing, paired, knowledgeProvider, roomHomeDir } =
+          await principalSetup({
+            knowledge: true,
+            ownerDeviceStanding: true,
+            onKnowledgeEmbed: (texts) => embedded.push(texts),
+          });
         vi.stubEnv('STATION_HOME', roomHomeDir);
         const headers = {
           Authorization: `Bearer ${OPERATOR_SECRET}`,
@@ -6965,7 +6963,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             (root) => root.adapterId === 'corpus-private-memory',
           ),
         ).toBe(false);
-        await featurePreviews.setEnabled('private-memory', true);
+        privateMemorySetting = true;
         const created = await request('/api/knowledge/memory/root', {
           method: 'POST',
           headers,
@@ -7105,14 +7103,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             ),
           ).toBe(false);
         }
-        await featurePreviews.setEnabled('private-memory', false);
+        privateMemorySetting = false;
         const disabledRecord = await request(
           `/api/knowledge/roots/${root.id}/records?type=raw`,
           { headers },
         );
         expect(disabledRecord.status).toBe(404);
         expect(await disabledRecord.json()).toMatchObject({
-          code: 'feature_preview_disabled',
+          code: 'setting_disabled',
         });
         for (const [path, body] of [
           ['/api/knowledge/index/rebuild', { rootId: root.id }],
@@ -7128,7 +7126,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           });
           expect(refused.status).toBe(404);
           expect(await refused.json()).toMatchObject({
-            code: 'feature_preview_disabled',
+            code: 'setting_disabled',
           });
         }
         const hidden = await request('/api/knowledge/roots', { headers });

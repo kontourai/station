@@ -88,7 +88,6 @@ export interface DeviceToolchainRoutesDeps {
     | 'installFfmpeg'
   >;
   accessProposals?: DeviceAccessProposals;
-  accessProposalsEnabled?: () => boolean;
   /** D12: operator, Project admin authorizers and the share list. */
   access: DeviceAccessDeps;
   shares: Pick<DeviceShareStore, 'list' | 'add' | 'remove'>;
@@ -455,7 +454,7 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
     deps.isRequestPrincipalCurrent(request);
 
   app.get('/toolchain/agent-access-proposals/:id', async (c) => {
-    if (!deps.accessProposals || !deps.accessProposalsEnabled?.())
+    if (!deps.accessProposals)
       return c.json({ success: false, code: 'unavailable' }, 404);
     if (!(await mayDecideAgentAccess(c.req.raw))) return c.json(denied, 403);
     const proposal = deps.accessProposals.read(c.req.param('id'));
@@ -465,7 +464,7 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
   });
 
   app.post('/toolchain/agent-access-proposals/:id', async (c) => {
-    if (!deps.accessProposals || !deps.accessProposalsEnabled?.())
+    if (!deps.accessProposals)
       return c.json({ success: false, code: 'unavailable' }, 404);
     if (!(await mayDecideAgentAccess(c.req.raw))) return c.json(denied, 403);
     const body = await readJsonObject(c.req.raw, ['decision']);

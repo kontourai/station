@@ -158,11 +158,7 @@ export function createDeviceLabRoutes(
       return c.json(
         {
           success: false,
-          error: 'Device lab is disabled.',
-          code: 'feature_preview_disabled',
-          previewId: 'device-lab',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+          code: 'unavailable',
         },
         404,
       );

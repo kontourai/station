@@ -1147,7 +1147,7 @@ async function runKnowledgeCommand(args: string[]) {
 
   switch (action) {
     case 'snapshot':
-      await runKnowledgeSnapshot(apiBase, parsed);
+      await runKnowledgeSnapshot(parsed);
       return;
     case 'reindex':
       await runKnowledgeReindex(apiBase, parsed);

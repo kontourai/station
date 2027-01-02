@@ -1,0 +1,19 @@
+{
+  "revision": "c03e139865c8ba6c2217b4e3eba421323159b54b",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/design/offline-outbound-queue.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/design/settings-architecture.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/guides/machine-relationships.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/reference/api.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Text search, not a full read: the only change in src-server/routes/system/config.ts is the code comment beside hostReachabilityKept in STATION_SAFETY_KEYS, now saying it keeps tailnet setup without Developer tools for a home that had the preview on. Searched this page for hostReachabilityKept and STATION_SAFETY_KEYS; no passage quotes that comment, and the key's operator-only status is unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]}
+  ]
+}

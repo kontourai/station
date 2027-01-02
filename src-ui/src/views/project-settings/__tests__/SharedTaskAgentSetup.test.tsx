@@ -3,6 +3,12 @@ import {
   AGENT_AUDIENCE_VERSION,
   AGENT_SHARED_TURNS_VERSION,
 } from '@kontourai/station-contracts/agent';
+import {
+  PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+  REMOTE_AUTH_PROTOCOL_VERSION,
+  STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+  STATION_COMPAT_PROTOCOL_VERSION,
+} from '@kontourai/station-contracts/environment-security';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -187,6 +193,30 @@ function mount(
             station: { operator: state.operator },
             projects: [state.project],
           });
+        // The Project agents list beside the setup: this Station keeps
+        // maintainers, and the Project has no visible agents yet.
+        case '/.well-known/station/v1':
+          return Response.json({
+            schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+            environmentId: 'shared-agent-setup',
+            authentication: {
+              scheme: 'bearer',
+              protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+            },
+            transports: {
+              http: REMOTE_AUTH_PROTOCOL_VERSION,
+              sse: REMOTE_AUTH_PROTOCOL_VERSION,
+              websocket: REMOTE_AUTH_PROTOCOL_VERSION,
+            },
+            compatibility: {
+              serverVersion: '0.4.1',
+              protocolVersion: STATION_COMPAT_PROTOCOL_VERSION,
+              minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+            },
+            capabilities: { agentStewardship: true },
+          });
+        case `/api/tool-library/projects/${project.slug}/stewardship`:
+          return ok([]);
         case '/api/connections/models':
           return state.refuseModels
             ? Response.json(

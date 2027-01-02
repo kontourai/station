@@ -1,0 +1,15 @@
+{
+  "revision": "33b9a3f64ab86a529de9d7408a0793a4cb3ccc3b",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Setting labels renamed (Desktop nearby discovery; Resume agent turns after a crash; no bare ACP in pluginToolGateway help); behavior unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Setting labels renamed (Desktop nearby discovery; Resume agent turns after a crash; no bare ACP in pluginToolGateway help); behavior unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Setting labels renamed (Desktop nearby discovery; Resume agent turns after a crash; no bare ACP in pluginToolGateway help); behavior unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Setting labels renamed (Desktop nearby discovery; Resume agent turns after a crash; no bare ACP in pluginToolGateway help); behavior unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Setting labels renamed (Desktop nearby discovery; Resume agent turns after a crash; no bare ACP in pluginToolGateway help); behavior unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]}
+  ]
+}

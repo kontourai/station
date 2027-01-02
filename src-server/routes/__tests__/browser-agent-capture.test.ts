@@ -923,12 +923,12 @@ test('a person Task clip follows Walkthroughs alone through preparation, publica
     signal: new AbortController().signal,
     browserCurrent: async () => true,
   });
-  // Prepared with Walkthroughs on and Local speech (dictation) off.
+  // Prepared with Walkthroughs on.
   const prepared = await h.prepareHumanTask();
   if (prepared.kind !== 'ready') throw new Error('Expected Task pin');
 
-  // Local speech cannot stand in for Walkthroughs before publication.
-  await previews.setEnabled('local-speech', true);
+  // Local speech, always on since it graduated, cannot stand in for
+  // Walkthroughs before publication.
   await previews.setEnabled('walkthroughs', false);
   expect((await h.prepareHumanTask()).kind).toBe('none');
   await expect(prepared.clip.publish(publishInput())).rejects.toThrow(
@@ -1189,11 +1189,8 @@ test.skipIf(process.platform === 'win32')(
           )
         : [];
 
-    // Walkthroughs on, Local speech (dictation) off: the clip publishes.
+    // Walkthroughs on: the clip publishes.
     await previews.setEnabled('walkthroughs', true);
-    expect(previews.list().find((p) => p.id === 'local-speech')?.enabled).toBe(
-      false,
-    );
     const recorded = await h.record(h.bound, { durationMs: 400 });
     expect(recorded, JSON.stringify(recorded)).toMatchObject({
       ok: true,
@@ -1203,9 +1200,9 @@ test.skipIf(process.platform === 'win32')(
     expect(encodes()).toBe(1);
     expect(h.streams()).toBe(1);
 
-    // Local speech on cannot keep a recording alive once Walkthroughs is
-    // turned off during capture: nothing is encoded or published.
-    await previews.setEnabled('local-speech', true);
+    // Local speech (always on) cannot keep a recording alive once
+    // Walkthroughs is turned off during capture: nothing is encoded or
+    // published.
     turnOffDuringCapture = true;
     const interrupted = await h.record(h.bound, { durationMs: 400 });
     await turnedOff;
@@ -1247,7 +1244,6 @@ test.skipIf(process.platform === 'win32')(
     );
     const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
     await previews.setEnabled('walkthroughs', true);
-    await previews.setEnabled('local-speech', true);
     const dir = temporary('station-fake-encoder-');
     const encoder = join(dir, 'ffmpeg');
     const marker = join(dir, 'encoded');

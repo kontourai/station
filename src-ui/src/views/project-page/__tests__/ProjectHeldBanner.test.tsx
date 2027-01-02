@@ -27,38 +27,29 @@ const archived = {
   changedAt: '2026-11-16T09:00:00Z',
 };
 
-// The server refuses a held Project's turns and skips its schedules whatever
-// the `project-pause-archive` preview says; the preview gates only starting a
-// hold. So the banner that explains the refusal, and lifts the hold, shows
-// with the preview off as well as on.
-describe.each([
-  ['off', []],
-  ['on', [{ id: 'project-pause-archive', enabled: true }]],
-])(
-  'ProjectHeldBanner with the pause-and-archive preview %s',
-  (_label, previews) => {
-    beforeEach(() => {
-      sdkMocks.previews = previews;
-      sdkMocks.mutate.mockReset();
-    });
+// The server refuses a held Project's turns and skips its schedules. The
+// banner explains the refusal and lifts the hold.
+describe('ProjectHeldBanner', () => {
+  beforeEach(() => {
+    sdkMocks.mutate.mockReset();
+  });
 
-    test('a paused Project says so and Resume lifts the hold', () => {
-      render(<ProjectHeldBanner slug="atlas" lifecycle={paused} />);
-      expect(screen.getByRole('status').textContent).toContain('Paused.');
-      fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
-      expect(sdkMocks.mutate).toHaveBeenCalledWith('resume');
-    });
+  test('a paused Project says so and Resume lifts the hold', () => {
+    render(<ProjectHeldBanner slug="atlas" lifecycle={paused} />);
+    expect(screen.getByRole('status').textContent).toContain('Paused.');
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(sdkMocks.mutate).toHaveBeenCalledWith('resume');
+  });
 
-    test('an archived Project says so and Unarchive lifts the hold', () => {
-      render(<ProjectHeldBanner slug="atlas" lifecycle={archived} />);
-      expect(screen.getByRole('status').textContent).toContain('Archived.');
-      fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
-      expect(sdkMocks.mutate).toHaveBeenCalledWith('unarchive');
-    });
+  test('an archived Project says so and Unarchive lifts the hold', () => {
+    render(<ProjectHeldBanner slug="atlas" lifecycle={archived} />);
+    expect(screen.getByRole('status').textContent).toContain('Archived.');
+    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+    expect(sdkMocks.mutate).toHaveBeenCalledWith('unarchive');
+  });
 
-    test('a Project that is not held shows no banner', () => {
-      render(<ProjectHeldBanner slug="atlas" lifecycle={undefined} />);
-      expect(screen.queryByRole('status')).toBeNull();
-    });
-  },
-);
+  test('a Project that is not held shows no banner', () => {
+    render(<ProjectHeldBanner slug="atlas" lifecycle={undefined} />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});

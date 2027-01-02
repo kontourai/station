@@ -114,7 +114,6 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageActions';
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { raiseAccessDoubt } from '../../lib/accessDoubt';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
@@ -627,7 +626,6 @@ function ProjectRoomSession({
     },
     [recordHeight],
   );
-  const profiles = useSurfaceVisibilityFlags().has('task-collaboration');
   const room = useProjectRoom(requestScope, slug, projectId, channelId);
   const [standbyReserved, setStandbyReserved] = useState(false);
   const channels = useProjectRoomChannels(requestScope, slug, projectId);
@@ -1704,7 +1702,7 @@ function ProjectRoomSession({
     ];
     const name = message.actor.displayName;
     const request =
-      profiles && message.actor.kind === 'agent' && !message.deletedAt
+      message.actor.kind === 'agent' && !message.deletedAt
         ? room.agents.find(
             (item) =>
               item.state === 'published' &&

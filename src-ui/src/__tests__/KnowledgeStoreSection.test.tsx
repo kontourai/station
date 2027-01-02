@@ -39,7 +39,6 @@ const copy = vi.fn();
 vi.mock('../hooks/useCopyToClipboardToast', () => ({
   useCopyToClipboardToast: () => copy,
 }));
-let scopedRecall = false;
 let capabilitiesFetching = false;
 const createRootMutate = vi.fn();
 type ValidateRoot = ReturnType<
@@ -80,9 +79,6 @@ vi.mock('../views/settings/MemoryReview', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'scoped-recall', enabled: scopedRecall }],
-  }),
   useDeleteKnowledgeRootMutation: () => ({ isPending: false }),
   useKnowledgeSourceCapabilitiesQuery: () => ({
     data: { canManageSources: true, canCheckHostPaths: true },
@@ -204,7 +200,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   beforeEach(() => {
-    scopedRecall = false;
     capabilitiesFetching = false;
     createRootMutate.mockReset();
     validateRootMutateAsync.mockReset();
@@ -220,7 +215,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   test('copying a provider command leaves connection and credential entry to the owner', () => {
-    scopedRecall = true;
     render(<KnowledgeStoreSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));
     fireEvent.click(screen.getByText(/Copy from GitHub/));
@@ -241,7 +235,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   test('a successful folder check without a directory identity still blocks connection', async () => {
-    scopedRecall = true;
     validateRootMutateAsync.mockResolvedValue({ ok: true });
     render(<KnowledgeStoreSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));
@@ -257,7 +250,6 @@ describe('KnowledgeStoreSection', () => {
   });
 
   test('connecting a folder keeps its form until it is done, then closes it', async () => {
-    scopedRecall = true;
     validateRootMutateAsync.mockResolvedValue({
       ok: true,
       folderIdentity: 'folder-1',
@@ -424,8 +416,10 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     fireEvent.click(
+      // Scoped recall is always on, so beside folders this connects a
+      // writable store.
       screen.getByRole('button', {
-        name: 'Connect an existing Obsidian vault instead',
+        name: 'Connect a writable Obsidian store',
       }),
     );
 
@@ -460,8 +454,10 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     fireEvent.click(
+      // Scoped recall is always on, so beside folders this connects a
+      // writable store.
       screen.getByRole('button', {
-        name: 'Connect an existing Obsidian vault instead',
+        name: 'Connect a writable Obsidian store',
       }),
     );
     fireEvent.change(screen.getByLabelText('Obsidian vault path'), {

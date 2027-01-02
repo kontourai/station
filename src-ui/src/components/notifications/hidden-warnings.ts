@@ -1,12 +1,5 @@
 import { defaultStorage } from '@kontourai/station-connect';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { isRecord } from '../../utils/isRecord';
@@ -73,11 +66,8 @@ function reportSave(saved: boolean) {
   }
 }
 
-export const HiddenWarningsPreviewContext = createContext(false);
-
 function useWarningNamespace() {
-  const { namespace } = useAuthorityPersistence();
-  return useContext(HiddenWarningsPreviewContext) ? namespace : null;
+  return useAuthorityPersistence().namespace;
 }
 
 /** An unobserved fact is undefined. Null is a confirmed recovery. */

@@ -948,13 +948,11 @@ matching rates. **Show estimates** controls whether estimates appear. No engine
 supplies a subscription fee allocation in this view. For actual charges, check
 the provider account.
 
-Enable the **Usage views** Feature Preview in Settings to switch between
-daily, model, provider and project views for this Station. The separate
-**Usage by agent** preview adds the Agent grouping. Choose a period, then use
+Monitoring → Usage shows daily, model, provider, project and Agent views. Choose a period, then use
 **Show**, **Over**, **Split by** and **Filter** to adjust the current view.
 Switching tabs keeps the period and resets the other filters.
 
-With **Station Fleet** enabled, open **Delegated runs** in Profile, the
+Open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
 compare Stations, outcomes or start dates (UTC). **Runs on** filters to one
 destination. Each task you can read on the connected Station counts once per
@@ -1145,8 +1143,8 @@ is attribution, never a grant or a claim of personal lifetime totals.
 | Bedrock and Ollama adapters | Tokens reported for each model call | Absent usage stays absent; cost estimates need an eligible pricing snapshot |
 | Muse serve | Model-call input/output/cache figures, emitted as per-turn usage; the session's USD cost from `cumulative.cost` when Muse priced every call; context occupancy and window from `session/contextUsage` | Tokens use the wire `usage` object rather than `cumulative`; a `partial` cost is a lower bound and is not published; live 1.4.20 sent both a priced cost and the context window (1.4.18 on the probed provider sent no cost); child-work usage stays a separate projection |
 | Muse stdio | Completed work and other reported lifecycle facts | Its envelope supplies no token-usage event |
-| GitHub Copilot (SDK) engine (Feature Preview) | Input/output tokens of each model call, a subagent's calls included, plus cache read/write and reasoning tokens when reported, from `assistant.usage`, summed as per-turn usage | No cost figure: the SDK's `cost` is an experimental billing multiplier, not spend |
-| ACP, including ACP-backed engines | Reported context occupancy/window, an engine's own context percentage, costs in the engine's own unit, and per-turn tokens from the prompt answer's `usage` for an engine recorded reporting them (Antigravity) | Occupancy is not consumed tokens; a reported cost (an ISO currency or a vendor unit such as credits) is shown in Details › Usage as reported, one total per unit, never converted to USD, and usage receipts do not include it |
+| GitHub Copilot (SDK) engine | Input/output tokens of each model call, a subagent's calls included, plus cache read/write and reasoning tokens when reported, from `assistant.usage`, summed as per-turn usage | No cost figure: the SDK's `cost` is an experimental billing multiplier, not spend |
+| ACP, including ACP-backed engines | Reported context occupancy/window, an engine's own context percentage, costs in the engine's own unit, and per-turn tokens from the prompt answer's `usage` for an engine recorded reporting them (Antigravity) | Occupancy is not consumed tokens; a reported cost (an ISO currency or a vendor unit such as credits) is shown in conversation statistics as reported, one total per unit, never converted to USD, and usage receipts do not include it |
 | Station agent / direct model-provider chat | Saved messages and their recorded usage/estimates | Canonical relay joins use saved messages as primary; overlapping engine activity is separately disclosed |
 
 OpenCode native step model observations are available on local usage receipts.
@@ -1219,7 +1217,7 @@ The Muse serve fixture replay also exercises per-answer usage visibility.
 
 #### Usage by agent
 
-With the **Usage by agent** Feature Preview enabled, request
+Request
 `GET /api/analytics/usage-rollup?days=7&groupBy=agent` to group this Station's
 receipts by the Agent recorded at turn start. When an imported observation has
 no turn start, Station uses the assignment recorded by the time of observation.

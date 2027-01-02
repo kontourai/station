@@ -918,10 +918,29 @@ test('kept worktree actions fit the phone viewport and reach the touch target fl
       }),
     );
   });
+  // The kept worktree's size, as the server answers while its turn runs.
+  await page.route('**/api/projects/demo/worktrees/sizes', async (route) => {
+    await route.fulfill(
+      json({
+        success: true,
+        data: {
+          sizes: [
+            {
+              conversationId: 'worktree-chat',
+              size: { state: 'not-measured', reason: 'turn-running' },
+            },
+          ],
+          complete: true,
+        },
+      }),
+    );
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/projects/demo/edit?section=thread-execution');
   const list = page.getByRole('region', { name: 'Kept worktrees 1' });
   await expect(list).toBeVisible();
+  // The row has settled to its final height before anything is measured.
+  await expect(list.getByText('Measuring paused during turn')).toBeVisible();
   for (const name of [
     'Review the release',
     'Discard worktree of Review the release',

@@ -7,15 +7,6 @@ import {
 } from './plugin-identity-enumeration.js';
 import { isNonPersonCaller } from './plugin-person-approval.js';
 
-const previewDisabled = {
-  success: false,
-  code: 'feature_preview_disabled',
-  previewId: 'plugin-operational-contributions',
-  error:
-    'Enable Plugin operational contributions in Settings → Advanced → Feature previews.',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-};
-
 export function registerPluginOperationalContributionRoutes(
   app: Hono,
   service: PluginOperationalContributions,
@@ -37,10 +28,8 @@ export function registerPluginOperationalContributionRoutes(
           },
           403,
         );
-      if (!service.previewEnabled()) return c.json(previewDisabled, 404);
       try {
         const catalog = await service.list();
-        if (!service.previewEnabled()) return c.json(previewDisabled, 404);
         return c.json({ success: true, ...catalog });
       } catch (error) {
         if (!(error instanceof PluginGrantsUnavailableError)) throw error;

@@ -321,6 +321,11 @@ export function remoteTaskAcknowledgementCovers(
 
 // --- refusals --------------------------------------------------------------------
 
+/**
+ * The Feature Preview id a host from before 2026-12-21 names in its
+ * `feature_preview_disabled` refusal while its preview is off. Current hosts
+ * no longer refuse with it.
+ */
 export const REMOTE_TASK_PREVIEW_ID = 'remote-task-engines';
 
 export type RemoteTaskRefusalCode =

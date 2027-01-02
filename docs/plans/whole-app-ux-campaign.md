@@ -94,6 +94,13 @@ The [preview guide](../guides/feature-previews.md) and runtime bindings own offe
 previews. Exercise off/on, direct entry/refusal, persisted reload, current authority
 and retained cancellation/audit where applicable. Catalog membership is not access.
 
+Since the December 21, 2026 retirement most families below are no longer
+previews: they graduated or became default-off Station settings (for example
+the durable Station Agent, Codex-bound Browser/Device tools, member passkeys,
+fleet consumer probes and isolated repairs). The
+[retirement table](feature-preview-review.md#december-21-retirement) says which;
+exercise a setting's off and on states the same way.
+
 | Consumer owner | Preview families to reconcile |
 | --- | --- |
 | Chat/Connections/Native | Session goals, interrupted Continue, compaction, durable Station Agent, coordinator picture, CLI reads, conversation resolution and paired chats; distinguish Agent binding/advertisement, UI control and same-home process restart |

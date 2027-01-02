@@ -270,19 +270,14 @@ export function ConversationStationHandoff({
     : target.context && target.context !== GLOBAL_CONTEXT
       ? target.context
       : undefined;
-  const previews = useFeaturePreviewsQuery();
-  const patchPreview = previews.data?.some(
-    (preview) => preview.id === 'parallel-worktree' && preview.enabled,
-  );
   const patchSupport = useQuery({
     queryKey: ['conversation-checkpoint-capability', apiBase],
-    enabled: patchPreview === true,
     staleTime: 60_000,
     retry: false,
     queryFn: () =>
       readConversationStationHandoffCapability(apiBase, 'checkpoint'),
   });
-  const reviewOffered = patchPreview && patchSupport.data;
+  const reviewOffered = patchSupport.data;
   const [reviewing, setReviewing] = useState(false);
   const [approved, setApproved] = useState<string>();
   const reviewKey = idempotencyKey.current;

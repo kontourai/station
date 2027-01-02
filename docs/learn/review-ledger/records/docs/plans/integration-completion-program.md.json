@@ -20,9 +20,7 @@
 
     "src-server/routes/orchestration/session-goals.ts",
 
-    "src-server/routes/orchestration/__tests__/session-goals.test.ts",
-
-    "config/feature-previews/session-goals.json"
+    "src-server/routes/orchestration/__tests__/session-goals.test.ts"
   ],
 
   "checks": []

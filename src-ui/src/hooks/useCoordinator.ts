@@ -17,7 +17,8 @@ import { useSurfaceVisibilityFlags } from './useSurfaceVisibilityFlags';
  * #3628: the person's coordinator designation. An older host answers the
  * route 404 and a hosted one 503 (`coordinator_unavailable`); both read as
  * `unavailable`, never as an error the person can retry away. So does the
- * `coordinator-session` preview being off: nothing is read and every surface
+ * `coordinator-session` catalog entry reading as off (the Coordinator chat
+ * setting, or an older host's preview): nothing is read and every surface
  * built on this hook shows nothing.
  */
 export type CoordinatorState =

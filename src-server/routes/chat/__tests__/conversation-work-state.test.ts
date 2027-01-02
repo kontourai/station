@@ -18,7 +18,6 @@ type WorkStateEnvelope = {
 function setup(
   review?: Parameters<typeof createConversationWorkStateRoutes>[0]['review'],
 ) {
-  let enabled = false;
   let current = true;
   const directory = temp('station-work-state-');
   const store = new ConversationWorkStateStore(directory);
@@ -49,10 +48,6 @@ function setup(
         ),
       isOwnerDevice: (id) => id === 'phone',
       current: () => current,
-      preview: {
-        select: (branches) =>
-          enabled ? branches.enabled() : branches.disabled(),
-      },
     }),
   );
   app.get('/unrelated', (c) => c.text('ordinary conversation route'));
@@ -114,12 +109,6 @@ function setup(
     putHidden,
     snooze,
     snoozes,
-    enable: () => {
-      enabled = true;
-    },
-    disable: () => {
-      enabled = false;
-    },
     expire: () => {
       current = false;
     },
@@ -129,61 +118,10 @@ function setup(
   };
 }
 describe('personal conversation resolution through its routes', () => {
-  test('off preview refuses reads and writes with no side effects and leaves ordinary routes available', async () => {
-    const h = setup();
-    expect((await h.app.request('/work-state')).status).toBe(404);
-    expect((await h.put(true)).status).toBe(404);
-    expect((await h.putHidden(true)).status).toBe(404);
-    expect(h.write).not.toHaveBeenCalled();
-    expect(h.hide).not.toHaveBeenCalled();
-    expect(h.canRead).not.toHaveBeenCalled();
-    expect(h.canReadSession).not.toHaveBeenCalled();
-    expect((await h.app.request('/unrelated')).status).toBe(200);
-  });
-  test('turning the preview off while a write checks access refuses the settlement, snooze or hide with nothing written', async () => {
-    const h = setup();
-    h.enable();
-    const snoozeWrite = vi.spyOn(h.store, 'setSnooze');
-    h.canRead.mockImplementation(async (id: string) => {
-      h.disable();
-      return id === 'conversation';
-    });
-    h.canReadSession.mockImplementation((id: string) => {
-      h.disable();
-      return id === 'external-thread';
-    });
-    for (const write of [
-      () => h.put(true),
-      () => h.snooze(Date.now() + 60_000, 0),
-      () => h.putHidden(true),
-    ]) {
-      h.enable();
-      const response = await write();
-      expect(response.status).toBe(404);
-      expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'conversation-resolution',
-      });
-    }
-    expect(h.canRead).toHaveBeenCalledTimes(2);
-    expect(h.canReadSession).toHaveBeenCalledOnce();
-    expect(h.write).not.toHaveBeenCalled();
-    expect(snoozeWrite).not.toHaveBeenCalled();
-    expect(h.hide).not.toHaveBeenCalled();
-    h.enable();
-    h.canRead.mockImplementation(async (id: string) => id === 'conversation');
-    const after = await h.app.request('/work-state');
-    expect(await after.json()).toMatchObject({
-      data: { settled: {}, hidden: {}, snoozes: {}, pins: {} },
-    });
-  });
-
   test('snoozing and waking survive restarts and reject stale changes across owner devices', async () => {
     const h = setup();
     const until = Date.now() + 60_000;
     const phone = 'human:device:phone';
-    expect((await h.snooze(until, 0)).status).toBe(404);
-    h.enable();
     expect((await h.snooze(until, 0)).status).toBe(200);
     await h.put(true);
     const state = { conversation: { until, revision: 1 } };
@@ -206,7 +144,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('a Task is put off under its own name, and shares the snooze of its chat', async () => {
     const h = setup();
-    h.enable();
     const owner = 'human:local:operator';
     const until = Date.now() + 60_000;
     const updatedAt = new Date(Date.now() - 60_000).toISOString();
@@ -233,7 +170,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test("a pin is the person's on each device, and the later choice stands", async () => {
     const h = setup();
-    h.enable();
     const owner = 'human:local:operator';
     const phone = 'human:device:phone';
     const pin = async (
@@ -281,7 +217,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('a Task that only changed stays put off', async () => {
     const h = setup();
-    h.enable();
     const owner = 'human:local:operator';
     const until = Date.now() + 60_000;
     h.haveTasks([{ id: 't', updatedAt: new Date(0).toISOString() }]);
@@ -295,7 +230,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('invalid snoozes, unreadable conversations and a lost authority cannot write', async () => {
     const h = setup();
-    h.enable();
     const until = Date.now() + 60_000;
     expect((await h.snooze(Date.now() - 1, 0)).status).toBe(400);
     expect((await h.snooze(Date.now() + 31 * 86_400_000, 0)).status).toBe(400);
@@ -313,7 +247,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('settlement survives restart, syncs owner devices, stays personal and can be reopened', async () => {
     const h = setup();
-    h.enable();
     expect((await h.put(true)).status).toBe(200);
     const response = await h.app.request('/work-state', {
       headers: { 'x-person': 'human:device:phone' },
@@ -338,7 +271,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('unknown conversations, service callers, invalid bodies and expired requests never write', async () => {
     const h = setup();
-    h.enable();
     expect((await h.put(true, undefined, 'unreadable')).status).toBe(404);
     expect((await h.put(true, 'service:automation')).status).toBe(403);
     expect((await h.put('yes')).status).toBe(400);
@@ -348,7 +280,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('a hidden third-party Session stays hidden across devices and restarts, per person, until unhidden', async () => {
     const h = setup();
-    h.enable();
     expect((await h.putHidden(true)).status).toBe(200);
     expect(h.canReadSession).toHaveBeenCalledWith(
       'external-thread',
@@ -383,7 +314,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('an unreadable Session, a service caller, an invalid body or an expired request never hides', async () => {
     const h = setup();
-    h.enable();
     expect((await h.putHidden(true, undefined, 'conversation')).status).toBe(
       404,
     );
@@ -522,8 +452,6 @@ describe('personal Inbox review', () => {
     const h = setup(check);
     const route =
       '/work-state?review=conversation&review=other&currentChat=here&requirePullRequest=1';
-    expect((await h.app.request(route)).status).toBe(404);
-    h.enable();
     expect(
       (
         await h.app.request(route, {

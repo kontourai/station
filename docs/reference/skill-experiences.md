@@ -123,8 +123,8 @@ that bridge ask in chat and receive ordinary composer replies. The renderer uses
 their exact request/thread/event identities and answers; model prose alone
 cannot create an authorized input request.
 
-The optional **Adaptive skill questions** preview uses the recorded
-`interaction.questionRounds` in Guided and Alongside chat. For an available
+Adaptive skill questions use the recorded `interaction.questionRounds` in
+Guided and Alongside chat. For an available
 local stage with canonical delivery, the open request must match the stage's
 thread and turn. Every field must fit the declared answer kinds and the
 group must fit `maxQuestionsPerRound`. Unsupported forms stay intact in the

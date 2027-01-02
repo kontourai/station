@@ -49,7 +49,6 @@ function listAs(userId: string) {
       canReadUnrecorded: () => false,
       canReachDiscard: () => false,
       readWorktrees: (async () => ({ inventory, present: [] })) as never,
-      sizesPreview: { select: ({ disabled }) => disabled() },
       worktreeSizes: {} as never,
     }),
   );

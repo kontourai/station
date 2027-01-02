@@ -852,9 +852,8 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   display: flex;
   align-items: center;
   min-height: var(--app-toolbar-total-height);
-  /* Denser, flatter native-titlebar feel: tighter gutters + gap, a
-     single hairline, no fill beyond the surface token. */
-  gap: 14px;
+  /* Leave room for the page name beside Back, Forward and Search. */
+  gap: var(--k-space-2);
   padding: 3px 14px;
   padding-top: var(--safe-top);
   /* The side padding is composed HERE from three inputs, and breakpoints
@@ -5497,8 +5496,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 /* In a narrow window the page's name needs the bar's room: search is its glyph
    there, and a trail of three starts at the list the page belongs to. */
 @media (min-width: 769px) and (max-width: 1000px) {
-  .app-toolbar {
-    gap: var(--k-space-2);
+  .app-toolbar,
+  .app-toolbar__breadcrumb {
+    gap: var(--k-space-1);
   }
 
   .app-toolbar:has(

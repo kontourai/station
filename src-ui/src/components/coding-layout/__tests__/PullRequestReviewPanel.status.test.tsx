@@ -31,7 +31,6 @@ beforeAll(() => {
 const openExternalLink = vi.fn(async (_url: string) => {});
 const snapshot = vi.hoisted(() => ({
   current: undefined as unknown as PullRequestReviewSnapshot,
-  workspacePreview: false,
   canApprove: false,
   canComment: false,
   reads: [] as (string | undefined)[],
@@ -91,10 +90,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useDeleteDiffCommentMutation: () => ({ mutate: vi.fn(), isPending: false }),
   // Agent feedback's preview is off: its strip reads nothing.
   useFeaturePreviewsQuery: () => ({
-    data: [
-      { id: 'pull-request-workspace', enabled: snapshot.workspacePreview },
-      ...snapshot.previews.map((id) => ({ id, enabled: true })),
-    ],
+    data: [...snapshot.previews.map((id) => ({ id, enabled: true }))],
   }),
 }));
 // Only read once agent feedback's preview is on: the host serves it and no
@@ -200,11 +196,15 @@ function mount(onBack?: () => void) {
   );
 }
 
+/** Checks and changed files each have their own tab. */
+async function openTab(name: 'Checks' | 'Files') {
+  fireEvent.click(await screen.findByRole('tab', { name }));
+}
+
 afterEach(() => {
   cleanup();
   forgetKeptTexts();
   vi.clearAllMocks();
-  snapshot.workspacePreview = false;
   snapshot.canApprove = false;
   snapshot.canComment = false;
   snapshot.reads.length = 0;
@@ -212,8 +212,7 @@ afterEach(() => {
 });
 
 describe('pull request status', () => {
-  test('turning the workspace preview off on Checks returns to the legacy review: a full read and no job logs', async () => {
-    snapshot.workspacePreview = true;
+  test('Checks reads the checks part and opens a job log', async () => {
     snapshot.current = base({
       checks: {
         state: 'available',
@@ -252,33 +251,10 @@ describe('pull request status', () => {
     await within(checks).findByText('Job log line');
     expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
     expect(snapshot.reads[0]).toBe('checks');
-
-    snapshot.workspacePreview = false;
-    rendered.rerender(tree());
-    // Off: the legacy tabs, with the removed Checks tab falling back to Review.
-    const review = await screen.findByRole('tabpanel', { name: 'Review' });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Review',
-      'Guide',
-    ]);
-    await waitFor(() => expect(snapshot.reads.at(-1)).toBeUndefined());
-    // The checks still read on the one page, with the forge excerpt only.
-    await within(review).findByText('station CI');
-    const details = within(review)
-      .getByText('Details')
-      .closest('details') as HTMLDetailsElement;
-    if (!details.open) fireEvent.click(within(review).getByText('Details'));
-    expect(details.open).toBe(true);
-    expect(within(details).getByText('Expected 1 to be 2')).toBeTruthy();
-    // Settle any read an open disclosure would start.
-    await act(async () => {});
-    expect(within(details).queryByText('Reading job…')).toBeNull();
-    expect(within(details).queryByText('Job log line')).toBeNull();
-    expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
+    rendered.unmount();
   });
 
-  test('the workspace preview gives forge checks and changed files their own tabs', async () => {
-    snapshot.workspacePreview = true;
+  test('forge checks and changed files their own tabs', async () => {
     snapshot.current = base({
       checks: {
         state: 'available',
@@ -354,7 +330,6 @@ describe('pull request status', () => {
   });
 
   test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
-    snapshot.workspacePreview = true;
     snapshot.canComment = true;
     snapshot.current = base({ part: 'checks' });
     vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
@@ -395,7 +370,6 @@ describe('pull request status', () => {
   });
 
   test('a refused approval on Checks requires a fresh review before another attempt', async () => {
-    snapshot.workspacePreview = true;
     snapshot.canApprove = true;
     snapshot.current = base();
     vi.mocked(submitPullRequestReview).mockResolvedValue({
@@ -446,9 +420,8 @@ describe('pull request status', () => {
       true,
     ],
   ])(
-    'the workspace offers Head review only where it is offered: %s',
+    'Head review is a tab only where it is offered: %s',
     async (_label, previews, offered) => {
-      snapshot.workspacePreview = true;
       snapshot.previews = previews;
       snapshot.current = base();
       mount();
@@ -481,6 +454,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Checks');
     expect(
       (await screen.findByText(/Has conflicts with/)).textContent,
     ).toContain('Has conflicts with main.');
@@ -554,6 +528,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Checks');
     expect(await screen.findByText('3 checks passed')).toBeTruthy();
     expect(screen.queryByText(/3 passed$/)).toBeNull();
     expect(
@@ -599,7 +574,12 @@ describe('pull request status', () => {
       pullRequest: { ...base().pullRequest, state },
     });
     mount();
-    expect(await screen.findByText(label)).toBeTruthy();
+    // The state chip, and the readiness line may name it too.
+    expect(
+      (await screen.findAllByText(label)).some((node) =>
+        node.classList.contains('status-pill'),
+      ),
+    ).toBe(true);
   });
 
   test.each([
@@ -699,6 +679,7 @@ describe('pull request status', () => {
         pullRequest: { ...base().pullRequest, mergeability: 'unknown' },
       });
       mount();
+      await openTab('Checks');
       expect(await screen.findByText(text)).toBeTruthy();
       expect(
         screen.getByText(/Mergeability not yet reported for/),
@@ -728,6 +709,7 @@ describe('pull request status', () => {
           </PaneHeadSlotsContext.Provider>
         </QueryClientProvider>,
       );
+      await openTab('Files');
       const wrap = await screen.findByRole('button', { name: 'Wrap lines' });
       const bar = view.container.querySelector(
         '.pull-request-review__diff .diff-panel__bar',
@@ -786,6 +768,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Files');
     const placed = await waitFor(
       () => {
         const body = screen.getByText('Why three?');
@@ -843,6 +826,7 @@ describe('pull request status', () => {
         checks: { state: 'available', partial: false, checks },
       } as Parameters<typeof base>[0]);
       mount();
+      await openTab('Checks');
       const label = await screen.findByText(text);
       expect(label.closest('summary')).toBeTruthy();
       expect(screen.queryByText(/Show (the other )?1 /)).toBeNull();
@@ -850,7 +834,6 @@ describe('pull request status', () => {
   );
 
   test('a failed check in the readiness line reads as a notice, with its icon', async () => {
-    snapshot.workspacePreview = true;
     snapshot.current = base({
       // Mergeable, so the failed check is what the line leads with (a
       // conflict would come first).
@@ -887,6 +870,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Checks');
     expect(
       await screen.findByText(
         'Show the other 3 passed, neutral or skipped checks',
@@ -941,6 +925,7 @@ describe('pull request status', () => {
       },
     });
     mount();
+    await openTab('Files');
     const unplaced = await screen.findByText(
       '1 comment not on the current diff',
     );
@@ -998,6 +983,7 @@ diff --git a/src/inc.ts b/src/inc.ts
       },
     });
     mount();
+    await openTab('Files');
     await waitFor(
       () => expect(screen.getByText('Why delete this?')).toBeTruthy(),
       { timeout: 5_000 },
@@ -1018,6 +1004,7 @@ diff --git a/src/inc.ts b/src/inc.ts
       },
     });
     mount();
+    await openTab('Checks');
     const caveat = await screen.findByText(
       /Some checks are missing\. See GitHub/,
     );
@@ -1068,6 +1055,7 @@ diff --git a/src/inc.ts b/src/inc.ts
       },
     });
     mount();
+    await openTab('Files');
     await waitFor(
       () => expect(screen.getByText('Inside the hunk.')).toBeTruthy(),
       { timeout: 5_000 },

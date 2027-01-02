@@ -32,7 +32,6 @@ import {
   probeExactProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
 import { z } from 'zod';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { DurableTurnHandoff } from '../../services/orchestration/interrupted-turn-recovery.js';
 import {
   emptyWriteAhead,
@@ -183,7 +182,8 @@ function createStationOwner(home: string) {
     isReleased: (id) => releasedOwners.has(id),
     isLocallyLive: (id) => !released && id === owner.id,
   });
-  let preview: FeaturePreviewSelector | undefined;
+  /** The `durableStationAgent` setting, read at each use. */
+  let setting: (() => boolean) | undefined;
   let conversationIdentity: ((sessionId: string) => string) | undefined;
   let recoveryReady: ((input: DurableAgentDescriptor) => boolean) | undefined;
   let reconcile:
@@ -222,8 +222,7 @@ function createStationOwner(home: string) {
       completion: Promise<void>;
     }
   >();
-  const enabled = () =>
-    preview?.select({ enabled: () => true, disabled: () => false }) ?? false;
+  const enabled = () => setting?.() ?? false;
   // One private connection per owner. Journal validation detects peer and local
   // writes; inode replacement retires the handle rather than retaining old authority.
   let handle:
@@ -393,7 +392,7 @@ function createStationOwner(home: string) {
       );
     },
     configure(options: {
-      preview: FeaturePreviewSelector;
+      enabled: () => boolean;
       conversationIdentity?: typeof conversationIdentity;
       authorize?: (input: DurableAgentDescriptor) => Promise<void>;
       onWire?: typeof onWire;
@@ -402,7 +401,7 @@ function createStationOwner(home: string) {
       recoveryReady?: typeof recoveryReady;
       reconcile?: typeof reconcile;
     }) {
-      preview = options.preview;
+      setting = options.enabled;
       conversationIdentity = options.conversationIdentity;
       recoveryReady = options.recoveryReady;
       reconcile = options.reconcile;
@@ -437,7 +436,7 @@ function createStationOwner(home: string) {
         typeof input.options.userId !== 'string'
       )
         throw new Error(
-          'This preview requires a text turn bound to a conversation and user.',
+          'A crash-durable turn requires a text turn bound to a conversation and user.',
         );
       const options: Record<string, unknown> = {};
       const userId = input.options.userId;

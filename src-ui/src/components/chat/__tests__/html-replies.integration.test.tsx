@@ -65,7 +65,6 @@ test('the frame stays loaded through composer changes and only trusted controls 
         '/api/html-replies',
         createHtmlReplyRoutes({
           pages,
-          choicesPreview: { select: (branches) => branches.enabled() },
           actions: () => ({ board }),
           frameOrigin: () => 'http://sandbox.test',
           isInternalRequest: () => false,

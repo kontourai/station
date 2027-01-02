@@ -8,6 +8,7 @@ import {
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import {
   ConversationWorkStateProvider,
   useConversationWorkState,
@@ -21,7 +22,6 @@ import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../views/home/work-facts';
 
 const host = vi.hoisted(() => ({
-  enabled: true,
   scope: {
     apiBase: 'https://station.test',
     authorityKey: 'owner',
@@ -33,8 +33,7 @@ vi.mock('../contexts/ApiBaseContext', async (original) => ({
   useHostRequestAuthorityScope: () => host.scope,
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(host.enabled ? ['conversation-resolution'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 
 const chat: HomeWorkItem = {
@@ -51,14 +50,16 @@ const chat: HomeWorkItem = {
 };
 let records: Record<string, { until: number | null; revision: number }>;
 let online: boolean;
+let supportsWorkState: boolean;
 let supportsSnoozes: boolean;
 let supportsTasks: boolean;
 let writes: string[];
 beforeEach(() => {
+  markHomeStartPainted();
   localStorage.clear();
   records = {};
   online = true;
-  host.enabled = supportsSnoozes = supportsTasks = true;
+  supportsWorkState = supportsSnoozes = supportsTasks = true;
   writes = [];
   vi.spyOn(globalThis, 'setInterval');
   vi.spyOn(globalThis, 'clearInterval');
@@ -71,7 +72,11 @@ beforeEach(() => {
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
-      if (path === '/api/conversations/work-state' && request.method === 'GET')
+      if (
+        path === '/api/conversations/work-state' &&
+        request.method === 'GET'
+      ) {
+        if (!supportsWorkState) return new Response(null, { status: 404 });
         return Response.json({
           success: true,
           data: {
@@ -81,6 +86,7 @@ beforeEach(() => {
             ...(supportsTasks && { keepsTasks: true }),
           },
         });
+      }
       const put = /^\/api\/conversations\/([^/]+)\/work-state$/.exec(path);
       if (put && request.method === 'PUT') {
         const id = decodeURIComponent(put[1]);
@@ -304,10 +310,10 @@ test.each([
   },
 );
 
-test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
+test.each(['no work-state route', 'older', 'peer', 'task', 'third-party'])(
   '%s keeps snoozes local',
   async (kind) => {
-    host.enabled = kind !== 'disabled';
+    supportsWorkState = kind !== 'no work-state route';
     supportsSnoozes = kind !== 'older';
     // A Station from before Tasks could be put off there.
     supportsTasks = kind !== 'task';
@@ -319,10 +325,10 @@ test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
       row,
       new Map([[row.id, { hostDetails: kind !== 'peer' }]]),
     );
-    if (host.enabled)
-      await waitFor(() =>
-        expect(view.result.current.work.supported).toBe(true),
-      );
+    await waitFor(() =>
+      expect(view.result.current.work.query.dataUpdatedAt).toBeGreaterThan(0),
+    );
+    expect(view.result.current.work.supported).toBe(supportsWorkState);
     act(() => view.result.current.home.snooze(chat.id, Date.now() + 60_000));
     expect(view.result.current.shelf).toBe('snoozed');
     expect(writes).toEqual([]);

@@ -1,0 +1,7 @@
+{
+  "revision": "8ed14fdce7db5600047662361ae1f4fdb67d0421",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Work map is a Feature Preview again. Restored its row in the Feature previews table from main, except that PR observations now require the Pull request agent feedback setting (that preview became a setting). Removed Work map from the list of saved-off carries, since runtime-work-follow-up.ts binds the work-follow-up preview again and no longer settles or pauses notices. Checked the row against config/feature-previews/work-follow-up.json and the route's feature_preview_disabled refusal.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-work-follow-up.ts","src-server/services/projects/work-follow-up.ts","config/feature-previews/work-follow-up.json"]}
+  ]
+}

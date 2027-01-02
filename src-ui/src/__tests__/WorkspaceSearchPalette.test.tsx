@@ -19,6 +19,7 @@ import WorkspaceSearchPalette, {
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
+import { stationQueryDefaults } from '../lib/queryDefaults';
 import {
   KnowledgeSearchPanel,
   useKnowledgeSources,
@@ -523,6 +524,41 @@ const findShell: GlobalFindShell = {
   notice: null,
   settingsState: 'idle',
 };
+test('the chats are there each time the search opens', async () => {
+  const chat = {
+    id: 'berth-chat',
+    title: 'Berth list',
+    agentSlug: 'agent',
+    updatedAt: '2026-09-01',
+    messageCount: 1,
+    mutable: true,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) =>
+      new URL(String(input)).pathname === '/api/conversations'
+        ? reply({ items: [chat], hasMore: false })
+        : reply({ ...search(), results: [] }),
+    ),
+  );
+  // The app's own defaults: they decide what a second opening reads.
+  const client = new QueryClient({
+    defaultOptions: { queries: { ...stationQueryDefaults(), retry: false } },
+  });
+  clients.push(client);
+  for (let opening = 0; opening < 2; opening += 1) {
+    const view = render(
+      <QueryClientProvider client={client}>
+        <Harness find={findShell} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+      target: { value: 'berth' },
+    });
+    await screen.findByRole('option', { name: /Open chat/ });
+    view.unmount();
+  }
+});
 test('late work results keep the selected shell row and exact message Back restores the selected option', async () => {
   let finishSearch!: (response: Response) => void;
   const hit = { ...result(), title: 'Cobalt' };

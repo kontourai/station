@@ -1,3 +1,4 @@
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -20,19 +21,27 @@ import './Header.css';
 const loadNavigationHistoryControls = () =>
   import('./NavigationHistoryControls');
 
+/** Back and Forward's place before they load: two toolbar buttons wide. */
+function HistoryPlace() {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ display: 'flex', gap: 'var(--k-space-1)', visibility: 'hidden' }}
+    >
+      <span className="app-toolbar__icon-btn" />
+      <span className="app-toolbar__icon-btn" />
+    </span>
+  );
+}
+
 const loadHeaderBreadcrumb = () => import('./HeaderBreadcrumb');
 
 interface HeaderProps {
   currentView?: NavigationView;
   onNavigate: (view: NavigationView) => void;
-  showNavigationHistory?: boolean;
 }
 
-export function Header({
-  currentView,
-  onNavigate,
-  showNavigationHistory,
-}: HeaderProps) {
+export function Header({ currentView, onNavigate }: HeaderProps) {
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
@@ -144,12 +153,15 @@ export function Header({
         </span>
       </div>
 
-      {showNavigationHistory && !isMobile && !isMobileShell && (
-        <LazyBoundary
-          load={loadNavigationHistoryControls}
-          quiet
-          componentProps={{}}
-        />
+      {!isMobile && !isMobileShell && (
+        <AfterFirstView before={<HistoryPlace />}>
+          <LazyBoundary
+            load={loadNavigationHistoryControls}
+            pending={<HistoryPlace />}
+            quiet
+            componentProps={{}}
+          />
+        </AfterFirstView>
       )}
 
       {/* Breadcrumb — always show where you are: project/layout for project

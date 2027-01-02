@@ -4,7 +4,6 @@ import {
   LOCAL_SPEECH_ID,
   type SpeechStatus,
 } from '../../providers/voice/speechChoice';
-import { InlineLink } from '../InlineLink';
 import { PageRow } from '../PageRow';
 import { SkeletonBlock } from '../state';
 import { SpeechReadiness } from './SpeechReadiness';
@@ -101,17 +100,11 @@ export function DictationDestination({ label }: { label: string }) {
           </p>
         )}
       {voice.localSpeech === 'off' && dictationStatus !== 'ready' && (
+        // Local speech is graduated: off means this Station doesn't serve
+        // it (only a personal Station transcribes), so nothing turns it on.
         <PageRow
           label={`Transcribe on ${station}`}
-          description="Local speech is off."
-          control={
-            <InlineLink
-              to="/settings?view=feature-previews&highlight=feature-previews"
-              className="button button--secondary"
-            >
-              Feature previews
-            </InlineLink>
-          }
+          description="Only a personal Station transcribes speech."
         />
       )}
     </div>

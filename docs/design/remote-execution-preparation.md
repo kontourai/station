@@ -152,7 +152,7 @@ checks run before a new session starts. They do not reserve a runner slot.
 1. **Route seam.** The executing receiver requires an `attemptId` for every
    prepared intent (`execution_preparation_attempt_required`). A verified
    caller sending to a paired Station can let the coordinator reserve and
-   attach that ID with the Remote delegation recovery preview enabled.
+   attach that ID with the Remote delegation recovery setting on.
 2. **Sender gate** (when this Station forwards to a peer). The peer's
    handshake must advertise `portableExecutionOffers`,
    `delegationAttemptClaims` and `executionPreparation`. Preview-managed

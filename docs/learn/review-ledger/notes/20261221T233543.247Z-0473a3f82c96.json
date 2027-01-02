@@ -1,0 +1,13 @@
+{
+  "revision": "cf4278bef8cc16a9f2ea2478a5dd6d3bd01323aa",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the pages citing the API reference against the eng-1 preview retirements: the reference now describes the graduated features and the setting_disabled refusals of the seven new settings, and keeps the old Session group anchor. None of these pages relied on a retired preview's refusal or switch.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the pages citing the API reference against the eng-1 preview retirements: the reference now describes the graduated features and the setting_disabled refusals of the seven new settings, and keeps the old Session group anchor. None of these pages relied on a retired preview's refusal or switch.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the pages citing the API reference against the eng-1 preview retirements: the reference now describes the graduated features and the setting_disabled refusals of the seven new settings, and keeps the old Session group anchor. None of these pages relied on a retired preview's refusal or switch.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with npm run docs:mcp:generate from the canonical docs edited for the eng-1 preview retirements; the shipped topics now match those docs.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

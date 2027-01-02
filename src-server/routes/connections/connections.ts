@@ -34,7 +34,6 @@ import {
   START_REMAINING_HEADER,
   startDeadline,
 } from '../../services/execution-target/start-deadline.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import {
@@ -125,11 +124,6 @@ export function createConnectionRoutes(
     maySignIn?: (c: Context) => boolean;
     /** Whether the request's credential is still the one the boundary admitted. */
     requestCurrent?: (request: Request) => boolean;
-    /**
-     * The `engine-launch-settings` Feature Preview. Without it, a change to an
-     * engine's program is refused as the preview being off.
-     */
-    engineLaunchPreview?: FeaturePreviewSelector;
     /** Whether another Station is asking. It is shown less. */
     isStation?: (c: Context) => boolean;
     /** What is known of each engine and provider; shared with other readers. */
@@ -507,7 +501,6 @@ export function createConnectionRoutes(
                 launchSettings?.type ?? id,
                 body.config,
                 launchSettings?.config,
-                options.engineLaunchPreview,
               );
               if (refused) return { refused };
             }

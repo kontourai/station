@@ -11,7 +11,7 @@
  * a read ends it: Station refuses (the credential no longer reads, the
  * Project is not found), a read times out, a page says more and does not move
  * on, or this Station has no such route
- * (the preview is off, it is hosted, or it is older). Each of those is one
+ * (it is hosted, or it is older). Each of those is one
  * short line and a non-zero exit. Station holds nothing between the reads.
  *
  * `--json` prints this command's own projection: one object for a page, one

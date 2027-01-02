@@ -6,7 +6,6 @@ import {
   isStationAgentIdentity,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
-import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
@@ -51,6 +50,10 @@ import {
   startDeadline,
 } from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  booleanSettingSwitch,
+  keepRetiredPreviewSetting,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import {
   type FlowRunProject,
@@ -792,9 +795,11 @@ export function configureRuntimeSupportServices(
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
-    automationObservationsPreview?: FeaturePreviewSelector | undefined;
-    automationActionsPreview?: FeaturePreviewSelector | undefined;
-    automationNewItemsPreview?: FeaturePreviewSelector | undefined;
+    automationNewItemsSetting?: FeaturePreviewSelector | undefined;
+    /** The `githubAutomationObservations` setting; absent on a hosted Station. */
+    automationObservationsSetting?: FeaturePreviewSelector | undefined;
+    /** The `githubAutomationTasks` setting; absent on a hosted Station. */
+    automationTasksSetting?: FeaturePreviewSelector | undefined;
     pullRequestProviders?: () => readonly IPullRequestProvider[];
     /**
      * Runs automations that target a conversation, through its inbox.
@@ -916,7 +921,6 @@ export function configureRuntimeSupportServices(
         context.orchestrationEventStore?.readTurnFilesChanged(threadId, turnId),
       peerTasks: {
         store: context.orchestrationEventStore,
-        preview: context.featurePreviews.stationFleet,
       },
       readFinishedAlertHold,
       onReplayedDelivery: (notification) =>
@@ -969,30 +973,40 @@ export function configureRuntimeSupportServices(
     undefined,
     context.projectService,
   );
-  // #4508: Task tracker follow-ups ride the same tick, behind their own
-  // Feature Preview; the store is the runtime's, shared with Task briefs.
+  // #4508: Task tracker follow-ups ride the same tick, behind the
+  // `taskTrackerFollowUps` setting (default off), read at each poll and
+  // wake; the store is the runtime's, shared with Task briefs.
   const taskFollowUps = context.taskFollowUps;
   // The lead wake (decision 2) needs the durable event store's lead reader
   // and the conversation inbox; without them follow-ups are recorded only.
   const followUpEventStore = context.orchestrationEventStore;
   let taskFollowUpWake: TaskFollowUpWake | undefined;
   const taskFollowUpPoller = taskFollowUps
-    ? composeTaskFollowUpPoller(
-        context.featurePreviews,
-        isHostedTenantExecutionRequired(),
-        {
-          store: () => taskFollowUps.forWrite(),
-          tasks: context.taskGraphService,
-          reader: new GhGitHubFollowUpReader(),
-          wake: () => taskFollowUpWake,
-          logger: context.logger,
-        },
-      )
+    ? composeTaskFollowUpPoller(isHostedTenantExecutionRequired(), {
+        enabled: () =>
+          context.configLoader.readAppConfigSync().taskTrackerFollowUps ===
+          true,
+        store: () => taskFollowUps.forWrite(),
+        tasks: context.taskGraphService,
+        reader: new GhGitHubFollowUpReader(),
+        wake: () => taskFollowUpWake,
+        logger: context.logger,
+      })
     : undefined;
+  // Graduated 2026-12-21 into the setting. Settings shows the setting only
+  // beside this entry, which mirrors it where the poller is composed.
+  if (taskFollowUpPoller)
+    context.featurePreviews.keepGraduated({
+      id: 'task-tracker-follow-ups',
+      label: 'Task tracker follow-ups',
+      description:
+        'Now a Station setting in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => taskFollowUpPoller.enabled(),
+    });
   if (taskFollowUps && taskFollowUpPoller && followUpEventStore)
     taskFollowUpWake = new TaskFollowUpWake({
       store: () => taskFollowUps.forRead(),
-      enabled: () => taskFollowUpPoller.previewEnabled(),
+      enabled: () => taskFollowUpPoller.enabled(),
       readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
       readLead: createTaskLeadReader({
         eventStore: followUpEventStore,
@@ -1013,12 +1027,11 @@ export function configureRuntimeSupportServices(
       logger: context.logger,
     });
   const automationObservation = composeGitHubAutomationObservation(
-    context.featurePreviews,
+    context.configLoader,
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
-      preview: options.automationObservationsPreview,
-      newItemsPreview: options.automationNewItemsPreview,
+      newItemsSetting: options.automationNewItemsSetting,
       ledger: automationLedger,
       integrationSecretResolver,
       logger: context.logger,
@@ -1028,9 +1041,16 @@ export function configureRuntimeSupportServices(
     !isHostedTenantExecutionRequired() && context.orchestrationEventStore
       ? createAutomationActionsRuntime({
           hosted: false,
-          featurePreviews: context.featurePreviews,
-          actionsPreview: options.automationActionsPreview,
-          newItemsPreview: options.automationNewItemsPreview,
+          // Rules and rules in steps share the one default-off setting.
+          tasksSetting: booleanSettingSwitch(
+            context.configLoader,
+            'githubAutomationTasks',
+          ),
+          stepsSetting: booleanSettingSwitch(
+            context.configLoader,
+            'githubAutomationTasks',
+          ),
+          newItemsSetting: options.automationNewItemsSetting,
           projectMembership: context.projectMembership,
           untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
@@ -1068,27 +1088,19 @@ export function configureRuntimeSupportServices(
       void automationActions?.tick();
     },
   );
-  const repairPreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'isolated-github-repairs',
-        label: 'Isolated GitHub repairs',
-        description:
-          'Run bounded repairs in Docker, then review and separately grant draft PR publication. Can spend provider credits.',
-        unavailable:
-          process.platform === 'win32' ? DOCKER_REPAIRS_ON_WINDOWS : undefined,
-      });
+  // The default-off `isolatedGitHubRepairs` setting replaced its preview. Its
+  // generation advances with each observed change, so turning it off and on
+  // again ends every unused publication grant.
+  const repairSetting = booleanSettingSwitch(
+    context.configLoader,
+    'isolatedGitHubRepairs',
+  );
   const isolatedRepairs = isHostedTenantExecutionRequired()
     ? undefined
     : new IsolatedRepairController({
         home: automationHome,
-        enabled: () =>
-          repairPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) === true,
-        generation: () =>
-          context.featurePreviews.generation('isolated-github-repairs'),
+        enabled: () => repairSetting.enabled(),
+        generation: () => repairSetting.generation(),
         policy: automationStore,
         ledger: () => automationLedger.get(),
         tasks: context.taskGraphService,
@@ -1112,6 +1124,16 @@ export function configureRuntimeSupportServices(
           ? { listenerAdmission: context.listenerAdmission }
           : {}),
       });
+  if (isolatedRepairs)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
+        id: 'isolated-github-repairs',
+        label: 'Isolated GitHub repairs',
+        settingsPlace: 'Agent runs',
+      },
+      () => repairSetting.enabled(),
+    );
   const schedulerService = new SchedulerService({
     logger: context.logger,
     chatDeleted: (conversationId) =>
@@ -1515,12 +1537,6 @@ export function configureRuntimeSupportServices(
     new ToolLibraryService(context.configLoader.getProjectHomeDir()),
     {
       store: personalSnoozes,
-      preview: context.featurePreviews.bind({
-        id: 'attention-snooze',
-        label: 'Attention snooze',
-        description:
-          'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
-      }),
     },
     {
       pullRequestFeedback: options.pullRequestFeedback,

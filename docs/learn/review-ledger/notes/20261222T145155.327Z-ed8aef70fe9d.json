@@ -1,0 +1,7 @@
+{
+  "revision": "681d52a60e39b117457ee17862fbc6da64fc92d3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Main's #6793 only reworded the autopilot-mode row of the Feature previews table, which this branch removes; Autopilot and grants stay documented under Guard rails and safety, matching PermissionsSettings.tsx. No other main change to this page.","inputs":["docs/user/settings.md"]}
+  ]
+}

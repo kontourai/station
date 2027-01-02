@@ -95,7 +95,6 @@ export function createConversationDiscovery(deps: {
     | 'canReviewChat'
     | 'defaultToolsCaller'
     | 'delegatedBy'
-    | 'preview'
     | 'isOwnerDevice'
     | 'current'
     | 'canRead'
@@ -153,24 +152,11 @@ export function createConversationDiscovery(deps: {
         404,
       );
 
-    const enabled = () =>
-      deps.inbox.preview.select({ enabled: () => true, disabled: () => false });
-    const key =
-      enabled() &&
-      conversationAcknowledgementKey(authority, deps.inbox.isOwnerDevice);
-    if (inboxState && !key) {
-      if (enabled()) return denied();
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'conversation-resolution',
-          error:
-            'Enable Open and Settled inbox in Settings → Advanced → Feature previews.',
-        },
-        404,
-      );
-    }
+    const key = conversationAcknowledgementKey(
+      authority,
+      deps.inbox.isOwnerDevice,
+    );
+    if (inboxState && !key) return denied();
     const mayReview = () =>
       key === PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY &&
       deps.inbox.canReview?.(request) === true &&
@@ -312,8 +298,7 @@ export function createConversationDiscovery(deps: {
       ? { nextCursor: Buffer.from(JSON.stringify(after)).toString('base64url') }
       : {};
     if (review) {
-      if (!current() || !enabled() || !mayReview() || !stillVisible())
-        return denied();
+      if (!current() || !mayReview() || !stillVisible()) return denied();
       if (incomplete)
         return c.json(
           { success: false, error: 'Chat review is incomplete.' },
@@ -370,7 +355,7 @@ export function createConversationDiscovery(deps: {
         canSettle,
       });
     }
-    if (!current() || (key && !enabled()) || !stillVisible()) return denied();
+    if (!current() || !stillVisible()) return denied();
     const data: ConversationDiscoveryPage = {
       currentChat: caller
         ? {

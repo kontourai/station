@@ -2,10 +2,7 @@ import {
   type KnowledgeStoreRootView,
   MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
-import {
-  useFeaturePreviewsQuery,
-  useKnowledgeRootsQuery,
-} from '@kontourai/station-sdk';
+import { useKnowledgeRootsQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   type KnowledgeSearchResult,
@@ -52,19 +49,9 @@ export function canAddPersonalNote(root: KnowledgeStoreRootView) {
   );
 }
 
+/** Scoped recall graduated on 2026-12-21: the current authority, if any. */
 export function useScopedRecallAuthority() {
-  const authority = useHostRequestAuthorityScope();
-  const previews = useFeaturePreviewsQuery(
-    authority?.apiBase,
-    { enabled: !!authority, keepPreviousData: false },
-    authority ?? undefined,
-  );
-  return !previews.isError &&
-    previews.data?.some(
-      (preview) => preview.id === 'scoped-recall' && preview.enabled,
-    )
-    ? authority
-    : null;
+  return useHostRequestAuthorityScope() ?? null;
 }
 
 export function KnowledgeSourceSearch({

@@ -23,8 +23,30 @@ const state = vi.hoisted(() => ({
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: state.navigate }),
 }));
+const fleet = vi.hoisted(() => ({
+  flags: new Set<string>(),
+  saved: 1,
+  peers: [] as { environmentId: string }[],
+  /** This device's grant: the operator, or a device without Access. */
+  grant: { kind: 'operator' } as
+    | { kind: 'operator' }
+    | { kind: 'device'; grantedScopes: string[] },
+  asked: [] as boolean[],
+}));
+vi.mock('../../../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({ observation: { grant: fleet.grant } }),
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(),
+  useSurfaceVisibilityFlags: () => fleet.flags,
+}));
+vi.mock('../../../connections/StationConnectionsContext', () => ({
+  useStationConnectionsOptional: () => ({ savedStationCount: fleet.saved }),
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  usePeerCredentialsQuery: ({ enabled }: { enabled: boolean }) => {
+    fleet.asked.push(enabled);
+    return { data: enabled ? fleet.peers : undefined };
+  },
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => state.name,
@@ -37,6 +59,11 @@ import { StationNav } from '../StationNav';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fleet.flags = new Set();
+  fleet.saved = 1;
+  fleet.peers = [];
+  fleet.grant = { kind: 'operator' };
+  fleet.asked = [];
   state.name = 'Studio Mac';
   state.counts = {
     devices: 3,
@@ -45,6 +72,43 @@ beforeEach(() => {
     otherStations: 1,
     saved: 4,
   };
+});
+
+describe('Fleet in the Station page’s list', () => {
+  const fleetLink = () => screen.queryByRole('link', { name: /^Fleet/ });
+
+  it('with one Station there is no Fleet entry', () => {
+    render(<StationNav section="overview" />);
+    expect(fleetLink()).toBeNull();
+  });
+
+  it.each([
+    [
+      'a paired Station',
+      () => {
+        fleet.peers = [{ environmentId: 'env-peer' }];
+      },
+    ],
+    [
+      'a second saved Station',
+      () => {
+        fleet.saved = 2;
+      },
+    ],
+  ] as const)('%s brings the Fleet entry', (_label, arrange) => {
+    arrange();
+    render(<StationNav section="overview" />);
+    expect(fleetLink()).toBeTruthy();
+  });
+
+  it('a device that may not list paired Stations never asks for them', () => {
+    fleet.grant = { kind: 'device', grantedScopes: [] };
+    fleet.peers = [{ environmentId: 'env-peer' }];
+    render(<StationNav section="overview" />);
+    expect(fleet.asked.length).toBeGreaterThan(0);
+    expect(fleet.asked.every((enabled) => !enabled)).toBe(true);
+    expect(fleetLink()).toBeNull();
+  });
 });
 
 describe('the Station page’s left list', () => {

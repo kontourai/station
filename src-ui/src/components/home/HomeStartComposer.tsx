@@ -444,10 +444,8 @@ export function HomeStartComposer({
     context,
     hasMessage || startFiles.length > 0,
   );
-  const workspaceEnabled = previews.has('start-workspace-choice');
   const workspace = useStartWorkspaceChoice(
     JSON.stringify([currentStationKey, context]),
-    workspaceEnabled,
     selection.projectChatDefaults,
   );
   // The Permissions chip's pick rides every selection this composer sends.
@@ -466,10 +464,8 @@ export function HomeStartComposer({
       const chosen = baseStart.startSelection(...args);
       return {
         ...chosen,
-        ...(workspaceEnabled &&
-        workspaceMode &&
-        stationFor(args[0]) === 'current'
-          ? { workspaceMode }
+        ...(workspace.mode && stationFor(args[0]) === 'current'
+          ? { workspaceMode: workspace.mode }
           : {}),
         ...(approvalPick ? { approvalMode: approvalPick } : {}),
         ...(startAutopilot && stationFor(args[0]) === 'current'
@@ -872,7 +868,7 @@ export function HomeStartComposer({
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
       stationFor(target),
-      workspaceEnabled ? workspace.mode : undefined,
+      workspace.mode,
     );
   const worktreeBaseNote = worktreeBaseNoteFor(signInTarget?.agent ?? agent);
   useWorktreeBaseRefresh(

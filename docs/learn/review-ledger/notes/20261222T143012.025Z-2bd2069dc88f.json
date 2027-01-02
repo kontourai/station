@@ -1,0 +1,9 @@
+{
+  "revision": "fe2cd79fc191a99ee5d46992516a9fc11adb8fd4",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Settings / Customize row against tests/settings.spec.ts after its update: it now checks that Settings opens on Overview, clicks topics through the rail, and reaches Settings destinations through Global find, so the row names those. The other claims (phone text size, legacy links, scope captions, save and discard guards, Customize landing sizes) are still asserted by the same tests, which passed 38 of 38 live at 770dc448ec.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec now follows the graduated Settings overview, Global find and the sidebar Apps heading, and its guarded Back checks leaving Settings rather than leaving General. e2e-coverage-matrix.md is the only doc citing it, and its Settings row is updated to match.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

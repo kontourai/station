@@ -279,7 +279,8 @@ export function ProvidersPage({
   // Speech tools belong to Local speech; direct servers to Station Voice.
   const speechPreviews = {
     local: previewOn('local-speech'),
-    endpoints: previewOn('station-voice'),
+    // Station Voice graduated on 2026-12-21: every Station manages them.
+    endpoints: true,
   };
   const models = useModelConnectionsQuery();
   const engines = useEngineConnectionsQuery();
@@ -447,14 +448,12 @@ export function ProvidersPage({
           </PageGroupList>
         )}
       </PageGroup>
-      {(speechPreviews.local || speechPreviews.endpoints) && (
-        <LazyBoundary
-          key={scope?.authorityKey}
-          load={loadSpeechServices}
-          pending={<Skeleton variant="line" />}
-          componentProps={{ scope, ...speechPreviews }}
-        />
-      )}
+      <LazyBoundary
+        key={scope?.authorityKey}
+        load={loadSpeechServices}
+        pending={<Skeleton variant="line" />}
+        componentProps={{ scope, ...speechPreviews }}
+      />
       <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only
         switches accounts if you turn that on for an engine.

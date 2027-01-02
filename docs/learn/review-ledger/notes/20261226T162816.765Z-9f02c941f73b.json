@@ -1,0 +1,7 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked every citing page: only the help text of the two GitHub automation settings changed; ids and routes are unchanged.","inputs":["src-server/generated/settings-registry.json"]}
+  ]
+}

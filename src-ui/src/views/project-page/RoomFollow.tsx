@@ -22,7 +22,6 @@ import { Toggle } from '../../components/Toggle';
 import { useStationConnectionsOptional } from '../../connections/StationConnectionsContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { projectPath } from './project-room-navigation';
 import { roomStandbySetupKey } from './RoomStandbySetup';
@@ -43,10 +42,8 @@ type SourceHint = NonNullable<ProjectRoomBrowserView['continuity']> & {
 };
 
 export function RoomFollow(props: Props) {
-  const flags = useSurfaceVisibilityFlags();
   const resolver = useStationConnectionsOptional();
   if (
-    !flags.has('station-fleet-dashboard') ||
     !resolver?.remoteEnabled ||
     !resolver.ready ||
     !props.view.capabilities.view

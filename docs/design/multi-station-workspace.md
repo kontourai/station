@@ -16,6 +16,8 @@ is an instance. Two Stations can run on the same computer.
 
 The [Station menu](../../src-ui/src/components/header/StationSwitcherMenu.tsx)
 lets a person switch between saved Stations and open **Manage Station**.
+**Manage fleet** appears when the app has saved another Station or the
+current device can see a paired Station.
 The [chat dock](station-connection.md) already supports direct and relayed
 conversations. The Device can reach Studio Mac directly, but the
 [connection context](../../src-ui/src/connections/StationConnectionsContext.tsx)

@@ -709,8 +709,22 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   fetchConversationById.mockResolvedValue(null);
   act(() => navigationStore.navigate('/chats/missing-conversation'));
   expect(screen.queryByRole('button', { name: 'Changes: 1 file' })).toBeNull();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(fetchConversationById).toHaveBeenCalledTimes(2));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  // The failed lookup has already read the missing chat once; Retry reads it
+  // exactly once more.
+  const before = fetchConversationById.mock.calls.length;
+  expect(fetchConversationById).toHaveBeenLastCalledWith(
+    'missing-conversation',
+    expect.anything(),
+  );
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(fetchConversationById).toHaveBeenCalledTimes(before + 1),
+  );
+  expect(fetchConversationById).toHaveBeenLastCalledWith(
+    'missing-conversation',
+    expect.anything(),
+  );
   expect(window.location.pathname).toBe('/chats/missing-conversation');
 });
 
@@ -886,11 +900,8 @@ test('a built-in Chat render error in the hydrated dock offers kernel recovery a
   }
 });
 
-// The connection quota route serves account usage at the read tier (lane O,
-// SS-O1): Details reads account limits only through the scoped account-usage
-// route, so the quota snapshot below must never be read or shown.
 test.each([10080, 300])(
-  'Details never reads the connection quota for account limits (%s minutes)',
+  'Details only shows a weekly account limit for an engine without profiles (%s minutes)',
   async (windowDurationMins) => {
     accountRead.scope = {
       apiBase: 'http://test.local',
@@ -927,21 +938,25 @@ test.each([10080, 300])(
     // The chat header loads lazily.
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-    const region = await screen.findByRole('region', { name: 'Usage' });
-    // Details opens short; Usage is unfolded to show the account's limits.
-    const toggle = within(region).getByRole('button', { name: 'Usage' });
+    const toggle = await screen.findByRole('button', { name: 'Usage' });
     if (toggle.getAttribute('aria-expanded') === 'false')
       fireEvent.click(toggle);
-    const usage = within(region);
-    await waitFor(() =>
-      expect(usage.queryByText('Loading engine account')).toBeNull(),
-    );
-    // The account block loads with Usage; its one read lands after that.
+    const usage = within(toggle.closest('section')!);
     await waitFor(() => expect(accountRead.quotaReads).toBe(1));
+    await waitFor(() =>
+      expect(
+        usage.queryByRole('status', { name: 'Loading engine account' }),
+      ).toBeNull(),
+    );
+    expect(usage.queryByText('Couldn’t read weekly limit')).toBeNull();
     if (windowDurationMins === 10080) {
-      expect(usage.getByText('62% left')).toBeTruthy();
+      expect(
+        await usage.findByRole('meter', { name: 'Weekly limit: 62% left' }),
+      ).toBeTruthy();
     } else {
       expect(usage.queryByText('Weekly limit')).toBeNull();
+      expect(usage.queryByRole('meter', { name: /Weekly limit/ })).toBeNull();
     }
+    expect(accountRead.quotaReads).toBe(1);
   },
 );

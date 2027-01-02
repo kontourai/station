@@ -1,0 +1,75 @@
+{
+  "revision": "12938a4220c4bd7c82bcbdcdb728736c4816021a",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the connectivity owner and live browser reference. Removing Fleet setup leaves the two-Station follow-up and machine-load consent cases in that spec.","inputs":["CONTEXT-MAP.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"README.md","note":"Verified the receipt entry against Task review on personal Stations. Coordinator chat remains an explicit Agent runs setting and the operator has to offer a shared model. The CLI link still covers local access and identity replacement.","inputs":["README.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the proxy and container instructions. The CLI change is confined to the identity command's local refusal text and does not change public ingress or any exposed ports.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The shortcut guide now names This chat and desktop Browser actions. Space capture, local dispatch eligibility and the referenced CLI troubleshooting behavior are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Compared Global find's displayed groups with its selectable rows and the room controls with the operator setup route. The pending check protects an empty destination. Neither the search source nor the transfer grant protocol changed.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/components/search/GlobalFind.tsx","src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked the linked SDK surface. Fleet drive space is still optional caller-specific data and supplies no authority to place work. The separation of evidence from action still holds.","inputs":["docs/decisions/removable-station-defaults.md"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Verified the terminal design against the current private listener. Tickets stay bound to one listener opening on the API socket path and no separate port-plus-one service returns.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the current chat palette, paired-host availability, Inbox actions and settlement projection. Automatic settlement follows pullRequestAgentFeedback on personal Stations and the authority change still isolates older host data.","inputs":["docs/design/chat-composer.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Compared CLI references. The new identity and cutover instructions do not change read-only triage, consent for search or diagnostic redaction.","inputs":["docs/design/cli-triage.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reviewed the identity command, device-proof route, listener and cutover checks. An off private connection keeps its legacy refusal code. Replacement still needs the operator and a matching pin.","inputs":["docs/design/local-host-trust.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/multi-station-workspace.md","note":"Reviewed the referenced chat journey. Fleet no longer needs an enable request. Following up and sharing load still require their respective permissions. This review gives no native device result.","inputs":["docs/design/multi-station-workspace.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the paired proof after removing Fleet toggles. Comparison, draining, exact claim release and the separate execution preparation cases still use the actual receiver. No live two-host run claimed.","inputs":["docs/design/remote-execution-preparation.md","tests/portable-receiver-live-proof.spec.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the API reference for shared agent requests and publication. Changes to personal room setup and capacity do not grant a shared channel any new read, send or model authority.","inputs":["docs/design/shared-task-channels.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"The browser acceptance route still covers paired chat follow-up and revocation. Its Fleet requests no longer write a preview. Older hosts may still withhold paired chat capability. No physical-device qualification. Checked the translated chat menu after integration. Import still depends on history access and another Station must have an eligible saved profile.","inputs":["docs/design/station-connection.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared local administration and terminal ticket behavior. A pinned ticket is confined to one opening of the listener and the plain API cannot redeem it. The socket path is unchanged.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the deployment guide's operator access examples against the environment command. Host identity error guidance does not change request approval, container startup or remote binding.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the room controls, standby setup and mirror routes. Open room waits for the copy check. A pairing and explicit move remain necessary. The separate Task transfer instructions still describe a limited integration.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the API, SDK and CLI entry points. Personal room setup, Fleet capacity and private listener availability follow their own authority checks. The integration guide still directs readers to the appropriate interfaces.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified the This chat group against the command palette and the Browser bindings against desktop and personal-host eligibility. The current chat supplies only actions available to the caller.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Confirmed the Inbox fixture still composes the eager and conversation sheets and exercises touch layout, overflow and actions. Both desktop and mobile Task review cases ran in Chromium.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked list_project_activity and get_session_digest against the current route tests. Project, owner and host restrictions remain after removing preview setup. The focused Project activity and Session suites passed.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Task section test no longer opts into Fleet. Importing an issue still adds backlog work without dispatch. Starter operation identity, retries and exact navigation remain covered separately.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Reconciled the active inventory with the 15 bindings and separated historical recommendations. Current Project activity and Session control tests check caller scope instead of the former off state.","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Reviewed the authenticated point copy, citation lookup, disconnect and Knowledge onboarding steps. Search no longer requires enabling Scoped recall. The point-copy integration passed. Live onboarding was reviewed as source only.","inputs":["docs/plans/memory-and-sources.md","scripts/__tests__/knowledge-snapshot-integration.test.ts","tests/knowledge-onboarding-smoke.spec.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Compared the historical evidence with guest and receiver journeys. Existing runs remain tied to their revisions. Current tests use participant consent and receiver draining without writing retired controls. No new cross-machine result.","inputs":["docs/plans/multiplayer-validation.md","tests/portable-receiver-live-proof.spec.ts","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the personal mirror, contribution review and capacity routes, schedule holds, local cutover and work-state reads. Availability follows host support, settings and current permissions. Legacy refusals are documented separately.","inputs":["docs/reference/api.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Compared the environment identity command with the private listener, signed-in recovery path and cutover behavior. Host options owns the switch and the CLI still distinguishes an old host from a disabled connection.","inputs":["docs/reference/cli.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified that the desktop-host credential still requires device proof to manage pairing, and cutover retires old grants. The updated CLI refusal does not expand Connect authority.","inputs":["docs/reference/connect.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Matched the acceptance instructions to guest handoff and presence. A Commenter opts in and can hide again, the Viewer cannot publish and only the admin can approve. Reviewed journey source, no live model claim.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/guest-agent-handoff.ts","tests/helpers/guest-task-presence.ts","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared room standby read and write contracts with the component's initial reservation. Checking copy status does not move a room. Fleet storage remains optional for a caller and conveys no placement decision.","inputs":["docs/reference/sdk.md","src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Verified the Project schedules hold against the settings registry and the pending new-item filter against GitHub automation observations. Downgrade instructions leave observations on until pending runs settle.","inputs":["docs/user/automations.md"]},
+
+    {"path":"examples/headless-agent/README.md","note":"Checked the headless review example against its catalog read and the paired helper. It requires both hosts to offer Task review and preserves consent and revocation. The exchange suite passed without a live provider.","inputs":["examples/headless-agent/README.md","examples/headless-agent/src/task-review.ts","tests/helpers/independent-task-review.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed the CLI overview and access examples. Only the identity command's disabled-connection guidance changes. Device approval, scopes and triage remain separate.","inputs":["packages/cli/README.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the SDK reference and contributor guidance. Optional Fleet storage and standby controls stay on existing public exports. The package export map and race-test obligations are unchanged.","inputs":["packages/sdk/AGENTS.md"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The layout test still installs the parity plugin through the consent flow. The removed switch was specific to the installed Ops Cockpit example, separate from this fixture's primary chat permission.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/layout-stack-parity.spec.ts"]}
+  ]
+}

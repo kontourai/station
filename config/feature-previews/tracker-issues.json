@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-15",
-  "reviewBy": "2027-01-29",
-  "promotionCriteria": "Verify import, disconnect, explicit comments and transitions, denied access and lost replies on Jira Cloud and Linear from desktop and physical iOS and Android, then observe 30 days without a fix.",
-  "extensions": []
-}

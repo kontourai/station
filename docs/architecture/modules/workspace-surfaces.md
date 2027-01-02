@@ -213,7 +213,7 @@ the app discards its selection. Overview, Chat, Plan and the optional
 finds host-installed ffmpeg/ffprobe or a previously verified pin without network
 access. [Transcriber](../../../src-server/services/transcription/transcriber.ts)
 returns timed local speech, explicit unavailability or a typed failure. The
-Walkthrough importer and the preview-gated Station (local) voice provider consume these seams;
+Walkthrough importer and the personal-host Station (local) voice provider consume these seams;
 the device decoder also uses media resolution.
 
 **Adapters and composition.** [MediaToolsAcquisition](../../../src-server/services/media-tools/media-tools-acquisition.ts)
@@ -226,18 +226,19 @@ operator routes, importer, recognizer and device decoder. One recognizer serves
 both imports and transcription requests: one runs, four wait FIFO with queued
 cancellation, and overflow returns `busy`. The 15-minute deadline includes waiting.
 [Runtime composition](../../../src-server/runtime/bootstrap/local-media-runtime.ts)
-binds the default-off Walkthroughs and Local speech previews. Both media-tools
-routes require either switch; transcription requires Local speech. Existing
-device decoding uses already-present tools independently of these switches.
-Device setup is a second consent path for ffmpeg alone, independent of the
-previews: the operator-only, person-only `POST
+composes them on a personal host, which alone mounts the media-tools,
+transcription and Walkthrough routes. It binds the default-off Walkthroughs
+preview, which every Walkthrough route and Task clip checks, and lists Local
+speech as a graduated entry. The media-tools routes need neither switch,
+since Local speech is always on there; transcription needs none. Existing
+device decoding uses already-present tools. Device setup is a second consent path for ffmpeg alone: the operator-only, person-only `POST
 /api/mobile-devices/toolchain/ffmpeg` passes the literal consent to the same
 acquisition's download operation with only the ffmpeg component
 ([device toolchain service](../../../src-server/services/devices/toolchain/device-toolchain-service.ts)). The
 [guide](../../guides/local-speech.md) owns platform choices and limits; the adjacent
 service and route tests own executable evidence. The UI reconciles the
-Station (local) registration with the live Local speech preview and selected
-Station, records with MediaRecorder, uploads through the SDK, and publishes only
+Station (local) registration with the selected Station's graduated Local
+speech catalog entry, records with MediaRecorder, uploads through the SDK, and publishes only
 a final transcript. Its `transcribing` state and cancellation are public SDK
 contracts. Disabling removes the client provider and aborts its pending work
 when the preview query refreshes; server recognition already admitted continues.
@@ -477,7 +478,7 @@ unbounded fan-out, or a second command-palette registry.
 **Linked pull requests.** A request explicitly including `session` in
 `filters.kinds` also selects `station.linked-pull-requests`. The device preview
 requests it in Search and Project search. The host requires personal mode and
-the Pull request agent feedback preview. The provider reads up to 500 recent
+the `pullRequestAgentFeedback` setting. The provider reads up to 500 recent
 owner-scoped history rows in process, excludes remote environments, applies
 the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
@@ -613,10 +614,10 @@ storage. Retry constructs a fresh Orchestration reader; old wrappers and old
 async authorizers remain stopped and cannot borrow its worker. No broad provider
 shutdown or source replacement is inferred from a failed search cleanup.
 
-**Exact-message inspector (#1436).** The Global find preview combines local work results with
+**Exact-message inspector (#1436).** Global find combines local work results with
 the shell’s command registry. Connected message search remains an explicit
-choice. With the preview off, the command palette offers local Workspace
-search as a separate mode. A lazy read-only inspector consumes
+choice. The chat picker's message search still opens local Workspace search
+as a separate mode. A lazy read-only inspector consumes
 `POST /api/search/read-message` through the public SDK with captured authority.
 The same isolated transcript owner selects prompt/output text from the exact
 canonical event, bounded in SQL before JavaScript materialization. Search-index
@@ -874,8 +875,8 @@ captured request without relaunching it. Request/reconcile routes register the o
 restart or lease expiry requires fresh authorized recovery. Room checkpoint changes
 refresh the UI request handle.
 
-**Coordinator in #general (#5063, preview `project-room-coordinator`).** With the
-preview on, a request in a Project's default channel carries a `coordinator` frame
+**Coordinator in #general (#5063).** Where Station serves it, a request in a
+Project's default channel carries a `coordinator` frame
 (routing instructions and a report per coordinator Task) and its answer is routed
 by [ProjectRoomCoordinator](../../../src-server/services/projects/project-room-coordinator.ts)
 before publication: an answer in place, a card of proposed Tasks bound to the posted
@@ -1050,8 +1051,8 @@ allowlist does not admit document batch settlement, attachments, review, memory
 or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
-the 15-second idle check retained. The `task-collaboration` preview reveals
-member message names and member avatars in the header; it does not grant access.
+the 15-second idle check retained. Task rooms show member message names and
+member avatars in the header; showing them does not grant access.
 Local real-account route tests and fixture-based renders do not establish the
 two-person, two-device acceptance journey.
 
@@ -1274,8 +1275,8 @@ Project identity and migrates legacy state; `browser-pane/BrowserPane.tsx` and
 appearance are registry-applied emulation shared by every viewer and Agent; the
 pane sizes a page it just opened from a narrow stage once and announces changes
 it did not make ([decision](../../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)).
-The off-by-default **Inline browser activity** preview places the same browser
-beside its qualified transcript calls. The
+**Inline browser activity** places the same browser beside its qualified
+transcript calls. The
 [turn projection](../../../src-ui/src/components/chat/BrowserTurnActivity.tsx) owns one
 activity per execution thread, turn and browser session from loaded messages
 and the current stream. The active viewer has a stable transcript-tail owner;
@@ -1309,10 +1310,11 @@ Human claims clear existing snapshot refs, including after hand-back; snapshots
 overlapping any human hold or lacking a bound lease produce no usable refs.
 Media requests are audited when sent, including interrupted requests. The
 live-surface binder restores the saved human appearance on human claims. The current [Browser Agent decision](../../decisions/browser-agent-actions-and-bound-channel.md)
-records the authority constraints and Codex's default-off bound-channel preview.
+records the authority constraints and Codex's bound channel, now the
+default-off **Codex browser and device tools** setting (`codexBoundTools`).
 `codex-bound-tool-channel.ts` fences calls to the Session's current stream and
 turn; `codex-bound-request.ts` carries in-process proof through the HTTP
-bounded-body replacement. With the preview on, `createCodexBoundToolServer`
+bounded-body replacement. With that setting on, `createCodexBoundToolServer`
 also serves the Station Control catalog at `bound` and the adapter mints no
 header token; the resume cursor's `boundCatalog` says whether a resumed thread
 holds that catalog. ACP remains unavailable without independent binding.
@@ -1333,7 +1335,7 @@ generation (a person's to read; agents have no route or tool for it), and
 the registry's `captureScreenshot` serves the pane's screenshot, one capture
 in flight per session.
 
-The default-off Browser artifacts preview also binds `browser-network-log.ts`,
+Browser artifacts also bind `browser-network-log.ts`,
 which retains bounded, redacted request metadata in memory per generation.
 `browser-pick.ts` inspects a viewport point in an isolated world and captures
 an optional target PNG crop after checking page identity. The Browser pane's
@@ -1376,8 +1378,8 @@ view/input/control decisions; absent authority fails closed.
 **Agent feedback.** Device automation publishes accepted tap/swipe geometry in
 the producer's shown-pixel input space, including rotation, and publishes
 non-spatial keyboard/app activity without input text, URLs or app identifiers.
-Both require the Browser experience preview and the current surface/control
-fence. The hub retains at most twelve events per kind of feedback. The existing
+Both require a personal host (Browser experience, formerly a Feature Preview)
+and the current surface/control fence. The hub retains at most twelve events per kind of feedback. The existing
 frames route negotiates `agentActions=2` for activity plus geometry; version 1
 keeps its old geometry-only payload. A viewer falls back to version 1 only when
 the host returns HTTP 400 with `invalid-request` and either names

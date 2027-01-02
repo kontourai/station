@@ -1308,7 +1308,6 @@ test.describe
       const policy = '/api/project-contributions/capacity';
       const query = '/api/project-contributions/query';
       const placement = '/api/project-contributions/placement';
-      const preview = '/api/feature-previews/station-fleet-dashboard';
       const offer = {
         portableProjectId: current.portableProjectId,
         resourceId: current.resourceId,
@@ -1343,17 +1342,6 @@ test.describe
           headers: sender,
           body: input,
         });
-      expect((await compare()).status).toBe(404);
-      for (const [base, headers] of [
-        [current.controller.api, sender],
-        [current.receiver.api, receiver],
-      ] as const) {
-        const enabled = await api(base, 'PUT', preview, {
-          headers,
-          body: { enabled: true },
-        });
-        expect(enabled.status, JSON.stringify(enabled.payload)).toBe(200);
-      }
       const before = await api(current.receiver.api, 'GET', policy, {
         headers: receiver,
       });
@@ -1406,19 +1394,6 @@ test.describe
       const resumed = await change(paused.payload.data.revision, false);
       expect(resumed.status).toBe(200);
       expect((await compare()).payload.data.recommendedId).toBe(environmentId);
-      for (const [base, headers] of [
-        [current.controller.api, sender],
-        [current.receiver.api, receiver],
-      ] as const) {
-        expect(
-          (
-            await api(base, 'PUT', preview, {
-              headers,
-              body: { enabled: false },
-            })
-          ).status,
-        ).toBe(200);
-      }
     });
 
     test('Flow races two requests for one issue, starts one real receiver turn and releases the exact claim', async () => {
@@ -1432,12 +1407,6 @@ test.describe
           current.controller.ui,
         ),
       );
-      const receiver = operatorHeaders(current.receiverLocalCredential);
-      const preview = '/api/feature-previews/station-fleet-dashboard';
-      const stations = [
-        [base, headers],
-        [current.receiver.api, receiver],
-      ] as const;
       const project = `/api/projects/${CONTROLLER_SLUG}`;
       const list = project + '/work-items';
       const endpoint = list + '/assignments';
@@ -1450,131 +1419,109 @@ test.describe
         get(list + '/claim?subjectId=' + encodeURIComponent(FLOW_ISSUE));
       const act = (body: unknown) =>
         api(base, 'POST', endpoint, { headers, body });
-      for (const [origin, auth] of stations) {
-        expect(
-          (
-            await api(origin, 'PUT', preview, {
-              headers: auth,
-              body: { enabled: true },
-            })
-          ).status,
-        ).toBe(200);
-      }
-      try {
-        const board = await get(list);
-        expect(board.providers).toContainEqual(
-          expect.objectContaining({
-            identity: expect.objectContaining({ kind: 'flow-agents-github' }),
-            available: true,
-            items: [
-              expect.objectContaining({
-                workItemRef: FLOW_ISSUE,
-                status: 'ready',
-              }),
-            ],
-          }),
-        );
-        const localProjectId = (await get(project + '/identity')).association
-          .localProjectId;
-        const { environmentId, updatedAt } = (
-          await get('/api/environments/peers')
-        ).find(
-          (row: JsonRecord) =>
-            row.environmentId === current.receiverEnvironmentId,
-        );
-        expect(await claim()).toMatchObject({ state: 'free' });
-        const baseline = await captureEffectBaseline(current);
-        const send = () =>
-          act({
-            action: 'send',
-            input: {
-              requestId: randomUUID(),
-              localProjectId,
-              portableProjectId: current.portableProjectId,
-              resourceId: current.resourceId,
+      const board = await get(list);
+      expect(board.providers).toContainEqual(
+        expect.objectContaining({
+          identity: expect.objectContaining({ kind: 'flow-agents-github' }),
+          available: true,
+          items: [
+            expect.objectContaining({
               workItemRef: FLOW_ISSUE,
-              agentId: current.museAgentSlug,
-              environmentId,
-              peerUpdatedAt: updatedAt,
-            },
-          });
-        const responses = await Promise.all([send(), send()]);
-        expect(
-          responses.map((row) => row.status).sort(),
-          JSON.stringify(responses),
-        ).toEqual([200, 409]);
-        const accepted = responses.find((row) => row.status === 200)!.payload
-          .data;
-        expect(accepted).toMatchObject({
-          state: 'accepted',
-          workItemRef: FLOW_ISSUE,
-          environmentId,
-          taskId: expect.stringMatching(/^task:/),
-          turnId: expect.any(String),
-        });
-        const held = await claim();
-        expect(held).toMatchObject({
-          state: 'claimed',
-          actor: {
-            host: environmentId,
-            runtime: 'station',
-            sessionId: expect.any(String),
+              status: 'ready',
+            }),
+          ],
+        }),
+      );
+      const localProjectId = (await get(project + '/identity')).association
+        .localProjectId;
+      const { environmentId, updatedAt } = (
+        await get('/api/environments/peers')
+      ).find(
+        (row: JsonRecord) =>
+          row.environmentId === current.receiverEnvironmentId,
+      );
+      expect(await claim()).toMatchObject({ state: 'free' });
+      const baseline = await captureEffectBaseline(current);
+      const send = () =>
+        act({
+          action: 'send',
+          input: {
+            requestId: randomUUID(),
+            localProjectId,
+            portableProjectId: current.portableProjectId,
+            resourceId: current.resourceId,
+            workItemRef: FLOW_ISSUE,
+            agentId: current.museAgentSlug,
+            environmentId,
+            peerUpdatedAt: updatedAt,
           },
         });
-        const lookup = await pollLookupAccepted(current, held.actor.sessionId);
-        expect(lookup).toMatchObject({
-          taskId: accepted.taskId,
-          turnId: accepted.turnId,
-        });
-        await poll(
-          'the matched receiver turn to release its Flow claim',
-          240_000,
-          async () => {
-            const checked = await act({
-              action: 'check',
-              requestId: accepted.requestId,
-              localProjectId,
-            });
-            expect(checked.status, JSON.stringify(checked.payload)).toBe(200);
-            return checked.payload.data.state === 'closed';
-          },
-        );
-        expect(
-          await get(
-            endpoint + '?localProjectId=' + encodeURIComponent(localProjectId),
-          ),
-        ).toEqual([
-          expect.objectContaining({
+      const responses = await Promise.all([send(), send()]);
+      expect(
+        responses.map((row) => row.status).sort(),
+        JSON.stringify(responses),
+      ).toEqual([200, 409]);
+      const accepted = responses.find((row) => row.status === 200)!.payload
+        .data;
+      expect(accepted).toMatchObject({
+        state: 'accepted',
+        workItemRef: FLOW_ISSUE,
+        environmentId,
+        taskId: expect.stringMatching(/^task:/),
+        turnId: expect.any(String),
+      });
+      const held = await claim();
+      expect(held).toMatchObject({
+        state: 'claimed',
+        actor: {
+          host: environmentId,
+          runtime: 'station',
+          sessionId: expect.any(String),
+        },
+      });
+      const lookup = await pollLookupAccepted(current, held.actor.sessionId);
+      expect(lookup).toMatchObject({
+        taskId: accepted.taskId,
+        turnId: accepted.turnId,
+      });
+      await poll(
+        'the matched receiver turn to release its Flow claim',
+        240_000,
+        async () => {
+          const checked = await act({
+            action: 'check',
             requestId: accepted.requestId,
-            state: 'closed',
-            outcome: 'completed',
-            turnId: accepted.turnId,
-            taskId: accepted.taskId,
-          }),
-        ]);
-        expect(await claim()).toMatchObject({ state: 'free' });
-        const launches = (await current.museExecLaunches()).slice(
-          baseline.launches,
-        );
-        expect(launches).toHaveLength(1);
-        expect(launches[0]!.cwd).toBe(current.receiverExecutionRoot);
-        expect(launches[0]!.argv).toContain('echo');
-        expect(
-          launches[0]!.argv.some((arg) =>
-            arg.includes('portable-proof/repo#593'),
-          ),
-        ).toBe(true);
-      } finally {
-        for (const [origin, auth] of stations)
-          expect(
-            (
-              await api(origin, 'PUT', preview, {
-                headers: auth,
-                body: { enabled: false },
-              })
-            ).status,
-          ).toBe(200);
-      }
+            localProjectId,
+          });
+          expect(checked.status, JSON.stringify(checked.payload)).toBe(200);
+          return checked.payload.data.state === 'closed';
+        },
+      );
+      expect(
+        await get(
+          endpoint + '?localProjectId=' + encodeURIComponent(localProjectId),
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          requestId: accepted.requestId,
+          state: 'closed',
+          outcome: 'completed',
+          turnId: accepted.turnId,
+          taskId: accepted.taskId,
+        }),
+      ]);
+      expect(await claim()).toMatchObject({ state: 'free' });
+      const launches = (await current.museExecLaunches()).slice(
+        baseline.launches,
+      );
+      expect(launches).toHaveLength(1);
+      expect(launches[0]!.cwd).toBe(current.receiverExecutionRoot);
+      expect(launches[0]!.argv).toContain('echo');
+      expect(
+        launches[0]!.argv.some((arg) =>
+          arg.includes('portable-proof/repo#593'),
+        ),
+      ).toBe(true);
     });
 
     test('delegates a project-portable turn and completes it on the receiver via the echo provider', async () => {

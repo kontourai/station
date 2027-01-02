@@ -9,6 +9,14 @@ export function composeLocalMedia(home: string) {
   return { mediaTools, transcriber };
 }
 
+/**
+ * Local speech graduated on 2026-12-21; Walkthroughs stays a Feature Preview
+ * (owner decision 2026-12-23: with Visual assistance it becomes one feature,
+ * "Show it", after the first Stable). Bound only on a personal host, where
+ * the media routes are mounted. Clients read the local-speech entry as "this
+ * Station serves it". The media-tool download both share stays open: it
+ * served Walkthroughs or Local speech, and Local speech is always on.
+ */
 export function bindLocalMediaPreviews(
   featurePreviews: FeaturePreviewRegistry,
 ) {
@@ -18,22 +26,12 @@ export function bindLocalMediaPreviews(
     description:
       'Import narrated screen recordings into Walkthroughs that agents can read. Processing stays on this Station; missing media and speech tools need a one-time consented download.',
   });
-  const localSpeechPreview = featurePreviews.bind({
+  featurePreviews.keepGraduated({
     id: 'local-speech',
     label: 'Local speech',
     description:
-      'Record English voice input with Station (local), then transcribe it on this Station after recording stops. Missing tools and the speech model need a one-time consented download; recognition shares a bounded queue with Walkthroughs.',
+      'Now part of Settings › Chat and voice. This switch can no longer be changed.',
+    enabled: () => true,
   });
-  const mediaToolsPreview = {
-    select: <T>(branches: { enabled: () => T; disabled: () => T }): T =>
-      walkthroughsPreview.select({
-        enabled: branches.enabled,
-        disabled: () => localSpeechPreview.select(branches),
-      }),
-  };
-  return {
-    walkthroughsPreview,
-    localSpeechPreview,
-    mediaToolsPreview,
-  };
+  return { walkthroughsPreview };
 }

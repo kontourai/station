@@ -66,6 +66,7 @@ export function renderSettingRow({
   definition,
   value,
   readOnly,
+  unavailable,
   provenance,
   onChange,
   runtimeDefault,
@@ -198,11 +199,15 @@ export function renderSettingRow({
             <>
               <SettingDescription definition={definition} />
               {now}
+              {unavailable && (
+                <span id={`${key}-unavailable`}>{unavailable}</span>
+              )}
             </>
           }
           status={badge}
           control={
             <Toggle
+              describedBy={unavailable ? `${key}-unavailable` : undefined}
               checked={(value ?? definition.defaultValue) === true}
               disabled={locked}
               onChange={(checked) => {
