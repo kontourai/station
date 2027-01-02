@@ -1,0 +1,7 @@
+{
+  "revision": "8a08c2d6ced70aa9742d54b67d022d02aec55083",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"NativeShellPreviews was renamed to NativeShellStatus when its two previews were retired. Checked Native status indicators against the new file: the iOS icon still mirrors the Needs you count and the Linux tray still opens Station and shows the pending local access count. Both now run without a preview switch, as the page already says.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}
