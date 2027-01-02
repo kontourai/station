@@ -125,6 +125,7 @@ describe('registry', () => {
         'cancel_coordination_subscription',
         'interrupt_session',
         'list_project_activity',
+        'list_conversations',
         'claim_work',
         'release_claim',
         'html_preview',
@@ -383,6 +384,9 @@ describe('composition', () => {
     expect(only('wait_session')?.sections.map((s) => s.id)).toEqual([
       'sessions',
     ]);
+    expect(only('list_conversations')?.text).toContain(
+      'Find chats via `list_conversations`. Report gaps.',
+    );
     expect(only('list_agents', 'get_task')).toBeUndefined();
     expect(only('delegate_task')?.sections.map((s) => s.id)).toEqual([
       'orchestration',
@@ -641,7 +645,7 @@ describe('digest and wrapper', () => {
 // `54be624b39` (`git show 54be624b39:` this module, run on 2026-12-18 against
 // these exact inputs), recorded as `sha256[0..16]:bytes` of the text. They
 // include the engine setup button and return prompt updates, and the
-// shorter Session and file handoff guidance in the whole-catalog case.
+// shorter Session, chat discovery, browser and file guidance in the whole-catalog case.
 // The guidance on when to delegate came
 // later and is said to every session that can delegate, so it is set aside
 // here, by its exact lines; anything else that changes still fails.
@@ -698,7 +702,7 @@ describe('a session without the default set is told what the base commit told it
         toolSearch: true,
         controlTools: new Set(CATALOG),
       },
-      'a437ab5c913fa9b0:5233',
+      '0eb477ec07ceee70:5207',
     ],
   };
 

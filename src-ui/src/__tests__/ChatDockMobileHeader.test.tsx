@@ -105,7 +105,6 @@ function renderHeader(
     onOpenSessionContext?: (trigger: HTMLElement | null) => void;
     sessionInventory?: { sessionId: string; chatStoreId: string };
     onToggleInbox?: ReturnType<typeof vi.fn<() => void>>;
-    sessionProjectMismatchLabel?: string | null;
     dockToggle?: ChatDockMobileDockToggle | null;
     projectScope?: { name: string; onClear: () => void } | null;
     agentIdentity?: { name: string; slug: string; icon?: string } | null;
@@ -172,7 +171,6 @@ function renderHeader(
         showConnection={overrides.showConnection ?? true}
         sessionTitle="New chat"
         reportedStart={overrides.reportedStart}
-        sessionProjectMismatchLabel={overrides.sessionProjectMismatchLabel}
         projectScope={
           overrides.projectScope === null
             ? undefined

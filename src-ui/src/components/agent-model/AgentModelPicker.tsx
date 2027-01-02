@@ -64,6 +64,7 @@ import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailable
 import { formatContextWindow } from '../session/SessionModelPicker';
 import { StaleModelCatalogNote } from '../session/StaleModelCatalogNote';
 import { Empty, SkeletonList } from '../state';
+import { LastingState } from '../state/LastingState';
 import {
   agentModelSections,
   orderAgentModelEntries,
@@ -470,7 +471,7 @@ export function AgentModelPicker({
             rail === COLLECTIONS
               ? entries.find((entry) => entry.slug === owner)?.name
               : undefined,
-            model.unavailableReason,
+            model.unavailableReason ?? model.routeWarning,
           ]
             .filter(Boolean)
             .join(' ')}
@@ -499,7 +500,11 @@ export function AgentModelPicker({
               {entries.find((entry) => entry.slug === owner)?.name}
             </small>
           )}
-          {model.unavailableReason && <small>{model.unavailableReason}</small>}
+          {(model.unavailableReason ?? model.routeWarning) && (
+            <LastingState>
+              <small>{model.unavailableReason ?? model.routeWarning}</small>
+            </LastingState>
+          )}
           {selected && (
             <CheckGlyph
               className="agent-model-picker__check"

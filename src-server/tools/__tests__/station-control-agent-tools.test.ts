@@ -59,6 +59,7 @@ describe('station-control agent tools', () => {
       Record<string, { safeParse(value: unknown): unknown }>
     >();
     registerAgentTools({
+      conversationAccess: { read: false, settle: false, bound: false },
       tool: (
         name: string,
         _description: string,
@@ -137,6 +138,7 @@ describe('station-control agent tools', () => {
         (args: Record<string, unknown>) => Promise<unknown>
       >();
       registerAgentTools({
+        conversationAccess: { read: false, settle: false, bound: false },
         tool: (
           name: string,
           _description: string,

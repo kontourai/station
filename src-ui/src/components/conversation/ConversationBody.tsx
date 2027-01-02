@@ -8,7 +8,6 @@ import {
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ENGINE_MEMORY_EXHAUSTED_CODE,
-  ENGINE_SIGN_IN_REQUIRED_CODE,
   isAcpFamilyEngine,
   isSteerConflictCode,
 } from '@kontourai/station-contracts/provider';
@@ -87,6 +86,7 @@ import {
 } from '../../utils/approvalMode';
 import { ambientContextForSend } from '../../utils/chatAmbientContext';
 import {
+  chatErrorHintFor,
   formatChatErrorDisplay,
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
@@ -118,6 +118,7 @@ import type {
   ModelProviderOption,
   SelectableModel,
 } from '../../utils/modelCapabilities';
+import { modelRouteFailureLabel } from '../../utils/modelRouteFailure';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { accountableHumanFromUser } from '../../utils/ownerAttribution';
 import {
@@ -1204,12 +1205,15 @@ function LiveConversationBody({
         : activeSession,
     [activeSession, transcript.enabled, displayedTranscriptMessages],
   );
-  // Its card offers the sign-in, so the notice at the box would repeat it.
-  const lastTurnRefusedSignIn = Boolean(
-    renderedSession.messages
-      .at(-1)
-      ?.content?.includes(`[CHAT_ERROR:${ENGINE_SIGN_IN_REQUIRED_CODE}]`),
-  );
+  const lastMessage = renderedSession.messages.at(-1);
+  const latestMarker =
+    lastMessage?.role === 'user'
+      ? lastMessage.content?.match(
+          /^\[SYSTEM_EVENT\]\s*\[CHAT_ERROR(?::([\w-]+))?\]\s*([\s\S]*)$/,
+        )
+      : undefined;
+
+  const [dismissedIncident, setDismissedIncident] = useState<string>();
   const latestFork = useMemo(
     () => (onLatestForkSource ? latestSideChatSource(renderedSession) : null),
     [onLatestForkSource, renderedSession],
@@ -1322,16 +1326,58 @@ function LiveConversationBody({
    * the marker/projection embed the former and the ephemeral notice (and
    * the banner itself) print the latter.
    */
+  const cause = latestMarker?.[2] ?? failureText;
+  const failedEngine =
+    activeOrchestrationSession?.provider ??
+    activeSession.orchestrationProvider ??
+    activeSession.provider;
+  const latestFailure = cause
+    ? translateChatError({
+        message: cause,
+        code: latestMarker
+          ? latestMarker[1]
+          : activeOrchestrationSession?.failureCode,
+        engineId: failedEngine,
+      })
+    : undefined;
+  const incidentKey = JSON.stringify([
+    station?.runtimeKey ?? mentionRequestScope?.authorityKey ?? apiBase,
+    activeSession.id,
+    activeSession.currentSessionId,
+    lastMessage?.turnId ??
+      activeOrchestrationSession?.lastTurnTerminalTurnId ??
+      lastMessage?.timestamp ??
+      activeOrchestrationSession?.lifecycleChangedAt ??
+      activeOrchestrationSession?.updatedAt,
+    activeOrchestrationSession?.lastTurnTerminalInvocationId,
+    latestFailure?.title,
+  ]);
+  const showIncident =
+    !activeSession.replay &&
+    !turnInFlight &&
+    !recoveryOpen &&
+    !resolvingOpen &&
+    dismissedIncident !== incidentKey;
+  // The stored transcript recreates a marker only for the newest failed turn.
+  // An agent-wide warning, or a failed turn in a different chat, cannot speak here.
+  const incident =
+    latestFailure?.incident &&
+    (failureText !== null || (!activeOrchestrationSession && latestMarker)) &&
+    !activeSession.usageLimitStopped &&
+    !activeOrchestrationSession?.lastRuntimeErrorUsageLimit
+      ? latestFailure
+      : undefined;
   const refusedSignIn =
-    failureText !== null &&
-    !lastTurnRefusedSignIn &&
-    translateChatError({
-      message: failureText,
-      code: activeOrchestrationSession?.failureCode,
-    }).signIn === true;
+    failureText !== null && !latestMarker && latestFailure?.signIn === true;
+  const failedRoute =
+    activeOrchestrationSession?.modelRoute?.label ??
+    lastMessage?.model ??
+    activeOrchestrationSession?.model ??
+    activeSession.model;
   const bannerFailureText =
     failureText !== null &&
     (refusedSignIn ||
+      (incident && !activeSession.replay) ||
       transcriptCarriesFailureText(renderedSession.messages, [
         failureText,
         translateChatError({ message: failureText }).body,
@@ -2106,11 +2152,23 @@ function LiveConversationBody({
             }
           : model,
     );
+  const executionBinding = chatExecutionBinding(activeSession, agents);
+  const routeWarnings =
+    executionBinding?.execution?.agentConnectionId === engineId &&
+    executionBinding?.routeFailures
+      ? new Map(
+          executionBinding.routeFailures.map(({ model, reason }) => [
+            model,
+            modelRouteFailureLabel(reason),
+          ]),
+        )
+      : undefined;
   const scopedPickerModels =
     activeSession.agentSlug && availableModels.length > 0
       ? [
           ...availableModels.map((model) => ({
             ...model,
+            routeWarning: routeWarnings?.get(model.id) ?? model.routeWarning,
             executionAgentId: activeSession.executionAgentId,
             available: chatInput.canModelSelect && model.available !== false,
             unavailableReason: chatInput.canModelSelect
@@ -2126,7 +2184,6 @@ function LiveConversationBody({
   // `chatExecutionBinding` and `chatEngineIdentity` (utils/engine.ts) own
   // which Agent runs this chat and which engine it names; the dock header
   // reads the same two rules.
-  const executionBinding = chatExecutionBinding(activeSession, agents);
   const engineIdentity = chatEngineIdentity({
     orchestrationProvider: activeSession.orchestrationProvider,
     currentSessionId:
@@ -2149,7 +2206,7 @@ function LiveConversationBody({
     engineIdentity.relation === 'no-session' ? undefined : executionEngineLabel;
   const mayNotSignIn = useMayNotSignIn(
     engineId,
-    refusedSignIn || lastTurnRefusedSignIn || Boolean(agent?.signInExpired),
+    latestFailure?.signIn === true,
   );
   const refusingEngineLabel =
     sessionEngineLabel ?? engineDisplayLabel(engineId ?? '') ?? undefined;
@@ -2295,6 +2352,7 @@ function LiveConversationBody({
                 message: chatErrorText,
                 code: chatErrorCode,
                 engineName: refusingEngineLabel,
+                engineId: failedEngine,
                 providerName: silentProvider.current,
               })
             : undefined;
@@ -2491,6 +2549,7 @@ function LiveConversationBody({
       activeSession.id,
       activeSession.replay,
       engineId,
+      failedEngine,
       refusingEngineLabel,
       signedInAt,
       mayNotSignIn,
@@ -3333,20 +3392,26 @@ function LiveConversationBody({
         unproven the banner does not render at all, so it cannot contradict
         the recovery notice's "Sending is paused".
       */}
-      {!refusedSignIn &&
-        !lastTurnRefusedSignIn &&
-        agent?.signInExpired &&
-        engineId && (
-          <ChatSignInNotice
-            refusedHere={false}
-            engineName={refusingEngineLabel}
-            signedInAgain={false}
-            mayNotSignIn={mayNotSignIn}
-            onSignIn={() => signInTo(engineId)}
-          />
-        )}
-      {refusedSignIn && !recoveryOpen && !resolvingOpen && !turnInFlight && (
+      {incident && showIncident && (
+        <AttachedNotice
+          className="chat-dock__session-failure"
+          notice={{
+            tone: 'warning',
+            text:
+              (incident.incident === 'tool'
+                ? 'Tool sign-in required'
+                : incident.title) +
+              (incident.incident === 'provider' && failedRoute
+                ? ` · ${failedRoute}`
+                : ''),
+            detail: !latestMarker && chatErrorHintFor(incident, callerAccess),
+            onDismiss: () => setDismissedIncident(incidentKey),
+          }}
+        />
+      )}
+      {refusedSignIn && showIncident && (
         <ChatSignInNotice
+          onDismiss={() => setDismissedIncident(incidentKey)}
           engineName={refusingEngineLabel}
           signedInAgain={
             Date.parse(activeOrchestrationSession?.updatedAt ?? '') <

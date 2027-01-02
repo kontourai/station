@@ -141,6 +141,7 @@ export function MobileInboxTools({
             haspopup: searchHasPopup,
             onSelect: onSearch,
           },
+          ...sources.filter((item) => item.key === 'review'),
           { key: 'filters', label: 'Filter chats', onSelect: openFilters },
           { key: 'select', label: 'Select conversations', onSelect: onSelect },
           { key: 'arrange', label: 'Arrange sections', onSelect: onArrange },
@@ -284,22 +285,24 @@ export function MobileInboxTools({
                 </div>
               </fieldset>
             )}
-            {sources.length > 0 && (
+            {sources.some((item) => item.key !== 'review') && (
               <fieldset>
                 <legend>Other chats</legend>
                 <div className="mobile-inbox-filters__choices">
-                  {sources.map((source) => (
-                    <Button
-                      key={source.key}
-                      variant="ghost"
-                      onClick={() => {
-                        setFilters(false);
-                        source.onSelect();
-                      }}
-                    >
-                      {source.label}
-                    </Button>
-                  ))}
+                  {sources
+                    .filter((item) => item.key !== 'review')
+                    .map((source) => (
+                      <Button
+                        key={source.key}
+                        variant="ghost"
+                        onClick={() => {
+                          setFilters(false);
+                          source.onSelect();
+                        }}
+                      >
+                        {source.label}
+                      </Button>
+                    ))}
                 </div>
               </fieldset>
             )}

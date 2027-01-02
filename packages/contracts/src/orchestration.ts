@@ -2576,6 +2576,35 @@ export type ConversationReadProvenance =
       };
     };
 
+/** A title in the owner's inventory does not confer transcript or write access. */
+export interface ConversationDiscoveryQuery {
+  agent?: string;
+  inboxState?: 'open' | 'settled';
+  source?: 'runtime' | 'store';
+  cursor?: string;
+  limit?: number;
+}
+
+export interface ConversationDiscoveryPage {
+  currentChat: { id: string; projectSlug: string | null } | null;
+  items: Array<{
+    id: string;
+    title: string | null;
+    agentSlug: string;
+    projectSlug: string | null;
+    updatedAt: string;
+    source: 'runtime' | 'store';
+    hasActiveTurn?: boolean;
+    canRead: boolean;
+    canSettle: boolean;
+  }>;
+  /** Coverage of the filtered, owner-visible inventory on this Station only. */
+  coverage: 'partial' | 'complete';
+  sources: Array<'runtime' | 'store'>;
+  hasMore: boolean;
+  nextCursor?: string;
+}
+
 export interface ConversationReadPage {
   conversationId: string;
   access: 'own' | 'scope' | 'reference' | 'person';

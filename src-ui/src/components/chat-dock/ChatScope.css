@@ -1,0 +1,111 @@
+.chat-scope,
+.chat-workspace-header button.chat-scope {
+  display: flex;
+  flex-wrap: wrap;
+  max-block-size: 1.2em;
+  overflow: hidden;
+  align-content: flex-start;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: normal;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+button.chat-scope {
+  cursor: pointer;
+}
+
+.chat-scope__project {
+  flex: none;
+  max-inline-size: calc(100% - 1em - var(--k-space-1));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--st-w-strong);
+}
+
+.chat-scope > svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+.chat-scope > :last-child:not(svg, bdi) {
+  flex: 1 1 5em;
+  min-inline-size: 0;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-scope:hover .chat-scope__project,
+.chat-scope:focus-visible .chat-scope__project {
+  color: var(--k-text);
+}
+
+.chat-scope-details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-3) var(--k-space-4);
+  margin: 0;
+}
+
+.chat-scope-details dt,
+.chat-scope-note {
+  color: var(--k-text-muted);
+}
+
+.chat-scope-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-scope-note {
+  margin: var(--k-space-4) 0 0;
+  font-size: var(--k-text-sm);
+}
+
+.chat-workspace-header__title-zone
+  .chat-workspace-header__title:has(.chat-scope) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+  line-height: 1.2;
+}
+
+.chat-workspace-header__title .chat-scope {
+  grid-column: 1 / -1;
+}
+
+.chat-workspace-header[data-panel] .chat-scope {
+  max-inline-size: min(12em, 24vw);
+}
+
+.chat-scope small {
+  font-weight: normal;
+}
+
+.chat-dock__mobile-identity-lines:has(.chat-scope),
+.chat-workspace-header[data-mobile]
+  .chat-workspace-header__title:has(.chat-scope) {
+  position: relative;
+  min-block-size: var(--st-touch);
+  align-content: center;
+}
+
+/* A tap anywhere on the phone's two lines opens the same details. */
+:is(.chat-dock__mobile-identity-lines, .chat-workspace-header[data-mobile])
+  button.chat-scope::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}

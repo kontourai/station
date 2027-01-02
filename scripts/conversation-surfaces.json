@@ -274,7 +274,8 @@
     "src-ui/src/components/conversation/useRecordConversationController.ts",
     "src-ui/src/components/conversation/task-conversation-actions.ts",
     "src-ui/src/workspace-panes/agents/ChildWorkTranscript.tsx",
-    "src-ui/src/components/chat-dock/ChildChatNavigation.tsx"
+    "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+    "src-ui/src/components/chat-dock/LiveChildReader.tsx"
   ],
   "contracts": [
     {

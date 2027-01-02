@@ -1239,6 +1239,11 @@ provider-observed identity separately. Neither proves that every historical
 message fit in context, that a turn completed, or that cross-machine migration
 worked. Private resume-enforcement inputs are excluded from public start inputs.
 
+`ConversationDiscoveryQuery` optionally filters by Agent, source and Inbox
+state. `ConversationDiscoveryPage` identifies the calling chat when known,
+the sources checked, coverage and continuation. A visible title does not
+authorize a read or settlement. See the [SDK inventory](sdk.md#setup).
+
 `ConversationReadPage` retains compact message Session attribution and optional
 model attribution, with `provider-reported` or `selected` provenance. A row may
 also carry `sender`, the agent-message provenance Station recorded; it does not
@@ -1569,6 +1574,16 @@ latest 64 SDK-frame, tool-call and resume-call identities per category; identiti
 evicted from that bounded history are no longer recognized as replays.
 
 ## Engine-neutral failures
+
+`connection-recovery` classifies runtime evidence for the health monitor,
+recovery policy and chat. A provider limit or quota can be reported without
+an HTTP status. A tool sign-in never marks the engine login expired.
+`AgentConnectionView` and `EnrichedAgentProjection` may carry
+`routeFailures` for the connection's provider-qualified models. Each entry
+contains only `model` and `reason` (`limit` or `authentication`). The list
+is advisory and ordered oldest first. Its absence is no evidence of health.
+Older readers can ignore it.
+
 
 `@kontourai/station-contracts/provider-failure` owns the closed
 `ProviderFailureKind`, `PROVIDER_FAILURE_RETRYABLE` and diagnostic-code mapping.

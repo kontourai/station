@@ -258,7 +258,11 @@ function ChatDockInboxPanelImpl({
     onAcknowledgeConversation,
   });
   const { now, scope, groups, query, setQuery } = controller;
-  const sources = useChatListSources({ open: !exiting, onOpenSession });
+  const sources = useChatListSources({
+    open: !exiting,
+    onOpenSession,
+    activeChatSessionId,
+  });
   const more = useChatListSearchMore(
     query,
     controller.items,
