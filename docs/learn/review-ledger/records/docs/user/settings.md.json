@@ -430,7 +430,15 @@
 
     "src-ui/src/components/updates/UpdateJourney.tsx",
 
-    "src-ui/src/components/updates/UpdateJourney.css"
+    "src-ui/src/components/updates/UpdateJourney.css",
+
+    "src-ui/src/components/chat-start/WorkModelDefaults.tsx",
+
+    "src-ui/src/components/chat-start/StartPickerMenus.tsx",
+
+    "docs/user/away.md",
+
+    "docs/user/task-acceptance.md"
   ],
 
   "checks": [
