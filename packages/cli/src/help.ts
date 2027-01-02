@@ -902,13 +902,6 @@ const VERBS: Record<string, VerbSpec> = {
       '--after places a widget after another widget by its stable name.',
     ],
   },
-  boards: {
-    group: 'Core Workspace',
-    summary: 'Read your saved Personal Boards',
-    targets: true,
-    usage: ['station boards list', 'station boards get <slug>'],
-    actions: ['list', 'get'],
-  },
   conversation: {
     group: 'Core Workspace',
     summary:

@@ -20,7 +20,7 @@ row that matches the job you are doing.
 - **Get started** with [setup](user/getting-started.md), [Station concepts](user/concepts.md), [supported engines](user/engines.md) and [Houston](user/houston.md).
 - **Personalize Station** with [settings](user/settings.md), [appearance](user/appearance.md) and [keyboard shortcuts](guides/keyboard-shortcuts.md).
 - **Work with Agents** using [skills](user/skills.md), [automations](user/automations.md), [visual replies](user/html-replies.md) and [shared answers](user/sharing-answers.md).
-- **Organize and review work** with the [Work Board](user/work-board.md), [personal boards](user/personal-boards.md), [pull request guides](user/pull-request-guides.md) and [workspace checkpoints](user/workspace-checkpoints.md).
+- **Organize and review work** with the [Work Board](user/work-board.md), [personal views](user/personal-boards.md), [pull request guides](user/pull-request-guides.md) and [workspace checkpoints](user/workspace-checkpoints.md).
 - **Maintain your installation** with [native recovery](user/native-recovery.md) and [What’s new](user/whats-new.md). See [Contributing](user/contributing.md) for help and feedback.
 
 ## Choose a path

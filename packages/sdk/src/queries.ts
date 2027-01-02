@@ -515,12 +515,6 @@ export {
   usePeerCredentialsQuery,
 } from './query-domains/peerCredentials';
 export {
-  useBoardAttentionQuery,
-  useBoardRecentWorkQuery,
-  usePersonalBoardQuery,
-  useSavePersonalBoardMutation,
-} from './query-domains/personalBoards';
-export {
   dismissPersonNotification,
   fetchPersonNotifications,
   markPersonNotificationRead,

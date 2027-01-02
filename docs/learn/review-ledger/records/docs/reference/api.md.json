@@ -444,11 +444,7 @@
 
     "src-server/analytics/usage-export-reader.ts",
 
-    "src-server/services/layouts/personal-board-authoring.ts",
-
     "src-server/services/layouts/personal-layout-operation.ts",
-
-    "packages/sdk/src/personal-board.ts",
 
     "src-server/security/coding-authority.ts",
 
@@ -898,7 +894,11 @@
 
     "src-server/services/projects/work-review-draft.ts",
 
-    "packages/contracts/src/work-review.ts"
+    "packages/contracts/src/work-review.ts",
+
+    "src-server/domain/migrations/personal-board-recovery.ts",
+
+    "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts"
   ],
 
   "checks": [

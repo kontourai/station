@@ -53,13 +53,8 @@ function Library({
   const deletionAdmission = useRef<AbortController | null>(null);
   useEffect(() => () => deletionAdmission.current?.abort(), []);
   const [search, setSearch] = useState('');
-  const [editor, setEditor] = useState<{ board?: LayoutMetadata } | null>(null);
+  const [editor, setEditor] = useState<LayoutMetadata | null>(null);
   const [deleting, setDeleting] = useState<LayoutMetadata | null>(null);
-  const [launchSlug, setLaunchSlug] = useState<string | null>(null);
-  // Let the details form unregister its dirty-state guard before navigation.
-  useEffect(() => {
-    if (launchSlug) onOpen(launchSlug);
-  }, [launchSlug, onOpen]);
   const boards = query.data ?? [];
   const needle = search.trim().toLocaleLowerCase();
   const filtered = boards.filter((board) =>
@@ -68,7 +63,7 @@ function Library({
     ),
   );
   const groups = [
-    { title: 'Your Boards', items: filtered.filter((board) => !board.plugin) },
+    { title: 'Your views', items: filtered.filter((board) => !board.plugin) },
     {
       title: 'Plugin layouts',
       items: filtered.filter((board) => Boolean(board.plugin)),
@@ -110,7 +105,7 @@ function Library({
         open={!busy}
         title="Apps"
         closeLabel="Close Apps"
-        subtitle="Your personal Boards and plugin layouts, ready to open."
+        subtitle="Open a saved view or an installed app."
         size="lg"
         returnFocusTarget={initialReturnFocusTarget}
         panelClassName="apps-library"
@@ -124,18 +119,11 @@ function Library({
             Search apps
             <input
               type="search"
-              placeholder="Find a Board or plugin layout"
+              placeholder="Find a view or app"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <Button
-            variant="primary"
-            disabled={query.isPending || query.isError}
-            onClick={() => setEditor({})}
-          >
-            New Board
-          </Button>
         </div>
         {query.isPending && <SkeletonBlock count={3} label="Loading apps" />}
         {query.isError && (
@@ -144,7 +132,7 @@ function Library({
             description={
               query.data
                 ? 'Showing the last loaded library.'
-                : "Couldn't load your Boards."
+                : "Couldn't load your views."
             }
             action={
               <Button onClick={() => void query.refetch()}>Retry apps</Button>
@@ -153,8 +141,8 @@ function Library({
         )}
         {!query.isPending && !query.isError && boards.length === 0 && (
           <Empty
-            label="Make room for your work"
-            description="Start a Board for daily work, Project watch or review."
+            label="Find your first app"
+            description="Choose Discover in the sidebar to browse apps."
             icon={<DashboardGlyph />}
           />
         )}
@@ -193,7 +181,7 @@ function Library({
                         </span>
                         <strong>{board.name}</strong>{' '}
                         <span className="apps-library__source">
-                          {board.plugin ?? 'Personal Board'}
+                          {board.plugin ?? 'Personal view'}
                         </span>{' '}
                         {board.description && (
                           <span className="apps-library__description">
@@ -205,7 +193,7 @@ function Library({
                         <Button
                           size="sm"
                           aria-label={`Edit ${board.name} details`}
-                          onClick={() => setEditor({ board })}
+                          onClick={() => setEditor(board)}
                         >
                           Details
                         </Button>
@@ -229,32 +217,28 @@ function Library({
       </Dialog>
       {editor && (
         <AppDetailsDialog
-          key={editor.board?.slug ?? 'new'}
-          board={editor.board}
+          key={editor.slug}
+          board={editor}
           listedBoard={
             query.isSuccess && !query.isPaused
-              ? boards.find((item) => item.slug === editor.board?.slug)
+              ? boards.find((item) => item.slug === editor.slug)
               : undefined
           }
-          takenSlugs={boards.map((board) => board.slug)}
           returnFocusTarget={initialReturnFocusTarget}
           onClose={() => setEditor(null)}
-          onSaved={(slug, created) => {
-            setEditor(null);
-            if (created) setLaunchSlug(slug);
-          }}
+          onSaved={() => setEditor(null)}
         />
       )}
       <ConfirmModal
         isOpen={deleting !== null}
-        title="Delete Board?"
-        message={`Delete “${deleting?.name ?? ''}” and its saved layout?`}
-        confirmLabel="Delete Board"
+        title="Delete view?"
+        message={`Delete “${deleting?.name ?? ''}” and all its saved content?`}
+        confirmLabel="Delete view"
         variant="danger"
         pending={remove.isPending}
         error={
           remove.error
-            ? describeWriteFailure(remove.error, 'delete the board')
+            ? describeWriteFailure(remove.error, 'delete the view')
             : undefined
         }
         onCancel={() => {

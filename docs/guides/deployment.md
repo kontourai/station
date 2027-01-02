@@ -632,7 +632,7 @@ catalog policy, which is separate from provisioning saved Project records.
 ### Personal Board recovery before launch
 
 The [recovery stage](../../src-server/domain/migrations/personal-board-recovery.ts)
-runs before [Personal Board retirement](../decisions/personal-boards.md).
+runs at startup to support [Personal Board retirement](../decisions/personal-boards.md).
 It leaves the original Layouts, app order, addresses and permissions in place.
 An empty library needs no files. In a populated home, keep
 `layouts/personal-board-recovery/` private with the rest of the Station home.
@@ -645,12 +645,11 @@ An empty library needs no files. In a populated home, keep
   file keyed by Layout ID and revision digests. Its `bytes` field contains
   the original Layout text. Treat even a draft-only copy as private.
 - `complete.json` records verification of that inventory at upgrade time.
-  Station keeps no running history. Editing, dismissing, moving or deleting a
-  Layout removes its staged text. Counts and digests remain. A later cutover
-  must check current records again, including newly created ones.
+  Station keeps no running history. Renaming or deleting the layout removes
+  its staged text. Counts and digests remain. A receipt from an earlier build
+  can predate later edits. Always recover from the current authorized layout.
 
-If startup reports incomplete recovery, keep using the originals and pause
-retirement. The next start resumes an unchanged inventory. For a conflict,
+If startup reports incomplete recovery, keep the originals intact. The next start resumes an unchanged inventory. For a conflict,
 preserve both versions in a private home backup and reconcile with the owner
 before proceeding. Never copy a draft into a Project, overwrite newer work,
 or use the recovery directory to restore access. The owner's **Apps library**

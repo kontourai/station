@@ -730,7 +730,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // attention item to get a deterministic bell count. Both Board journeys
     // change the live Project list and create layouts in the shared home.
     'tests/notifications-attention.spec.ts',
-    'tests/personal-board-authoring.spec.ts',
+    'tests/personal-layouts.spec.ts',
     'tests/board-visibility.spec.ts',
     // Turns the apps preview on and off for the whole instance.
     'tests/undo-finishes.spec.ts',
@@ -2684,13 +2684,13 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
-    path: 'tests/personal-board-authoring.spec.ts',
+    path: 'tests/personal-layouts.spec.ts',
     bucket: 'product',
-    surface: 'Personal Boards',
+    surface: 'Personal layouts',
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real owner-scoped API and desktop/mobile authoring: template, edit, preview-before-save, reload persistence, arriving proposal and explicit Apply.',
+      'Owner-scoped app details, saved links, tab fallback, removal and read-only inspection of a seeded dashboard and draft.',
     exceptions: [],
   },
   {

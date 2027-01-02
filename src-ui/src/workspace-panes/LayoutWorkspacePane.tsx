@@ -24,6 +24,10 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
+import {
+  hasSavedContent,
+  LayoutRecovery,
+} from '../views/apps/SavedLayoutContent';
 import { layoutWorkspaceShape } from '../views/layout-workspace-shape';
 import { SavedWorkReview } from '../views/work-follow-up/SavedWorkReview';
 import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailable';
@@ -188,7 +192,7 @@ export function LayoutWorkspacePane({
       />
     );
 
-  const noun = key.kind === 'board' ? 'Board' : 'Layout';
+  const noun = key.kind === 'board' ? 'View' : 'Layout';
   const listPending = board
     ? boards.isLoading
     : projects.isLoading || (projectMeta !== undefined && layouts.isLoading);
@@ -236,16 +240,27 @@ export function LayoutWorkspacePane({
         label={`${noun} not found`}
         description={
           board
-            ? 'This Board no longer exists. A Board that was moved into a project is listed under that project.'
+            ? 'Check your access. If this view moved into a project, open it there.'
             : 'This Layout no longer exists, or its project does.'
         }
       />
     );
   if (!record.data) return null;
 
+  if (record.data.id !== meta.id || record.data.slug !== meta.slug)
+    return (
+      <Empty
+        variant="compact"
+        label={board ? 'Private view unavailable' : 'Layout unavailable'}
+      />
+    );
+
+  // A stale personal-only listing can precede the review definition. Keep
+  // the review's access check while letting recovered dashboards open here.
   if (
     board &&
-    (boardMeta?.personalOnly || record.data.config?.workReview !== undefined)
+    (record.data.config.workReview !== undefined ||
+      (boardMeta?.personalOnly && !hasSavedContent(record.data)))
   )
     return (
       <SavedWorkReview
@@ -300,6 +315,8 @@ export function LayoutWorkspacePane({
         }
       : shape;
   if (!layout) return null;
+  if (!layout.tabs.length && hasSavedContent(record.data))
+    return <LayoutRecovery layout={record.data} />;
   const activeTab =
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??
     layout.tabs[0];
@@ -308,6 +325,7 @@ export function LayoutWorkspacePane({
       layout={layout}
       {...(project ? { boundProjectSlug: projectSlug } : {})}
     >
+      <LayoutRecovery layout={record.data} />
       <LayoutRenderer
         layout={layout}
         {...(project ? { boundProjectSlug: projectSlug } : {})}

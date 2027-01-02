@@ -253,7 +253,7 @@ with two explicit, structurally identical exceptions, both off by default and ne
 - **Personal access token** — a credential a person makes for a script (`stp_…`): it acts as them, carries Read and optionally Operate, never exceeds their own access, and can expire or be revoked (#3557); one made from a paired device ends with that device. It is not a paired device: it cannot manage Station access or a Project's members.
 - **Telemetry producer token** — a credential the operator makes for a program that only reports activity (`sti_…`), such as Flow Agents' telemetry hooks. It is accepted only on `POST /v1/agent-events`, `/v1/traces` and `/v1/logs`, works from this machine unless created with remote access, can expire or be revoked (one made from a paired device ends with that device), and names itself on every row it writes (`station.telemetry.producer`). It is not a personal access token or a paired device: it reads nothing.
 - **Station group** — Admin or Member: what any device tied to a person may do at most, Station-wide (#3557). Not a Project role: Project roles (Viewer, Contributor, Admin, Owner) say what a person may do in one Project, and neither grants the other. The operator is the Owner, outside both.
-- **Plugin visibility** — which installed plugins one principal may see and compose a Board or a personal agent from (#2067). Installation stays instance-wide: visibility is a *projection* of that one installed set onto one person, derived from the operator's grant record plus the live inventory, never a stored `visible` label. The operator sees everything; anybody else sees only what they have been granted, and a plugin outside their projection is absent from their plugin list rather than flagged. It is a listing, composition and bundle-delivery projection (a hidden plugin's `bundle.js` answers like an absent one) — the execution authority for a plugin remains its permission grants, which every invocation rechecks.
+- **Plugin visibility** — which installed plugins one principal may see and compose a view or a personal agent from (#2067). Installation stays instance-wide: visibility is a *projection* of that one installed set onto one person, derived from the operator's grant record plus the live inventory, never a stored `visible` label. The operator sees everything; anybody else sees only what they have been granted, and a plugin outside their projection is absent from their plugin list rather than flagged. It is a listing, composition and bundle-delivery projection (a hidden plugin's `bundle.js` answers like an absent one) — the execution authority for a plugin remains its permission grants, which every invocation rechecks.
 
 > **MCP passthrough (exception 1):** an ACP-connected External agent's connection can
 > explicitly opt in to receiving Station's stdio MCP tool servers inside its own
@@ -359,7 +359,7 @@ retired names.
   selects the renderer). A Layout is owned by a project, a principal, or the
   Station instance (`LayoutOwner`; derive it with `layoutOwner`, never by
   reading `projectSlug`). A principal-owned Layout without a Project subject is
-  a **Board** or reusable template. With `subject: {kind: 'project', projectSlug}`,
+  a standalone view or reusable template. With `subject: {kind: 'project', projectSlug}`,
   it is a personal Project layout; derive that binding with `layoutSubject`
   ([design/shell-ownership-and-boards.md](design/shell-ownership-and-boards.md),
   decision D1). Use **Layout** for the product object and its
@@ -372,27 +372,15 @@ retired names.
   pane (`layout:<projectId>/<layoutId>`, #2157;
   [design/placement.md](design/placement.md)) — Coding and Chat kinds render
   in the main region only.
-- **Board** — a Layout owned by a principal: the viewer's own, project-less
-  page, listed in the left panel's **Personal Boards** section after Projects
-  and rendered by the same layout renderer a project Layout is
-  (#2062; [design/shell-ownership-and-boards.md](design/shell-ownership-and-boards.md),
-  decision D1). A Board can be **promoted** — MOVED into a project, where it
-  becomes that project's Layout under the same id; the personal record is gone
-  afterwards, so promote is never a copy. A Board may also be held by a dock
-  region as a pane beside Chat (`board:<layoutId>`, #2157;
-  [design/placement.md](design/placement.md)). Its dashboard editor supports
-  live sections, notes and links. Chat proposals require explicit preview and
-  Apply; see [Personal Boards](user/personal-boards.md).
-
-  Board has other qualified meanings in this codebase: the **Session Board** (`BUILTIN_SESSION_BOARD_LAYOUT`,
-  a layout `type`) and the **board face** (`NavigationView`'s `board` member at
-  `/board/task/…`, archive#4079) are unrelated objects that share the English
-  word. A Board in the D1 sense routes at `/boards/:slug` and its view type is
-  `personal-board`; prefer the qualified name in code.
+- **Personal view** — a Layout owned by a person. The existing `/boards/:slug`
+  link and `board:<layoutId>` pane ID still open it. See [saved dashboard
+  recovery](user/personal-boards.md) for the retired Personal Board editor.
+  The Console Board and the Task or Session Board at `/board/task/…` or
+  `/board/session/…` remain separate.
 - **Personal scope** — the fourth ownership scope, keyed by principal and
   stored server-side under the Station home (`layouts/personal/<principal-key>/`),
   so what a person owns follows them across their devices. It is the scope
-  Boards live in, and it is neither of the two things "personal" used to mean
+  personal Layouts live in, and it is neither of the two things "personal" used to mean
   in Station: not **instance** scope (which only reads as personal on a
   single-operator Station) and not **device** scope (the arrangement, which is
   a property of the screen you are sitting at). Reached over HTTP at

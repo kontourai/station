@@ -1,0 +1,11 @@
+{
+  "revision": "1398374e57924eeb931b86ccd8b7b28c32884396",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Rechecked the shared route after combining the readers. Cached work reviews retain the private admission and refusal states. Dashboard recovery still requires a fresh Layout read and ordinary app tabs keep the same route.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Rechecked the shared route after combining the readers. Cached work reviews retain the private admission and refusal states. Dashboard recovery still requires a fresh Layout read and ordinary app tabs keep the same route.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Rechecked the shared route after combining the readers. Cached work reviews retain the private admission and refusal states. Dashboard recovery still requires a fresh Layout read and ordinary app tabs keep the same route.","inputs":["src-ui/src/views/PersonalBoardView.tsx"]}
+  ]
+}

@@ -69,7 +69,7 @@ const PERSON_APPROVES =
 
 /** Every Station Control tool. */
 const STATION_CONTROL_TOOLS: Record<string, Row> = {
-  // Devices, agents, skills, appearance, personal boards.
+  // Devices, agents, skills, appearance.
   request_device_agent_access: exempt(NO_CHAT),
   device_list: exempt(NO_CHAT),
   device_open: exempt(NO_CHAT),
@@ -103,9 +103,6 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   record_skill_outcome: exempt(NO_CHAT),
   get_appearance: exempt(NO_CHAT),
   propose_appearance: exempt(NO_CHAT),
-  list_personal_boards: exempt(NO_CHAT),
-  get_personal_board: exempt(NO_CHAT),
-  propose_personal_board: exempt(NO_CHAT),
 
   // Chats.
   list_conversations: exempt(STATE_ONLY),

@@ -44,7 +44,7 @@ const seconds = {
   'new-project-choices': 162,
   'status-token-contrast': 156,
   'project-architecture': 150,
-  'personal-board-authoring': 150,
+  'personal-layouts': 150,
 };
 
 export function journeyPlan(source, readSpec) {

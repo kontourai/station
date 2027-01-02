@@ -108,7 +108,6 @@ export {
 export * from './milestone-feed';
 export * from './orchestration';
 export * from './peer-enrollments';
-export * from './personal-boards';
 export {
   createPersonalLayout,
   getPersonalLayout,

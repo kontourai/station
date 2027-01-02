@@ -158,7 +158,17 @@ async function harness() {
       subject,
       config: { tabs },
     });
-  return { home, store, source, hidden, setRole, request, policy, create };
+  return {
+    home,
+    store,
+    source,
+    hidden,
+    setRole,
+    request,
+    policy,
+    create,
+    projects,
+  };
 }
 
 test('personal Project layout list/fetch/update/delete/clone disclose nothing to a second principal', async () => {
@@ -266,6 +276,44 @@ test('unknown or hidden plugin renderers cannot bypass policy via missing bindin
       })
     ).status,
   ).toBe(400);
+});
+
+test('a Project can edit its tabs without losing an older dashboard or making a private copy', async () => {
+  const { request, store, source, projects } = await harness();
+  const dashboard = { sections: [{ kind: 'note', body: 'Project review' }] };
+  const tabs = [
+    {
+      id: 'console',
+      component: { kind: 'builtin-component', name: 'workspace-board' },
+    },
+  ];
+  await store.createLayout('p', {
+    ...source,
+    id: 'old-id',
+    slug: 'old',
+    config: { dashboard },
+  });
+  const put = (body: unknown) =>
+    projects.request('/p/layouts/old', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  expect((await put({ name: 'New name' })).status).toBe(200);
+  expect((await put({ config: { tabs } })).status).toBe(200);
+  expect((await put({ config: { dashboard } })).status).toBe(400);
+  expect(store.getLayout('p', 'old')).toMatchObject({
+    name: 'New name',
+    config: { dashboard, tabs },
+  });
+  const copy = await request('/layouts/clone-project', 'POST', {
+    projectSlug: 'p',
+    layoutSlug: 'old',
+    slug: 'copy',
+    asTemplate: true,
+  });
+  expect(copy.status).toBe(409);
+  expect((await request('/layouts/copy')).status).toBe(404);
 });
 
 test('a copied Project layout leaves the Project’s folder behind', async () => {

@@ -2047,7 +2047,7 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
 
-For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+For a personal layout, `navigate('/boards/my-board', { tab: 'review' })`
 selects the matching declared tab, even if that Board is already open. A missing
 or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
 
@@ -7022,7 +7022,7 @@ Every fetcher under `@kontourai/station-sdk/client` that throws a refusal now
 builds it through the same helper (#2708); the plugin command-effect client
 returns business refusals as values instead. The account, application-session,
 authority-observation, checkpoint-restore, conversation pull-request link,
-fleet-routing receipt, learning-source, personal Board and Project layout
+fleet-routing receipt, learning-source, personal and Project layout
 delete, pull-request review, quote-source, runs and setup-import fetchers
 throw a `StationHttpError` where some threw a plain `Error` before. Their
 family subclasses stay and gain the refusal's fields:
@@ -8929,47 +8929,23 @@ appearance}` with no owner or proposal metadata. Import validation never
 applies a theme. Visual settings and image bounds are documented in the
 [appearance API](api.md#custom-appearance).
 
-## Personal Board authoring
+## Personal layouts
 
-The `@kontourai/station-contracts/personal-board` contract defines a versioned,
-data-only dashboard: a name, description and at most 24 sections. Sections are
-Tasks, attention, recent work, Projects, notes or links, with bounded item counts
-and text. The `@kontourai/station-sdk/personal-board` subpath exports the runtime
-schemas used by HTTP validation, chat tools and the visual editor.
+Use `listPersonalLayouts` and `getPersonalLayout` from the client barrel,
+or `usePersonalLayoutsQuery` and `usePersonalLayoutQuery` in React. The
+[Layout routes](api.md#personal-layouts) resolve the signed-in owner and
+check any Project subject. Read the current answer before displaying saved
+work. A previous cached result cannot establish access after a refusal.
 
-The client barrel exports `getPersonalBoard`, `proposePersonalBoard`,
-`savePersonalBoard` and `dismissPersonalBoardProposal`. Their API base and optional
-`ClientRequestOptions` retain the canonical authenticated transport. Routes live
-under `/api/me/boards/:slug`; ownership comes from authenticated request identity,
-never a supplied user ID. A returned `PersonalBoardDocument` contains the Layout,
-its saved definition, optional proposal and opaque whole-record revision.
-
-`getPersonalBoard` takes `inspectSurface: true` in its request options to
-include the accepted surface and definition or proposal validation issues.
-Pass `expectedRevision` with that option to check whether a previously read
-revision is stale. Station Control's `get_personal_board` also accepts a
-`candidate` definition for dry-run validation of an edit or a new Board.
-
-A proposal uses `POST /proposal`, `{revision, definition}`. Null revision creates
-a new draft-only Board; editing an existing one requires its current revision.
-A save uses `PUT` and `{revision, definition}`; dismissal uses `DELETE /proposal`
-and `{revision}`. Both are person actions, unavailable to Station-control tool
-requests. Changes compare the whole current Layout revision under the owning
-operation lock; stale requests return 409. Publication atomically replaces the
-definition and clears the proposal. Existing config and Layout tabs survive.
-Generic Layout config updates cannot author the reserved dashboard fields.
-
-`usePersonalBoardQuery(slug, requestScope)` and
-`useSavePersonalBoardMutation(slug, requestScope)` bind reads and writes to a
-captured host authority. Query keys partition by authority and Board slug;
-missing scope disables the read and refuses writes. The Board read polls every
-five seconds so proposals from other callers become visible. The mutation
-updates that exact cache and invalidates the personal Layout inventory.
-
-`useBoardAttentionQuery` and `useBoardRecentWorkQuery` take the same captured
-scope and read the existing authorized projections. They do not persist rows in
-the Board. The dashboard uses the scoped Task and Project queries alongside
-them. See [Personal Boards](../user/personal-boards.md) for the user journey.
+The prelaunch cutover removes the `@kontourai/station-contracts/personal-board`
+and `@kontourai/station-sdk/personal-board` subpaths, the typed dashboard on
+`LayoutDefinition`, the client functions `getPersonalBoard`, `proposePersonalBoard`,
+`savePersonalBoard` and `dismissPersonalBoardProposal`, and the hooks
+`usePersonalBoardQuery`, `useSavePersonalBoardMutation`, `useBoardAttentionQuery`
+and `useBoardRecentWorkQuery`. There is no dashboard authoring or validation
+API. Treat old `config.dashboard` and `config.dashboardProposal` values as
+separate, read-only JSON for [recovery](../user/personal-boards.md).
+Tab navigation and plugin pane removal review keep their existing interfaces.
 
 ### Engine failure classification
 
