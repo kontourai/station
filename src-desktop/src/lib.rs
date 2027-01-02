@@ -29851,6 +29851,8 @@ mod tests {
             staged_path: None,
             fail_invalidation: false,
             fail_postpublication_trust: false,
+            locks_taken: Default::default(),
+            other_writer: None,
         };
         let authority = NativeProfileAuthority::default();
         let pending = NativePendingPairingCredentials::default();
