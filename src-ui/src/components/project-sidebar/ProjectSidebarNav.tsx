@@ -70,10 +70,19 @@ export function ProjectSidebarNav({
     // Chats keeps its row without its page: it opens the dock instead, and
     // says so, because every other row here opens a page.
     const opensDock = isChats && !flags.has('chat-workspace');
-    const accessibleLabel =
-      label +
-      (needYou ? `, ${needYou} need${needYou === 1 ? 's' : ''} you` : '') +
-      (opensDock ? `, opens the ${dockChats}` : '');
+    const accessibleLabel = [
+      label,
+      needYou > 0 &&
+        (needYou === 1
+          ? text`${needYou} needs you`
+          : text`${needYou} need you`),
+      opensDock &&
+        (dockChats === 'dock'
+          ? text('opens the dock')
+          : text('opens the list in the dock')),
+    ]
+      .filter(Boolean)
+      .join(', ');
     const warm = opensDock ? undefined : () => warmRoute(destination.route);
     // A row backed by a `regionSurface` is a PLACE, like Home: pressing it
     // opens the surface as the page (`useShowSurfacePage` puts it in `main`

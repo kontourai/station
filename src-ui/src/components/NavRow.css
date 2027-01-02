@@ -21,7 +21,7 @@
   font: inherit;
   font-size: var(--st-body);
   font-weight: var(--st-w-regular);
-  text-align: left;
+  text-align: start;
   text-decoration: none;
   white-space: normal;
   cursor: pointer;
