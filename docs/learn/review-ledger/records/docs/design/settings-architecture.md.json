@@ -128,7 +128,9 @@
 
     "src-ui/src/views/settings/LanguageSetting.tsx",
 
-    "src-ui/src/i18n/language.ts"
+    "src-ui/src/i18n/language.ts",
+
+    "src-ui/src/views/settings/PastChats.tsx"
   ],
 
   "checks": [
