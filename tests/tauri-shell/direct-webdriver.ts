@@ -299,6 +299,18 @@ export class DirectWebDriver {
     });
   }
 
+  /** Home can paint before the app owns its reserved listener. */
+  ownsSidecar(port: number) {
+    return this.executeAsyncSource<boolean, [number]>(
+      `const [port, done] = arguments;
+       window.__TAURI_INTERNALS__.invoke('bundled_server_status').then(
+         status => done(status.phase === 'running' &&
+           status.ownership === 'sidecar' && status.port === port),
+         () => done(false));`,
+      port,
+    );
+  }
+
   async refresh() {
     await this.request('POST', this.sessionPath('/refresh'), {});
   }
@@ -817,7 +829,8 @@ export async function startTauriShellFixture(
     STATION_HOME: stationHome,
     STATION_ROOT: stationRoot,
     STATION_INSTANCE: instance,
-    STATION_PORT: String(serverPort),
+    // The packaged app otherwise starts its sidecar on an automatic port.
+    STATION_DESKTOP_PORT: String(serverPort),
     STATION_UI_PORT: String(uiPort),
     STATION_NODE: process.execPath,
     STATION_DESKTOP_LOG_LEVEL: 'debug',

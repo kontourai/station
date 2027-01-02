@@ -92,7 +92,7 @@ async function readProof(
             await reportVisible(driver);
             console.log('[relay-proof] WebView hidden');
           }
-          return state === 'home';
+          return state === 'home' && driver.ownsSidecar(fixture.serverPort);
         },
         {
           timeout: 60_000,
@@ -120,6 +120,8 @@ async function readProof(
             return 'desktop setup';
           if (document.querySelector('.station-preparing')) return 'preparing';
           if (document.querySelector('.station-startup')) return 'startup';
+          if (document.querySelector('main .start-composer textarea'))
+            return 'home';
           if (document.querySelector('main')) return 'main without composer';
           return 'no main';
         })
