@@ -5,6 +5,7 @@ import {
   useContext,
   useId,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -269,7 +270,11 @@ export default function TurnActionsMenu({
   // closes the sheet too.
   const closeSheet = useContext(MessageDetailsCloseContext);
 
-  const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
+  const reasoningContent = reasoning?.content;
+  const reasoningWordCount = useMemo(
+    () => (reasoningContent ? countWords(reasoningContent) : 0),
+    [reasoningContent],
+  );
   const voice = useOptionalVoiceProviderContext();
   const canRead =
     voice?.stationVoice && voice.activeTTS?.isSupported && readText;
