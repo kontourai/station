@@ -75,7 +75,8 @@ jobs:
           - product-1
           - product-2
           - product-3
-          - extended
+          - extended-1
+          - extended-2
           - smoke-live,first-run,starter-clean-install
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe

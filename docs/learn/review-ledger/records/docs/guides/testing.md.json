@@ -390,9 +390,11 @@
 
     "scripts/main-health-comment-policy.mjs",
 
-    "tests/gallery-screen-sources.json",
+    ".github/workflows/browser-journeys.yml",
 
-    "tests/helpers/runtime-conversation-fixture.ts"
+    "scripts/browser-journeys.mjs",
+
+    "scripts/browser-journeys-report.mjs"
   ],
 
   "checks": [
