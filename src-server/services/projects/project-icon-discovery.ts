@@ -9,7 +9,6 @@ import {
 import { expandTilde } from '../../utils/paths.js';
 
 const MAX_CANDIDATES = 8;
-const PUBLIC_DIRECTORY_BATCH = 8;
 const MAX_DERIVED_BYTES = 12 * 1024;
 // Bound retained image bytes as well as entry count; stat every use so edits
 // invalidate the cache without a watcher or stale process-lifetime snapshot.
@@ -234,19 +233,7 @@ export async function discoverProjectIconCandidates(
     if (candidates.length >= limit) return candidates;
   }
 
-  async function publicDirectory(path: string): Promise<string | null> {
-    try {
-      // Reuse the directory stamp for both new and cached misses.
-      stamps.set(path, await directoryStamp(path));
-    } catch (error) {
-      // Only definite absence skips the usual confined file lookup.
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    }
-    return path;
-  }
-
-  // Probe the shallow fallback in small batches to limit work past an early
-  // match. Promise.all preserves rank regardless of stat completion order.
+  // Walk in rank order so a later sibling can never delay an earlier match.
   for (const parent of ['', 'apps', 'packages']) {
     const directory = resolve(root, parent);
     const entries = await cachedEntries(directory);
@@ -254,23 +241,22 @@ export async function discoverProjectIconCandidates(
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, 64);
-    for (let i = 0; i < children.length; i += PUBLIC_DIRECTORY_BATCH) {
-      const batch = children.slice(i, i + PUBLIC_DIRECTORY_BATCH);
-      const paths = await Promise.all(
-        batch.map((entry) =>
-          publicDirectory(resolve(directory, entry.name, 'public')),
-        ),
-      );
-      for (const path of paths) {
-        if (!path) continue;
-        for (const file of [
-          'favicon.ico',
-          'favicon.png',
-          'apple-touch-icon.png',
-        ]) {
-          await consider(resolve(path, file), 'favicon');
-          if (candidates.length >= limit) return candidates;
-        }
+    for (const entry of children) {
+      const path = resolve(directory, entry.name, 'public');
+      try {
+        // Reuse the directory stamp for both new and cached misses.
+        stamps.set(path, await directoryStamp(path));
+      } catch (error) {
+        // Only definite absence skips the usual confined file lookup.
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      }
+      for (const file of [
+        'favicon.ico',
+        'favicon.png',
+        'apple-touch-icon.png',
+      ]) {
+        await consider(resolve(path, file), 'favicon');
+        if (candidates.length >= limit) return candidates;
       }
     }
   }

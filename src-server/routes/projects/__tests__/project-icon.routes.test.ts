@@ -11,7 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { readdir, realpath } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   PROJECT_ICON_MAX_IMAGE_BYTES,
@@ -27,7 +27,12 @@ import { createProjectRoutes } from '../projects.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...fs, readdir: vi.fn(fs.readdir), realpath: vi.fn(fs.realpath) };
+  return {
+    ...fs,
+    readdir: vi.fn(fs.readdir),
+    realpath: vi.fn(fs.realpath),
+    stat: vi.fn(fs.stat),
+  };
 });
 
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -223,7 +228,11 @@ describe('GET / derives repository artwork', () => {
     expect((await json(await app.request('/'))).data[0].derivedIcon).toBe(
       pngDataUrl(8),
     );
-    const earlier = join(root, 'apps', '63', 'public');
+    // A slow sibling must not hold up a higher-ranked match.
+    const later = join(root, 'apps', '63', 'public');
+    expect(stat).toHaveBeenCalledWith(later);
+    vi.mocked(stat).mockClear();
+    const earlier = join(root, 'apps', '62', 'public');
     mkdirSync(earlier);
     writeFileSync(
       join(earlier, 'favicon.png'),
@@ -232,6 +241,7 @@ describe('GET / derives repository artwork', () => {
     expect((await json(await app.request('/'))).data[0].derivedIcon).toBe(
       pngDataUrl(9),
     );
+    expect(stat).not.toHaveBeenCalledWith(later);
   });
 
   test('returns the same derived artwork in list and detail without persisting it', async () => {
