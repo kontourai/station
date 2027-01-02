@@ -123,7 +123,9 @@ describe('portable Project attachment', () => {
     await git('init', '-q');
     await git('remote', 'add', 'origin', 'https://git.example/acme/repo.git');
     await git('remote', 'add', 'upstream', 'https://git.example/acme/site.git');
-    const { home, projects, service } = harness({ reader: readCheckoutRemotes });
+    const { home, projects, service } = harness({
+      reader: readCheckoutRemotes,
+    });
     const local = await projects.createProject({
       name: 'Local',
       slug: 'local',
