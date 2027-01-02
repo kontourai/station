@@ -70,7 +70,7 @@ describe('useStreamingContent', () => {
     });
   }
 
-  test('shows the first text immediately, then batches growth at 50 ms and sustained output at 80 ms', () => {
+  test('only multiple unpainted deltas trigger the slower streaming cadence', () => {
     const hook = renderHook(() => useStreamingContent('session'));
     act(() => publishTail('a'));
     expect(hook.result.current.streamingText).toBe('a');
@@ -90,19 +90,33 @@ describe('useStreamingContent', () => {
 
     act(() => {
       publishTail('abc');
-      vi.advanceTimersByTime(79);
+      vi.advanceTimersByTime(49);
     });
     expect(hook.result.current.streamingText).toBe('ab');
     act(() => vi.advanceTimersByTime(1));
     expect(hook.result.current.streamingText).toBe('abc');
 
-    // The last window held one delta, so the next update is fast again.
     act(() => {
       publishTail('abcd');
+      publishTail('abcde');
       vi.advanceTimersByTime(50);
     });
-    expect(hook.result.current.streamingText).toBe('abcd');
-    expect(hook.result.current.contentRevision).toBe(4);
+    expect(hook.result.current.streamingText).toBe('abcde');
+    act(() => {
+      publishTail('abcdef');
+      vi.advanceTimersByTime(79);
+    });
+    expect(hook.result.current.streamingText).toBe('abcde');
+    act(() => vi.advanceTimersByTime(1));
+    expect(hook.result.current.streamingText).toBe('abcdef');
+
+    // The last window held one delta, so the next update is fast again.
+    act(() => {
+      publishTail('abcdefg');
+      vi.advanceTimersByTime(50);
+    });
+    expect(hook.result.current.streamingText).toBe('abcdefg');
+    expect(hook.result.current.contentRevision).toBe(6);
   });
 
   test('an unchanged tail cannot start a batch or slow the next isolated delta', () => {
@@ -130,9 +144,10 @@ describe('useStreamingContent', () => {
     act(() => {
       publishTail('a');
       publishTail('ab');
+      publishTail('ab!');
       vi.advanceTimersByTime(500);
     });
-    expect(hook.result.current.streamingText).toBe('ab');
+    expect(hook.result.current.streamingText).toBe('ab!');
     act(() => {
       publishTail('abc');
       vi.advanceTimersByTime(50);
