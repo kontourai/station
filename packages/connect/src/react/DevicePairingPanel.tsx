@@ -2532,6 +2532,7 @@ export function HostDevicePairingPanel({
           )
         ) {
           pausedApiBase.current = apiBase;
+          setRequestsLoaded(false);
           setRequests([]);
           setDevices([]);
           if (errorOwner.current !== 'action') {
@@ -2562,8 +2563,8 @@ export function HostDevicePairingPanel({
           setAuthBlocked(false);
           setOperatorHandoff(false);
         }
-        if (requestResponse.ok && requestBody) {
-          setRequests(requestBody.requests ?? []);
+        if (requestResponse.ok && Array.isArray(requestBody?.requests)) {
+          setRequests(requestBody.requests);
           setLoginAnswers(
             deviceResponse.ok && Array.isArray(deviceBody?.loginAnswers)
               ? deviceBody.loginAnswers
@@ -2572,7 +2573,7 @@ export function HostDevicePairingPanel({
           setRequestsLoaded(true);
           setAccountReview((review) =>
             review &&
-            (requestBody.requests ?? []).some(
+            requestBody.requests.some(
               (item: DevicePairingRequest) =>
                 item.requestId === review.requestId &&
                 item.status === 'pending',
@@ -3499,7 +3500,9 @@ export function HostDevicePairingPanel({
           style={otherRequests ? undefined : { display: 'grid', gap: 10 }}
         >
           {otherRequests ? (
-            <summary>Other access requests ({visibleRequests.length})</summary>
+            <summary className="pairing-quick__requests">
+              Other access requests ({visibleRequests.length})
+            </summary>
           ) : (
             <strong>Access requests</strong>
           )}
@@ -4158,11 +4161,13 @@ export function HostDevicePairingPanel({
         </RequestList>
       )}
       {focusRequestId || phoneRequest ? null : reviewEnded ? (
-        <p role="status">
-          This request is no longer waiting. Check Devices with access to see
-          whether the phone connected. To try again, close this screen and
-          choose Connect a device.
-        </p>
+        requestsLoaded && (
+          <p role="status">
+            This request is no longer waiting. Check Devices with access to see
+            whether the phone connected. To try again, close this screen and
+            choose Connect a device.
+          </p>
+        )
       ) : quickPair && (offer || !showOtherOptions) ? (
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is

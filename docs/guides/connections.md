@@ -421,7 +421,10 @@ Project access administration still requires Project IAM. See the
 ## Saved Station addresses
 
 Open **Stations you can open** on the Station page and add one with **Open
-another Station**. In the Stations dialog, **Connect to another computer** groups
+another Station**. In a browser, if you only want to use the other Station from
+this device, **Open that address** opens its page in a new tab so you can ask
+there. Use a pairing code to add it to the current page’s saved Stations.
+In the Stations dialog, **Connect to another computer** groups
 **Connect a Station**, **Scan a QR code** and **Enter a pairing code**. To invite
 another device or review existing devices, use the access section headed with
 the Station’s name. A phone with no saved Station also offers **Enter Station address** on its welcome screen, beside

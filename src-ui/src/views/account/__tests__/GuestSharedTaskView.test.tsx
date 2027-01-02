@@ -288,6 +288,8 @@ test.each(['project-a', 'alpha'])(
     expect(screen.queryByText('Still read-only')).toBeNull();
     expect(await screen.findByText('Commenter · Can reply')).toBeTruthy();
     expect(accessReads).toEqual(['viewer', 'commenter', 'commenter']);
+    const draft = '  Keep these lines.\nOne more.  ';
+    fireEvent.change(reply()!, { target: { value: draft } });
     role = 'viewer';
     writable = false;
     fireEvent.click(
@@ -296,6 +298,22 @@ test.each(['project-a', 'alpha'])(
     expect(await screen.findByText('Viewer')).toBeTruthy();
     expect(reply()).toBeNull();
     expect(screen.getByText('Read-only')).toBeTruthy();
+    const unsent = screen.getByRole('textbox', { name: 'Read-only draft' });
+    expect(unsent).toHaveProperty('value', draft);
+    expect(unsent).toHaveProperty('readOnly', true);
+    expect(screen.getByRole('button', { name: 'Send reply' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    role = 'commenter';
+    writable = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Check access' }));
+    expect(
+      await screen.findByRole('textbox', { name: 'Reply to this Task' }),
+    ).toHaveProperty('value', draft);
+    expect(
+      screen.queryByRole('textbox', { name: 'Read-only draft' }),
+    ).toBeNull();
   },
 );
 

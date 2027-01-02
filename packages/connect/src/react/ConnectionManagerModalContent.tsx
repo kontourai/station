@@ -936,6 +936,7 @@ export function ConnectionManagerModalContent({
         >
           <h3 id="station-connect-open-title">Open another Station</h3>
           <OpenStationForm
+            packagedApp={Boolean(hostAppName)}
             name={newName}
             url={newUrl}
             onNameChange={setNewName}

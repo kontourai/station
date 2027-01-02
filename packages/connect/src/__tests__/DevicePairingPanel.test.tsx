@@ -5304,6 +5304,54 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     },
   );
 
+  test('only a successful refresh can end the displayed review, without claiming the phone connected', async () => {
+    vi.useFakeTimers();
+    try {
+      const { request, requests } = quickPairRequest();
+      render(
+        <HostDevicePairingPanel
+          quickPair
+          apiBase="https://station.example.test"
+          publicEndpoint="https://station.example.test"
+          getCredential={() => 'device'}
+          request={request}
+          onCancel={vi.fn()}
+        />,
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText('CODE1')).toBeTruthy();
+      requests.push({
+        deviceName: 'New phone',
+        requestId: 'request-phone',
+        offerId: 'offer-1',
+        scope: pairingScopePresetString('standard'),
+        source: 'pairing-code',
+        status: 'confirmed',
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 60000,
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.getByText('Finish connecting on New phone')).toBeTruthy();
+      request.mockResolvedValueOnce(response({}, 401));
+      await act(async () => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.queryByText(/no longer waiting/)).toBeNull();
+      expect(screen.queryByText('CODE1')).toBeNull();
+      requests.length = 0;
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Check connection again' }),
+        );
+      });
+      expect(screen.getByText(/no longer waiting/).textContent).toContain(
+        'Devices with access',
+      );
+      expect(screen.queryByText('New phone is connected')).toBeNull();
+      expect(screen.queryByText('CODE1')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('a request from another offer leaves this phone’s code in place', async () => {
     const { request, requests } = quickPairRequest();
     requests.push({

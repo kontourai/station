@@ -197,9 +197,9 @@
   cursor: pointer;
 }
 
-.station-device-actions,
-.station-devices__share,
-.station-device-card__facts dd:has([role="switch"]),
+.station-device-actions .button,
+.station-devices__share [role="switch"],
+.station-device-card__facts [role="switch"],
 .station-device-permissions {
   position: relative;
   z-index: 1;
