@@ -28,6 +28,7 @@ const stationData: Plugin = {
   setup(build) {
     const modules: Record<string, string> = {
       './useStationData': `
+        export { deviceScopeLabel } from './useStationData';
         export const useDevicesWithAccess = () => ({devices: []});
         export const useStationCounts = () => ({devices: 0, people: 1, otherStations: 2, saved: 1});
       `,
@@ -54,6 +55,7 @@ const stationData: Plugin = {
     });
     build.onLoad({ filter: /.*/, namespace: 'station-data' }, ({ path }) => ({
       contents: modules[path],
+      resolveDir: resolve('src-ui/src/views/station'),
     }));
   },
 };
