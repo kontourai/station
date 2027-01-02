@@ -9,7 +9,7 @@ export interface Translation {
   interface: Readonly<Partial<Record<string, string>>>;
 }
 
-export function isLanguage(value: string): value is Language {
+function isLanguage(value: string): value is Language {
   return value === 'es' || value === 'ja' || value === 'ar';
 }
 
