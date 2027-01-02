@@ -24,12 +24,19 @@ export function QRDisplay({ url, size = 160, label }: QRDisplayProps) {
     import('qrcode').then((QRCode) => {
       if (cancelled) return;
       QRCode.toCanvas(canvas, url, {
-        width: size,
+        width: size * Math.max(1, Math.ceil(window.devicePixelRatio || 1)),
         margin: QR_MARGIN,
         color: QR_COLOR,
-      }).catch(() => {
-        // Ignore render errors
-      });
+      })
+        .then(() => {
+          if (cancelled) return;
+          // qrcode sets CSS dimensions to the backing bitmap size.
+          canvas.style.width = `${size}px`;
+          canvas.style.height = `${size}px`;
+        })
+        .catch(() => {
+          // Ignore render errors
+        });
     });
     return () => {
       cancelled = true;

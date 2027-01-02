@@ -365,7 +365,7 @@ describe('opening another Station from the page: what to allow', () => {
     expect(send.checked).toBe(false);
     expect(
       within(group).getByText(
-        'Saves it here. notes-box.example.net approves this browser first.',
+        'Ask for access in a new tab at the Station’s own address. Use a code to add it here.',
       ),
     ).toBeTruthy();
     expect(
@@ -412,8 +412,48 @@ describe('opening another Station from the page: what to allow', () => {
     expect(within(form).queryByText(/send work to/)).toBeNull();
   });
 
+  it('links to the other origin without saving or requesting access on Enter', async () => {
+    const checkCompatibility = vi.fn();
+    const { form } = await openForm({ checkCompatibility });
+    const field = address(form);
+    fireEvent.change(field, {
+      target: { value: 'notes.example.test:8443/path?query#fragment' },
+    });
+    const link = within(form).getByRole('link', { name: 'Open that address' });
+    expect(link.getAttribute('href')).toBe('https://notes.example.test:8443');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.getAttribute('target')).toBe('_blank');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(checkCompatibility).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: window.location.origin } });
+    expect(within(form).queryByRole('link')).toBeNull();
+    expect(
+      within(form).getByRole('button', { name: 'Request access' }),
+    ).toHaveProperty('disabled', false);
+  });
+
+  it('requires consent before offering a link to an unencrypted Station', async () => {
+    const { form } = await openForm();
+    fireEvent.change(address(form), {
+      target: { value: 'http://lab.example.test' },
+    });
+    expect(within(form).queryByRole('link')).toBeNull();
+    const consent = within(form).getByRole('checkbox', {
+      name: 'Allow an unencrypted connection',
+    });
+    fireEvent.click(consent);
+    expect(within(form).getByRole('link').getAttribute('href')).toBe(
+      'http://lab.example.test',
+    );
+    fireEvent.click(consent);
+    expect(within(form).queryByRole('link')).toBeNull();
+  });
+
   it('keeps Request access off until the address is valid and a choice is ticked', async () => {
-    const { form } = await openForm({ peerSetup: peerSetup() });
+    const { form } = await openForm({
+      peerSetup: peerSetup(),
+      hostAppName: 'Station',
+    });
     const request = within(form).getByRole('button', {
       name: 'Request access',
     });
@@ -486,7 +526,7 @@ describe('opening another Station from the page: what to allow', () => {
     );
   });
 
-  it('with only the first choice, saves the Station here and asks it for access, as before', async () => {
+  it('in the app, with only the first choice, saves the Station here and asks it for access', async () => {
     const onSetUp = vi.fn();
     const checkCompatibility = vi.fn(async () => ({
       verdict: 'compatible',
@@ -495,6 +535,7 @@ describe('opening another Station from the page: what to allow', () => {
     }));
     const { form } = await openForm({
       peerSetup: peerSetup(onSetUp),
+      hostAppName: 'Station',
       checkCompatibility: checkCompatibility as never,
     });
     fireEvent.change(address(form), {

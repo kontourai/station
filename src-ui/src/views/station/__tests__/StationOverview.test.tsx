@@ -39,6 +39,8 @@ const state = vi.hoisted(() => {
     ],
     counts: {
       devices: 2,
+      hasWaitingDevices: false,
+      hasSuspendedDevices: false,
       pending: 0,
       people: 2,
       otherStations: 1,
@@ -101,7 +103,8 @@ vi.mock('../../../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
-vi.mock('../useStationData', () => ({
+vi.mock('../useStationData', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../useStationData')>()),
   useStationCounts: () => state.counts,
   useDevicesWithAccess: () => ({ devices: state.devices }),
   usePendingDeviceRequests: () => [],
@@ -177,6 +180,9 @@ beforeEach(() => {
   state.thisDeviceId = undefined;
   state.version = '0.2.0';
   state.devices = [];
+  state.counts.hasWaitingDevices = false;
+  state.counts.hasSuspendedDevices = false;
+  state.counts.devices = 2;
 });
 
 describe('the Station page overview', () => {
@@ -233,6 +239,34 @@ describe('the Station page overview', () => {
       ),
     ).toBeTruthy();
   });
+
+  it.each([true, false])(
+    'points to the owner’s answer when every device is waiting (phone %s)',
+    (phone) => {
+      state.counts.hasWaitingDevices = true;
+      state.counts.devices = 0;
+      renderOverview(phone);
+      const link = screen.getByRole('link', { name: 'Devices with access' });
+      expect(link.getAttribute('href')).toBe('/station/devices');
+      expect(
+        screen.getByText('Waiting for the Station owner’s answer'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Choose Connect a device/)).toBeNull();
+    },
+  );
+
+  it.each([true, false])(
+    'explains a suspended inventory without suggesting pairing (phone %s)',
+    (phone) => {
+      state.counts.hasSuspendedDevices = true;
+      state.counts.devices = 0;
+      renderOverview(phone);
+      expect(
+        screen.getByText('Device access is suspended by policy.'),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Choose Connect a device/)).toBeNull();
+    },
+  );
 
   it('lists the first devices with access, each row a link to the Devices page, and points at the rest', () => {
     state.devices = [1, 2, 3, 4].map((n) => ({

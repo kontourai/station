@@ -1,8 +1,11 @@
-import { useConnections } from '@kontourai/station-connect';
+import {
+  describeDeviceScope,
+  useConnections,
+} from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
+import { parsePairingScope } from '@kontourai/station-contracts/environment-security';
 import {
-  type ApiRequestScope,
   StationHttpError,
   useAttentionQuery,
   usePairedDevicesQuery,
@@ -46,13 +49,29 @@ export function useStationPeers(watchMs?: number) {
   return { peers, forbidden, operator, canRead, canEnroll, scope };
 }
 
-/** Devices that still have access, newest use first; revoked records are not access. */
-export function devicesWithAccess(
-  devices: readonly PairedDevice[],
-): PairedDevice[] {
+export function deviceScopeLabel(scope: string) {
+  if (scope === '') return 'No permissions';
+  return parsePairingScope(scope)
+    ? describeDeviceScope(scope)
+    : 'Permission details unavailable';
+}
+
+// A sign-in under review still acts as that person until the owner answers.
+export function deviceListStatus(device: PairedDevice) {
+  if (device.revokedAt !== null) return 'removed';
+  if (device.ownerConfirmation === 'unconfirmed') return 'waiting';
+  return device.suspended ? 'suspended' : 'active';
+}
+
+function byLastUse(a: PairedDevice, b: PairedDevice) {
+  return (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0);
+}
+
+/** The management page also needs devices waiting for an owner’s answer. */
+export function unrevokedDevices(devices: readonly PairedDevice[]) {
   return devices
-    .filter((device) => device.revokedAt === null)
-    .sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));
+    .filter((device) => deviceListStatus(device) !== 'removed')
+    .sort(byLastUse);
 }
 
 /** Pending requests from devices asking for access, from the attention projection. */
@@ -71,26 +90,58 @@ export function usePendingDeviceRequests(): DevicePairingAttentionItem[] {
  * has no count rather than a zero that claims there is nothing.
  */
 export function useStationCounts() {
-  const { peers, canRead } = useStationPeers();
-  const devices = usePairedDevicesQuery();
-  const people = useStationPeopleQuery();
+  const { peers, canRead, scope } = useStationPeers();
+  const { devices, hasWaitingDevices, hasSuspendedDevices } =
+    useScopedDevices(scope);
+  const current = scope?.isCurrent() === true;
+  const people = useStationPeopleQuery(scope?.apiBase, {
+    requestScope: scope,
+    enabled: current,
+  });
   const { connections } = useConnections();
   const pending = usePendingDeviceRequests();
   return {
-    devices: devices.data ? devicesWithAccess(devices.data).length : null,
+    devices: devices?.length ?? null,
+    hasWaitingDevices,
+    hasSuspendedDevices,
     // Only the requests this viewer can decide: the Station withholds the
     // rest, and the page lists none of them.
     pending: pending.filter((request) => request.viewerCanDecide).length,
-    people: people.data ? people.data.length : null,
+    people:
+      current && !people.isError && people.data ? people.data.length : null,
     otherStations: canRead && peers.isSuccess ? peers.data.length : null,
     saved: connections.length,
   };
 }
 
-export function useDevicesWithAccess(requestScope?: ApiRequestScope) {
-  const query = usePairedDevicesQuery(requestScope?.apiBase, { requestScope });
+export function useDevicesWithAccess() {
+  return useScopedDevices(useHostRequestAuthorityScope());
+}
+
+function useScopedDevices(
+  requestScope: ReturnType<typeof useHostRequestAuthorityScope>,
+) {
+  const current = requestScope?.isCurrent() === true;
+  const query = usePairedDevicesQuery(requestScope?.apiBase, {
+    requestScope,
+    requireRequestScope: true,
+    enabled: current,
+    keepPreviousData: false,
+  });
+  const inventory =
+    current && !query.isError && !query.isPlaceholderData
+      ? query.data
+      : undefined;
   return {
     query,
-    devices: query.data ? devicesWithAccess(query.data) : undefined,
+    hasSuspendedDevices: inventory?.some(
+      (device) => deviceListStatus(device) === 'suspended',
+    ),
+    hasWaitingDevices: inventory?.some(
+      (device) => deviceListStatus(device) === 'waiting',
+    ),
+    devices: inventory
+      ?.filter((device) => deviceListStatus(device) === 'active')
+      .sort(byLastUse),
   };
 }

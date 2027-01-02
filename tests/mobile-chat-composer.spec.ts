@@ -27,6 +27,7 @@ import {
   createLongSessionEventWindowHandler,
 } from './fixtures/long-session';
 import { expectNoBlockingAccessibilityViolations } from './helpers/accessibility';
+import { expectPhoneScopeTarget } from './helpers/chat-inventory';
 import {
   mockChatShell as mockStationChatShell,
   seedMobileTaskSwitcher as seedStationMobileTaskSwitcher,
@@ -190,6 +191,19 @@ async function mockChatShell(page: Page) {
 async function seedMobileTaskSwitcher(page: Page, overflow = false) {
   await seedStationMobileTaskSwitcher(page, overflow);
   await mockMobileReadContracts(page);
+}
+
+function navigationButtons(header: Locator) {
+  // Chat scope belongs to the draggable title, outside the navigation cluster.
+  return header.getByRole('button', { name: /^(?!Chat scope, )/ });
+}
+
+async function expectHeaderTargets(header: Locator, project: string) {
+  await expectPhoneScopeTarget(header, project);
+  const navigation = navigationButtons(header);
+  await expect(navigation).toHaveCount(4);
+  for (const button of await navigation.all())
+    await expectTouchTarget(header.page(), button);
 }
 
 async function expectSettledTouchTargetHeight(locator: Locator) {
@@ -3991,13 +4005,7 @@ test('the 320px header reserves title space and exposes secondary actions in its
   ).toBeVisible();
   const identity = header.locator('.chat-dock__mobile-identity');
   expect((await identity.boundingBox())!.width).toBeGreaterThanOrEqual(80);
-  for (const button of await header.getByRole('button').all()) {
-    const box = (await button.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(320);
-  }
+  await expectHeaderTargets(header, 'Default');
   await expect(
     header.getByRole('button', { name: 'New chat', exact: true }),
   ).toBeVisible();
@@ -4820,13 +4828,7 @@ for (const viewport of [
     await expect(
       mobileHeader.getByRole('button', { name: 'Chats', exact: true }),
     ).toBeVisible();
-    for (const control of await mobileHeader.getByRole('button').all()) {
-      const box = await control.boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
-    }
+    await expectHeaderTargets(mobileHeader, 'No project');
     const headerBox = await page
       .locator('.chat-dock__mobile-header')
       .boundingBox();
@@ -6067,7 +6069,10 @@ test('keeps primary context controls draggable and navigation actions tap-only (
     'data-dock-drag-passthrough',
     '',
   );
-  const navigation = header.getByRole('button');
+  await expect(
+    header.getByRole('button', { name: 'Chat scope, Default', exact: true }),
+  ).toHaveAttribute('data-dock-drag-passthrough', '');
+  const navigation = navigationButtons(header);
   expect(await navigation.count()).toBeGreaterThanOrEqual(3);
   for (const control of await navigation.all()) {
     await expect(control).toHaveAttribute('data-no-dock-drag', '');
