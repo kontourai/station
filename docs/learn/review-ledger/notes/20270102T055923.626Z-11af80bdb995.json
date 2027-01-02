@@ -1,0 +1,129 @@
+{
+  "revision": "bcb1a9273721d4b4249a7b2cae1796e6418035a2",
+
+  "notes": [
+    {"path":"README.md","note":"The linked data-flow inventory still describes external destinations and review limits. Private memory now explicitly conditions new chat briefs on opt-in. The README makes no claim that public policy or store review changed.","inputs":["README.md","docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the generated private-memory row against the memory access provider, decision and deletion routes. Rejection retains the text in Decided. Disabling collection also withholds new briefs and keeps existing decisions.","inputs":["docs/privacy-policy.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the generated Play declaration with the owner-linked private memory inventory. Confirmed retention after rejection, separate deletion, and the opt-in condition on delivery to the chat model. Collection category and purpose remain unchanged.","inputs":["docs/reference/play-data-safety.md","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The Private memory choice for a chat still requires the Station setting and leaves chat history intact. The linked privacy inventory now states the distinct retention rule for rejected proposals.","inputs":["docs/user/concepts.md","docs/privacy-policy.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Compared the runtime source with 1405421f68f. The only edit corrects the Private memory comment. All non-comment lines are identical. Confirmed collection and briefs share the default-off setting and the owner can delete a proposal. No change to route composition or access.","inputs":["src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
