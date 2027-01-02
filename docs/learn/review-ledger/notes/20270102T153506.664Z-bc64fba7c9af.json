@@ -1,0 +1,25 @@
+{
+  "revision": "ddfeb13e111bcfd26a34e0e258221e4eea8ea9cd",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked mounted reads for direct and indexed search. Both omit retired records, Project rooms stay in their own Project, and dispatch checks the private memory setting. The 54 read-scope cases passed with the new configuration.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"The SDK update explains direct text search and strict indexing. It leaves the Agent template field migration and the default tool decisions intact.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The API correction covers only the memory setting and deletion. The linked shared Task request still names one decision and retains the same delivery guarantees.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The memory route correction leaves the linked terminal socket transport, acknowledgements and credit limits unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the reference links and integration choices. The memory setting and model-free search corrections leave Project S3 and the versioned client entry points unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Verified the mounted route evidence against the current fixture. It now tests the always-on Project boundary with and without a search model, including both kinds of room and a bound Standing Agent. These tests use fixture embeddings.","inputs":["docs/plans/memory-and-sources.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the proposal routes and disabled response. Private memory starts off, the owner can preview deletion and the delete request uses the reviewed revision. Kept the compatibility note for older hosts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the search client and route. Ordinary searches can read directly without a model, while a pinned strict index request returns 503. Rebuild and migration retain their no-provider error. Older hosts may ignore a direct search option.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the generated Knowledge store and index topics. Current private memory settings and record checks are described there. The bundle test passed all six cases. The Knowledge data server remains separate.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The updated SDK guide explains current search behavior without introducing any new exports or changing plugin imports. The public SDK ownership rules still apply.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
