@@ -1380,10 +1380,10 @@ tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
-Hosted CI splits that work: `fast-checks-plan` selects once, zero to six
-planned `fast-checks-shard` jobs (up to sixteen on `full-checks`, `merge_group`,
-`push`, and `workflow_dispatch`) run the affected tests with Chromium installed
-only on slices that use Playwright, and `fast-checks-statics` runs the fixed
+In hosted CI, `fast-checks-plan` selects once. Up to sixteen
+`fast-checks-shard` jobs run the affected tests, with at most four shards
+running at once on a PR and ten on other events. Only slices that use
+Playwright install Chromium. The `fast-checks-statics` job runs the fixed
 invariants and workspace smoke without Chromium. Separate `fast-checks-journeys`
 runs [browser smoke](../testing/browser-smoke.md) and enforces the entry CSS
 budget on `merge_group`, `push: main`, `workflow_dispatch`, and `full-checks` PR

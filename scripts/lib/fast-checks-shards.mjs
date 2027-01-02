@@ -21,12 +21,6 @@ import { createHash } from 'node:crypto';
 export const FAST_CHECKS_SHARD_COUNT = 4;
 /** The most shards any plan or receipt may name (the workflow matrix bound). */
 export const FAST_CHECKS_MAX_SHARD_COUNT = 16;
-/**
- * The pull-request inner-loop shard ceiling on GitHub's shared Free Pool:
- * prevents one huge PR from monopolizing the 20-runner org pool while leaving
- * merge_group / push / full-checks able to scale up to FAST_CHECKS_MAX_SHARD_COUNT.
- */
-export const FAST_CHECKS_PR_MAX_SHARD_COUNT = 6;
 // Sequential ordinary/heavy/exclusive groups share this completion fence.
 // The queue's measured first two groups consumed 851s before exclusive work.
 export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;

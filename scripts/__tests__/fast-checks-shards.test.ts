@@ -4,7 +4,6 @@ import {
   digestText,
   FAST_CHECKS_PART_JOBS,
   FAST_CHECKS_PLAN_KIND,
-  FAST_CHECKS_PR_MAX_SHARD_COUNT,
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_COUNT,
   fastChecksPlanShardCount,
@@ -157,20 +156,11 @@ describe('fast-checks adaptive shard count', () => {
     }
   });
 
-  test('respects maxShards ceiling for PR inner loops while keeping the full ceiling by default', () => {
-    expect(FAST_CHECKS_PR_MAX_SHARD_COUNT).toBe(6);
+  test('an explicit ceiling bounds heavy plans without expanding small plans', () => {
     expect(
-      fastChecksShardCount(2758, { maxShards: FAST_CHECKS_PR_MAX_SHARD_COUNT }),
+      fastChecksShardCount(2758, { processHeavy: 273, maxShards: 6 }),
     ).toBe(6);
-    expect(
-      fastChecksShardCount(2758, {
-        processHeavy: 273,
-        maxShards: FAST_CHECKS_PR_MAX_SHARD_COUNT,
-      }),
-    ).toBe(6);
-    expect(
-      fastChecksShardCount(200, { maxShards: FAST_CHECKS_PR_MAX_SHARD_COUNT }),
-    ).toBe(2);
+    expect(fastChecksShardCount(200, { maxShards: 6 })).toBe(2);
     expect(() => fastChecksShardCount(10, { maxShards: 0 })).toThrow(
       'maxShards',
     );

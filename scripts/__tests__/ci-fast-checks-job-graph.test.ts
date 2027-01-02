@@ -12,6 +12,7 @@ import { delimiter, join, resolve } from 'node:path';
 import { JSON_SCHEMA, load } from 'js-yaml';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { runFastChecksShardCli } from '../fast-checks-shard.mjs';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { decideHeavyChecks } from '../pr-heavy-checks-decision.mjs';
 
@@ -1747,6 +1748,78 @@ describe('repository-wide PR source runner ceilings', () => {
     expect(firstShard.size).toBe(5);
     expect([...firstShard.values()]).toEqual([2, 2, 2, 2, 2]);
   });
+  test.each([
+    // #6913 exhausted the budget on six shards. The second case needs
+    // extra slices solely for its process-heavy files (#6693).
+    [3578, 268, 9],
+    [1334, 242, 7],
+    [145, 0, 2],
+  ])(
+    'slim PR matrix for %i files (%i process-heavy) keeps all %i planned slices',
+    async (total, heavy, count) => {
+      const { steps } = jobs['fast-checks-plan'] as Job & {
+        steps: { id?: string; env?: Record<string, string> }[];
+      };
+      const settings = steps.find((step) => step.id === 'plan')?.env;
+      if (!settings) throw new Error('Missing planner environment');
+      const cwd = makeTempDir('station-slim-plan-');
+      const output = join(cwd, 'output');
+      const inputs: Record<string, string> = {
+        'github.event_name': sameRepositoryPr.event,
+        'needs.pr-admission.outputs.full-checks': 'false',
+      };
+      const lookup = (path: string[]) => {
+        const key = path.join('.');
+        if (!(key in inputs))
+          throw new Error(`Unexpected planner input ${key}`);
+        return inputs[key];
+      };
+      const env: Record<string, string> = { GITHUB_OUTPUT: output };
+      for (const [key, value] of Object.entries(settings)) {
+        if (!key.startsWith('STATION_FAST_CHECKS_')) continue;
+        env[key] = value.startsWith('${{')
+          ? String(evaluate(value.slice(3, -2), lookup, {}))
+          : value;
+      }
+      const group = (resourceGroup: string, length: number) => ({
+        resourceGroup,
+        files: Array.from(
+          { length },
+          (_, i) => `${resourceGroup}/${i}.test.ts`,
+        ),
+      });
+      const status = await runFastChecksShardCli(['plan', '--out=plan.json'], {
+        cwd,
+        env,
+        planShards: async () => ({
+          schemaVersion: 1,
+          kind: 'station-fast-checks-plan',
+          base: 'origin/main',
+          headSha: 'a'.repeat(40),
+          fileCount: total,
+          deferredLanes: [],
+          groups: [
+            group('ordinary', total - heavy),
+            ...(heavy ? [group('process-heavy', heavy)] : []),
+          ],
+        }),
+      });
+      expect(status).toBe(0);
+      const outputs = Object.fromEntries(
+        readFileSync(output, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => line.split('=')),
+      );
+      const state = simulate(jobs, sameRepositoryPr, {
+        outputs: { 'fast-checks-plan': outputs },
+      });
+      expect(state.shards.get('fast-checks-shard')).toEqual(
+        Array.from({ length: count }, (_, i) => i + 1),
+      );
+    },
+  );
+
   test('all PRs and trains share ten shard slots, including plans with sixteen legs', () => {
     const job = jobs['fast-checks-shard'];
     const groups = new Set<unknown>();
