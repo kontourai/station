@@ -1,0 +1,149 @@
+{
+  "revision": "fea771aa50f67391df38832f241e0b38e87e0f1a",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked shutdown against StationRuntime and the cold boot tests. The runtime cancels ACP preparation and keeps stores and the lease while local boot operations remain outstanding. An engine need not answer before shutdown.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked notice publication and shutdown through the service and a cold runtime. The optional network deadline can expire before a local write finishes. Timeout preserves the home for a retry. No live delivery was exercised.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked the installation analytics proposal against the shutdown clarification. Local notice cleanup changes no opt-in, delivery, identity or retention rule.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the premature startup mutation against the updated caller. It still moves the telemetry call ahead of final policy publication. The test selection, failure requirement, restoration and other cases are unchanged.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the premature startup mutation against the updated caller. It still moves the telemetry call ahead of final policy publication. The test selection, failure requirement, restoration and other cases are unchanged.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the premature startup mutation against the updated caller. It still moves the telemetry call ahead of final policy publication. The test selection, failure requirement, restoration and other cases are unchanged.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/glossary.md","note":"Checked registry calls during boot. The loader supplies the home path and the existing cancellation signal reaches the schema wait. Registry contents, connection selection and adoption policy stay the same.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked registry calls during boot. The loader supplies the home path and the existing cancellation signal reaches the schema wait. Registry contents, connection selection and adoption policy stay the same.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked registry calls during boot. The loader supplies the home path and the existing cancellation signal reaches the schema wait. Registry contents, connection selection and adoption policy stay the same.","inputs":["src-server/domain/agent-registry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked cold boot with a refused policy publication, a held registry lookup, a delayed notice and a pending engine handshake. These exercise local cleanup and retry. They make no claim about delivery to a live receiver.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the initialization dependency mapping. Boot passes the runtime cancellation signal and tracks ACP home reads. Engine selection, authorization and readiness requirements are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced the background startup path. It tracks ACP configuration and registry reads without delaying readiness for an engine handshake. Existing provider, switch and connection admission rules still apply.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Traced successful and failed boot through shutdown and retry. Outstanding ACP preparation and local notice writes keep the home leased under the existing drain deadline. Engine handshakes and optional network delivery retain their own lifetimes. No route, setting, permission or event format changed.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Checked notice writes, consent recovery and the shutdown snapshot. An accepted local notice settles before cleanup and later starts are ignored. Consent, payload, destination and bounded transport rules are unchanged.","inputs":["src-server/services/usage-telemetry-service.ts"]}
+  ]
+}
