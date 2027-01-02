@@ -89,7 +89,8 @@ jobs:
       STATION_E2E_STARTUP_DEADLINE_MS: '600000'
       SOURCE: ${{ needs.choose.outputs.sha }}
       BUCKETS: ${{ matrix.buckets }}
-    steps:
+      PART: ${{ strategy.job-index }}
+    steps: &browser-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         env: *http
@@ -108,10 +109,18 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=5
       - uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
+      # Lab builds omit HOME. Only the Linux container has mounted checkouts.
+      - name: Trust both checkouts inside the container
+        if: runner.os == 'Linux'
+        run: |
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE/.main"
+      - if: runner.os == 'Linux'
+        run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk
+      - if: runner.os == 'macOS'
+        run: npm run install:playwright:ci
       - id: suites
         name: Run all assigned suites even after a failure
         timeout-minutes: 45
@@ -121,6 +130,11 @@ jobs:
           export PW_REPORTER="line,$PWD/.main/scripts/browser-journeys.mjs"
           export BROWSER_SPECS_RESULTS="$RUNNER_TEMP/events.ndjson"
           export GITHUB_STEP_SUMMARY="$RUNNER_TEMP/private-summary"
+          if [[ "$BUCKETS" == smoke-live,* ]]; then
+            export STATION_PERFORMANCE_BRIEF_FUNCTIONAL=1
+          elif [[ "$BUCKETS" == macos ]]; then
+            export STATION_REVIEW_SHOTS_DIR="$RUNNER_TEMP/review"
+          fi
           node .main/scripts/browser-journeys.mjs run >"$RUNNER_TEMP/private-log" 2>&1
       - name: Keep only counts and spec identifiers
         if: always()
@@ -130,15 +144,33 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: journeys-${{ github.run_attempt }}-${{ strategy.job-index }}
+          name: journeys-${{ github.run_attempt }}-${{ env.PART }}
           path: ${{ runner.temp }}/counts.json
           if-no-files-found: error
           retention-days: 2
 
+  # Keep the three-runner ceiling even when all Ubuntu jobs are busy.
+  mac:
+    needs: [choose, run]
+    if: "!cancelled() && needs.choose.result == 'success'"
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+      STATION_CI_ACCOUNTS: absent
+      STATION_E2E_STARTUP_DEADLINE_MS: '600000'
+      SOURCE: ${{ needs.choose.outputs.sha }}
+      BUCKETS: macos
+      PART: macos
+    steps: *browser-steps
+
   assess:
     name: Check browser journey counts
     if: always() && github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
-    needs: [choose, run]
+    needs: [choose, run, mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -162,13 +194,13 @@ jobs:
       - id: assess
         env:
           SOURCE: ${{ needs.choose.outputs.sha }}
-          OUTCOME: ${{ needs.run.result }}
+          OUTCOME: ${{ needs.run.result == 'success' && needs.mac.result || needs.run.result }}
         run: node scripts/browser-journeys.mjs assess
 
   report:
     name: Browser journeys result
     if: always() && github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
-    needs: [choose, run, assess]
+    needs: [choose, run, mac, assess]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -187,7 +219,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SOURCE: ${{ needs.choose.outputs.sha }}
-          OUTCOME: ${{ needs.run.result }}
+          OUTCOME: ${{ needs.run.result == 'success' && needs.mac.result || needs.run.result }}
           NAMES: ${{ needs.choose.outputs.names }}
           RESULT: ${{ needs.assess.result == 'success' && needs.assess.outputs.result || '' }}
           ISSUE: ${{ vars.BROWSER_HEALTH_ISSUE }}

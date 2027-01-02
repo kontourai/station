@@ -89,7 +89,16 @@ it('runs each eligible public file once with no more than three concurrent group
   expect(workflow.jobs.run.strategy).toEqual({
     'fail-fast': false,
     'max-parallel': 3,
-    matrix: { buckets: groups },
+    matrix: { buckets: groups.slice(0, -1) },
+  });
+  expect(workflow.jobs.mac).toMatchObject({
+    needs: ['choose', 'run'],
+    'runs-on': 'macos-15',
+    env: { BUCKETS: groups.at(-1) },
+    permissions: { contents: 'read', actions: 'read' },
+  });
+  expect(workflow.jobs.assess).toMatchObject({
+    needs: ['choose', 'run', 'mac'],
   });
   expect(workflow.jobs.run.permissions).toEqual({
     contents: 'read',
@@ -130,10 +139,52 @@ it('runs each eligible public file once with no more than three concurrent group
   );
   const selected = groups.flatMap((group) =>
     suiteCommands(manifest, group).flatMap((args) =>
-      args.slice(1).map((arg: string) => arg.slice('--spec='.length)),
+      args
+        .filter((arg: string) => arg.startsWith('--spec='))
+        .map((arg: string) => arg.slice('--spec='.length)),
     ),
   );
   expect(selected.sort()).toEqual(expected.sort());
+  const [mac] = suiteCommands(manifest, 'macos');
+  expect(mac.filter((arg: string) => arg.startsWith('--spec=')).sort()).toEqual(
+    ['--spec=tests/home-font-swap.spec.ts', '--spec=tests/task-review.spec.ts'],
+  );
+  const filter = (args: string[]) => {
+    const option = args.find((arg) => arg.startsWith('--grep='));
+    if (!option) throw Error('Missing host selection');
+    return new RegExp(option.slice('--grep='.length));
+  };
+  const review = filter(mac);
+  expect(
+    review.test(
+      'chromium task-review.spec.ts Task review on an isolated Station live Claude replies through its bound tool with verified commit evidence',
+    ),
+  ).toBe(false);
+  expect(
+    review.test(
+      'chromium task-review.spec.ts Task review on an isolated Station captures a real Browser session and posts a keyboard region pin',
+    ),
+  ).toBe(true);
+  const linux = filter(
+    suiteCommands(manifest, 'smoke-live,first-run,starter-clean-install').find(
+      (args) => args[0] === '--suite=smoke-live',
+    )!,
+  );
+  expect(
+    linux.test(
+      'chromium interactive-workspace-performance-bridge.spec.ts Interactive workspace production bridge (#2892) executes isolated real Station targets and aggregates one build receipt',
+    ),
+  ).toBe(false);
+  expect(
+    linux.test(
+      'chromium interactive-workspace-performance-bridge.spec.ts Brief driver functional controls Brief driver follows the mounted Plan autosave journey without a reference verdict',
+    ),
+  ).toBe(true);
+  expect(
+    linux.test(
+      'chromium interactive-workspace-performance-bridge.spec.ts Interactive workspace reference host gate (#577) reports NOT_VERIFIED without provisioning a Station or launching a browser',
+    ),
+  ).toBe(true);
   for (const group of groups.slice(0, 3))
     expect(suiteCommands(manifest, group)[0].length).toBeGreaterThan(1);
   expect(manifest.map((m) => m.path)).toEqual(e2eManifest.map((m) => m.path));
@@ -263,7 +314,11 @@ it('writes one history entry across attempts and never joins an earlier attempt 
   writeFileSync(join(dir, 'manifest'), source);
   writeFileSync(join(dir, 'paths'), files.join('\n'));
   for (const [i, part] of complete().entries()) {
-    const folder = join(dir, 'parts', `journeys-1-${i}`);
+    const folder = join(
+      dir,
+      'parts',
+      `journeys-1-${part.buckets === 'macos' ? 'macos' : i}`,
+    );
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'counts.json'), JSON.stringify(part));
   }

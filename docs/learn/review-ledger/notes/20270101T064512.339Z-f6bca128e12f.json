@@ -1,0 +1,7 @@
+{
+  "revision": "993cd4f96768cb58f42d03a4b56485fa4379e942",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked workSignal against the private reminder projection used in the work view and alert service. Reading the final history entry by index keeps an empty history inactive and uses only the latest revision for completion and due status. This removes the Array.at library requirement for SDK consumers without changing Project work facts, authority or storage. Source review only.","inputs":["docs/reference/contracts.md","packages/contracts/src/work-follow-up.ts"]}
+  ]
+}

@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
 import { changeProjectAccess } from '@kontourai/station-sdk/project-access';
 import {
   shareProjectTask,
@@ -168,13 +169,14 @@ test.describe
         ],
         provideToolServers: ['station-control'],
       });
-      // A person holding full access starts an unconfined session, whose Agent
-      // may not use station-control unless Station hosts it. Standard access
-      // from a paired phone starts one confined to the Task's folder.
+      // Standard pairing includes a host shell and starts an unconfined
+      // session. Grant only orchestration so the ACP lead can answer inside
+      // its own Task through Station Control.
       const phoneAccess = await pairBrowserDevice(
         live,
         readE2EOperatorCredential(live.home),
         'iPhone · Safari',
+        pairingScopePresetString('delegation'),
       );
       const dispatched = await fetch(
         `${live.api}/api/tasks/${taskId}/dispatch`,

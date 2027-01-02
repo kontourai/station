@@ -88,17 +88,29 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       });
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const [reviewResponse] = await Promise.all([
+    const [reviewResponse, screenResponse] = await Promise.all([
       page.waitForResponse(
         (response) =>
           /\/api\/tasks\/[^/]+\/review$/.test(
             new URL(response.url()).pathname,
           ) && response.request().method() === 'GET',
       ),
+      prefix === 'screens'
+        ? page.waitForResponse(
+            (response) =>
+              /\/api\/tasks\/[^/]+\/review\/captures\/[^/]+\/content$/.test(
+                new URL(response.url()).pathname,
+              ) && response.request().method() === 'GET',
+          )
+        : undefined,
       page.goto(reviewUrl),
     ]);
     expect(reviewResponse.ok()).toBe(true);
     await reviewResponse.finished();
+    if (screenResponse) {
+      expect(screenResponse.ok()).toBe(true);
+      expect(await screenResponse.finished()).toBeNull();
+    }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByRole('article', { name: /^Thread \d+$/ }).first(),
@@ -263,7 +275,18 @@ async function clipShots(page: Page, testInfo: TestInfo, reviewUrl: string) {
       ]);
       expect(saved.ok()).toBe(true);
     }
-    await page.goto(reviewUrl);
+    // The Review list can arrive while the selected Plan is still loading.
+    const planPath = `/api${new URL(reviewUrl).pathname}/review/items/plan/`;
+    const [planResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname.startsWith(planPath),
+      ),
+      page.goto(reviewUrl),
+    ]);
+    expect(planResponse.ok()).toBe(true);
+    expect(await planResponse.finished()).toBeNull();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.locator('.task-review .review-document__markdown'),
@@ -1085,9 +1108,23 @@ syncBuiltinESMExports();
       await expect(session.getByRole('option')).toHaveText(
         `127.0.0.1:${address.port}`,
       );
-      await capture
-        .getByRole('button', { name: 'Capture Screen', exact: true })
-        .click();
+      const captureScreen = async () => {
+        // Opening Appearance to photograph the Timeline cancels pending saves.
+        const [saved] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname ===
+                `/api/tasks/${taskId}/review/captures`,
+          ),
+          capture
+            .getByRole('button', { name: 'Capture Screen', exact: true })
+            .click(),
+        ]);
+        expect(saved.status()).toBe(201);
+        expect(await saved.finished()).toBeNull();
+      };
+      await captureScreen();
       const image = page
         .getByRole('region', { name: 'Screen review' })
         .getByRole('img');
@@ -1141,9 +1178,7 @@ syncBuiltinESMExports();
           await page
             .getByRole('button', { name: 'Capture', exact: true })
             .click();
-          await capture
-            .getByRole('button', { name: 'Capture Screen', exact: true })
-            .click();
+          await captureScreen();
         }
         await timelineShots(page, info);
       }

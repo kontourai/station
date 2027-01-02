@@ -855,13 +855,24 @@ CLI can narrow scopes when explicitly invoked in an event context; its
 classifier is not an automatic PR, queue or Nightly scan. The scheduled and
 promotion callers always select all scopes, irrespective of a diff.
 
+## 2026-12 gRPC and glob dependency updates
+
+The OpenTelemetry exporter now resolves `@grpc/grpc-js@1.14.7` within the
+existing workspace override. For the [minimatch advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr),
+`glob@14.0.8` now uses the same `minimatch@11.0.28` as `glob@15.0.17`.
+The affected 11.x range ends before 11.0.25. Check all six views with
+`npm run audit:policy`. The root production graph includes both packages,
+and the SDK and Shared production graphs include minimatch.
+
 ## 2026-09 grpc-js and DOMPurify floor
 
-The workspace lock selects `@grpc/grpc-js@1.14.5` and `dompurify@3.4.16`.
-These compatible patches address the [optional-client-certificate authentication
-advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j),
-[handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4),
-and [detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The September update selected `@grpc/grpc-js@1.14.5` for the
+[optional-client-certificate advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
+and `dompurify@3.4.16` for
+[detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The [handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4)
+also affects 1.14.5. Its first fix on the 1.14 line is 1.14.6.
+
 The threats are remote callers reaching certificate-based gRPC authentication
 or failing handlers, and untrusted markup reaching in-place sanitization with
 node-removing after-sanitize hooks.
@@ -936,8 +947,8 @@ original failed harness. No exception, deadline or release-age rule changed.
 
 ## 2026-09 gRPC floor
 
-The workspace override requires `@grpc/grpc-js` 1.14.5 or newer compatible
-1.x, and its lockfile selects 1.14.5. The
+The workspace override allows compatible 1.x versions starting at
+`@grpc/grpc-js@1.14.5`. The September lockfile selected 1.14.5. The
 [certificate-authentication advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
 identifies 1.14.5 as patched on the 1.14 line.
 
@@ -1071,15 +1082,10 @@ The actionlint gate pins the complete job, including its permissions and
 checkout. Both publishers read the same completed source evidence. As with every merge-group job, including the title publisher,
 the merge-group workflow definition is the queued candidate's own; only the
 script comes from the base, and the main-branch lifecycle reconcile remains
-the recovery publisher. Lifecycle reconciliation publishes pending when a
-first attempt is requested and when a re-run attempt starts (`in_progress`
-with `run_attempt` above 1, because GitHub sends no `requested` event for a
-re-run), and publishes the verdict on completion. A first attempt's
-`in_progress` event is skipped at job level, since `requested` already
-published pending. A merge group's `requested` event is skipped too: the queue
-already waits for a missing status, and that run would share the lock its
-`Merge-queue regression` job publishes under. Metadata request and start events allocate no publisher,
-while metadata completion can reconcile existing proof. The per-head
+the recovery publisher. Lifecycle reconciliation triggers only on `workflow_run`
+`completed` events (never `requested` or `in_progress`, avoiding skipped
+reconciler churn while `PR: CI` publishes inline and `completed` reconciles
+every terminal or deferred run). The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a
 skipped run waiting there would replace and cancel a pending one that would
@@ -1088,7 +1094,9 @@ have published.
 When `STATION_PR_HEAVY_CHECKS=when-armed` defers PR platform work,
 completions of the Windows and iOS workflows can also trigger reconciliation.
 The publisher re-reads the trusted workflow IDs, exact owner, base ancestry
-and current attempt jobs. Windows must succeed. A skipped iOS build needs a
+and current attempt jobs. A skipped Windows floor needs a successful
+base-controlled classifier step confirming no Windows-specific inputs;
+otherwise Windows must succeed. A skipped iOS build needs a
 successful classifier step confirming no native inputs. The automation
 app's release branch and fork smoke keep their existing admission paths.
 A pre-rollout success remains valid until the first new admission on the head.

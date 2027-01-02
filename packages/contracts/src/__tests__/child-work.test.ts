@@ -15,6 +15,7 @@ import {
   childWorkKindOf,
   childWorkSettleFromItem,
   createEmptyChildWorkRegistry,
+  cutChildWorkText,
   forgetChildWorkReporter,
   parseChildWorkTranscriptRef,
   projectDelegateChildWork,
@@ -890,6 +891,30 @@ describe('projectDelegateChildWork', () => {
     expect(projectDelegateChildWork({ ...base, hasActiveTurn: true })).toBe(
       undefined,
     );
+  });
+});
+
+describe('cutChildWorkText', () => {
+  test('flags a cut only when text follows the last allowed surrogate pair', () => {
+    const text = '😀🚀';
+    expect(cutChildWorkText(text, 2)).toStrictEqual({ text });
+    expect(cutChildWorkText('😀🚀🌙', 2)).toStrictEqual({
+      text,
+      truncated: true,
+    });
+  });
+
+  test.each([
+    ['\ud800x\udc00😀', 3, '\ud800x\udc00'],
+    ['😀x', 0, ''],
+    ['😀x', 1.5, '😀'],
+    ['a😀xy', -1, 'a😀x'],
+    ['x', Number.NaN, ''],
+  ] as const)('cuts %j at %s code points', (input, max, text) => {
+    expect(cutChildWorkText(input, max)).toStrictEqual({
+      text,
+      truncated: true,
+    });
   });
 });
 

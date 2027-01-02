@@ -1,0 +1,9 @@
+{
+  "revision": "f7bea0ccb65bbb4e5d51509a0f768d4361b927f6",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced More answer actions from MessageBubble to TurnActionsMenu. Keep follow-up still depends on the eligible answer’s follow-up ID. About this answer still opens Work with the answer record. Only the reasoning count is reused. Focused tests covered placement, changed counts, phone actions and dialog focus. No live sharing or follow-up write was exercised.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Traced More answer actions from MessageBubble to TurnActionsMenu. Keep follow-up still depends on the eligible answer’s follow-up ID. About this answer still opens Work with the answer record. Only the reasoning count is reused. Focused tests covered placement, changed counts, phone actions and dialog focus. No live sharing or follow-up write was exercised.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

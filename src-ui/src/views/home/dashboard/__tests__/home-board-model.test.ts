@@ -83,6 +83,41 @@ describe('the Projects', () => {
     expect(web?.at).toBe(minutes(1));
   });
 
+  test('check tied chats in lane order until one can continue, before sorting projects', () => {
+    const seen: string[] = [];
+    const tasks = { slug: 'web', name: 'Web', open: 1, done: 2 };
+    const rows = homeProjects({
+      projects: [{ slug: 'web' }, { slug: 'app' }],
+      known: true,
+      lanes: {
+        ...all,
+        needsYou: [waiting('skip')],
+        running: [work('first')],
+        idle: [
+          work('second'),
+          work('remote', { environmentId: 'peer', updatedAt: NOW }),
+          work('loose', { projectSlug: undefined }),
+        ],
+        done: [work('done', { projectSlug: 'app' })],
+        askedElsewhere: [
+          work('remote channel', { environmentId: 'peer', updatedAt: NOW }),
+        ],
+      },
+      tasks: [tasks, { ...tasks, open: 3 }, { ...tasks, slug: undefined }],
+      canContinue: ({ id }) => {
+        seen.push(id);
+        return id !== 'skip';
+      },
+    });
+    expect(seen).toEqual(['skip', 'first', 'done', 'loose']);
+    expect(rows.map(({ name, last }) => [name, last?.id])).toEqual([
+      ['app', 'done'],
+      ['web', 'first'],
+      ['No project', 'loose'],
+    ]);
+    expect(rows.map((row) => row.tasks)).toEqual([undefined, tasks, undefined]);
+  });
+
   test('a chat asked in the channel of a Project moves it up, and is not what to pick up', () => {
     const rows = homeProjects({
       projects: [

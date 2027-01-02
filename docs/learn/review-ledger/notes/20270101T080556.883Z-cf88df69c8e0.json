@@ -1,0 +1,7 @@
+{
+  "revision": "eb7d9b5ecab3ef62b014a4b7c49bf2c12d4e26bb",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Removed unused re-exports in freshness helpers and switched run-veritas-readiness to a static import; no documented behavior changed.","inputs":["docs/guides/documentation.md","scripts/lib/documentation-freshness.mjs"]}
+  ]
+}

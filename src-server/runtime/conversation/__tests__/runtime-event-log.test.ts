@@ -711,12 +711,18 @@ describe('RuntimeEventLog line integrity', () => {
       byTrace,
     ].map((line) => JSON.stringify(line));
     await writeFile(old, `${lines.join('\n')}\n{"trace.id":"chat-1","quok`);
-    const log = new RuntimeEventLog(directory, {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    });
+    const log = new RuntimeEventLog(
+      directory,
+      {
+        debug: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      },
+      // Pin the clock within 30 days of `events-2026-12-01.ndjson` (and on a
+      // distinct day) so wall-clock retention does not prune the fixture file.
+      { now: () => new Date('2026-12-15T12:00:00.000Z') },
+    );
     const late = log.persist({ ...gone, 'station.artifacts': ['quokka'] });
     await log.forget(['chat-1']);
     await late;

@@ -6,7 +6,10 @@ import type {
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
-import { agentConnectionFixture } from './helpers/connection-fixtures';
+import {
+  agentConnectionFixture,
+  stationToolReads,
+} from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -26,6 +29,7 @@ import {
 } from './helpers/orchestration';
 import { chooseChatRegionRow } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { readDocumentFontsReady } from './helpers/screenshot-capture-sequence';
 import {
   type HomeHistoryRefresh,
   json,
@@ -712,6 +716,28 @@ test.describe('Task-first Home (#332, mocked)', () => {
             )
           : rejectUnexpectedFixtureRequest(route),
     );
+    await page.route(
+      (url) => url.pathname === '/api/connections/agent/claude/accounts',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill(
+              json({
+                engine: 'claude',
+                activeProfileRef: null,
+                allowed: { signIn: true },
+                accounts: [
+                  {
+                    ref: null,
+                    label: 'Default account',
+                    authState: 'unauthenticated',
+                    login: 'browser-code',
+                    signInAllowed: true,
+                  },
+                ],
+              }),
+            )
+          : rejectUnexpectedFixtureRequest(route),
+    );
     const releaseHistory = await holdHomeHistory(page);
     try {
       await page.goto('/');
@@ -734,13 +760,19 @@ test.describe('Task-first Home (#332, mocked)', () => {
       });
       await expect(loading).toBeVisible();
       await expect(
+        form.getByRole('button', { name: 'Sign in to Claude Code' }),
+      ).toBeVisible();
+      await expect(
         form.getByRole('button', { name: 'Start', exact: true }),
-      ).toBeDisabled();
+      ).toBeEnabled();
       releaseHistory();
       await expect(loading).toHaveCount(0);
       await expect(
         form.getByRole('button', { name: 'Sign in and start' }),
       ).toBeEnabled();
+      await expect(
+        form.getByText(/while you sign in to Claude Code/),
+      ).toBeVisible();
       await expect(composer).toHaveValue(draft);
     } finally {
       releaseHistory();
@@ -1106,6 +1138,15 @@ test.describe('Task-first Home (#332, mocked)', () => {
   }) => {
     const commands: Array<Record<string, unknown>> = [];
     await mockTaskFirstHome(page, { commands });
+    await page.route(
+      (url) => Object.hasOwn(stationToolReads, url.pathname),
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: stationToolReads[new URL(route.request().url()).pathname],
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
     // Engines asks what the listed engine's account has left.
     await page.route(
       '**/api/connections/agent/codex/account-usage?**',
@@ -1803,6 +1844,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
     expect(sentIntents).toHaveLength(0);
     await page.keyboard.press(dockShortcut);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-collapsed/);
+    // Hiding a focused dock gives the keyboard to Home on the next frame.
+    // Dock shortcuts leave text fields outside the dock alone.
+    const homeBox = page
+      .getByRole('main')
+      .getByRole('textbox', { name: 'What would you like done?', exact: true });
+    await expect(homeBox).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(homeBox).not.toBeFocused();
     await page.keyboard.press(dockShortcut);
     await expect(page.locator('.chat-dock')).not.toHaveClass(/is-collapsed/);
 
@@ -3251,12 +3300,21 @@ for (const surface of ['Home', 'Task'] as const) {
             direction: field.selectionDirection,
           }),
         );
-        for (const width of [1440, 390, 844, 1440]) {
+        expect(selection.end).toBeGreaterThan(selection.start);
+        for (const [width, suffix] of [
+          [1440, '-before'],
+          [390, ''],
+          [844, ''],
+          [1440, '-after'],
+        ] as const) {
           await page.setViewportSize({ width, height: 900 });
+          await page.evaluate(readDocumentFontsReady);
+          expect(await page.evaluate(() => window.innerWidth)).toBe(width);
           await expect(composer, `${surface} draft at ${width}px`).toHaveValue(
             draft,
           );
           await expect(composer).toBeFocused();
+          await expect(composer).toBeInViewport({ ratio: 1 });
           await expect
             .poll(() =>
               composer.evaluate(
@@ -3279,13 +3337,28 @@ for (const surface of ['Home', 'Task'] as const) {
                 document.documentElement.clientWidth + 1,
             ),
           ).toBe(true);
-          if (width === 390 || width === 844) {
-            await testInfo.attach(`compact-draft-${width}`, {
-              body: await page.screenshot(),
-              contentType: 'image/png',
-            });
-          }
+          const label = `compact-draft-${width}${suffix}`;
+          const name = `${label}.png`;
+          await page.screenshot({ path: testInfo.outputPath(name) });
+          await testInfo.attach(label, {
+            path: testInfo.outputPath(name),
+            contentType: 'image/png',
+          });
         }
+        expect(
+          testInfo.attachments
+            .filter(
+              ({ name, contentType }) =>
+                name.startsWith('compact-draft-') &&
+                contentType === 'image/png',
+            )
+            .map(({ name }) => name),
+        ).toEqual([
+          'compact-draft-1440-before',
+          'compact-draft-390',
+          'compact-draft-844',
+          'compact-draft-1440-after',
+        ]);
         await composer.fill('A visible line\n'.repeat(12));
         await expect
           .poll(() =>

@@ -1,0 +1,7 @@
+{
+  "revision": "f2127607d22dd25b9bd09f7785995add98aa03f2",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Verified that the copied runtime paths and profile directory stay separate arguments. The attached inspection tests now reject mismatched conversation, current session and thread IDs independently. The read-only setup and coverage guidance remain accurate.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/chat-inspection.test.ts","src-ui/src/views/station/__tests__/ConversationMcpAccess.test.tsx"]}
+  ]
+}

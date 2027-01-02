@@ -1,0 +1,7 @@
+{
+  "revision": "ef18cbc01c1789f31715fffa65454337e888dd38",
+
+  "notes": [
+    {"path":"docs/reference/agent-plugins.md","note":"Traced the copy boundary through argument validation and real local target resolution. Verified a conflict keeps the recipient Skill and accepts only the requested ordering change, preserving author and revision lineage. This CLI fix leaves portable fields, grants and dormant installation unchanged.","inputs":["docs/reference/agent-plugins.md","packages/cli/src/__tests__/plugin-share.test.ts","packages/cli/src/commands/plugin-share.ts"]}
+  ]
+}

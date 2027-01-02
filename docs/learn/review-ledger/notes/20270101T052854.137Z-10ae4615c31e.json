@@ -1,0 +1,11 @@
+{
+  "revision": "230cc5dbb82bf5ea01b68c6c7a8993700d9be1a5",
+
+  "notes": [
+    {"path":"docs/design/skill-package-inventory.md","note":"Checked the Station schema version and display title against the extension schema. No tools, permissions, agents, commands or dependencies are added. Installation instructions and package identity remain accurate.","inputs":["examples/search-before-building/plugin.json"]},
+
+    {"path":"examples/search-before-building/README.md","note":"Checked the Station schema version and display title against the extension schema. No tools, permissions, agents, commands or dependencies are added. Installation instructions and package identity remain accurate.","inputs":["examples/search-before-building/plugin.json"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"The payload check now uses the three reviewed roots from the 11.5.1 inventory and Station discovery to enumerate their 6, 19 and 1 entries. It continues to check each file and activation body.","inputs":["src-server/services/__tests__/flow-agents-skills.test.ts"]}
+  ]
+}

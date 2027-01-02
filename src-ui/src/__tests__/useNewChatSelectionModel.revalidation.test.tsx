@@ -457,6 +457,49 @@ describe('the default selection stays current for a mounted surface', () => {
     ],
   } as AgentData;
 
+  test('both start surfaces name a resolved model without changing the alias sent on Start', () => {
+    const alias = {
+      id: 'default',
+      originalId: 'default',
+      name: 'Default (recommended)',
+      resolvedModel: 'claude-opus-5',
+    };
+    const agent: AgentData = {
+      ...OLD,
+      model: alias.id,
+      modelOptions: [
+        alias,
+        {
+          id: alias.resolvedModel,
+          originalId: alias.resolvedModel,
+          name: 'Opus 5',
+        },
+      ],
+    };
+    state.agents = [agent];
+    const { result } = renderHook(() => {
+      const selection = useNewChatSelectionModel({
+        agents: [agent],
+        projects: [],
+        selectedContext: GLOBAL_CONTEXT,
+      });
+      return {
+        home: useStartSelection(selection, GLOBAL_CONTEXT),
+        dock: useStartSelection(selection, GLOBAL_CONTEXT),
+      };
+    });
+    expect(result.current.home.modelFor(agent)).toMatchObject({
+      id: alias.id,
+      label: 'Opus 5',
+    });
+    expect(result.current.home.startSelection(agent).model).toBeUndefined();
+    act(() => result.current.dock.chooseModel(agent, alias));
+    for (const start of [result.current.home, result.current.dock]) {
+      expect(start.modelFor(agent).label).toBe('Opus 5');
+      expect(start.startSelection(agent).model?.modelId).toBe(alias.id);
+    }
+  });
+
   test('a Model chosen elsewhere meanwhile becomes the default', () => {
     state.agents = [TWO_MODELS];
     const view = renderHook(() =>

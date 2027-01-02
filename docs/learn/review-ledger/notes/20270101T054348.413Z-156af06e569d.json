@@ -1,0 +1,7 @@
+{
+  "revision": "f42ef64a8b0a98edecce2af05a175e6c3e7252bb",
+
+  "notes": [
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Verified the two-home transfer still uses the same loopback routes, separate stores, preview controls and stale-plan assertions. The cleanup list now types only the asynchronous stop method it calls. No walkthrough steps or evidence limits change.","inputs":["packages/cli/src/__tests__/setup-bundle-transfer.test.ts"]}
+  ]
+}

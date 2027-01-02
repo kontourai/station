@@ -224,6 +224,8 @@ export async function exactRequestBackend(
     },
     receipts: () => store.listCommandReceipts(session.threadId),
     close: async () => {
+      // A decision can trigger a fresh inspection before the page closes.
+      await page.unrouteAll({ behavior: 'wait' });
       await service.shutdown();
       unwire?.();
       await notifications?.shutdown();

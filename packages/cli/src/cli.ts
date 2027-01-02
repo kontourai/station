@@ -381,7 +381,6 @@ const CORE_COMMANDS = [
   'mcp-clients',
   'conversation',
   'board',
-  'boards',
   'claims',
   'chat',
 ] as const;
@@ -946,6 +945,17 @@ function buildProgram(
   register('plugin', async (args) => {
     const [sub, ...subArgs] = args;
     switch (sub) {
+      case 'share':
+      case 'restore-review': {
+        const { runPluginShare } = await import('./commands/plugin-share.js');
+        await runPluginShare(sub, subArgs);
+        break;
+      }
+      case 'review': {
+        const { runPluginReview } = await import('./commands/plugin-review.js');
+        await runPluginReview(subArgs);
+        break;
+      }
       case 'experience': {
         const { runExperienceCommand } = await import(
           './commands/experience.js'

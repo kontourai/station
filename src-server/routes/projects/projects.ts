@@ -3078,7 +3078,13 @@ export function createProjectRoutes(
             ? {}
             : { catalogContribution: existing.catalogContribution }),
         };
-        const validLayout = projectLayoutCreateSchema.safeParse(layout);
+        // A promoted dashboard belongs to the Project. Validate only writable
+        // fields, then retain the stored JSON even when replacing the tabs.
+        const { dashboard, dashboardProposal, ...writable } = existing.config;
+        const validLayout = projectLayoutCreateSchema.safeParse({
+          ...layout,
+          config: body.config ?? writable,
+        });
         if (!validLayout.success) {
           return c.json(
             {
@@ -3115,7 +3121,14 @@ export function createProjectRoutes(
           derived,
         );
         if (conflict) return c.json({ success: false, error: conflict }, 400);
-        const merged = { ...layout, config: layout.config ?? {} };
+        const merged = {
+          ...layout,
+          config: {
+            ...layout.config,
+            ...(dashboard !== undefined ? { dashboard } : {}),
+            ...(dashboardProposal !== undefined ? { dashboardProposal } : {}),
+          },
+        };
         const persisted = withoutPersistedWorkingDirectory(
           withheld ? withPluginBindingRestored(merged, existing) : merged,
         );

@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
@@ -55,6 +56,7 @@ import {
   managedEngineRefusalFor,
   managedEngineRefusalWithReason,
 } from '../../security/managed-engine-limits.js';
+import { raceWithSignal } from '../../utils/bounded-async.js';
 import {
   canonicalPath,
   isCanonicalPathWithin,
@@ -65,6 +67,7 @@ import {
   EngineCannotStartError,
   notAnsweredYet,
 } from './engine-cannot-start.js';
+import { remainingStartMs, startDeadline } from './start-deadline.js';
 
 export const CATALOG_REFRESHING_REASON =
   'Agent catalog is refreshing after a configuration change; retrying automatically.';
@@ -78,6 +81,35 @@ export class AgentCatalogRefreshingError extends Error {
 
   constructor() {
     super(CATALOG_REFRESHING_REASON);
+  }
+}
+
+const AGENTS_LOOK_MS = 200;
+
+/**
+ * Repeat only read-only Agent resolution during a catalog refresh. The
+ * caller must still be before reservation, provider start and turn delivery.
+ */
+export async function resolveOnceAgentsAreRead<T>(
+  resolve: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  const giveUpAt = startDeadline();
+  for (;;) {
+    signal?.throwIfAborted();
+    try {
+      // The very first read can itself be waiting on shared discovery.
+      // Abandon this start without cancelling discovery for other callers.
+      const resolved = await raceWithSignal(resolve(), signal);
+      signal?.throwIfAborted();
+      return resolved;
+    } catch (error) {
+      if (!(error instanceof AgentCatalogRefreshingError)) throw error;
+      const left = remainingStartMs(giveUpAt);
+      if (!left) throw error;
+      await sleep(Math.min(AGENTS_LOOK_MS, left), undefined, { signal });
+      if (!remainingStartMs(giveUpAt)) throw error;
+    }
   }
 }
 

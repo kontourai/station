@@ -12,7 +12,7 @@ function describe(problem, names) {
     if (kind === 'selection') return 'Invalid public selection';
   }
   if (!count(index)) return;
-  if (problem.length === 2 && index < 5) {
+  if (problem.length === 2 && index < 6) {
     if (kind === 'invalid') return `Missing or invalid group ${index + 1}`;
     if (kind === 'unsuccessful') return `Unsuccessful group ${index + 1}`;
   }

@@ -72,7 +72,21 @@
 
     "src-server/services/plugins/reserved-plugin-identities.ts",
 
-    "src-ui/src/views/plugin-management/PluginSettingFieldRow.tsx"
+    "src-ui/src/views/plugin-management/PluginSettingFieldRow.tsx",
+
+    "packages/cli/src/commands/plugin-share.ts",
+
+    "packages/cli/src/__tests__/plugin-share.test.ts",
+
+    "packages/cli/src/commands/review-copy.ts",
+
+    "packages/cli/src/commands/review-merge.ts",
+
+    "packages/shared/src/agent-plugin-review.ts",
+
+    "src-server/routes/plugins/plugin-install-routes.ts",
+
+    "src-server/routes/plugins/__tests__/plugin-review-transfer.test.ts"
   ],
 
   "checks": [

@@ -302,11 +302,15 @@ describe('TaskGraphService', () => {
       worktreePath: join(home, 'tree'),
     };
     writeFileSync(path, JSON.stringify(graph));
-    expect(service.listWorkspaceRoots()).toEqual([
+    const firstRoots = service.listWorkspaceRoots();
+    expect(firstRoots).toEqual([
       join(home, 'first'),
       join(home, 'repo'),
       join(home, 'tree'),
     ]);
+    const warmRoots = service.listWorkspaceRoots();
+    expect(warmRoots).toEqual(firstRoots);
+    expect(Object.isFrozen(warmRoots)).toBe(true);
     graph.tasks[0].workspaceBinding.workingDirectory = join(home, 'second');
     writeFileSync(path, JSON.stringify(graph));
     expect(service.listWorkspaceRoots()).toEqual([
@@ -1126,7 +1130,12 @@ describe('TaskGraphService', () => {
         'turn/session-b/turn-1',
       ]),
     );
-    expect(await service.readTaskTurnReferenceLinks(task.id)).toEqual([
+    expect(service.readTaskTurnReferenceScope(task.id)).toEqual({
+      projectId: task.projectId,
+    });
+    const links = service.readTaskTurnReferenceLinks(task.id)!;
+    links[0].targetId = 'turn/other/changed';
+    expect(service.readTaskTurnReferenceLinks(task.id)).toEqual([
       first,
       secondTurn,
       secondSession,
@@ -1138,11 +1147,20 @@ describe('TaskGraphService', () => {
     expect(persisted).toContain('"references_turn"');
 
     const reconstructed = new TaskGraphService(home, { projectService });
-    expect(await reconstructed.readTaskTurnReferenceLinks(task.id)).toEqual([
+    expect(reconstructed.readTaskTurnReferenceLinks(task.id)).toEqual([
       first,
       secondTurn,
       secondSession,
     ]);
+
+    const replacement = JSON.parse(persisted);
+    replacement.tasks[0].projectId = 'project-beta';
+    replacement.links = [];
+    writeFileSync(join(home, 'task-graph.json'), JSON.stringify(replacement));
+    expect(service.readTaskTurnReferenceScope(task.id)).toEqual({
+      projectId: 'project-beta',
+    });
+    expect(service.readTaskTurnReferenceLinks(task.id)).toEqual([]);
   });
 
   test('pins one exact narrative revision atomically with a new turn Keep and never retargets a duplicate', async () => {

@@ -1,0 +1,29 @@
+{
+  "revision": "9487088c134099eea6cca345fda4b87fa159160f",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the SDK event reader and both callers. The reader again rejects an oversized decoded read before any callbacks for that read. The shared splitter preserves the documented authority, checkpoint, retry and cancellation rules. Focused tests and local Node probes covered fragmented events and chat lines without a live provider.","inputs":["packages/sdk/src/client/http.ts"]}
+  ]
+}

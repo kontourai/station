@@ -124,6 +124,69 @@ export const reviewIssuesPlacement: WorkspacePaneInstance = {
 };
 ```
 
+## Task destinations
+
+Turn on **Plugin apps** in **Settings → Advanced → Feature previews**.
+[Build and install Related Reports](../../examples/related-reports/README.md#install-and-try)
+on a local Station. Open a Task and choose **Details → Task brief**.
+The pane shows its title, priority and status. Open a different Task and
+choose the pane again to check the binding. Press Enter or Space on the
+same button to close it. Direct inspection stays available underneath.
+
+To supply your own view, add a `plugin-component` to the Station extension's
+`workspacePanes` array. This is the
+[example declaration](../../examples/related-reports/plugin.json).
+
+```json
+{
+  "version": "1.0",
+  "id": "pane:plugin%3Arelated-reports:brief",
+  "name": "Task brief",
+  "rendererId": "renderer:plugin%3Arelated-reports:plugin-component:brief",
+  "renderer": { "kind": "plugin-component", "name": "brief" },
+  "placement": { "supportedRegions": ["primary"] },
+  "modes": [{ "id": "brief", "contextRequirement": { "project": true, "task": true } }],
+  "provenance": { "origin": "plugin", "pluginId": "related-reports" },
+  "lifecycle": { "stage": "preview" }
+}
+```
+
+Change the plugin ID, descriptor and renderer identities, label and component
+export together. The installer checks that provenance names your package.
+Export the component in `components` under the renderer name. A primary or
+standalone pane needs a mode requiring a Task. It may also require its
+Project. This placement cannot supply other contexts, Providers or Agents.
+
+**Discovery.** Station matches the Project catalog occurrence against a
+ready, visible installation, its granted permissions, the loaded bundle and
+its source and version. The button identifies the installed app separately
+from its display name. Only a signed registry receipt identifies a signing
+key. A local or unsigned installation shows **Unverified publisher**.
+Review the code and source before installation. Direct React plugins run
+as trusted code in the shell. Installation can load a bundle even with the
+preview off.
+
+**Execution.** Choosing an app mounts its renderer through the
+[plugin SDK boundary](../../src-ui/src/workspace-panes/PluginWorkspacePaneSDKBoundary.tsx).
+The [React example](../../examples/related-reports/src/index.tsx) calls
+`const related = useRelatedPanes()` during render and reads
+`await related.target()` in an effect. Check the mode and use `target.key` as the Task ID with
+`useTaskQuery`. Handle a missing target, a deleted Task and a refused read.
+The target gives no additional permissions. The isolated frame reads the
+reference through its host client and displays only the ID.
+
+Station opens no pane automatically on reload. Turning off the preview,
+disabling or removing the app, or losing a required grant closes its pane
+when Station receives the change. A failed renderer has its own Retry.
+Files and references stay in Station throughout.
+
+**Prelaunch migration.** The old `station.task-experience.deliver`,
+`station.task-experience.learn` and `station.task-experience.operate`
+strings no longer add tabs. No name is reserved. A capability declaration,
+external Task link or URL alone cannot register a destination. Replace the
+declaration with a pane and a working renderer. Existing Task records and
+links need no migration.
+
 ## Open related panes
 
 A `plugin-component` pane can open its plugin's own other panes beside it — a

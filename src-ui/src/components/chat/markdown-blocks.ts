@@ -210,6 +210,7 @@ export function splitMarkdownBlocks(markdown: string): MarkdownBlock[] {
   const lines = sourceLines(markdown);
   const blocks: MarkdownBlock[] = [];
   let blockStart = 0;
+  let lastContentLine = -1;
   let activeListIndent: number | null = null;
   let blockHasList = false;
   let blockHasBlockquote = false;
@@ -239,6 +240,9 @@ export function splitMarkdownBlocks(markdown: string): MarkdownBlock[] {
 
   for (let index = 0; index < lines.length; index += 1) {
     const shape = lineShape(lines[index].content, activeListIndent);
+    const hasPriorContent = lastContentLine >= blockStart;
+    // An empty list item has a blank body but its marker is source content.
+    if (!shape.blank || shape.listMarker) lastContentLine = index;
     if (shape.listContentIndent !== null) {
       activeListIndent = shape.listContentIndent;
       blockHasList = true;
@@ -270,16 +274,7 @@ export function splitMarkdownBlocks(markdown: string): MarkdownBlock[] {
       continue;
     }
 
-    if (!shape.blank) continue;
-
-    let blockContainsOnlyBlanks = true;
-    for (let prior = blockStart; prior < index; prior += 1) {
-      if (lines[prior].content.trim().length > 0) {
-        blockContainsOnlyBlanks = false;
-        break;
-      }
-    }
-    if (blockContainsOnlyBlanks) continue;
+    if (!shape.blank || !hasPriorContent) continue;
 
     let nextIndex = index + 1;
     while (
@@ -307,6 +302,9 @@ export function splitMarkdownBlocks(markdown: string): MarkdownBlock[] {
       blockStart = index;
       resetBlockState();
     }
+
+    // Only raw blanks share a boundary decision with the rest of the run.
+    if (!shape.listMarker) index = nextIndex - 1;
   }
 
   finish(lines.length, false, fence !== null);

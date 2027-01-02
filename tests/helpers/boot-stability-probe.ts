@@ -106,6 +106,8 @@ export interface BootStabilityReport {
   >;
   /** Resource timing: path only, never a query string. */
   requests: { name: string; start: number; end: number }[];
+  /** Boxes visible in the final frame, including those that never moved. */
+  visibleKeys: string[];
   events: BootPopEvent[];
   frames: { t: number; m: number; e: number; s: number }[];
 }
@@ -600,6 +602,7 @@ export async function installBootStabilityProbe(
                 end: round((entry as PerformanceResourceTiming).responseEnd),
               }))
               .slice(0, 400),
+            visibleKeys: [...new Set(Array.from(boxes.keys(), describe))],
             events: events.slice(0, 600),
             frames: frames.slice(0, 1500),
           };

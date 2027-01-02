@@ -42,6 +42,14 @@ export function readBoundedRegularFileSync(
   path: string,
   maxBytes: number,
 ): string | null {
+  return readBoundedRegularBytesSync(path, maxBytes)?.toString('utf8') ?? null;
+}
+
+/** Keep exact bytes when a digest and parser must observe the same read. */
+export function readBoundedRegularBytesSync(
+  path: string,
+  maxBytes: number,
+): Buffer | null {
   const fd = openRegularFileSync(path);
   if (fd === null) return null;
   try {
@@ -54,7 +62,7 @@ export function readBoundedRegularFileSync(
       if (read === 0) break;
       offset += read;
     }
-    return buffer.subarray(0, offset).toString('utf8');
+    return buffer.subarray(0, offset);
   } catch {
     return null;
   } finally {

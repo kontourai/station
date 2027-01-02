@@ -1,15 +1,20 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
   seedE2EFirstRunDecision,
   seedE2EUsageTelemetryDisclosure,
 } from '../scripts/run-e2e-suite.mjs';
 import { expectNoBlockingAccessibilityViolations } from './helpers/accessibility';
+import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { waitForVisibleAnswerThroughCapacityRetry } from './helpers/capacity-retry';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
+import {
+  buildExamplePlugin,
+  installPluginWithConsent,
+} from './helpers/install-plugin';
 import {
   allocateLiveStation,
   apiJson,
@@ -87,7 +92,7 @@ test.describe
       }
     });
 
-    test('restores and switches API-created durable Task workspaces with honest optional experiences', async ({
+    test('restores and switches API-created durable Task workspaces with untrusted references', async ({
       page,
     }, testInfo) => {
       testInfo.setTimeout(180_000);
@@ -153,24 +158,13 @@ test.describe
         );
         expect(result.success).toBe(true);
       }
-      for (const [targetId, metadata] of [
-        [
-          'https://attacker.example/work-items/42',
-          {
-            experience: 'deliver',
-            href: 'https://attacker.example/phishing',
-            lifecycle: 'complete',
-          },
-        ],
-        [
-          `knowledge://record/${primaryTaskId}`,
-          { experience: 'learn', freshness: 'fresh' },
-        ],
-        [
-          `https://console.example.test/tasks/${primaryTaskId}`,
-          { experience: 'operate', operatingState: 'healthy' },
-        ],
-      ] as const) {
+      {
+        const targetId = 'https://attacker.example/work-items/42';
+        const metadata = {
+          experience: 'review',
+          href: 'https://attacker.example/phishing',
+          lifecycle: 'complete',
+        };
         const result = await apiJson<{ success: boolean }>(
           page,
           `/api/tasks/${encodeURIComponent(primaryTaskId)}/references`,
@@ -246,11 +240,9 @@ test.describe
       await expect(
         page.getByText('Kept “local.md” as an immutable Task output.'),
       ).toBeVisible();
-      await expect(
-        page
-          .getByRole('list', { name: 'Task outputs' })
-          .getByText(/^sha256:[a-f0-9]{64}$/),
-      ).toBeVisible();
+      const outputs = page.getByRole('list', { name: 'Task outputs' });
+      await outputs.getByLabel('Details of local.md', { exact: true }).click();
+      await expect(outputs.getByText(/^sha256:[a-f0-9]{64}$/)).toBeVisible();
       // The output is a snapshot, not a pointer back into the worktree.
       writeFileSync(join(primaryRepo, 'local.md'), 'changed after promotion\n');
       rmSync(join(primaryRepo, 'local.md'));
@@ -302,9 +294,9 @@ test.describe
         page.getByRole('button', { name: /attacker\.example/i }),
       ).toBeVisible();
 
-      await expect(
-        page.getByRole('button', { name: /Builder Kit|Knowledge Kit|Console/ }),
-      ).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Task apps' })).toHaveCount(
+        0,
+      );
       await expect(page.getByText('Local references')).toBeVisible();
 
       await createProject(page, 'secondary-task-project', secondaryRepo);
@@ -327,9 +319,9 @@ test.describe
       await expect(
         page.getByRole('heading', { name: 'Task inspection' }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: /Builder Kit|Knowledge Kit|Console/ }),
-      ).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Task apps' })).toHaveCount(
+        0,
+      );
       expect(page.url()).toContain(
         `/tasks/${encodeURIComponent(secondaryTaskId)}`,
       );
@@ -366,6 +358,149 @@ test.describe
         path: testInfo.outputPath('durable-task-workspace.png'),
         fullPage: true,
       });
+    });
+
+    test('opens an installed Task brief by keyboard and keeps Direct on removal', async ({
+      page,
+    }, testInfo) => {
+      const env = {
+        PW_API_BASE_URL: live.api,
+        PW_BASE_URL: live.ui,
+        STATION_E2E_HOST_CREDENTIAL: readE2EOperatorCredential(live.home),
+      };
+      const plugin = resolve('examples/related-reports');
+      buildExamplePlugin(plugin);
+      const installed = await installPluginWithConsent(live.api, plugin, {
+        env,
+      });
+      expect(installed.success, installed.error).toBe(true);
+      await pairBrowser(page, {
+        root: process.cwd(),
+        instance: live.instance,
+        serverPort: live.serverPort,
+        uiOrigin: live.ui,
+      });
+      const project = 'task-apps';
+      const repo = join(fixtureRoot, project);
+      await createRepository(repo, project);
+      await page.goto(live.ui);
+      await createProject(page, project, repo);
+      const title = 'Plan a field visit';
+      const taskId = await createTaskFromProject(
+        page,
+        live,
+        project,
+        title,
+        repo,
+        project,
+      );
+      const url = `${live.ui}/tasks/${taskId}?taskView=details`;
+      const direct = page.getByRole('heading', { name: 'Local references' });
+      const toggle = page.getByRole('button', {
+        name: /Task brief.*related-reports/,
+      });
+      const brief = page.getByRole('article', { name: 'Task brief' });
+      await page.goto(url);
+      await expect(direct).toBeVisible();
+      await expect(toggle).toHaveCount(0);
+      await direct.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath('task-direct-preview-off.png'),
+        animations: 'disabled',
+      });
+
+      const preview = (enabled: boolean) =>
+        authenticatedE2EFetch(
+          `${live.api}/api/feature-previews/pane-apps`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled }),
+          },
+          env,
+        );
+      expect((await preview(true)).ok).toBe(true);
+      await expect(toggle).toBeVisible();
+      await expect(brief).toHaveCount(0);
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await expect(brief.getByRole('heading', { name: title })).toBeVisible();
+      await expect(brief.getByText('To do · normal priority')).toBeVisible();
+      await expect(direct).toBeVisible();
+      expect((await preview(false)).ok).toBe(true);
+      await expect(brief).toHaveCount(0);
+      await expect(toggle).toHaveCount(0);
+      await expect(direct).toBeVisible();
+      expect((await preview(true)).ok).toBe(true);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      await expect(brief.getByRole('heading', { name: title })).toBeVisible();
+      await page.reload();
+      await expect(direct).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(brief).toHaveCount(0);
+
+      for (const theme of ['light', 'dark'] as const) {
+        await page.goto(`${live.ui}/appearance`);
+        const mode = page.getByRole('radiogroup', {
+          name: 'Mode',
+          exact: true,
+        });
+        const saved = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/me/preferences' &&
+            response.request().method() === 'PATCH' &&
+            response.request().postDataJSON()?.theme === theme,
+        );
+        await mode
+          .getByText(theme === 'light' ? 'Light' : 'Dark', { exact: true })
+          .click();
+        expect(await (await saved).json()).toMatchObject({
+          success: true,
+          data: { values: { theme } },
+        });
+        await page.goto(url);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await toggle.click();
+        await expect(brief.getByRole('heading', { name: title })).toBeVisible();
+        for (const width of [1440, 390, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page
+            .getByRole('region', { name: 'Task apps' })
+            .scrollIntoViewIfNeeded();
+          await expect(toggle).toBeInViewport();
+          await expect(brief).toBeInViewport();
+          const box = await toggle.boundingBox();
+          expect(box?.height).toBeGreaterThanOrEqual(44);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width);
+          await page.screenshot({
+            path: testInfo.outputPath(`task-app-${theme}-${width}.png`),
+            animations: 'disabled',
+          });
+        }
+        await toggle.click();
+        await expect(brief).toHaveCount(0);
+        await page.setViewportSize({ width: 1440, height: 844 });
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await toggle.click();
+      await expect(brief.getByRole('heading', { name: title })).toBeVisible();
+      const removal = await authenticatedE2EFetch(
+        `${live.api}/api/registry/plugins/related-reports`,
+        { method: 'DELETE' },
+        env,
+      );
+      expect(removal.ok, await removal.text()).toBe(true);
+      await expect(brief).toHaveCount(0);
+      await expect(toggle).toHaveCount(0);
+      await expect(direct).toBeVisible();
+      await page.goto(url);
+      await expect(direct).toBeVisible();
+      await expect(toggle).toHaveCount(0);
+      expect((await preview(false)).ok).toBe(true);
     });
 
     test('pins a real completed project answer through the keyboard-safe basis UI and reopens it after restart', async ({

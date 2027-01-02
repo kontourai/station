@@ -1,0 +1,9 @@
+{
+  "revision": "499aa2e32c9fba3e9e5bc872c8f8fa689e0bf44d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Waiting list, its More and Steer actions, and the swipe and presence transitions. Only minimum hit areas changed. The existing phone test measured 32px before the fix and at least 44px after it at 320 and 390. The visible frames, queue order, action semantics, transition tokens and reduced motion rules are unchanged. Inspected both themes in mounted Chromium, without physical device coverage.","inputs":["src-ui/src/components/chat/QueuedMessages.css"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the Waiting list, its More and Steer actions, and the swipe and presence transitions. Only minimum hit areas changed. The existing phone test measured 32px before the fix and at least 44px after it at 320 and 390. The visible frames, queue order, action semantics, transition tokens and reduced motion rules are unchanged. Inspected both themes in mounted Chromium, without physical device coverage.","inputs":["src-ui/src/components/chat/QueuedMessages.css"]}
+  ]
+}

@@ -14,6 +14,8 @@ mod chat_close_shortcut;
 #[cfg(not(mobile))]
 mod checkout_open;
 #[cfg(not(mobile))]
+mod conversation_mcp;
+#[cfg(not(mobile))]
 mod custom_frontend;
 #[cfg(not(mobile))]
 mod data_folder_notice;
@@ -17215,6 +17217,7 @@ If a stable instance is running, this launch will focus its window and exit.",
         notification_feed::notification_feed_adopt_cursor,
         notification_feed::take_notification_open_link,
         checkout_open::station_checkout_open,
+        conversation_mcp::station_conversation_mcp,
         open_local_browser_preview,
         open_external_link,
         discover_local_browser_preview_target,

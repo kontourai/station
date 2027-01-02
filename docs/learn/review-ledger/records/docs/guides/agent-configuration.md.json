@@ -194,8 +194,6 @@
 
     "src-ui/src/components/chat/inputRequestDrafts.ts",
 
-    "src-server/tools/station-control-personal-board-tools.ts",
-
     "src-ui/src/views/agent-editor/AgentToolPicker.tsx",
 
     "src-ui/src/views/agent-editor/AgentToolPicker.css",
@@ -286,7 +284,9 @@
 
     "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts",
 
-    "src-server/services/agents/station-tools-server.ts"
+    "src-server/services/agents/station-tools-server.ts",
+
+    "src-server/tools/station-control-tool-families.ts"
   ],
 
   "checks": [

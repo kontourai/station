@@ -1,0 +1,17 @@
+{
+  "revision": "b388d91701a7ad998e7f4132a866d10e2b5a0aa0",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Providers focus and Back contract in the connections guide with the real mobile and desktop keyboard journey. Reviewed the example provider still and walkthrough frames. Focusing the mounted return link leaves their routes and layout intact. Customize Tools authorization and engine smoke actions are unchanged.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the Providers focus and Back contract in the connections guide with the real mobile and desktop keyboard journey. Reviewed the example provider still and walkthrough frames. Focusing the mounted return link leaves their routes and layout intact. Customize Tools authorization and engine smoke actions are unchanged.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the Providers focus and Back contract in the connections guide with the real mobile and desktop keyboard journey. Reviewed the example provider still and walkthrough frames. Focusing the mounted return link leaves their routes and layout intact. Customize Tools authorization and engine smoke actions are unchanged.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Providers focus and Back contract in the connections guide with the real mobile and desktop keyboard journey. Reviewed the example provider still and walkthrough frames. Focusing the mounted return link leaves their routes and layout intact. Customize Tools authorization and engine smoke actions are unchanged.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Providers focus and Back contract in the connections guide with the real mobile and desktop keyboard journey. Reviewed the example provider still and walkthrough frames. Focusing the mounted return link leaves their routes and layout intact. Customize Tools authorization and engine smoke actions are unchanged.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the Providers focus and Back contract in the connections guide with the real mobile and desktop keyboard journey. Reviewed the example provider still and walkthrough frames. Focusing the mounted return link leaves their routes and layout intact. Customize Tools authorization and engine smoke actions are unchanged.","inputs":["src-ui/src/views/CustomizeSectionFrame.tsx"]}
+  ]
+}

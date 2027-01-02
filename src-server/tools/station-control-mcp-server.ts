@@ -28,7 +28,6 @@ import { registerHtmlReplyTools } from './station-control-html-reply-tools.js';
 import { listedForModels } from './station-control-listed-schema.js';
 import { registerNotifyTools } from './station-control-notify-tools.js';
 import { registerOperationsTools } from './station-control-operations-tools.js';
-import { registerPersonalBoardTools } from './station-control-personal-board-tools.js';
 import { registerPlatformTools } from './station-control-platform-tools.js';
 import {
   evaluateStationControlPolicy,
@@ -451,7 +450,6 @@ export function createSelectedStationControlMcpServer(
   registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
   registerBoardTools(registry);
-  registerPersonalBoardTools(registry);
   registerAppearanceTools(registry);
   registerCatalogTools(registry);
   registerOperationsTools(registry);
@@ -489,7 +487,7 @@ export function createSelectedStationControlMcpServer(
   return server;
 }
 
-export function stationControlToolCatalog() {
+function buildStationControlToolCatalog() {
   const tools: {
     name: string;
     description: string;
@@ -498,15 +496,25 @@ export function stationControlToolCatalog() {
     title: string;
   }[] = [];
   createSelectedStationControlMcpServer(undefined, (name, description) => {
+    const metadata = stationControlToolMetadata(name);
     tools.push({
       name,
       description,
-      group: stationControlToolMetadata(name)._meta['ai.kontour/tool-group'],
-      title: stationControlToolMetadata(name).title,
+      group: metadata._meta['ai.kontour/tool-group'],
+      title: metadata.title,
       readOnly: stationControlToolPolicy(name)?.toolClass === 'read-only',
     });
   });
   return tools;
+}
+
+// Only the unfiltered Station Control descriptors are static. Knowledge tools
+// can depend on configuration, and each connection owns its policy and disclosure.
+let toolCatalog: ReturnType<typeof buildStationControlToolCatalog> | undefined;
+
+export function stationControlToolCatalog() {
+  toolCatalog ??= buildStationControlToolCatalog();
+  return toolCatalog.map((tool) => ({ ...tool }));
 }
 
 let appCatalog: StationControlAppCatalog | undefined;

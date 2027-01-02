@@ -1,0 +1,9 @@
+{
+  "revision": "8a73f64fdbfbca6343e4e7ca0e543c469151fcee",
+
+  "notes": [
+    {"path":"docs/design/skill-package-inventory.md","note":"Verified the copy of the installed fixture uses the reviewed manifest directory and matches the original instructions. The scanner resolves both source files. The documented local installation and removal steps remain unchanged.","inputs":["src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]},
+
+    {"path":"examples/search-before-building/README.md","note":"Verified the copy of the installed fixture uses the reviewed manifest directory and matches the original instructions. The scanner resolves both source files. The documented local installation and removal steps remain unchanged.","inputs":["src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]}
+  ]
+}

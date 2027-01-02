@@ -1,0 +1,49 @@
+{
+  "revision": "a4857a0964bba8e9495d37837820aed9b7c63c43",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/decisions/index.md","note":"Regenerated the decision index, reviewed the new removable-defaults entry and checked the decision set and frozen ADRs with check:decisions.","inputs":["docs/decisions/index.md"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked template routing and SDK consumers, package discovery, layout profiles, coordinator limits and public capability gaps. Distinguished the local package and rendering probes from future installed, permission and device proofs.","inputs":["docs/decisions/removable-station-defaults.md","docs/decisions/agent-proposed-automations.md","docs/design/extensibility-audit.md","docs/reference/sdk.md","packages/contracts/src/agent.ts","packages/contracts/src/layout.ts","packages/contracts/src/setup-bundle.ts","packages/sdk/src/query-domains/acpWorkspace.ts","packages/sdk/src/query-domains/agentAdmin.ts","src-server/providers/llm/builtin-acp-engines.ts","src-server/routes/agents/__tests__/templates.routes.test.ts","src-server/routes/agents/templates.ts","src-server/services/agents/skill-service.ts","src-server/services/open-factory/open-factory-agent-host.ts","src-server/services/orchestration/project-supervision.ts","src-server/services/projects/attention-projection.ts","src-server/services/projects/project-room-coordinator.ts","src-server/services/projects/task-brief.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/decisions/terminal-same-origin-only.md"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/design/shared-task-channels.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The layout templates and distribution defaults here have separate owners from the retired generic Agent forms. The SDK removal changes neither the layout contract nor the distribution profile.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the agentAdmin query guidance against the remaining Agent hooks. The pattern uses the module and does not depend on the retired preset query.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts","packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Agent template in Orbit creation refers to its request identity, independent of the removed preset-list hook. The migration for filtered saved templates belongs to the SDK reference.","inputs":["docs/reference/api.md","packages/sdk/src/queries.ts","packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the removal of AgentTemplate and useAgentTemplatesQuery in both SDK barrels and the saved record fields used by useTemplatesQuery. Exercised type filtering, by-id reads and reopening with the file adapter. No external consumer or publication claim.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/query-domains/agentAdmin.ts","src-server/routes/agents/templates.ts","src-server/routes/agents/__tests__/templates.routes.test.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/CLAUDE.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["packages/sdk/CLAUDE.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDK preset removal against the documented surface. This document does not depend on the Agent form hook or its preset records. The plugin entry points and other query behavior it cites remain unchanged.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":".changeset/retire-agent-template-presets.md","note":"Checked the retired preset exports and stored name and config migration against the SDK and the route. changesets:check accepted the release plan. Publication remains separate.","inputs":[".changeset/retire-agent-template-presets.md"]}
+  ]
+}

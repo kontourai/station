@@ -1,0 +1,35 @@
+{
+  "revision": "4e8904d633b17b83b664f9c9c3bc1329b9bac8d4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked attached session restart and search backfill together. The timestamp read still takes the maximum across all methods. Backfill counts every event toward its 500-row window and only reads message bodies for turn starts and completions. Scope, reply reconstruction, cursor commits, spill handling, schema and writes remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed upgrade coverage for late event timestamps, the remaining method range, and search backfill across a gap and a window without messages. EventStore still owns both reads and resumes the same projection.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]}
+  ]
+}

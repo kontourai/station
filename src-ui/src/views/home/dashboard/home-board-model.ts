@@ -1,5 +1,4 @@
 import type { HomeLaneItem } from '../home-lane-model';
-import type { HomeWorkItem } from '../home-view-model';
 import type { HomeWorkLanes } from '../useHomeWorkLanes';
 import type { ProjectTaskRow } from './home-dashboard-model';
 
@@ -14,6 +13,12 @@ export interface HomeProject {
    * When anything in it last changed, also a chat asked in its channel, which
    * no list has; absent when nothing is in it.
    */
+  at?: number;
+}
+
+interface ProjectWork {
+  listed: HomeLaneItem[];
+  tasks?: ProjectTaskRow;
   at?: number;
 }
 
@@ -44,30 +49,50 @@ export function homeProjects({
   tasks: readonly ProjectTaskRow[];
   canContinue: (item: HomeLaneItem) => boolean;
 }): HomeProject[] {
-  const work = [
-    ...lanes.needsYou,
-    ...lanes.running,
-    ...lanes.idle,
-    ...lanes.recentlyFinished,
-    ...lanes.settled,
-    ...(lanes.done ?? []),
-  ];
-  const slugs = new Set(projects.map(({ slug }) => slug));
-  const placeOf = ({ projectSlug }: HomeWorkItem) =>
-    projectSlug && (!known || slugs.has(projectSlug)) ? projectSlug : undefined;
+  const bySlug = new Map<string, ProjectWork>();
+  for (const { slug } of projects) bySlug.set(slug, { listed: [] });
+  const withoutProject: ProjectWork = { listed: [] };
+  for (const task of tasks) {
+    const group = task.slug && bySlug.get(task.slug);
+    if (group) group.tasks ??= task;
+  }
+
+  // Stable sorting keeps lane order when several chats changed together.
+  for (const lane of [
+    lanes.needsYou,
+    lanes.running,
+    lanes.idle,
+    lanes.recentlyFinished,
+    lanes.settled,
+    lanes.done ?? [],
+  ]) {
+    for (const item of lane) {
+      if (item.environmentId) continue;
+      const group = item.projectSlug
+        ? (bySlug.get(item.projectSlug) ?? (known ? withoutProject : undefined))
+        : withoutProject;
+      if (!group) continue;
+      group.listed.push(item);
+      group.at = Math.max(group.at ?? item.updatedAt, item.updatedAt);
+    }
+  }
+  // Channel chats affect Project recency only. They cannot create a loose row.
+  for (const item of lanes.askedElsewhere ?? []) {
+    if (item.environmentId || !item.projectSlug) continue;
+    const group = bySlug.get(item.projectSlug);
+    if (group) group.at = Math.max(group.at ?? item.updatedAt, item.updatedAt);
+  }
+
   const describe = (slug: string | undefined, name: string): HomeProject => {
-    const isHere = (item: HomeWorkItem) =>
-      !item.environmentId && placeOf(item) === slug;
-    const all = work.filter(isHere).sort((a, b) => b.updatedAt - a.updatedAt);
-    // Chats without a Project have a row only for what it can list.
-    const unlisted = slug ? (lanes.askedElsewhere ?? []).filter(isHere) : [];
-    const changed = [...all, ...unlisted].map(({ updatedAt }) => updatedAt);
+    const group = slug === undefined ? withoutProject : bySlug.get(slug);
     return {
       slug,
       name,
-      tasks: slug ? tasks.find((row) => row.slug === slug) : undefined,
-      last: all.find(canContinue),
-      at: changed.length ? Math.max(...changed) : undefined,
+      tasks: group?.tasks,
+      last: group?.listed
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .find(canContinue),
+      at: group?.at,
     };
   };
   const rows = projects

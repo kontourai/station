@@ -1,5 +1,8 @@
 import type { EnvironmentSecurityRecord } from '@kontourai/station-contracts';
-import { EnvironmentSecurityRecordError } from '@kontourai/station-shared/environment-security-record';
+import {
+  EnvironmentSecurityRecordError,
+  EnvironmentSecurityRecordReplacedError,
+} from '@kontourai/station-shared/environment-security-record';
 import { RouteError } from '../../utils/route-error.js';
 import { sleep } from '../../utils/sleep.js';
 import { pairedDevicesIdentity } from './device-pairing-service.js';
@@ -9,8 +12,8 @@ const READ_RETRY_MS = 20;
 /**
  * How opening the record can fail on Windows while another process replaces it.
  * Off Windows its name always leads to a file, so there ENOENT is a record that
- * is really gone. A look that still finds the file just replaced is not an
- * error: `readEnvironmentSecurityRecord` looks again itself.
+ * is really gone. On any platform, repeated replacements can outlast the
+ * synchronous reader's quick checks. Both cases share one retry budget.
  */
 const REPLACING = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOENT']);
 
@@ -35,7 +38,12 @@ export async function readCurrentRecord(
       return read();
     } catch (error) {
       const code = refusalCode(error);
-      if (code === undefined || !REPLACING.has(code)) throw error;
+      if (
+        !(error instanceof EnvironmentSecurityRecordReplacedError) &&
+        (code === undefined || !REPLACING.has(code))
+      ) {
+        throw error;
+      }
       if (attempt < READ_ATTEMPTS) {
         await sleep(READ_RETRY_MS);
         continue;

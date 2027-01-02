@@ -1,0 +1,13 @@
+{
+  "revision": "612cfb72ae0234d4c36ade517822a2276f802016",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced DesktopStartupReadiness to the existing runtime module. Only the debug WebDriver runner keeps its isolated PATH. No module ownership or routing changed.","inputs":["docs/architecture/module-map.md","src-desktop/src/login_shell.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked login_shell::cached_path and the registry and server command builders. The debug WebDriver exception leaves packaged release station-node selection, identity checks and renderer admission intact.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-desktop/src/login_shell.rs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The desktop build note describes a test runner environment only. I checked the registry and sidecar callers. They retain existing home ownership and service lifetime decisions.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified that the isolated runner sets STATION_DISABLE_LOGIN_PATH_RESOLVE and that the debug WebDriver shell honors it for the registry and server. Reproduced a Home timeout with a login PATH lacking Node and verified key recovery and packaged startup with the fix. Normal debug and release lookup remain unchanged.","inputs":["docs/guides/desktop-build.md","src-desktop/src/login_shell.rs"]}
+  ]
+}

@@ -34,6 +34,7 @@ interface AutoSelectModalProps<T = any> {
   renderIcon?: (item: AutoSelectItem<T>) => ReactNode;
   renderMetadata?: (item: AutoSelectItem<T>) => ReactNode;
   showCancel?: boolean;
+  footer?: ReactNode;
 }
 
 export function AutoSelectModal<T = any>({
@@ -49,6 +50,7 @@ export function AutoSelectModal<T = any>({
   renderIcon,
   renderMetadata,
   showCancel = false,
+  footer,
 }: AutoSelectModalProps<T>) {
   const searchId = useId();
   const [search, setSearch] = useState('');
@@ -122,11 +124,12 @@ export function AutoSelectModal<T = any>({
       className="auto-select-dialog"
       onClose={onClose}
       footer={
-        showCancel && (
+        footer ??
+        (showCancel && (
           <ActionControl type="button" onClick={onClose} variant="secondary">
             Cancel
           </ActionControl>
-        )
+        ))
       }
       headerContent={
         <Input
