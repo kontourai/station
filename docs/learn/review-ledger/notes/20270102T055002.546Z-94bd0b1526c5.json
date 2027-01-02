@@ -1,0 +1,15 @@
+{
+  "revision": "e45ce481d667f87fc8ca053b09e52e50703eebcd",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Kept the explicit merge method, open versus merged confirmation, startup checks and ownership in a shorter paragraph. Verified both context sizes against the unchanged budgets.","inputs":["AGENTS.md"]},
+
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Shortened only the landing paragraph. The command and confirmation, issue intake, scope routes and local verification expectations are unchanged.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Shortened only the landing paragraph. The command and confirmation, issue intake, scope routes and local verification expectations are unchanged.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Shortened only the landing paragraph. The command and confirmation, issue intake, scope routes and local verification expectations are unchanged.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Shortened only the landing paragraph. The command and confirmation, issue intake, scope routes and local verification expectations are unchanged.","inputs":["AGENTS.md"]}
+  ]
+}

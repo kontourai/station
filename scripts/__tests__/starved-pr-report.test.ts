@@ -120,29 +120,16 @@ describe('starved pull request detection', () => {
 
   test('the comment carries its own marker so the next run can see it', () => {
     expect(reportBody(42)).toContain(REPORT_MARKER);
-    expect(reportBody(42)).toContain('gh pr merge 42 --auto');
-    expect(reportBody(42)).not.toMatch(/--auto --(squash|merge)/u);
   });
 
-  // Arming is lost several ways and a push does NOT reliably clear it (#1063
-  // lost it across a push, #1166 did not), so the comment must say "verify"
-  // rather than assert a causal rule the evidence does not support.
-  // A CLEAN+unqueued pull request has at least two causes and arming only
-  // helps one of them, so the comment must not present arming as unconditional.
-  test('the comment names the case where arming will not help', () => {
-    const body = reportBody(42);
-    expect(body).toContain('One case where arming will not help');
-    expect(body).toContain('mergeQueue');
-    // The mechanism behind queue removal is correlation only; the comment
-    // must not assert a cause it cannot support.
-    expect(body).toContain('mechanism is not established');
-    expect(body).not.toContain('check-response timeout');
-  });
-
-  test('the comment says to arm after the last push, and how to confirm', () => {
-    const body = reportBody(42);
-    expect(body).toContain('Verify the arming took');
-    expect(body).toContain('isInMergeQueue');
+  test('gives the owner a complete merge command and a way to check its result', () => {
+    const commands = reportBody(42)
+      .split('\n')
+      .filter((line) => line.startsWith('gh '));
+    expect(commands).toEqual([
+      'gh pr merge 42 --repo kontourai/station --auto --merge',
+      'gh pr view 42 --repo kontourai/station --json state,autoMergeRequest',
+    ]);
   });
 });
 

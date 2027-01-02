@@ -111,6 +111,7 @@ export function TimeField({
     }
   }
 
+  const menuOpen = open && !disabled;
   const invalid = !!refusal || (!!draft && !typed && !startsClock(draft));
   return (
     <span className="picker-field picker-field--time">
@@ -149,7 +150,7 @@ export function TimeField({
         <ClockGlyph />
       </span>
       <AnchoredMenu
-        open={open && !disabled}
+        open={menuOpen}
         role="presentation"
         focusOnOpen={false}
         anchorRef={field}
@@ -158,9 +159,9 @@ export function TimeField({
         layer="--layer-surface-popover"
         className="menu-surface picker-field__times"
         onClose={close}
-        style={{ minWidth: field.current?.offsetWidth }}
+        style={menuOpen ? { minWidth: field.current?.offsetWidth } : undefined}
       >
-        {invalid ? (
+        {!menuOpen ? null : invalid ? (
           <div
             id={`${listId}-hint`}
             className="picker-field__hint"
