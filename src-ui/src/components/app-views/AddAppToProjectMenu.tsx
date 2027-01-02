@@ -147,7 +147,10 @@ export default function AddAppToProjectMenu({
       ) : capability.data?.views !== true ? (
         <p className="editor-hint">Update Station to manage project views.</p>
       ) : !destinations.length ? (
-        <Empty variant="compact" label="Create a project to add this app to it." />
+        <Empty
+          variant="compact"
+          label="Create a project to add this app to it."
+        />
       ) : (
         destinations.map((project) => (
           <ProjectOffer
