@@ -34,6 +34,7 @@ import {
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { compactTextPrefix } from '../../utils/text-display';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { ChatDetailsIntentContext } from '../chat-dock/chatDetailsIntent';
@@ -226,14 +227,15 @@ export function answerBasisLabels(
   text: string,
   settledAt: number,
 ): { answer: string } {
-  const words = text.replace(/\s+/g, ' ').trim();
-  const at = absoluteTime(settledAt);
-  const answer = words
-    ? `the answer “${words.length > 48 ? `${words.slice(0, 47).trimEnd()}…` : words}”`
-    : at
-      ? `the answer at ${at}`
-      : 'this answer';
-  return { answer };
+  const max = 48;
+  const words = compactTextPrefix(text, max);
+  if (!words) {
+    const at = absoluteTime(settledAt);
+    return { answer: at ? `the answer at ${at}` : 'this answer' };
+  }
+  const excerpt =
+    words.length > max ? `${words.slice(0, max - 1).trimEnd()}…` : words;
+  return { answer: `the answer “${excerpt}”` };
 }
 
 /** A fixed, ordered list of optional slots (never reordered), so its index
@@ -1089,7 +1091,6 @@ function MessageBubbleComponent({
   // Every answer's chip reads "Basis"; its accessible name says WHICH answer,
   // by the answer's opening words (or, wordless, its settle time), so a
   // screen reader's list of buttons is not a column of identical "Basis".
-  const basisLabels = answerBasisLabels(textContent, settledAt);
   const answerTurnId = msg.turnId;
   const answerReady =
     hostAnswerActions &&
@@ -1097,11 +1098,15 @@ function MessageBubbleComponent({
     answerSessionId &&
     msg.answerEligible === true &&
     (!isLastMessage || !activeSession.isThinking);
-  const basisChip =
+  let basisChip: ReactElement | null = null;
+  if (
     isAssistant &&
     answerReady &&
     turnCompletedNormally(msg) &&
-    hasAnswerText(msg) ? (
+    hasAnswerText(msg)
+  ) {
+    const basisLabels = answerBasisLabels(textContent, settledAt);
+    basisChip = (
       <LazyBoundary
         load={loadConnectedAnswerBasisAffordance}
         componentProps={{
@@ -1129,7 +1134,8 @@ function MessageBubbleComponent({
           )
         }
       />
-    ) : null;
+    );
+  }
   // The answer's per-turn rows: the desktop footer's ⋯ menu, or on a phone
   // rows of the answer sheet itself, below its summary (#4404 A40).
   const showSignatureActions = chatWorkspace && showReplySignature;

@@ -96,12 +96,8 @@ export function roomDayLabel(at: string, now = Date.now()): string {
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (sameDay(date, yesterday)) return 'Yesterday';
-  return date.toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
-  });
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return formatLocalDate(date, sameYear ? 'roomDay' : 'roomDayWithYear');
 }
 
 /** The short time shown on a row: hours and minutes only. */

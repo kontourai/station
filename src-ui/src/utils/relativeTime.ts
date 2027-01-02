@@ -29,7 +29,16 @@ const SHORT_DATE_TIME = {
   minute: '2-digit',
 } satisfies Intl.DateTimeFormatOptions;
 
+const ROOM_DAY = {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+} satisfies Intl.DateTimeFormatOptions;
+
 const DATE_FORMATS = {
+  eventTimestamp: { dateStyle: 'full', timeStyle: 'long' },
+  roomDay: ROOM_DAY,
+  roomDayWithYear: { ...ROOM_DAY, year: 'numeric' },
   short: { month: 'short', day: 'numeric' },
   year: { month: 'short', day: 'numeric', year: 'numeric' },
   shortDateTime: SHORT_DATE_TIME,
