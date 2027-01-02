@@ -1,7 +1,4 @@
-import { tsImport } from 'tsx/esm/api';
+import 'tsx/esm';
 
-const { checkUiMessages } = await tsImport(
-  './check-ui-messages.ts',
-  import.meta.url,
-);
+const { checkUiMessages } = await import('./check-ui-messages.ts');
 checkUiMessages();
