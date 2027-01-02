@@ -289,6 +289,16 @@ test.describe('Agents list at 390px', () => {
     // To the end of the list first, then back or on in small steps, as a
     // reader does: rows below this one can carry it behind the top bar.
     await page.mouse.wheel(0, 2000);
+    // wheel() returns before Chromium applies the scroll. The row can
+    // still be clear of the toolbar at its original position.
+    const scrollport = page.locator('.content-view');
+    await expect
+      .poll(() =>
+        scrollport.evaluate(
+          (view) => view.scrollHeight - view.clientHeight - view.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
     const topBar = page.locator('.app-toolbar');
     await expect(async () => {
       const row = (await action.boundingBox())!;
