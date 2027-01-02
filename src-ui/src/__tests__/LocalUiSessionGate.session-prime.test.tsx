@@ -18,7 +18,7 @@ vi.mock('../platform/native/notify', () => ({
 // session exists, not the modal that creates it. Kept in its own file so the
 // mock cannot disturb the suites that assert on the real GuidedConnect copy.
 vi.mock('../components/GuidedConnect', () => ({
-  GuidedConnect: ({
+  default: ({
     onSessionEstablished,
   }: {
     onSessionEstablished?: () => void;

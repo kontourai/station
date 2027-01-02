@@ -122,13 +122,48 @@ function SourceDetail({ rootId, recordId, onClose }: SourceDetailProps) {
   );
 }
 
+// Quote an unambiguous literal match. Treat every line as authored text,
+// including lines that resemble import metadata.
+function MatchedExcerpt({
+  excerpt,
+  query,
+}: {
+  excerpt: string;
+  query: string;
+}) {
+  const phrase = query.trim().toLowerCase();
+  const lines = excerpt.split(/\r?\n/);
+  const matches = phrase
+    ? lines.filter((line) => line.toLowerCase().includes(phrase))
+    : [];
+  if (lines.length < 2 || matches.length !== 1) {
+    return <blockquote className="mn-ask-card__excerpt">{excerpt}</blockquote>;
+  }
+  return (
+    <details className="mn-ask-card__context">
+      <summary>
+        <span className="mn-ask-card__match">{matches[0]}</span>
+        <span className="mn-ask-card__expand">Full excerpt</span>
+        <span className="mn-ask-card__collapse">Show match only</span>
+      </summary>
+      <blockquote className="mn-ask-card__excerpt">{excerpt}</blockquote>
+    </details>
+  );
+}
+
 interface AnswerCardProps {
+  query: string;
   result: KnowledgeSearchResult;
   isSelected: boolean;
   onViewSource: () => void;
 }
 
-function AnswerCard({ result, isSelected, onViewSource }: AnswerCardProps) {
+function AnswerCard({
+  result,
+  query,
+  isSelected,
+  onViewSource,
+}: AnswerCardProps) {
   const source = useRef<HTMLButtonElement>(null);
   return (
     <li className="mn-ask-card" data-testid="mn-ask-result">
@@ -136,7 +171,7 @@ function AnswerCard({ result, isSelected, onViewSource }: AnswerCardProps) {
         <span className="mn-ask-card__title">{result.title}</span>
         <span className="mn-ask-card__category">{result.category}</span>
       </div>
-      <blockquote className="mn-ask-card__excerpt">{result.excerpt}</blockquote>
+      <MatchedExcerpt excerpt={result.excerpt} query={query} />
       <div className="mn-ask-card__footer">
         <span className="mn-ask-card__score">
           Relevance score: {result.score.toFixed(3)}
@@ -409,6 +444,7 @@ function AskSearch({
             <AnswerCard
               key={`${result.rootId}:${result.recordId}`}
               result={result}
+              query={searchMutation.variables?.query ?? ''}
               isSelected={
                 selectedResult?.recordId === result.recordId &&
                 selectedResult?.rootId === result.rootId

@@ -5,7 +5,7 @@ import type { CompletePaired } from '@kontourai/station-connect';
 import { act, cleanup, render } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { PendingPairingReconciler } from '../components/PendingPairingReconciler';
+import PendingPairingReconciler from '../components/PendingPairingReconciler';
 
 const mocks = vi.hoisted(() => ({
   checkHostCompatibility: vi.fn(),
@@ -192,8 +192,8 @@ describe('PendingPairingReconciler', () => {
     await advance(500);
 
     expect(callbacks.onTerminalFailure).toHaveBeenCalledWith(
-      'Access request expired',
-      'The request to Exact target expired before pairing finished. Request access again.',
+      'This request has expired',
+      'The request to Exact target wasn’t finished in time. Ask again to connect.',
     );
     expect(mocks.completePendingPairing).toHaveBeenCalledOnce();
   });

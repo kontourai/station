@@ -1,0 +1,7 @@
+{
+  "revision": "d0fb3f336669e64f997e2ee2073ef6102402469c",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"The page's tests follow the shorter question; the guide doesn't quote it","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx"]}
+  ]
+}

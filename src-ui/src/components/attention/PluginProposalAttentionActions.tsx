@@ -5,7 +5,12 @@ import {
   publishInboxDecision,
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
+import {
+  isPlainLeftClick,
+  navigateToAttentionTarget,
+} from '../../utils/attentionOpen';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { NoticeAction } from '../notifications/NoticeAction';
 import { PluginProposalSummary } from '../plugins/PluginProposalSummary';
 
 /**
@@ -23,8 +28,10 @@ import { PluginProposalSummary } from '../plugins/PluginProposalSummary';
  */
 export function PluginProposalAttentionActions({
   item,
+  onOpen,
 }: {
   item: PluginLifecycleProposalAttentionItem;
+  onOpen?: () => void;
 }) {
   const recordDecision = useRecordInboxDecision();
   const dismiss = useDismissPluginLifecycleProposalMutation();
@@ -39,16 +46,22 @@ export function PluginProposalAttentionActions({
           testId="attention-plugin-proposal"
         />
       </div>
-      <div className="attention-item__actions">
+      <div className="notice-actions">
         <a
-          className="attention-item__action attention-item__action--primary"
+          className="button notice-action notice-action--primary"
           href={item.openHref}
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            navigateToAttentionTarget(item.openHref);
+            onOpen?.();
+          }}
         >
           {item.proposalKind === 'install' ? 'Review and add…' : 'Open in Apps'}
         </a>
-        <button
+        <NoticeAction
           type="button"
-          className="attention-item__action attention-item__action--ghost"
+          className="notice-action--ghost"
           disabled={dismiss.isPending}
           onClick={() => {
             const record = recordDecision(
@@ -62,7 +75,7 @@ export function PluginProposalAttentionActions({
           }}
         >
           Dismiss
-        </button>
+        </NoticeAction>
       </div>
       {dismiss.error != null ? (
         <p className="attention-error" role="alert">

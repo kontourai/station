@@ -8,6 +8,7 @@ import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   pairingScopeIncludes,
 } from '@kontourai/station-contracts/environment-security';
+import type { PersonalTokenWaiting } from '@kontourai/station-contracts/personal-tokens';
 import type { SelfHostedBrokerNativeClientSurfaceV2 } from '@kontourai/station-contracts/self-hosted-broker';
 import {
   MEDIA_UPLOAD_POLICIES,
@@ -17,6 +18,7 @@ import type { DeploymentAuthenticationService } from '../services/identity/deplo
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
 import type { Logger } from '../utils/logger.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
+import { devicePersonCount } from './device-person.js';
 import {
   type HostEnrolledMintKind,
   runAsRequest,
@@ -136,13 +138,10 @@ export interface RuntimeAuthenticatedRequestPrincipal {
    */
   readonly mintKind?: CredentialMintKind;
   /**
-   * Set by the auth boundary only for a device credential the pairing store
-   * reports as one of the owner's own devices
-   * (`DevicePairingService.credentialHasOwnerStanding`). Never request
-   * supplied and never a mint-time proof: it grants no `local-grant`
-   * approval or consent custody.
+   * Owner standing witnessed by HTTP admission for a paired device. Absent
+   * means no comparison is possible. Neither value proves home possession.
    */
-  readonly standing?: 'owner-device';
+  readonly standing?: 'owner-device' | 'narrowed';
 }
 const authenticatedRequestPrincipals = new WeakMap<
   Request,
@@ -160,7 +159,31 @@ export function setRuntimeAuthenticatedRequestPrincipal(
 ): void {
   if (nativeDeviceProofPrincipals.has(request))
     throw new Error('runtime_request_authority_conflict');
-  authenticatedRequestPrincipals.set(request, Object.freeze({ ...principal }));
+  const kept = Object.freeze({ ...principal });
+  authenticatedRequestPrincipals.set(request, kept);
+  // Handing a request on (its body was read) keeps the count it arrived with.
+  if (kept.deviceId)
+    personCounts.set(
+      kept,
+      personCounts.get(principal) ?? devicePersonCount(kept.deviceId),
+    );
+}
+/** The device's sign-in count as each request arrived; see `device-person.ts`. */
+const personCounts = new WeakMap<
+  RuntimeAuthenticatedRequestPrincipal,
+  number
+>();
+/**
+ * Whether somebody has signed in or out on the request's device since it
+ * arrived. Never for the browser on Station's own computer: that one is the
+ * owner's, whoever is signed in there.
+ */
+export function requestDevicePersonChanged(request: Request): boolean {
+  const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+  if (!principal?.deviceId || principal.locality === 'home-possession')
+    return false;
+  const noted = personCounts.get(principal);
+  return noted !== undefined && noted !== devicePersonCount(principal.deviceId);
 }
 export function getRuntimeAuthenticatedRequestPrincipal(
   request: Request,
@@ -288,6 +311,18 @@ export function isRuntimeNativeDeviceProofCurrent(request: Request): boolean {
  * credential already accepted at the runtime security seam.
  */
 /**
+ * Requests of another Station, as the gate decided once for each
+ * (`station-connection-gate.ts`). Everything after it reads that decision, so
+ * no later rule can come to another answer: not when a Station is connected as
+ * an ordinary device and only its call says what it is, and not when its
+ * connection is removed while the request runs.
+ */
+const requestsOfStations = new WeakSet<Request>();
+export function markRequestOfStation(request: Request): void {
+  requestsOfStations.add(request);
+}
+
+/**
  * #484 no-onward-hop: the inbound credential's server-owned paired-device
  * kind, read off the verified credential's device record — never body,
  * userId, or metadata. Returns the record's kind only for a request the
@@ -303,10 +338,14 @@ export function resolveInboundDeviceKindForRequest(
   request: Request,
   identifyDevice: (credential: string) => { kind?: string } | null | undefined,
 ): 'device' | 'delegation' | undefined {
+  if (requestsOfStations.has(request)) return 'delegation';
   const principal = getRuntimeAuthenticatedRequestPrincipal(request);
   if (principal?.authority !== 'device-credential') return undefined;
   const kind = identifyDevice(principal.credential)?.kind;
-  return kind === 'delegation' || kind === 'device' ? kind : undefined;
+  if (kind === 'delegation' || kind === 'device') return kind;
+  // Removed since it signed in: a Station stays one for this request, so no
+  // rule for Stations is skipped because its record is gone.
+  return principal.deviceKind === 'delegation' ? 'delegation' : undefined;
 }
 
 /**
@@ -351,9 +390,27 @@ export function resolveClientOriginForRequest(request: Request): ClientOrigin {
       ? ({ kind: 'internal' } as const)
       : principal?.authority === 'operator-credential'
         ? ({ kind: 'operator' } as const)
-        : principal?.authority === 'device-credential' && principal.deviceId
-          ? ({ kind: 'device', deviceId: principal.deviceId } as const)
-          : ({ kind: 'unknown' } as const);
+        : // The operator in person through a passkey session: full standing,
+          // recorded with the browser's device.
+          principal?.authority === 'operator-session'
+          ? ({
+              kind: 'operator',
+              via: 'passkey',
+              ...(principal.operatorSession?.boundDeviceId
+                ? { deviceId: principal.operatorSession.boundDeviceId }
+                : {}),
+            } as const)
+          : principal?.authority === 'device-credential' && principal.deviceId
+            ? ({
+                kind: 'device',
+                deviceId: principal.deviceId,
+                // RD-1: what this device sends runs without the operator's
+                // elevated agent powers.
+                ...(isNarrowedDevicePrincipal(principal)
+                  ? { standing: 'narrowed' as const }
+                  : {}),
+              } as const)
+            : ({ kind: 'unknown' } as const);
   return Object.freeze({
     version: CLIENT_ORIGIN_VERSION,
     actor,
@@ -424,6 +481,7 @@ export interface RuntimeHttpSecurityOptions {
   };
   operatorSessions?: import('../services/identity/operator-sessions.js').OperatorSessionService;
   deploymentAuthentication?: DeploymentAuthenticationService;
+  localAccountsEnabled?: boolean;
   verifyCredential: (
     credential: string,
     request?: {
@@ -444,6 +502,13 @@ export interface RuntimeHttpSecurityOptions {
    * device session.
    */
   recognizeCredential?: (credential: string) => boolean | Promise<boolean>;
+  /**
+   * Whether `credential` is one this Station issued and has since revoked.
+   * Its refusals are counted against the credential itself, not against the
+   * address: a person's leftover tabs are not guesses, and everyone behind one
+   * proxy shares an address. The response never says which it was.
+   */
+  recognizeRevokedCredential?: (credential: string) => boolean;
   /** Resolves a verified credential's concrete authority for route handlers. */
   resolveCredentialAuthority?: (
     credential: string,
@@ -460,6 +525,10 @@ export interface RuntimeHttpSecurityOptions {
   resolveCredentialDeviceKind?: (
     credential: string,
   ) => 'device' | 'delegation' | undefined;
+  /** Whether a device is held by an account (`DevicePrincipalBinding`). */
+  isCredentialBoundToAccount?: (credential: string) => boolean;
+  /** Why a genuine access token opens nothing for now; never for a guess. */
+  waitingTokenReason?: (credential: string) => PersonalTokenWaiting | undefined;
   /**
    * Resolves a device credential's pairing-request source. Operator
    * credentials and historical devices without a source resolve `undefined`.
@@ -562,6 +631,16 @@ export interface RuntimeHttpSecurityOptions {
    * nothing.
    */
   telemetryProducers?: import('../services/telemetry-producers/telemetry-producer-store.js').TelemetryProducerAuthority;
+  /**
+   * Whether the paired device that made a token is still active and the
+   * same owner's (`DevicePairingService.deviceMakerCurrent`). Absent, a
+   * token with a recorded maker is refused.
+   */
+  deviceMakerCurrent?: (maker: {
+    deviceId: string;
+    owner: string;
+    generation?: number;
+  }) => boolean;
   /**
    * #4519: the managed policy allows no remote clients, so a telemetry
    * producer allowed to send from off the machine is held to this machine.
@@ -903,17 +982,20 @@ export function hasOwnerDeviceStanding(
 }
 
 /**
- * Whether a principal holds the Station owner's authority: home-possession
- * (the operator in person on this host) or owner-device standing (one of the
- * owner's own paired devices). The principal-level mirror of
- * {@link isBoundRuntimeOwner}, for seams that read a principal directly.
+ * Owner decision RD-1: whether a principal is a paired device without owner
+ * standing (orchestration plus the host shell) or home possession. Such a
+ * device is still its principal's (RD-2) but is narrowed by its scope, and
+ * never acts as the operator in person. The one definition; see
+ * `security/narrowed-operator-device.ts` for the request-level checks.
  */
-export function principalHasOwnerAuthority(
+export function isNarrowedDevicePrincipal(
   principal: RuntimeAuthenticatedRequestPrincipal | undefined,
 ): boolean {
   return (
-    principal?.locality === 'home-possession' ||
-    hasOwnerDeviceStanding(principal)
+    principal?.authority === 'device-credential' &&
+    principal.kind !== 'internal' &&
+    principal.locality !== 'home-possession' &&
+    !hasOwnerDeviceStanding(principal)
   );
 }
 
@@ -925,7 +1007,38 @@ export function principalHasOwnerAuthority(
  * {@link isBoundLocalGrantMintedOperator} for approval and consent custody.
  */
 export function isBoundRuntimeOwner(request: Request): boolean {
-  return boundOwner.get(request) === true;
+  if (boundOwner.get(request) !== true) return false;
+  // At the computer the owner is the owner whatever account signs in
+  // alongside (the account service sets it aside for the operator's own
+  // proof). On one of the owner's devices an account signed in makes the
+  // device that account's person, so it holds no owner authority there.
+  if (boundLocalOperator.get(request) === true) return true;
+  return !requestAccountSignedIn(request);
+}
+
+let accountSignedInOnRequest: ((request: Request) => boolean) | undefined;
+
+/**
+ * Installed once by the runtime: whether an account sign-in counts for this
+ * request, as the account service answers it. Not installed, no account is
+ * known and owner standing stays as admission bound it.
+ */
+export function installRequestAccountSignedIn(
+  signedIn: ((request: Request) => boolean) | undefined,
+): void {
+  accountSignedInOnRequest = signedIn;
+}
+
+/**
+ * Whether somebody's account counts for this request. Never at Station's own
+ * computer, where the owner is the owner. An answer that can't be had is yes.
+ */
+export function requestAccountSignedIn(request: Request): boolean {
+  try {
+    return accountSignedInOnRequest?.(request) === true;
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -1562,6 +1675,7 @@ function principalMayAccessHttpRoute(
     return isTrustedInternalApiToken(
       request.headers.get(INTERNAL_API_TOKEN_HEADER) ?? undefined,
     );
+  if (requestDevicePersonChanged(request)) return false;
   const { path } = route;
   const method = route.method;
   if (!security.authorizeCredential(principal.credential, { method, path })) {

@@ -1,8 +1,9 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { Input } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
 import { IconButton } from '../../components/IconButton';
 import { CheckGlyph, LinkGlyph } from '../../components/icons/Glyph';
-import { guestOrigin } from '../../lib/accountSharingOrigin';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 
 export function GuestReviewLink({
@@ -18,7 +19,6 @@ export function GuestReviewLink({
     'copied' | 'unavailable' | { manual: string }
   >();
   const [pending, setPending] = useState(false);
-  if (!guestOrigin(window.location.origin)) return null;
   async function copyLink() {
     if (pending) return;
     setPending(true);
@@ -50,6 +50,8 @@ export function GuestReviewLink({
         (typeof copy === 'object' ? (
           <label htmlFor={field} className="guest-review__link">
             Copy link manually
+            {isLoopbackOrigin(copy.manual) &&
+              ` · ${currentDeviceNoun().stationComputerStart} only`}
             <Input
               id={field}
               readOnly
@@ -61,7 +63,9 @@ export function GuestReviewLink({
           <span className="guest-review__link" role="status">
             {copy === 'unavailable'
               ? 'This discussion is unavailable.'
-              : 'Link copied'}
+              : isLoopbackOrigin(window.location.origin)
+                ? `Copied · ${currentDeviceNoun().stationComputerStart} only`
+                : 'Link copied'}
           </span>
         ))}
     </>

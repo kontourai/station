@@ -3,10 +3,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { LazyBoundary } from '../LazyBoundary';
 
-const loadUsageStatus = () =>
-  import('./UsageStatusCapsule').then(({ HeaderAllowanceStatus }) => ({
-    default: HeaderAllowanceStatus,
-  }));
+const loadUsageStatus = () => import('./UsageStatusCapsule');
 
 export function HeaderUsageStatus(props: {
   warningId?: string;
@@ -31,7 +28,7 @@ function ObservedUsageStatus(props: {
       key={scope.authorityKey}
       load={loadUsageStatus}
       componentProps={{ scope, ...props }}
-      pending={null}
+      quiet
     />
   );
 }

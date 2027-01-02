@@ -216,6 +216,7 @@ const resolveRecord = createStationControlCallerRecordResolver(
             }
           : undefined,
       firstStartedMetadataOfThread: (threadId) => STARTED[threadId],
+      isTurnNarrowed: () => false,
     },
     eventStore: {
       conversationForSession: (sessionId) =>
@@ -587,7 +588,15 @@ beforeAll(async () => {
   app.route(
     '/api/orchestration',
     createOrchestrationRoutes(
-      { canUserReadSession: () => true } as never,
+      {
+        canUserReadSession: () => true,
+        // Continuing a chat asks whether the caller may read and change it.
+        hasReadableSession: async () => true,
+        ownerWritesInSomebodyElses: () => false,
+        canUserEndSession: () => true,
+        canUserMutateSession: () => true,
+        currentConversationSessionId: (id: string) => id,
+      } as never,
       {
         eventBus: new EventBus(),
         logger: {

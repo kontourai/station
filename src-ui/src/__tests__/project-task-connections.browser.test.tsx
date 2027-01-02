@@ -12,9 +12,9 @@ const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {_setApiBase} from '@kontourai/station-sdk';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
-  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {TaskConnectionsSection} from './src-ui/src/views/project-settings/TaskConnectionsSection';
   import {AttachTaskProject} from './src-ui/src/views/project-settings/AttachTaskProject';
@@ -23,18 +23,19 @@ const fixture = `
   import './src-ui/src/views/ProjectSettingsView.css';
   const root=createRoot(document.getElementById('root'));
   const client=new QueryClient();
+  client.setQueryData(['system-status'], {devicePresentation:{stationName:'Studio'}});
   window.browseKeys = ()=>client.getQueryCache().findAll({queryKey:['fs','browse']}).map(item=>item.queryKey);
   _setApiBase('http://station.test');
   setClientCredentialResolver(()=>({origin:window.location.origin,requestAuthority:window.scope}));
   window.mountSetup = (mode) => {
     const scope={apiBase:window.location.origin,authorityKey:mode,isCurrent:()=>window.scope===scope};
     window.scope=scope;
-    root.render(<ConnectionsProvider seedDefault={false}><QueryClientProvider client={client}><NavigationProvider>
+    root.render(<QueryClientProvider client={client}><ConnectionsProvider defaultUrl={location.origin}><NavigationProvider>
       <div className="page page--narrow">
         {mode==='attach'?<AttachTaskProject stationName="Studio" />:
           <TaskConnectionsSection key={mode} scope={scope} slug="local" projectId="local-id" sources={()=>{}} />}
       </div>
-    </NavigationProvider></QueryClientProvider></ConnectionsProvider>);
+    </NavigationProvider></ConnectionsProvider></QueryClientProvider>);
   };
   window.mountSetup('send');
 `;
@@ -111,7 +112,25 @@ test('prepare, transfer setup, attach and review an exact folder before offering
             primary: { named: true, resourceId: repoId },
           });
         if (url.pathname === '/api/projects/attach')
-          return success({ ...view, outcome: 'created' });
+          return request.postDataJSON().slug === 'local'
+            ? // Something of a deleted Project still names it.
+              route.fulfill({
+                status: 409,
+                json: {
+                  success: false,
+                  error: 'The short name “local” is already used.',
+                  data: { takenSlug: 'local', suggestedSlug: 'local-2' },
+                },
+              })
+            : // As Station does, it answers with the name it was asked for.
+              success({
+                ...view,
+                association: {
+                  ...view.association,
+                  localProjectSlug: 'local-2',
+                },
+                outcome: 'created',
+              });
         if (url.pathname === '/api/fs/browse')
           return success({ path: '/receiver/repo', entries: [] });
         return route.abort();
@@ -163,6 +182,9 @@ test('prepare, transfer setup, attach and review an exact folder before offering
     await button('Offer folder').click();
     const dialog = page.getByRole('dialog');
     await expectBrowser(dialog).toContainText(repoId);
+    await expectBrowser(
+      dialog.getByText('Studio', { exact: true }),
+    ).toBeVisible();
     await expectBrowser(dialog).toContainText(folder);
     expect(writes).toHaveLength(1);
     await dialog.getByRole('button', { name: 'Offer folder' }).click();
@@ -219,13 +241,19 @@ test('prepare, transfer setup, attach and review an exact folder before offering
     await capture('attach');
     expect(writes).toHaveLength(3);
     await button('Attach project').click();
+    await expectBrowser(page.getByText('Name taken')).toBeVisible();
+    await expectBrowser(dialog).not.toContainText("Couldn't attach");
+    await capture('attach-name-taken');
+    await button('Use Local 2').click();
+    await expectBrowser(page.getByText('Name taken')).toHaveCount(0);
+    await button('Attach project').click();
     await expectBrowser(button('Review folders')).toBeVisible();
-    expect(writes[3]).toEqual([
+    expect(writes[4]).toEqual([
       'POST',
       '/api/projects/attach',
       {
-        name: 'Local',
-        slug: 'local',
+        name: 'Local 2',
+        slug: 'local-2',
         identity,
         workingDirectory: '/receiver/repo',
       },

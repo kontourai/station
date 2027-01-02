@@ -1,0 +1,59 @@
+{
+  "revision": "501654a83355f28405600fbabe4cf892790f0d9e",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the API evidence for account tokens, membership and revocation. The test continues through the production credential pipeline with the same empty Task list.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-account-personal-tokens.test.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the operator pairing and passkey references. The fixture still exercises consent origin and credential rejection through production wiring with unchanged pairing inputs.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the operator pairing and passkey references. The fixture still exercises consent origin and credential rejection through production wiring with unchanged pairing inputs.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the monitoring evidence. The real TaskGraph branch and the fallback Task and Session lookups remain in place, with no change to paired account attribution.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/decisions/html-replies.md","note":"Compared the HTML reply fixture with its evidence and user guide. Its specific Task list, Task lookup and Session links override the shared defaults as before. Reply controls and delivery did not change.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts"]},
+
+    {"path":"docs/user/html-replies.md","note":"Compared the HTML reply fixture with its evidence and user guide. Its specific Task list, Task lookup and Session links override the shared defaults as before. Reply controls and delivery did not change.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the native proof fixture and broker verification references. Only startup Task registration changed. The proof inputs and native verification requirements are intact.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the native proof fixture and broker verification references. Only startup Task registration changed. The proof inputs and native verification requirements are intact.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Task room fixture retains its Task lookup, Session links, status changes and principal checks. Adding the startup binding leaves room access and Agent requests unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The Task room fixture retains its Task lookup, Session links, status changes and principal checks. Adding the startup binding leaves room access and Agent requests unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Task room fixture retains its Task lookup, Session links, status changes and principal checks. Adding the startup binding leaves room access and Agent requests unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Station Control authority fixture. The admission spy receives the startup callback without changing caller identity or tool authority.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-authority.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the Station Control authority fixture. The admission spy receives the startup callback without changing caller identity or tool authority.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-authority.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Station Control dispatch visibility, caller scope and the self-configuring Agent example. The runtime fixture still starts with an empty Task list and the same scope checks.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked Station Control dispatch visibility, caller scope and the self-configuring Agent example. The runtime fixture still starts with an empty Task list and the same scope checks.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked Station Control dispatch visibility, caller scope and the self-configuring Agent example. The runtime fixture still starts with an empty Task list and the same scope checks.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked Station Control dispatch visibility, caller scope and the self-configuring Agent example. The runtime fixture still starts with an empty Task list and the same scope checks.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked Station Control dispatch visibility, caller scope and the self-configuring Agent example. The runtime fixture still starts with an empty Task list and the same scope checks.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Session control evidence for wait, steer, interrupt and message delivery. The startup binding does not change owner checks, event cursors or command replay.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked the Session control evidence for wait, steer, interrupt and message delivery. The startup binding does not change owner checks, event cursors or command replay.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the Session control evidence for wait, steer, interrupt and message delivery. The startup binding does not change owner checks, event cursors or command replay.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the Session control evidence for wait, steer, interrupt and message delivery. The startup binding does not change owner checks, event cursors or command replay.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/decisions/tailscale-serve-own-origin.md","note":"Checked the Serve origin fixture. Registration of Task admission has no effect on accepted origins or the paired request evidence.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-tailscale-serve-origin.test.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked the operator-only resume decision and design against the real personal runtime. A matching Factory requirement without approval refuses resume before mutation. An unrelated policy permits the ordinary transition to ready.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the operator-only resume decision and design against the real personal runtime. A matching Factory requirement without approval refuses resume before mutation. An unrelated policy permits the ordinary transition to ready.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the telemetry disclosure reference. The route fixture still binds telemetry at the same point and supplies no Tasks to the disclosure.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the composed HTTP and MCP key inventory. The shared Task stub preserves the empty list and does not add a route or change a schema.","inputs":["src-server/runtime/routes/__tests__/send-route-key-inventory.test.ts"]}
+  ]
+}

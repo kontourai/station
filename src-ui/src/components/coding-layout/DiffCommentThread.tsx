@@ -1,15 +1,17 @@
 import type { DiffComment } from '@kontourai/station-sdk';
-import { useState } from 'react';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { RelativeTime } from '../pull-requests/RelativeTime';
+import { useKeptText } from './kept-text';
 
 interface DiffCommentThreadProps {
   comments: DiffComment[];
   /** True when the composer should be shown for this line. */
   composing: boolean;
   busy?: boolean;
-  onSubmit: (body: string) => void;
+  /** Under which the unfinished comment is kept (`useKeptText`). */
+  draftKey?: string;
+  onSubmit: (body: string, saved: () => void) => void;
   onCancel: () => void;
   onStartReply: () => void;
   onDelete: (id: string) => void;
@@ -25,19 +27,25 @@ export function DiffCommentThread({
   comments,
   composing,
   busy,
+  draftKey,
   onSubmit,
   onCancel,
   onStartReply,
   onDelete,
 }: DiffCommentThreadProps) {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useKeptText(draftKey ?? null);
   const now = useCoarseNow(undefined, { enabled: comments.length > 0 });
 
   const submit = () => {
     const body = draft.trim();
     if (!body) return;
-    onSubmit(body);
+    // It stays in the field until it is saved: a comment that Station could
+    // not take is not written twice.
+    onSubmit(body, () => setDraft(''));
+  };
+  const cancel = () => {
     setDraft('');
+    onCancel();
   };
 
   return (
@@ -81,7 +89,7 @@ export function DiffCommentThread({
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault();
-                onCancel();
+                cancel();
               } else if (
                 (e.metaKey || e.ctrlKey) &&
                 e.key === 'Enter' &&
@@ -96,7 +104,7 @@ export function DiffCommentThread({
             <button
               type="button"
               className="diff-comment-composer__cancel"
-              onClick={onCancel}
+              onClick={cancel}
             >
               Cancel
             </button>

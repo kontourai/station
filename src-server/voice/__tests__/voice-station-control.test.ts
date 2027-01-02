@@ -1,18 +1,18 @@
 /**
  * #2377 slice D (owner decision 2026-11-16): a voice session's Station tools
- * act for the person whose credential authenticated the socket. A loopback
- * connection with no credential keeps speech and has no Station tools; a
- * credential that resolves to no one is refused.
+ * act for the person whose request asked for it: the socket presents that
+ * request's single-use ticket. A loopback connection with no ticket keeps
+ * speech and has no Station tools; a ticket Station didn't mint, or one used
+ * before, is refused.
  *
  * Real pieces: the voice WebSocket listener and its auth handshake, the
- * production credential resolver (`credentialPrincipal`), the voice session
+ * tickets, the voice session
  * service, the per-session in-process station-control caller, the tools'
  * own `api()` loopback, the runtime auth boundary, the authority guard and
  * the policy table. Faked: the speech provider (it emits the tool call a
  * model would) and the Station route the tool reaches, which records who the
  * guard said called.
  */
-import { randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
@@ -20,11 +20,7 @@ import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { WebSocket, type WebSocketServer } from 'ws';
 import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
-import { credentialPrincipal } from '../../runtime/bootstrap/orchestration-request-principal.js';
-import {
-  configureRuntimeHttp,
-  deviceSessionCookieName,
-} from '../../runtime/bootstrap/runtime-http.js';
+import { configureRuntimeHttp } from '../../runtime/bootstrap/runtime-http.js';
 import {
   createStationControlCallerRecordResolver,
   resolveStationControlCallerForRequest,
@@ -35,7 +31,6 @@ import {
   callNativeStationControlTool,
 } from '../../runtime/mcp/station-control-native-tools.js';
 import { markTrustedNativeStationControlTool } from '../../runtime/tools/tool-provenance.js';
-import { RuntimeAuthFailureLimiter } from '../../security/runtime-request-security.js';
 import { createStationControlAuthorityGuard } from '../../security/station-control-authority-guard.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { __resetStationServerSelfAttestationForTests } from '../../security/station-server-scope.js';
@@ -56,15 +51,7 @@ import {
   VoiceSessionService,
 } from '../voice-session.js';
 
-const OPERATOR_CREDENTIAL = 'test-only-voice-operator-credential';
-const ACCOUNT_DEVICE_CREDENTIAL = 'test-only-voice-account-device';
-// A UI-bootstrap device credential in the issued format (32 random bytes,
-// base64url), carried in the local UI's HttpOnly cookie under its real name.
-const UI_DEVICE_CREDENTIAL = randomBytes(32).toString('base64url');
-const UI_COOKIE = `${deviceSessionCookieName(false, 'environment-test')}=${UI_DEVICE_CREDENTIAL}`;
 const STATION_ORIGIN = 'http://127.0.0.1:5173';
-// A device this Station issued and has since revoked: recognized, not valid.
-const REVOKED_DEVICE_CREDENTIAL = randomBytes(32).toString('base64url');
 const FORMAT: S2SAudioFormat = {
   mediaType: 'audio/pcm',
   sampleRateHertz: 16000,
@@ -112,12 +99,9 @@ const otherTool = {
 let apiServer: ReturnType<typeof serve>;
 let voiceListener: WebSocketServer;
 let voiceUrl: string;
+let service: VoiceSessionService;
 let providers: FakeProvider[] = [];
 const createSession = vi.fn();
-const audit = vi.fn();
-const limiter = new RuntimeAuthFailureLimiter();
-const recordFailure = vi.spyOn(limiter, 'recordFailure');
-const clearFailures = vi.spyOn(limiter, 'clear');
 const seen: Array<ReturnType<typeof stationControlRequestAuthority>> = [];
 
 beforeAll(async () => {
@@ -171,7 +155,7 @@ beforeAll(async () => {
   );
   setRuntimeControlApiBase(await listening);
 
-  const service = new VoiceSessionService({
+  const voice = new VoiceSessionService({
     providerFactory: () => {
       const provider = new FakeProvider();
       providers.push(provider);
@@ -184,53 +168,17 @@ beforeAll(async () => {
       ['station-voice', { beforeToolCall: async () => true } as never],
     ]),
   });
-  const realCreate = service.createSession.bind(service);
+  service = voice;
+  const realCreate = voice.createSession.bind(voice);
   createSession.mockImplementation(realCreate);
-  // The security service a real Station hands the resolver.
-  const security = {
-    verifyOperatorCredential: (credential: string) =>
-      credential === OPERATOR_CREDENTIAL,
-    identifyDevice: (credential: string) =>
-      credential === ACCOUNT_DEVICE_CREDENTIAL
-        ? ({
-            id: 'device-1',
-            name: 'Phone',
-            principalBinding: {
-              kind: 'account',
-              issuer: 'station-accounts',
-              subject: 'someone',
-            },
-          } as never)
-        : credential === UI_DEVICE_CREDENTIAL ||
-            credential === REVOKED_DEVICE_CREDENTIAL
-          ? ({ id: 'device-ui', name: 'Station UI' } as never)
-          : null,
-    // A UI-bootstrap device is minted with home-possession locality.
-    credentialLocality: (credential: string) =>
-      credential === UI_DEVICE_CREDENTIAL ||
-      credential === REVOKED_DEVICE_CREDENTIAL
-        ? 'home-possession'
-        : undefined,
-    credentialHasOwnerStanding: () => false,
-  };
   const listener = attachVoiceWebSocket(
     0,
     { createSession, getActiveCount: () => 0 } as never,
     '127.0.0.1',
     {
-      // These credentials verify; the account device resolves to no one.
-      verifyCredential: (credential) =>
-        credential === OPERATOR_CREDENTIAL ||
-        credential === ACCOUNT_DEVICE_CREDENTIAL ||
-        credential === UI_DEVICE_CREDENTIAL,
-      resolvePrincipal: (credential) =>
-        credentialPrincipal(credential, security as never)?.id,
-      recognizesDeviceCredential: (credential) =>
-        security.identifyDevice(credential) !== null,
+      redeemTicket: (ticket) => service.tickets.redeem(ticket)?.principal,
       // Only Station's own UI origin may open a browser-shaped upgrade.
       browserOrigins: { admits: async (origin) => origin === STATION_ORIGIN },
-      audit,
-      limiter,
     },
   );
   if (!listener) throw new Error('voice listener was not created');
@@ -240,9 +188,6 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
-  audit.mockClear();
-  recordFailure.mockClear();
-  clearFailures.mockClear();
   seen.length = 0;
   providers = [];
   createSession.mockClear();
@@ -258,15 +203,28 @@ afterAll(async () => {
   __resetStationServerSelfAttestationForTests();
 });
 
-/** Connect, authenticate when given a credential, and wait for the session. */
-async function connect(credential?: string, headers?: Record<string, string>) {
+/** The ticket a voice request of this person's would answer with. */
+const ticketFor = (principalId: string | undefined) =>
+  service.tickets.mint(
+    {
+      ...(principalId ? { principalId } : {}),
+      narrowed: false,
+      current: () => true,
+    },
+    'device-1',
+  )!.ticket;
+
+/** Connect, present the ticket if there is one, and wait for the session. */
+async function connect(ticket?: string, headers?: Record<string, string>) {
   const ws = new WebSocket(
-    credential ? `${voiceUrl}?authenticate=1` : voiceUrl,
+    ticket ? `${voiceUrl}?authenticate=1` : voiceUrl,
     headers ? { headers } : undefined,
   );
   await once(ws, 'open');
-  if (credential) {
-    ws.send(JSON.stringify({ type: 'auth', protocolVersion: 1, credential }));
+  if (ticket) {
+    ws.send(
+      JSON.stringify({ type: 'auth', protocolVersion: 1, credential: ticket }),
+    );
     const [code] = await Promise.race([
       once(ws, 'message').then(() => [0]),
       once(ws, 'close'),
@@ -278,7 +236,9 @@ async function connect(credential?: string, headers?: Record<string, string>) {
 }
 
 test('a voice session signed in as a person calls a Station tool as that person', async () => {
-  const { ws, provider } = await connect(OPERATOR_CREDENTIAL);
+  const { ws, provider } = await connect(
+    ticketFor(LOCAL_OPERATOR_PRINCIPAL_ID),
+  );
   expect(provider!.config?.tools?.map((tool) => tool.name)).toContain(
     'stationControl_updateConfig',
   );
@@ -314,8 +274,8 @@ test('a credential-free loopback session keeps speech and is offered no Station 
   ws.close();
 });
 
-test('a credential that verifies but names no person keeps speech with no Station tools', async () => {
-  const { ws, provider, closed } = await connect(ACCOUNT_DEVICE_CREDENTIAL);
+test('a ticket that names no person keeps speech with no Station tools', async () => {
+  const { ws, provider, closed } = await connect(ticketFor(undefined));
   expect(closed).toBeUndefined();
   const names = provider!.config?.tools?.map((tool) => tool.name) ?? [];
   expect(names).not.toContain('stationControl_updateConfig');
@@ -323,107 +283,21 @@ test('a credential that verifies but names no person keeps speech with no Statio
   ws.close();
 });
 
-test('a credential that fails verification is refused', async () => {
-  const { closed } = await connect('test-only-not-a-credential');
-  expect(closed).toBe(4401);
+test('a ticket Station didn’t mint is refused, and so is one used before', async () => {
+  expect((await connect('test-only-not-a-ticket')).closed).toBe(4401);
   expect(createSession).not.toHaveBeenCalled();
-});
 
-// The local UI's credential is an HttpOnly cookie its page cannot read, so a
-// loopback upgrade carrying it authenticates with it, no auth frame needed.
-test('a loopback upgrade carrying the UI device cookie gets Station tools as that person', async () => {
-  const { ws, provider } = await connect(undefined, {
-    cookie: `other-app=1; ${UI_COOKIE}`,
-    origin: STATION_ORIGIN,
-  });
-  expect(provider!.config?.tools?.map((tool) => tool.name)).toContain(
-    'stationControl_updateConfig',
-  );
-  provider!.emit('toolUse', {
-    toolName: 'stationControl_updateConfig',
-    toolUseId: 'tu-cookie',
-    parameters: { updates: { theme: 'dark' } },
-  });
-  await vi.waitFor(() => expect(provider!.results).toHaveLength(1));
-  expect(seen).toHaveLength(1);
-  expect(seen[0]).toMatchObject({
-    kind: 'caller',
-    boundOperator: true,
-    caller: { principal: { id: LOCAL_OPERATOR_PRINCIPAL_ID } },
-  });
+  const ticket = ticketFor(LOCAL_OPERATOR_PRINCIPAL_ID);
+  const { ws, provider } = await connect(ticket);
+  expect(provider).toBeDefined();
+  expect((await connect(ticket)).closed).toBe(4401);
+  expect(createSession).toHaveBeenCalledTimes(1);
   ws.close();
 });
 
-test('a cookie whose credential fails verification gives the session no Station tools', async () => {
-  const { ws, provider } = await connect(undefined, {
-    cookie: `${deviceSessionCookieName(false, 'environment-test')}=${REVOKED_DEVICE_CREDENTIAL}`,
-    origin: STATION_ORIGIN,
-  });
-  const names = provider!.config?.tools?.map((tool) => tool.name) ?? [];
-  expect(names).not.toContain('stationControl_updateConfig');
-  expect(names).toContain('weather_today');
-  // Counted and audited exactly as a failed auth frame is, never cleared.
-  expect(recordFailure).toHaveBeenCalledWith('127.0.0.1');
-  expect(clearFailures).not.toHaveBeenCalled();
-  expect(audit).toHaveBeenCalledWith(
-    expect.objectContaining({
-      event: 'station.auth.failure',
-      reason: 'invalid_credential',
-      peerClass: 'loopback',
-    }),
-  );
-  ws.close();
-});
-
-test('a peer over its failure budget is refused before its cookie is verified, as an auth frame is', async () => {
-  const overBudget = vi.spyOn(limiter, 'retryAfterSeconds').mockReturnValue(30);
-  try {
-    // Even a cookie that would verify is not tried.
-    const ws = new WebSocket(voiceUrl, {
-      headers: { cookie: UI_COOKIE, origin: STATION_ORIGIN },
-    });
-    // Bounded, so a missing refusal fails here, readably, not by timeout.
-    const code = await Promise.race([
-      once(ws, 'close').then(([closeCode]) => closeCode as number),
-      new Promise<string>((done) =>
-        setTimeout(() => done('still open after 2 s'), 2_000),
-      ),
-    ]);
-    expect(code).toBe(4429);
-    ws.terminate();
-    expect(createSession).not.toHaveBeenCalled();
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: 'station.auth.rate_limited',
-        reason: 'too_many_failures',
-        peerClass: 'loopback',
-      }),
-    );
-    // The control: a cookie-free loopback session is not a credential
-    // guess, so it still gets speech.
-    const { ws: speech, provider } = await connect();
-    expect(provider).toBeDefined();
-    speech.close();
-  } finally {
-    overBudget.mockRestore();
-  }
-});
-
-test('a verified cookie is neither counted nor audited as a failure', async () => {
-  const { ws } = await connect(undefined, {
-    cookie: UI_COOKIE,
-    origin: STATION_ORIGIN,
-  });
-  expect(recordFailure).not.toHaveBeenCalled();
-  expect(audit).not.toHaveBeenCalled();
-  // And it clears the peer's earlier failures, as a verified auth frame does.
-  expect(clearFailures).toHaveBeenCalledWith('127.0.0.1');
-  ws.close();
-});
-
-test('another site’s page cannot ride the cookie: its upgrade is refused by the Origin check', async () => {
+test('another site’s page is refused by the Origin check', async () => {
   const ws = new WebSocket(voiceUrl, {
-    headers: { cookie: UI_COOKIE, origin: 'https://attacker.example' },
+    headers: { origin: 'https://attacker.example' },
   });
   const [, response] = (await once(ws, 'unexpected-response')) as [
     unknown,

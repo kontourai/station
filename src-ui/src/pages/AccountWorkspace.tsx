@@ -1,10 +1,11 @@
 import { useConnections } from '@kontourai/station-connect';
-import { AuthStatusBadge } from '@kontourai/station-sdk';
 import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
-import { useAccountIdentity } from '../components/header/AccountIdentity';
-import { ACCOUNT_TITLES } from '../components/header/utils';
+import {
+  ACCOUNT_TITLES,
+  useAccountIdentity,
+} from '../components/header/AccountIdentity';
 import {
   BellGlyph,
   FolderGlyph,
@@ -21,6 +22,7 @@ import { PageHeaderScope, usePageHeader } from '../components/page-frame';
 import { MyAccessPanel } from '../components/profile/MyAccessPanel';
 import { StationPeoplePanel } from '../components/profile/StationPeoplePanel';
 import { ToolRequestsPanel } from '../components/profile/ToolRequestsPanel';
+import { SignInBadge } from '../components/SignInBadge';
 import {
   navigationStore,
   useNavigationActions,
@@ -30,7 +32,6 @@ import {
   useToolLibraryClient,
 } from '../views/agent-editor/ToolLibraryContext';
 import { stationSectionPath } from '../views/station/station-sections';
-import { PersonalPreferences } from './PersonalPreferences';
 import { StationPicker } from './StationPicker';
 import { UsageExplorer } from './UsageExplorer';
 import './AccountWorkspace.css';
@@ -62,7 +63,7 @@ export function AccountWorkspace() {
 }
 
 function Identity() {
-  const { user, name, avatar, key } = useAccountIdentity();
+  const { user, name, avatar, waiting, fromApp } = useAccountIdentity();
   const { navigate } = useNavigationActions();
   const [lookup, setLookup] = useState(false);
   return (
@@ -72,19 +73,31 @@ function Identity() {
           <span className="account-avatar" aria-hidden="true">
             {avatar}
           </span>
-          <div>
-            <h2>{name}</h2>
-            {user?.alias && (
-              <Button variant="ghost" onClick={() => setLookup(true)}>
-                @{user.alias}
-              </Button>
+          <div className="account-person">
+            {fromApp && (
+              // An App can answer late: what it brings has its room already.
+              <div className="account-person__room" aria-hidden="true">
+                <h2>&nbsp;</h2>
+                <Button variant="ghost">@</Button>
+                <p>&nbsp;</p>
+                <p>&nbsp;</p>
+              </div>
             )}
-            {user?.title && <p>{user.title}</p>}
-            {user?.email && <p>{user.email}</p>}
+            <div className="account-person__shown">
+              <h2>{waiting ?? name}</h2>
+              {user?.alias && (
+                <Button variant="ghost" onClick={() => setLookup(true)}>
+                  @{user.alias}
+                </Button>
+              )}
+              {user?.title && <p>{user.title}</p>}
+              {user?.email && <p>{user.email}</p>}
+            </div>
           </div>
         </div>
-        <AuthStatusBadge expanded />
-        {user?.alias && <PersonalPreferences key={key} />}
+        <div className={fromApp ? 'account-sign-in' : undefined}>
+          <SignInBadge />
+        </div>
       </section>
       <section className="profile-card account-links">
         <h2>Personal preferences</h2>

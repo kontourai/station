@@ -1,4 +1,7 @@
+import { useMemo } from 'react';
 import { Skeleton, SkeletonList } from '../components/state';
+import { useApiBase } from '../contexts/ApiBaseContext';
+import { readCardSizes } from '../views/home/home-card-sizes';
 
 /**
  * Layout-shaped placeholder rendered in place of `AppViewContent` at `/`
@@ -11,6 +14,8 @@ import { Skeleton, SkeletonList } from '../components/state';
  * place, so Home replaces it without the page jumping sideways or down.
  */
 export function HomeRoutePendingSkeleton() {
+  const { apiBase } = useApiBase();
+  const newcomer = useMemo(() => !readCardSizes(apiBase).chats, [apiBase]);
   return (
     <div
       className="home-route-skeleton"
@@ -18,8 +23,10 @@ export function HomeRoutePendingSkeleton() {
       aria-busy="true"
       aria-label="Loading your workspace"
     >
-      <div className="home-route-skeleton__start">
-        <Skeleton variant="line" className="home-route-skeleton__title" />
+      <div
+        className="home-route-skeleton__start"
+        data-new={newcomer || undefined}
+      >
         <Skeleton variant="block" className="home-route-skeleton__composer" />
       </div>
       <SkeletonList count={4} announce={false} />

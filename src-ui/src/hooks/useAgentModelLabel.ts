@@ -2,6 +2,7 @@ import { catalogModelCapabilities } from '../settings/modelPickerSelection';
 import {
   MODEL_NOT_REPORTED,
   modelIdentityLabel,
+  modelOptionLabel,
   requestedEffortLabel,
   resolvedModelLabel,
   type SelectableModel,
@@ -53,8 +54,8 @@ export function selectAgentModelLabel({
     : undefined;
   const alias = resolvedModelLabel(option, catalog);
   const modelIdentity = alias
-    ? `${option?.name} → ${alias}`
-    : (option?.name ?? knownModel);
+    ? `${option && modelOptionLabel(option)} → ${alias}`
+    : ((option && modelOptionLabel(option)) ?? knownModel);
   const label =
     [agent, engine, knownModel].filter(Boolean).join(' · ') || fallback;
   const selection = [

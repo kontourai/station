@@ -159,6 +159,7 @@ export function boundTranscriptSeedLabel(
 }
 
 const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_IN_TEXT = new RegExp(FENCE_LINE.source, 'm');
 
 /**
  * The role label. A message whose first line is a code fence starts on its
@@ -264,7 +265,16 @@ function shortenNewest(
   entry: TranscriptSeedEntry,
   available: number,
 ): string | null {
-  const chars = Array.from(entry.text);
+  // String offsets already count code points unless there is a surrogate pair.
+  const chars = /[\u{10000}-\u{10FFFF}]/u.test(entry.text)
+    ? Array.from(entry.text)
+    : entry.text;
+  const slice = (start: number, end?: number) =>
+    typeof chars === 'string'
+      ? chars.slice(start, end)
+      : chars.slice(start, end).join('');
+  // Both fence checks scan prefixes. A cut cannot introduce a fence opener.
+  const mayHaveFence = FENCE_IN_TEXT.test(entry.text);
   const shortened = (keep: number) => {
     const headLength = Math.ceil(keep / 2);
     let tailLength = keep - headLength;
@@ -277,14 +287,12 @@ function shortenNewest(
         tailLength = next === -1 ? 0 : chars.length - (next + 1);
       }
     }
-    const head = chars.slice(0, headLength).join('');
-    const tail = tailLength
-      ? chars.slice(chars.length - tailLength).join('')
-      : '';
-    const headFence = openFence(head);
-    const tailFence = tailLength
-      ? openFence(chars.slice(0, chars.length - tailLength).join(''))
-      : null;
+    const tailStart = chars.length - tailLength;
+    const head = slice(0, headLength);
+    const tail = slice(tailStart);
+    const headFence = mayHaveFence ? openFence(head) : null;
+    const tailFence =
+      mayHaveFence && tailLength ? openFence(slice(0, tailStart)) : null;
     return `${prefix(entry)}${head}${headFence ? `\n${headFence}` : ''}\n[… ${chars.length - headLength - tailLength} characters omitted from the middle of this message …]\n${tailFence ? `${tailFence}\n` : ''}${tail}`;
   };
   let low = 0;

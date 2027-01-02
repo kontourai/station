@@ -1,0 +1,15 @@
+{
+  "revision": "4ae3de704cc1821d1ef5e5a977440c4ea9cc1373",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added how a rule row names its action beside its mode. AutomationsSection reads Start a Task or Isolated repair from a table typed over the contract's action kinds and leaves the mode chip as stored. The two section suites check both labels, including on observe rules. The JSON example keeps the stored dispatch-task value. No browser was run in this review.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AutomationsSection.tsx","src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Checked the pointers to Settings, GitHub automations. They cover admission limits, Outside authors and streams, which are unchanged. The rule JSON and CLI steps correctly keep the stored dispatch-task value; only the row's displayed action name changed.","inputs":["docs/user/automations.md","src-ui/src/views/settings/AutomationsSection.tsx","src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the settings guide edit against this page's link to Coordinator in #general. The edit is confined to the GitHub automations rule rows.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings guide edit against this page's Feature previews link. The isolated repair instructions here use the operator API and its stored kind, which are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the settings guide edit against this page's Feature previews links. No preview, default or gate changed; the action name shows whether or not the automation previews are on.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

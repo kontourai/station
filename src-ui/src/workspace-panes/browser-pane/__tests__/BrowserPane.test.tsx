@@ -3,6 +3,7 @@
 import type {
   BrowserSessionActivityView,
   BrowserSessionView,
+  BrowserViewportView,
 } from '@kontourai/station-contracts/workspace-browser-pane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -65,6 +66,8 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
+  refit: undefined as (() => void) | undefined,
+  taking: undefined as (() => void) | undefined,
   report: undefined as
     | ((
         state: import('../../../live-surface/LiveSurfaceCanvas').LiveSurfaceControlState,
@@ -86,11 +89,15 @@ vi.mock('../../../live-surface/LiveSurfaceCanvas', () => ({
     ) => void;
     overlay?: import('react').ReactNode;
     onImmersiveChange?: (immersive: boolean) => void;
+    onRefitPress?: () => void;
+    onTakingControl?: () => void;
   }) => {
     useEffect(() => {
       canvasState.report = props.onControlState;
     }, [props.onControlState]);
     canvasState.immersive = props.onImmersiveChange;
+    canvasState.refit = props.onRefitPress;
+    canvasState.taking = props.onTakingControl;
     return (
       <div
         data-testid="live-canvas"
@@ -124,7 +131,10 @@ import {
 } from '../../../float-over-chat/floatStore';
 import { isSourceShown } from '../../../float-over-chat/shownSources';
 import { registerConversationFileReceiver } from '../../../lib/conversation-file-intake';
+import { forgetTypedAddress } from '../../../regions/region-surface-panes';
 import BrowserPane, { type BrowserPaneTarget } from '../BrowserPane';
+import { forgetKeptAddresses } from '../keptAddress';
+import { paneViewport } from '../useBrowserFit';
 
 const SESSION = 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77';
 const OTHER = 'bs_11111111-2222-4333-8444-555555555555';
@@ -218,6 +228,7 @@ const ADMIN_ACCESS = ok({
 function renderPane(
   routes: Record<string, Route>,
   target: BrowserPaneTarget = { kind: 'session', browserSessionId: SESSION },
+  paneKey = 'pane-1',
 ) {
   const station = fakeStation(routes);
   const onAttach = vi.fn();
@@ -233,6 +244,7 @@ function renderPane(
   const view = render(
     wrap(
       <BrowserPane
+        paneKey={paneKey}
         projectSlug="alpha"
         target={target}
         onAttach={onAttach}
@@ -245,6 +257,7 @@ function renderPane(
 
 afterEach(() => {
   cleanup();
+  forgetKeptAddresses('pane-1');
   canvasState.report = undefined;
   Object.assign(nativeSite, { target: 'web', enabled: false, current: true });
   nativeSite.invoke.mockReset();
@@ -324,6 +337,39 @@ describe('BrowserPane honest states', () => {
     });
     expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
   });
+
+  test.each([
+    [true, 'You, elsewhere', 'You are in control on another device'],
+    [false, 'Someone else', 'Someone else is in control'],
+  ])(
+    'the driver chip tells this person on another device (%s) from somebody else',
+    async (elsewhere, word, says) => {
+      renderPane({
+        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
+          sessionView(),
+        ),
+      });
+      await screen.findByTestId('live-canvas');
+      act(() =>
+        canvasState.report?.({
+          status: 'live',
+          tone: 'other',
+          elsewhere,
+          claimControl: async () => {},
+          releaseControl: async () => {},
+          keepControlAlive: async () => {},
+          immersive: false,
+          enterImmersive: () => {},
+          exitImmersive: () => {},
+        }),
+      );
+      const chip = await screen.findByRole('button', {
+        name: `${says}. Recent actions`,
+      });
+      expect(chip.textContent).toBe(word);
+    },
+  );
 
   test('the driver chip loads the latest twenty session actions', async () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
@@ -553,6 +599,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             browserSessionIds={[SESSION]}
             target={{ kind: 'session', browserSessionId: SESSION }}
@@ -748,6 +795,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: SESSION }}
             browserSessionIds={[SESSION]}
@@ -792,6 +840,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: SESSION }}
             browserSessionIds={[SESSION]}
@@ -850,6 +899,7 @@ describe('BrowserPane honest states', () => {
           }
         >
           <BrowserPane
+            paneKey="pane-1"
             projectSlug="alpha"
             target={{ kind: 'session', browserSessionId: SESSION }}
             browserSessionIds={[SESSION]}
@@ -1060,6 +1110,7 @@ describe('BrowserPane address bar', () => {
       currentIds = ids;
       return (
         <BrowserPane
+          paneKey="pane-1"
           projectSlug="alpha"
           browserSessionIds={ids}
           target={{ kind: 'session', browserSessionId: selected }}
@@ -1131,6 +1182,115 @@ describe('BrowserPane address bar', () => {
     expect(address.value).toBe('https://example.com/');
     expect(document.activeElement).not.toBe(address);
     expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  test('a half-typed address is still there when the panel is built anew, for the same person and page only', async () => {
+    const show = async (
+      browserSessionId = SESSION,
+      principalKey = 'operator',
+    ) => {
+      const { unmount } = renderPane(
+        {
+          'GET /api/browser/projects/alpha/access': ok({
+            projectId: 'p-alpha',
+            role: 'operator',
+            operator: true,
+            browser: 'ready',
+            principalKey,
+          }),
+          [`GET /api/browser/sessions/${browserSessionId}?view=summary`]: ok(
+            sessionView({ browserSessionId }),
+          ),
+        },
+        { kind: 'session', browserSessionId },
+      );
+      const address = (await screen.findByLabelText(
+        'Address',
+      )) as HTMLInputElement;
+      await waitFor(() => expect(address.disabled).toBe(false));
+      return { address, unmount };
+    };
+    const before = await show();
+    fireEvent.change(before.address, { target: { value: 'example.com/ord' } });
+    before.unmount();
+
+    const other = await show(OTHER);
+    expect(other.address.value).toBe('https://example.com/');
+    other.unmount();
+    const somebody = await show(SESSION, 'principal:other');
+    expect(somebody.address.value).toBe('https://example.com/');
+    somebody.unmount();
+
+    const moved = await show();
+    expect(moved.address.value).toBe('example.com/ord');
+    fireEvent.keyDown(moved.address, { key: 'Escape' });
+    moved.unmount();
+    const last = await show();
+    expect(last.address.value).toBe('https://example.com/');
+  });
+
+  test('a panel that was closed and opened again shows no old address', async () => {
+    const pane = `browser-preview:${'c'.repeat(32)}`;
+    const show = async (
+      routes: Record<string, Route>,
+      kind: 'new' | 'page',
+    ) => {
+      const { unmount } = renderPane(
+        {
+          'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+          ...routes,
+        },
+        kind === 'new'
+          ? { kind: 'new' }
+          : { kind: 'session', browserSessionId: SESSION },
+        pane,
+      );
+      return {
+        address: (await screen.findByLabelText('Address')) as HTMLInputElement,
+        unmount,
+      };
+    };
+    const page = {
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+    };
+    for (const [kind, routes, before] of [
+      ['page', page, 'https://example.com/'],
+      ['new', {}, ''],
+    ] as const) {
+      const open = await show(routes, kind);
+      await waitFor(() => expect(open.address.disabled).toBe(false));
+      fireEvent.change(open.address, { target: { value: 'example.com/ord' } });
+      expect(open.address.value).toBe('example.com/ord');
+      open.unmount();
+      // What closing the panel does (`RegionPaneHost`), and opened at once.
+      forgetTypedAddress(pane);
+      const again = await show(routes, kind);
+      await waitFor(() => expect(again.address.value).toBe(before));
+      again.unmount();
+    }
+  });
+
+  test('a new page keeps its half-typed address until it opens', async () => {
+    const routes = {
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      'POST /api/browser/sessions': ok(
+        sessionView({ browserSessionId: OTHER }),
+        201,
+      ),
+    };
+    const field = async () =>
+      (await screen.findByLabelText('Address')) as HTMLInputElement;
+    const before = renderPane(routes, { kind: 'new' });
+    fireEvent.change(await field(), { target: { value: 'example.com/new' } });
+    before.unmount();
+
+    const moved = renderPane(routes, { kind: 'new' });
+    expect((await field()).value).toBe('example.com/new');
+    fireEvent.submit((await field()).closest('form')!);
+    await waitFor(() => expect(moved.onAttach).toHaveBeenCalledWith(OTHER));
+    moved.unmount();
+    renderPane(routes, { kind: 'new' });
+    expect((await field()).value).toBe('');
   });
 
   test('submits the typed address to the server and shows its refusal honestly', async () => {
@@ -1288,65 +1448,276 @@ describe('BrowserPane address bar', () => {
     );
   });
 
-  test('Match this pane fits again on entering and leaving full screen; a preset does not follow', async () => {
+  /** The pane's stage, and the live view's own stage in full screen. */
+  function stages(pane: [number, number], full: [number, number]) {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: HTMLElement) {
-        // The pane's stage, and the live view's own stage in full screen.
         const [width, height] = this.classList.contains('live-surface__stage')
-          ? [1000, 700]
+          ? full
           : this.classList.contains('browser-pane__stage')
-            ? [800, 500]
+            ? pane
             : [0, 0];
         return new DOMRect(0, 0, width, height);
       },
     );
+  }
+  const paneCalls = (calls: ReturnType<typeof renderPane>['calls']) =>
+    calls
+      .filter(
+        (c) =>
+          c.path.endsWith('/pane') && !(c.body as { closed?: true }).closed,
+      )
+      .map((c) => {
+        const { pane, ...size } = c.body as {
+          pane: string;
+          viewport: BrowserViewportView;
+          intent?: 'fit' | 'opened' | 'using';
+        };
+        expect(pane).toMatch(/^[0-9a-f]{24}$/);
+        return size;
+      });
+  /**
+   * What a press asked for. A pane may say its size again at any time, because
+   * Station forgets it with a restart, so that is no part of the answer.
+   */
+  const asked = (
+    calls: ReturnType<typeof renderPane>['calls'],
+    intent: 'fit' | 'using',
+  ) => paneCalls(calls).filter((call) => call.intent === intent);
+  const SAID = { width: 800, height: 500, deviceScaleFactor: 1 };
+
+  test('the pane tells Station how big it is, also in full screen, and asks for nothing', async () => {
+    stages([800, 500], [1000, 700]);
     const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
-      [`POST /api/browser/sessions/${SESSION}/viewport`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
     });
     await screen.findByTestId('live-canvas');
-    const viewports = () =>
-      calls
-        .filter((c) => c.path.endsWith('/viewport'))
-        .map(
-          (c) =>
-            (c.body as { viewport: { width: number; height: number } })
-              .viewport,
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    act(() => canvasState.immersive?.(true));
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(2));
+    expect(paneCalls(calls)).toEqual([
+      { viewport: { width: 800, height: 500, deviceScaleFactor: 1 } },
+      { viewport: { width: 1000, height: 700, deviceScaleFactor: 1 } },
+    ]);
+    expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
+  });
+
+  const reportControl = (tone: 'you' | 'other') =>
+    act(() =>
+      canvasState.report?.({
+        status: 'live',
+        tone,
+        claimControl: async () => {},
+        releaseControl: async () => {},
+        keepControlAlive: async () => {},
+        immersive: false,
+        enterImmersive: () => {},
+        exitImmersive: () => {},
+      }),
+    );
+
+  test('in control in another window of this browser, a press here fits the page to this one', async () => {
+    stages([800, 500], [800, 500]);
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
+        sessionView({ followedPane: 'the-other-window' }),
+      ),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(
+        sessionView({ followedPane: 'the-other-window' }),
+      ),
+    });
+    await screen.findByTestId('live-canvas');
+    // To Station both windows are one device, so both hear "you".
+    reportControl('you');
+    expect(
+      await screen.findByRole('button', { name: 'Fit to my screen' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(canvasState.refit).toBeDefined());
+    act(() => canvasState.refit?.());
+    await waitFor(() => expect(asked(calls, 'fit')).toHaveLength(1));
+  });
+
+  test('taking control names this pane, once it is not the one the page follows; closing it says so', async () => {
+    stages([800, 500], [800, 500]);
+    let followedPane = 'the-other-window';
+    const answer = () => ({
+      body: {
+        success: true,
+        data: sessionView({
+          followedPane,
+          viewport: { width: 640, height: 400, deviceScaleFactor: 1 },
+        }),
+      },
+    });
+    const { calls, unmount } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: answer,
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: (init) => {
+        const said = JSON.parse(String(init.body));
+        if (said.intent === 'using') followedPane = said.pane;
+        return answer();
+      },
+    });
+    await screen.findByTestId('live-canvas');
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    reportControl('you');
+    act(() => canvasState.taking?.());
+    await waitFor(() =>
+      expect(asked(calls, 'using')).toEqual([
+        { viewport: SAID, intent: 'using' },
+      ]),
+    );
+    // Typing on: this pane is the one by now, and says nothing more.
+    await waitFor(() => {
+      act(() => canvasState.taking?.());
+      expect(canvasState.refit).toBeUndefined();
+    });
+    const said = calls.filter((c) => c.path.endsWith('/pane'));
+    act(() => canvasState.taking?.());
+    expect(calls.filter((c) => c.path.endsWith('/pane'))).toHaveLength(
+      said.length,
+    );
+    const { pane } = said[0]!.body as { pane: string };
+    unmount();
+    await waitFor(() =>
+      expect(calls.at(-1)?.body).toEqual({ pane, closed: true }),
+    );
+  });
+
+  test('a window the browser brings back from its memory says its size again', async () => {
+    stages([800, 500], [800, 500]);
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
+    const closings = () =>
+      calls.filter(
+        (c) => c.path.endsWith('/pane') && (c.body as { closed?: true }).closed,
+      );
+    const shown = (persisted: boolean) =>
+      act(() => {
+        window.dispatchEvent(
+          Object.assign(new Event('pageshow'), { persisted }),
         );
-    const choose = async (name: string | RegExp) => {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'More browser actions' }),
+      });
+    // An ordinary load shows the page too; it has nothing to repeat.
+    shown(false);
+    for (const round of [1, 2]) {
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      await waitFor(() => expect(closings()).toHaveLength(round));
+      shown(true);
+      await waitFor(() => expect(paneCalls(calls)).toHaveLength(round + 1));
+    }
+    expect(paneCalls(calls).at(-1)).toEqual({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
+    });
+  });
+
+  test('the button waits a moment for the person in control, and comes if the page never fits', async () => {
+    stages([800, 500], [800, 500]);
+    renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    await screen.findByRole('button', { name: 'Fit to my screen' });
+    reportControl('you');
+    expect(canvasState.refit).toBeUndefined();
+    expect(
+      screen.queryByRole('button', { name: 'Fit to my screen' }),
+    ).toBeNull();
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Fit to my screen' },
+        { timeout: 3_000 },
+      ),
+    ).toBeTruthy();
+  });
+
+  test.each([
+    ['upright', [342, 560], [390, 844]],
+    ['turned', [796, 200], [844, 390]],
+  ] as const)(
+    'a phone %s asks for the phone layout; a touch laptop does not',
+    async (_how, pane, screenSize) => {
+      const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(pointer: coarse)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      });
+      try {
+        const paneOn = (size: readonly [number, number]) => {
+          vi.spyOn(window.screen, 'width', 'get').mockReturnValue(size[0]);
+          vi.spyOn(window.screen, 'height', 'get').mockReturnValue(size[1]);
+          return paneViewport(pane[0], pane[1])?.mobile;
+        };
+        expect(paneOn(screenSize)).toBe(true);
+        expect(paneOn([1366, 768])).toBeUndefined();
+      } finally {
+        if (original) Object.defineProperty(window, 'matchMedia', original);
+      }
+    },
+  );
+
+  test('Fit to my screen is there while the page is another size, fits it with one press, and goes', async () => {
+    stages([800, 500], [800, 500]);
+    const fitted = sessionView({
+      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
+    });
+    let fits = false;
+    const shownNow = () => ({
+      body: {
+        success: true,
+        data: fits ? fitted : sessionView({ fixedSize: 'agent' }),
+      },
+    });
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: () => shownNow(),
+      [`PUT /api/browser/sessions/${SESSION}/pane`]: (init) => {
+        fits ||= JSON.parse(String(init.body)).intent === 'fit';
+        return shownNow();
+      },
+    });
+    const button = await screen.findByRole('button', {
+      name: 'Fit to my screen',
+    });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Fit to my screen' }),
+      ).toBeNull(),
+    );
+    // The pane says its size again: nothing is asked for twice, and the page
+    // stays as it is.
+    const said = paneCalls(calls).length;
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: true }),
       );
-      fireEvent.click(
-        await screen.findByRole('menuitem', { name: /^Viewport: / }),
-      );
-      const menu = await screen.findByRole('menu', { name: 'Viewport' });
-      fireEvent.click(within(menu).getByRole('menuitemradio', { name }));
-    };
-    await choose('Match this pane');
-    await waitFor(() => expect(viewports()).toHaveLength(1));
-    expect(viewports()[0]).toMatchObject({ width: 800, height: 500 });
-    await act(async () => {
-      canvasState.immersive?.(true);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
     });
-    await waitFor(() => expect(viewports()).toHaveLength(2));
-    expect(viewports()[1]).toMatchObject({ width: 1000, height: 700 });
-    await act(async () => {
-      canvasState.immersive?.(false);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    });
-    await waitFor(() => expect(viewports()).toHaveLength(3));
-    expect(viewports()[2]).toMatchObject({ width: 800, height: 500 });
-    // A preset is a fixed size: full screen leaves it alone.
-    await choose('Phone 393 × 852');
-    await waitFor(() => expect(viewports()).toHaveLength(4));
-    await act(async () => {
-      canvasState.immersive?.(true);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    });
-    expect(viewports()).toHaveLength(4);
+    await waitFor(() => expect(paneCalls(calls).length).toBeGreaterThan(said));
+    expect(paneCalls(calls).at(-1)).toEqual({ viewport: SAID });
+    expect(asked(calls, 'fit')).toEqual([{ viewport: SAID, intent: 'fit' }]);
+    expect(
+      screen.queryByRole('button', { name: 'Fit to my screen' }),
+    ).toBeNull();
+    expect(screen.queryByText(/page size changed/)).toBeNull();
   });
 
   test('a device preset is applied through the viewport route', async () => {
@@ -1355,6 +1726,7 @@ describe('BrowserPane address bar', () => {
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
       [`POST /api/browser/sessions/${SESSION}/viewport`]: ok(
         sessionView({
+          fixedSize: 'person',
           viewport: {
             width: 393,
             height: 852,
@@ -1380,11 +1752,12 @@ describe('BrowserPane address bar', () => {
         .length,
     ).toBe(1);
     let menu = await openViewport();
+    // The page is that size, but nobody chose it.
     expect(
       within(menu)
         .getByRole('menuitemradio', { name: 'Desktop 1280 × 800' })
         .getAttribute('aria-checked'),
-    ).toBe('true');
+    ).toBe('false');
     fireEvent.click(
       within(menu).getByRole('menuitemradio', { name: 'Phone 393 × 852' }),
     );
@@ -1511,6 +1884,37 @@ describe('BrowserPane Chromium acquisition (D3)', () => {
     ).toEqual({ consent: true });
   });
 
+  test('Open offers setup if Chromium disappeared and keeps the address through setup', async () => {
+    const { calls } = renderPane(
+      {
+        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        'GET /api/browser/sessions?projectSlug=alpha': ok([]),
+        'GET /api/browser/projects/alpha/local-targets': ok([]),
+        'GET /api/browser/acquisition': needsConsent,
+        'POST /api/browser/sessions': refuse(409, 'browser-unavailable'),
+        'POST /api/browser/acquisition/download': ok({
+          state: 'downloaded',
+          version: '140.0.1',
+        }),
+      },
+      { kind: 'new' },
+    );
+    const address = await screen.findByLabelText('Address');
+    fireEvent.change(address, { target: { value: 'example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Open address' }));
+    const download = await screen.findByRole('button', {
+      name: /Download Chromium/,
+    });
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+    fireEvent.click(download);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /Download Chromium/ }),
+      ).toBeNull(),
+    );
+    expect(screen.getByDisplayValue('example.com')).toBe(address);
+  });
+
   test('a Project admin is told to ask the operator, and the operator-only status is never read', async () => {
     const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': ok({
@@ -1535,7 +1939,8 @@ describe('BrowserPane Chromium acquisition (D3)', () => {
 });
 
 describe('Browser empty state', () => {
-  test('says what to do and opens a shared local server, IPv6 included, in one click', async () => {
+  test('Open keeps a shared IPv6 server in the address field for retry', async () => {
+    let available = false;
     const { calls, onAttach } = renderPane(
       {
         'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -1550,7 +1955,10 @@ describe('Browser empty state', () => {
             addedAt: '2026-09-22T12:00:00.000Z',
           },
         ]),
-        'POST /api/browser/sessions': ok(sessionView(), 201),
+        'POST /api/browser/sessions': () =>
+          available
+            ? ok(sessionView(), 201)()
+            : refuse(503, 'browser-host-failed')(),
       },
       { kind: 'new' },
     );
@@ -1563,16 +1971,14 @@ describe('Browser empty state', () => {
     expect(screen.queryByRole('heading', { name: 'Sessions' })).toBeNull();
     const servers = await screen.findByRole('list', { name: 'Local servers' });
     fireEvent.click(within(servers).getByRole('button', { name: /vite/ }));
-    await waitFor(() =>
-      expect(
-        (
-          calls.find(
-            (c) => c.method === 'POST' && c.path === '/api/browser/sessions',
-          )?.body as { url?: string } | undefined
-        )?.url,
-      ).toBe('http://[::1]:5173/'),
-    );
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByDisplayValue('http://[::1]:5173/')).toBeTruthy();
+    available = true;
+    fireEvent.click(retry);
     await waitFor(() => expect(onAttach).toHaveBeenCalledWith(SESSION));
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual(
+      Array(2).fill({ projectSlug: 'alpha', url: 'http://[::1]:5173/' }),
+    );
   });
 });
 
@@ -2115,36 +2521,59 @@ describe('BrowserPane wave 2 fix round', () => {
   test.each([
     [
       'browser-sandbox-unavailable',
-      'This Station’s Linux host blocks the browser sandbox. Its operator must allow it. How to fix',
-      'https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md#no-usable-sandbox-on-linux',
+      'This Station’s Linux host blocks the browser sandbox. Its operator must allow it.',
+      'How to fix',
+      'no-usable-sandbox-on-linux',
+    ],
+    [
+      'browser-mac-sandbox-blocked',
+      'macOS blocked the browser from starting.',
+      'How to fix',
+      'mac-blocked-the-browser',
     ],
     [
       'browser-host-failed',
-      'The browser could not start, or stopped unexpectedly.',
-      undefined,
+      'The browser stopped before the page opened.',
+      'Troubleshooting',
+      'troubleshooting',
     ],
   ])(
-    'a browser that cannot start on Open says why (%s)',
-    async (code, text, href) => {
-      renderPane(
+    'Open explains the failure and retries the same address (%s)',
+    async (code, text, help, section) => {
+      let attempts = 0;
+      const { calls, onAttach } = renderPane(
         {
           'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
           'GET /api/browser/sessions?projectSlug=alpha': ok([]),
           'GET /api/browser/projects/alpha/local-targets': ok([]),
-          'POST /api/browser/sessions': refuse(503, code),
+          'POST /api/browser/sessions': () =>
+            ++attempts < 3 ? refuse(503, code)() : ok(sessionView(), 201)(),
         },
         { kind: 'new' },
       );
       const address = await screen.findByLabelText('Address');
-      fireEvent.change(address, { target: { value: 'https://google.com' } });
+      const url = 'https://example.com/';
+      fireEvent.change(address, { target: { value: url } });
       fireEvent.click(screen.getByRole('button', { name: 'Open address' }));
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toBe(text);
+      const reason = await screen.findByText(text);
+      const status = reason.closest('[role="status"]');
+      expect(status).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByDisplayValue(url)).toBe(address);
       expect(
-        within(alert)
-          .queryByRole('link', { name: 'How to fix' })
-          ?.getAttribute('href'),
-      ).toBe(href);
+        screen.getByRole('link', { name: help }).getAttribute('href'),
+      ).toBe(
+        `https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md#${section}`,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() =>
+        expect(status?.textContent).toContain('Tried 2 times.'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(onAttach).toHaveBeenCalledWith(SESSION));
+      expect(
+        calls.filter((c) => c.method === 'POST').map((c) => c.body),
+      ).toEqual(Array(3).fill({ projectSlug: 'alpha', url }));
     },
   );
 });
@@ -2381,6 +2810,7 @@ function AttachingPane({
   const [target, setTarget] = useState<BrowserPaneTarget>(initial);
   return (
     <BrowserPane
+      paneKey="pane-1"
       projectSlug="alpha"
       target={target}
       onAttach={(id) => setTarget({ kind: 'session', browserSessionId: id })}
@@ -2429,7 +2859,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     'GET /api/browser/projects/alpha/local-targets': ok([]),
     'POST /api/browser/sessions': ok(sessionView(), 201),
     [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
-    [`POST /api/browser/sessions/${SESSION}/viewport`]: viewportRoute,
+    [`PUT /api/browser/sessions/${SESSION}/pane`]: viewportRoute,
   });
 
   async function openFromAddress() {
@@ -2439,43 +2869,28 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     await screen.findByTestId('live-canvas');
   }
 
-  test('a page opened from a narrow pane is sized to that pane, once', async () => {
-    stageSize(342, 364);
-    const { calls } = renderAttachingPane(
-      newSessionRoutes(
-        ok(
-          sessionView({
-            viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
-          }),
-        ),
-      ),
-      { kind: 'new' },
-    );
-    await openFromAddress();
-    await waitFor(() =>
-      expect(
-        calls.filter((c) => c.path.endsWith('/viewport')).map((c) => c.body),
-      ).toEqual([
-        {
-          viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
-          generation: 1,
-        },
-      ]),
-    );
-    // This pane's own change is not announced back to it.
-    expect(screen.queryByText(/page size changed/)).toBeNull();
-  });
-
-  test('a page opened from a wide pane keeps its desktop viewport', async () => {
-    stageSize(900, 700);
-    const { calls } = renderAttachingPane(newSessionRoutes(ok(sessionView())), {
-      kind: 'new',
-    });
-    await openFromAddress();
-    // Let the live session settle; then nothing resized it.
-    await screen.findByRole('button', { name: /^More browser actions/ });
-    expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
-  });
+  test.each([
+    ['narrow', 342, 364],
+    ['wide', 900, 700],
+  ])(
+    'a page opened from a %s pane starts at that pane’s size',
+    async (_which, width, height) => {
+      stageSize(width, height);
+      const viewport = { width, height, deviceScaleFactor: 1 };
+      const { calls } = renderAttachingPane(
+        newSessionRoutes(ok(sessionView({ viewport }))),
+        { kind: 'new' },
+      );
+      await openFromAddress();
+      await waitFor(() =>
+        expect(
+          calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
+        ).toEqual([{ pane: expect.any(String), viewport, intent: 'opened' }]),
+      );
+      // This pane's own change is not announced back to it.
+      expect(screen.queryByText(/page size changed/)).toBeNull();
+    },
+  );
 
   test('attaching a narrow pane to an existing session never resizes the shared page', async () => {
     stageSize(342, 364);
@@ -2485,10 +2900,21 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     });
     await screen.findByTestId('live-canvas');
     await screen.findByRole('button', { name: /^More browser actions/ });
+    // It says how big it is; only control or a press makes that the page's size.
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path.endsWith('/pane')).map((c) => c.body),
+      ).toEqual([
+        {
+          pane: expect.any(String),
+          viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
+        },
+      ]),
+    );
     expect(calls.some((c) => c.path.endsWith('/viewport'))).toBe(false);
   });
 
-  test('a viewport change made elsewhere is announced as changing the page for everyone', async () => {
+  test('a size somebody chose elsewhere is announced as changing the page for everyone', async () => {
     let reads = 0;
     renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -2501,6 +2927,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
               reads > 1
                 ? {
                     viewport: { width: 342, height: 364, deviceScaleFactor: 1 },
+                    fixedSize: 'person',
                   }
                 : {},
             ),
@@ -2539,9 +2966,8 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     );
     const list = await screen.findByRole('menu', { name: 'Viewport' });
     expect(
-      within(list).getByRole('menuitemradio', { name: 'Match this pane' }),
+      within(list).getByRole('menuitemradio', { name: 'Fit to my screen' }),
     ).toBeTruthy();
-    expect(within(list).queryByText('Fit to this pane')).toBeNull();
   });
 
   test('on a coarse pointer Capture and ⋯ show no keyboard shortcut hints', async () => {

@@ -326,6 +326,27 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
                 });
           if (chat.held) await expect(chip.first()).toBeVisible();
           else await expect(chip).toHaveCount(0);
+          if (chat.held && view.width < 768)
+            // The line ellipsizes, so the words must fit before its edge.
+            expect(
+              await chip.first().evaluate((line) => {
+                const walker = document.createTreeWalker(
+                  line,
+                  NodeFilter.SHOW_TEXT,
+                );
+                while (walker.nextNode()) {
+                  if (walker.currentNode.textContent !== 'Automation chat')
+                    continue;
+                  const words = document.createRange();
+                  words.selectNodeContents(walker.currentNode);
+                  return (
+                    words.getBoundingClientRect().right <=
+                    line.getBoundingClientRect().right
+                  );
+                }
+                return false;
+              }),
+            ).toBe(true);
           await shot(page, testInfo, `${tag}-${kind}-header`);
           // The dock's More menu.
           await (view.width >= 768
@@ -366,12 +387,9 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
             ['answer', 'More answer actions'],
             ['message', 'More message actions'],
           ] as const) {
-            const trigger = page
-              .getByRole('button', { name: label })
-              .filter({ visible: true })
-              .last();
-            if (!(await trigger.count())) continue;
-            await page
+            // Phone actions are in sheets, not hover menus.
+            if (view.width < 768) continue;
+            const row = page
               .locator('.message-row')
               .filter({
                 hasText:
@@ -379,9 +397,12 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
                     ? 'the fix is one line'
                     : 'Summarise what you found',
               })
-              .last()
-              .hover();
-            await trigger.click();
+              .last();
+            await (menuName === 'answer'
+              ? row.locator('.turn-footer')
+              : row
+            ).hover();
+            await row.getByRole('button', { name: label }).click();
             const popup = page
               .getByRole('menu')
               .filter({ visible: true })
@@ -442,11 +463,21 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
               .filter({ visible: true })
               .last();
             await expect(sheet).toBeVisible();
-            if (chat.held)
+            if (chat.held) {
+              const reason = sheet.locator('.turn-footer__withheld-reason');
+              await expect(reason).toHaveText(AUTOMATION_CHAT_HELD_REASON);
+              // Refused rows look refused: the reason's muted colour.
+              const muted = await reason.evaluate(
+                (el) => getComputedStyle(el).color,
+              );
+              const refused = sheet.locator('.turn-footer__withheld-item');
+              expect(await refused.count()).toBeGreaterThan(0);
+              for (const row of await refused.all())
+                await expect(row).toHaveCSS('color', muted);
               await expect(
-                sheet.locator('.turn-footer__withheld-reason'),
-              ).toHaveText(AUTOMATION_CHAT_HELD_REASON);
-            else
+                sheet.getByRole('button', { name: 'Provenance' }),
+              ).not.toHaveCSS('color', muted);
+            } else
               await expect(sheet).not.toContainText(
                 AUTOMATION_CHAT_HELD_REASON,
               );
@@ -490,16 +521,12 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
     await seed(page, { holdUnavailableFor: HELD.sessionId, forkRefused: true });
     await openChat(page, HELD);
     await expect(page.getByTestId('automation-chat-chip')).toHaveCount(0);
-    await page
+    const answer = page
       .locator('.message-row')
       .filter({ hasText: 'the fix is one line' })
-      .last()
-      .hover();
-    await page
-      .getByRole('button', { name: 'More answer actions' })
-      .filter({ visible: true })
-      .last()
-      .click();
+      .last();
+    await answer.locator('.turn-footer').hover();
+    await answer.getByRole('button', { name: 'More answer actions' }).click();
     await page.getByRole('menuitem', { name: /Fork from here/ }).click();
     await shot(page, testInfo, '1440-refusal-fork-dialog');
     const refused = page.waitForResponse(

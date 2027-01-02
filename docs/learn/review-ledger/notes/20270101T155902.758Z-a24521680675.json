@@ -1,0 +1,7 @@
+{
+  "revision": "7a741c97352b82f80c2453e5b1a5ac59a6075f97",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Moved the rendered ResponsiveDialogHeader test from retired CSS/TSX string-grep file responsive-dialog-header.test.tsx into ResponsiveDialogSurface.test.tsx and updated the review record input accordingly; chat-composer design claims are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/responsive-dialog-header.test.tsx"]}
+  ]
+}

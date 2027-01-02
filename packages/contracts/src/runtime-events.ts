@@ -27,6 +27,7 @@ import type {
   SessionTransitionSource,
 } from './session-lifecycle.js';
 import type { StationControlRefusalView } from './station-control-refusal.js';
+import type { UsageTerminalOutcome } from './usage-export.js';
 import type { PricingSnapshot, UsageReceipt } from './usage-rollup.js';
 import type {
   WorkflowNextActionStatus,
@@ -129,6 +130,14 @@ export const SERVER_EVENTS = {
   PLUGINS_SETTINGS_CHANGED: 'plugins:settings-changed',
   PLUGINS_GRANTS_CHANGED: 'plugins:grants-changed',
   PLUGINS_UPDATES_AVAILABLE: 'plugins:updates-available',
+  /**
+   * The operator turned one plugin's browser code off or on (S3 SQ-6,
+   * authority model E-7). Payload is `{ name }`, so the `plugins:` relay
+   * gate delivers it only to viewers who may see that plugin. Every shell
+   * that receives it rebuilds its plugin registry, which unloads a plugin
+   * that is now off from windows that already loaded it.
+   */
+  PLUGINS_BROWSER_ADMISSION_CHANGED: 'plugins:browser-admission-changed',
   RUNTIME_HEALTH_CHANGED: 'runtime:health-changed',
   /**
    * The server's own update state changed (#3851): availability, staging
@@ -148,8 +157,13 @@ export type ServerEventName =
  * every connected client on the identity-free broadcast route
  * (`src-server/routes/orchestration/events.ts`).
  *
- * - `'broadcast'` — the payload carries only ambient facts (a provider name,
- *   a status enum, a version, a count). Safe for any listener.
+ * - `'broadcast'` — the payload carries only ambient facts about this
+ *   Station that name no one's work (a version, a status enum, fixed cache
+ *   categories). Safe for any listener, another person and another Station
+ *   included.
+ * - `'operator'` — the payload carries the Station owner's own facts (their
+ *   engines' sign-in health, their Agents, their update administration)
+ *   but no one's work. Relayed to the operator's streams only (RD-7).
  * - `'scoped'` — the payload carries a `threadId`, `turnId`, `sessionId`, a
  *   user id, a project/file path, prompt/message content, or anything else
  *   that identifies a particular user's work. NOT safe to broadcast; the
@@ -157,7 +171,7 @@ export type ServerEventName =
  *   recognizes by name (today: the notification family, the approval
  *   family, and `UI_NAVIGATE`), and denies it by default otherwise.
  */
-export type BroadcastSafety = 'broadcast' | 'scoped';
+export type BroadcastSafety = 'broadcast' | 'operator' | 'scoped';
 
 /**
  * station#3567: the route used to decide relay-or-deny with a hand-maintained
@@ -201,8 +215,11 @@ export type BroadcastSafety = 'broadcast' | 'scoped';
 export const SERVER_EVENT_BROADCAST_SAFETY: {
   readonly [K in ServerEventName]: BroadcastSafety;
 } = {
-  [SERVER_EVENTS.ACP_STATUS]: 'broadcast',
-  [SERVER_EVENTS.AGENTS_CHANGED]: 'broadcast',
+  // `{connected, connections:[{id, status}]}`: the owner's engine connection
+  // ids. The owner's alone.
+  [SERVER_EVENTS.ACP_STATUS]: 'operator',
+  // `{count}`: how many Agents the owner has. The owner's alone.
+  [SERVER_EVENTS.AGENTS_CHANGED]: 'operator',
   [SERVER_EVENTS.ANSWER_ASSESSMENT_UPDATED]: 'scoped',
   [SERVER_EVENTS.ANSWER_NARRATIVE_UPDATED]: 'scoped',
   // Approval lifecycle payloads carry an approvalId bound to a specific
@@ -210,8 +227,11 @@ export const SERVER_EVENT_BROADCAST_SAFETY: {
   // gate, never unconditionally.
   [SERVER_EVENTS.APPROVAL_OPENED]: 'scoped',
   [SERVER_EVENTS.APPROVAL_RESOLVED]: 'scoped',
+  // `{timestamp}`: a new build of this Station's app exists.
   [SERVER_EVENTS.BUILD_UPDATED]: 'broadcast',
+  // `{source: 'config'}`: something in the configuration changed; no value.
   [SERVER_EVENTS.CONFIG_CHANGED]: 'broadcast',
+  // `{hash}`: the Station's core was updated to this build.
   [SERVER_EVENTS.CORE_UPDATED]: 'broadcast',
   // `{ keys: string[] }` — fixed invalidation categories ('agents',
   // 'projects', ...), never an id.
@@ -275,14 +295,21 @@ export const SERVER_EVENT_BROADCAST_SAFETY: {
   [SERVER_EVENTS.PLUGINS_SETTINGS_CHANGED]: 'scoped',
   [SERVER_EVENTS.PLUGINS_GRANTS_CHANGED]: 'scoped',
   [SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE]: 'scoped',
-  [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: 'broadcast',
+  // Names one plugin; the `plugins:` relay gate projects it per subscriber.
+  [SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED]: 'scoped',
+  // `{provider, status}`: whether one of the owner's engine accounts needs
+  // signing in again. The owner's alone.
+  [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: 'operator',
   // `ServerUpdateState`: this install's versions, release-check result,
   // update progress (launcher reason codes and the staging installer's last
   // error line) and the apply-when-idle version. No thread, session, user or
   // conversation: the same install facts the `/api/system/core-update` read
   // routes serve. The running turns a restart would interrupt are NOT in it;
   // they carry titles and are read per caller from `/core-update/running-turns`.
-  [SERVER_EVENTS.SERVER_UPDATE_CHANGED]: 'broadcast',
+  // RD-7: the owner's update policy and administration, including how many
+  // of their turns a restart waits for. The owner's alone.
+  [SERVER_EVENTS.SERVER_UPDATE_CHANGED]: 'operator',
+  // `{source: 'config'}`: the system status may have changed; no value.
   [SERVER_EVENTS.SYSTEM_STATUS_CHANGED]: 'broadcast',
   // `{ path: string }` — not identity-carrying content by itself, but every
   // recipient ACTS on it (their own UI navigates). A hosted deployment has
@@ -547,6 +574,16 @@ export function turnResourceAdmissionIntent(event: {
     : 'queued_background';
 }
 
+/**
+ * Why a turn ran without the full access its chat has:
+ * - `device`: the device that sent it, or left it with Station, can't use it;
+ * - `outside`: nobody at this Station sent it (a webhook, a rule, Discord);
+ * - `choice`: Station sent it by itself, and whoever chose full access here may
+ *   no longer choose it.
+ */
+export const FULL_ACCESS_REFUSALS = ['device', 'outside', 'choice'] as const;
+export type FullAccessRefusal = (typeof FULL_ACCESS_REFUSALS)[number];
+
 export interface TurnStartedEvent
   extends CanonicalRuntimeEventBase,
     CoordinatorForegroundTurnContext {
@@ -592,6 +629,11 @@ export interface TurnStartedEvent
    * agent's tool call, the CLI, and every turn recorded before this field.
    */
   authoredBy?: 'person';
+  /**
+   * This chat has full access, but whoever sent this turn can't use it, so
+   * the turn ran with the normal approvals. Only Station sets it.
+   */
+  fullAccessRefused?: FullAccessRefusal;
   /** Distinguishes input appended inside an already-running turn. */
   inputKind?: 'steer';
   /**
@@ -1271,6 +1313,31 @@ export function isDeferredRetriableTurnError(
     event.provider === PROVIDER_CODEX &&
     event.retriable === true
   );
+}
+
+/**
+ * The one canonical turn-terminal classification (#3460). Live engine-turn
+ * telemetry and the consented operational export both use it: a completed or
+ * aborted turn, or a turn-scoped `runtime.error` that is not codex's deferred
+ * retry arm. A deferred retry is not yet an outcome, so it is never counted as
+ * a failure.
+ */
+export function canonicalTerminalOutcome(event: {
+  method: string;
+  turnId?: string;
+  provider?: string;
+  retriable?: boolean;
+}): UsageTerminalOutcome | undefined {
+  const { method, turnId, provider, retriable } = event;
+  if (method === 'turn.completed') return 'completed';
+  if (method === 'turn.aborted') return 'aborted';
+  if (
+    method === 'runtime.error' &&
+    turnId &&
+    !isDeferredRetriableTurnError({ method, provider, retriable })
+  )
+    return 'failed';
+  return undefined;
 }
 
 /**

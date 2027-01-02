@@ -19,7 +19,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StationHttpError } from '../client/api-error-message';
+import {
+  isAccountRefusal,
+  StationHttpError,
+} from '../client/api-error-message';
 import type { ApiRequestScope } from '../client/http';
 import {
   fetchProjectRoomMembers,
@@ -252,6 +255,9 @@ export const PROJECT_ROOM_RETAINED_REREAD_MESSAGES =
  * that outlives a forgotten row is read again rather than trusted.
  */
 const LIVE_ROWS_KEPT = PROJECT_ROOM_RETAINED_REREAD_MESSAGES;
+/** Pauses before asking again about a room whose connection was refused. */
+const ASK_AGAIN_FIRST_MS = 1_000;
+const ASK_AGAIN_MAX_MS = 60_000;
 /** Times one history window is read again after it outlived a forgotten row. */
 const HISTORY_REREADS = 3;
 /**
@@ -268,7 +274,17 @@ export function isProjectRoomProjectMissing(error: unknown) {
 export function isProjectRoomAccessError(error: unknown) {
   return (
     error instanceof StationHttpError &&
-    (error.status === 401 || error.status === 403)
+    (error.status === 401 || error.status === 403) &&
+    // Signing in again restores the room, so it keeps what is on screen.
+    !isAccountRefusal(error)
+  );
+}
+/** The Station said no. A failure, or a limit, says nothing about the room. */
+function isAnswered(error: unknown) {
+  return (
+    error instanceof StationHttpError &&
+    error.status < 500 &&
+    error.status !== 429
   );
 }
 /**
@@ -568,8 +584,22 @@ export function useProjectRoom(
     queryKey: [...root, 'discovery', slug],
     enabled: !stopped,
     retry: false,
-    queryFn: ({ signal }) =>
-      discoverProjectRoom(scope, slug, projectId, signal, channelId),
+    queryFn: async ({ queryKey, signal }) => {
+      try {
+        return await discoverProjectRoom(
+          scope,
+          slug,
+          projectId,
+          signal,
+          channelId,
+        );
+      } catch (error) {
+        // Without a new answer the last no still stands, so an outage never
+        // brings back a room that was closed. A successful read clears it.
+        const last = client.getQueryState(queryKey)?.error;
+        throw isAnswered(last) && !isAnswered(error) ? last : error;
+      }
+    },
     staleTime: 0,
     gcTime: 0,
   });
@@ -907,6 +937,32 @@ export function useProjectRoom(
       client.removeQueries({ queryKey: root });
     };
     const reconcile = () => client.invalidateQueries({ queryKey: root });
+    let askAgain: ReturnType<typeof setTimeout> | undefined;
+    /**
+     * The connection was refused, so discovery says what may still be read.
+     * Without an answer this asks again, less and less often: nothing else
+     * would, and a closed room must not stay on screen. Only the room's own
+     * answer counts; the rest is read again once it says yes.
+     */
+    const askWhatRemains = async (pause: number): Promise<void> => {
+      clearTimeout(askAgain);
+      try {
+        await client.invalidateQueries(
+          { queryKey: [...root, 'discovery', slug] },
+          { throwOnError: true },
+        );
+      } catch (error) {
+        if (!active || isAnswered(error)) return;
+        askAgain = setTimeout(
+          () => void askWhatRemains(Math.min(pause * 2, ASK_AGAIN_MAX_MS)),
+          pause * (0.75 + Math.random() / 2),
+        );
+        return;
+      }
+      if (!active) return;
+      void reconcile();
+      hub.resume();
+    };
     /**
      * Re-reads the room and, only once that read has succeeded, takes
      * `target` as where the cache stands. A failed read leaves the room
@@ -1019,7 +1075,7 @@ export function useProjectRoom(
           return;
         case 'unavailable':
           // The room is gone or no longer readable: discovery says which.
-          await reconcile();
+          await askWhatRemains(ASK_AGAIN_FIRST_MS);
           return;
         case 'disconnected':
           connected.current = false;
@@ -1045,11 +1101,14 @@ export function useProjectRoom(
       { ...guards, clientId: hub.clientId, state: 'join' },
       channelId,
     ).catch((error) => {
-      if (isProjectRoomAccessError(error)) revoke();
+      // A browser that may only read cannot say it is here. That is not lost
+      // access: reading the room again tells, and stops it on a no.
+      if (isProjectRoomAccessError(error)) void reconcile();
     });
     return () => {
       const wasActive = active;
       active = false;
+      clearTimeout(askAgain);
       off();
       connected.current = false;
       known.current = undefined;
@@ -1121,15 +1180,19 @@ export function useProjectRoom(
       },
       channelId,
     );
+    let refused = false;
     const presence = () => {
-      if (!active) return;
+      if (!active || refused) return;
       void setProjectRoomPresence(
         scope,
         slug,
         { ...guards, clientId, state: 'join' },
         channelId,
       ).catch((error) => {
-        if (isProjectRoomAccessError(error)) revoke();
+        // As above: only the room's own answer says whether access is lost.
+        if (!isProjectRoomAccessError(error) || refused) return;
+        refused = true;
+        void client.invalidateQueries({ queryKey: root });
       });
     };
     presence();
@@ -1246,6 +1309,10 @@ export function useProjectRoom(
       setStopped(false);
       setStreamError(false);
       void client.resetQueries({ queryKey: root });
+      // What kept the room away kept its channels away too.
+      void client.invalidateQueries({
+        queryKey: projectRoomChannelsKey(scope, projectId),
+      });
     },
   };
 }

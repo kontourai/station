@@ -1,7 +1,7 @@
 import { type ReactNode, useId } from 'react';
 import { Button } from '../Button';
 import { PlusGlyph } from '../icons/Glyph';
-import { RemovableStartChip } from './StartComposer';
+import { RemovableStartChip } from './DraftStartChips';
 import { MAX_START_MODELS } from './startChatSelection';
 
 export function SeveralModelRow({

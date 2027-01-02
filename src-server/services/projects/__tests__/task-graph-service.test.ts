@@ -80,6 +80,7 @@ import type {
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { fullAccessGrantForTesting } from '../../../security/coding-authority.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import {
@@ -262,6 +263,27 @@ describe('TaskGraphService', () => {
     expect(reopened.readTask(original.id)?.title).toBe(input.title);
   });
 
+  test('the same request again finds its Task when it has no description', async () => {
+    const service = new TaskGraphService(makeTempDir('station-same-request-'), {
+      resolveProjectWorkspace: async () => undefined,
+    });
+    const again = (description?: string) =>
+      service.createTaskIdempotent(
+        {
+          projectId: 'project-alpha',
+          title: 'Moorings',
+          ...(description === undefined ? {} : { description }),
+        },
+        'starter-work:start-task',
+        'operation-1',
+      );
+    const task = await again();
+    expect((await again()).id).toBe(task.id);
+    expect((await again(' ')).id).toBe(task.id);
+    await expect(again('Something else')).rejects.toThrow('conflicts');
+    expect(service.listTasks()).toHaveLength(1);
+  });
+
   test('capture roots follow current on-disk Task bindings and refuse corrupt replacements', async () => {
     const home = makeTempDir('station-capture-roots-');
     const service = new TaskGraphService(home, {
@@ -280,11 +302,15 @@ describe('TaskGraphService', () => {
       worktreePath: join(home, 'tree'),
     };
     writeFileSync(path, JSON.stringify(graph));
-    expect(service.listWorkspaceRoots()).toEqual([
+    const firstRoots = service.listWorkspaceRoots();
+    expect(firstRoots).toEqual([
       join(home, 'first'),
       join(home, 'repo'),
       join(home, 'tree'),
     ]);
+    const warmRoots = service.listWorkspaceRoots();
+    expect(warmRoots).toEqual(firstRoots);
+    expect(Object.isFrozen(warmRoots)).toBe(true);
     graph.tasks[0].workspaceBinding.workingDirectory = join(home, 'second');
     writeFileSync(path, JSON.stringify(graph));
     expect(service.listWorkspaceRoots()).toEqual([
@@ -1104,7 +1130,12 @@ describe('TaskGraphService', () => {
         'turn/session-b/turn-1',
       ]),
     );
-    expect(await service.readTaskTurnReferenceLinks(task.id)).toEqual([
+    expect(service.readTaskTurnReferenceScope(task.id)).toEqual({
+      projectId: task.projectId,
+    });
+    const links = service.readTaskTurnReferenceLinks(task.id)!;
+    links[0].targetId = 'turn/other/changed';
+    expect(service.readTaskTurnReferenceLinks(task.id)).toEqual([
       first,
       secondTurn,
       secondSession,
@@ -1116,11 +1147,20 @@ describe('TaskGraphService', () => {
     expect(persisted).toContain('"references_turn"');
 
     const reconstructed = new TaskGraphService(home, { projectService });
-    expect(await reconstructed.readTaskTurnReferenceLinks(task.id)).toEqual([
+    expect(reconstructed.readTaskTurnReferenceLinks(task.id)).toEqual([
       first,
       secondTurn,
       secondSession,
     ]);
+
+    const replacement = JSON.parse(persisted);
+    replacement.tasks[0].projectId = 'project-beta';
+    replacement.links = [];
+    writeFileSync(join(home, 'task-graph.json'), JSON.stringify(replacement));
+    expect(service.readTaskTurnReferenceScope(task.id)).toEqual({
+      projectId: 'project-beta',
+    });
+    expect(service.readTaskTurnReferenceLinks(task.id)).toEqual([]);
   });
 
   test('pins one exact narrative revision atomically with a new turn Keep and never retargets a duplicate', async () => {
@@ -1607,6 +1647,42 @@ describe('TaskGraphService', () => {
     },
   );
 
+  test('a withdrawn review blocks the last provider boundary, including a previously admitted dispatch', async () => {
+    const home = makeTempDir('station-factory-admission-');
+    mkdirSync(join(home, 'open-factory'));
+    writeFileSync(
+      join(home, 'open-factory', 'runs.json'),
+      JSON.stringify({ version: 1, grants: [], runs: [] }),
+    );
+    let allowed = true;
+    const provider = vi.fn();
+    const dispatch = vi.fn(async (command, _actor, internal) => {
+      allowed = false;
+      internal.beforeProviderStart(command.input.threadId);
+      provider();
+      return undefined;
+    });
+    const graph = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+      orchestrationService: { dispatch, seedSessionRecord: vi.fn() },
+    });
+    graph.bindFactoryAdmission(async () => () => allowed);
+    const task = await graph.createTask({
+      projectId: 'project-alpha',
+      title: 'Review before dispatch',
+    });
+    await expect(
+      dispatchTaskForTest(graph, task.id, {
+        agentId: 'agent-one',
+        runtimeConfig: { provider: 'codex' },
+      }),
+    ).rejects.toThrow('Open Factory approval withdrawn');
+    expect(graph.readTaskView(task.id)?.status).toBe('todo');
+    expect(graph.readTaskView(task.id)?.sessionId).toBeUndefined();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   test('dispatch starts orchestration when a runtime provider is supplied', async () => {
     const dispatch = vi.fn().mockResolvedValue({
       provider: 'codex',
@@ -1649,6 +1725,7 @@ describe('TaskGraphService', () => {
       // Room binding is independent of the optional Builder sidecar.
       {
         resourceAdmissionIntent: 'queued_background',
+        beforeProviderStart: expect.any(Function),
         roomExecutionBinding: { projectId: task.projectId, taskId: task.id },
         conversationIdentity: {
           conversationId: `task-${task.id}-1`,
@@ -1834,6 +1911,7 @@ describe('TaskGraphService', () => {
         // flow-agents, so the attach must read it, never write it.
         {
           resourceAdmissionIntent: 'queued_background',
+          beforeProviderStart: expect.any(Function),
           workflowSidecarAttachMode: 'read-only-join',
           roomExecutionBinding: {
             projectId: 'project-alpha',
@@ -2127,14 +2205,18 @@ describe('TaskGraphService workspace binding — migrated onto resolveProjectRes
     // home)" — and half 1 alone would not notice.
     const chat = createChatHarness(adapter);
     try {
-      await chat.orchestration.dispatch({
-        type: 'startSession',
-        input: {
-          threadId: 'pin-1501-scope-only',
-          provider: 'claude',
-          metadata: { projectSlug: 'scope-only' },
+      // The Station's owner starts the chat.
+      await chat.orchestration.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId: 'pin-1501-scope-only',
+            provider: 'claude',
+            metadata: { projectSlug: 'scope-only' },
+          },
         },
-      });
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       const started = chat.engine.startSession.mock.calls.at(-1)?.[0];
       expect(started?.cwd).toBe(homedir());
       expect(started?.cwdDefaulted).toBe(true);

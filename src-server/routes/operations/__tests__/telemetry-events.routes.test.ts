@@ -13,6 +13,7 @@ import {
 import * as publicNetwork from '@kontourai/station-shared/public-network';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { ensureStationHomeSchema } from '../../../domain/home-schema-gate.js';
@@ -168,11 +169,14 @@ async function fixture(
       writeFileSync(path, JSON.stringify(manifest));
     }
     // Obtain the source digest through the real preview. This is then signed by the fixture registry.
-    const initial = await previewApp.request('/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ source }),
-    });
+    const initial = await withOperatorPrincipal(previewApp).request(
+      '/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ source }),
+      },
+    );
     const preview = (await initial.json()) as {
       valid: boolean;
       contentDigest: string;
@@ -218,11 +222,14 @@ async function fixture(
         plugins: entries,
       }),
     );
-    const registryPreview = await previewApp.request('/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ registryId: pluginName }),
-    });
+    const registryPreview = await withOperatorPrincipal(previewApp).request(
+      '/preview',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ registryId: pluginName }),
+      },
+    );
     const reviewed = (await registryPreview.json()) as {
       valid: boolean;
       contentDigest: string;
@@ -327,11 +334,15 @@ async function fixture(
     '/api/usage-telemetry',
     createUsageTelemetryDisclosureRoutes(() => service),
   );
-  registerPluginLifecycleRoutes(app, {
+  // Removing a plugin is the operator's, so these lifecycle calls carry the
+  // operator credential; the telemetry routes above keep their own callers.
+  const lifecycle = new Hono();
+  registerPluginLifecycleRoutes(lifecycle, {
     ...deps,
     onTelemetryRemoval: (publisher, reason) =>
       service.pluginUninstalled(publisher, reason),
   });
+  app.route('/', withOperatorPrincipal(lifecycle));
   let token: string | undefined;
   let tokenExpires = 0;
   const capability = async () => {
@@ -866,6 +877,7 @@ test.each(['uninstall', 'off', 'DNT', 'registry'] as const)(
 test('publisher floods coalesce local drops and Full events are sent as one bounded batch per flush', async () => {
   const f = await fixture();
   await f.install();
+  vi.useFakeTimers({ toFake: ['Date'] });
   const local = new TelemetryLocalState(f.home);
   await local.record({
     publisher: 'kontour',
@@ -894,6 +906,12 @@ test('publisher floods coalesce local drops and Full events are sent as one boun
     disclosure.destination,
   );
   const token = await f.capability();
+  // Leave two requests today. The second batch exceeds the Full event
+  // limit, then the two route calls exceed the separate request limit.
+  await local.publisherDaily<{ requests?: number }>(f.id, (state) => {
+    if (!state) throw new Error('Missing publisher state');
+    return { ...state, requests: 98 };
+  });
   const events = Array.from({ length: 100 }, () => ({
     event: 'opened',
     attributes: { surface: 'main', items: 2 },
@@ -903,12 +921,17 @@ test('publisher floods coalesce local drops and Full events are sent as one boun
   await f.service.flush();
   expect(f.received).toHaveLength(1);
   expect((f.received[0] as { events: unknown[] }).events).toHaveLength(100);
-  for (let i = 0; i < 105; i++) await f.count();
+  expect((await f.count()).status).toBe(200);
+  expect((await f.count()).status).toBe(200);
+  expect(await local.publisherDaily(f.id, (state) => state)).toMatchObject({
+    requests: 100,
+    counts: { opened: { count: 200 } },
+  });
   expect(await local.outbox('kontour')).toHaveLength(1);
   expect(await local.outbox('operator')).toHaveLength(1);
   expect(
     (await local.outbox(f.id)).filter((row) => row.reason === 'overflow'),
-  ).toHaveLength(1);
+  ).toMatchObject([{ payload: { event: 'telemetry_dropped', count: 102 } }]);
 });
 
 test('expired Pane capabilities cannot count or borrow a renewed capability', async () => {

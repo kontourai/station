@@ -169,7 +169,10 @@ describe('a scheduled job', () => {
       instructions: 'Hi.',
       model,
     });
-    const adapter = createScheduledTurnAdapter(new Map([['default', agent]]));
+    const adapter = createScheduledTurnAdapter(
+      new Map([['default', agent]]),
+      () => {},
+    );
     const outcome = await adapter.invoke({
       agentSlug: 'station',
       prompt: 'run',

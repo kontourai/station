@@ -21,12 +21,18 @@ interface ChatEmptyStateProps {
    * empty state then invites nothing; the composer carries the reason.
    */
   canSend?: boolean;
+  /**
+   * `false` when the chat's open check failed, so sending is paused: drops the
+   * "Start a chat" invitation. The setup rescue still renders.
+   */
+  showInvitation?: boolean;
 }
 
 export function ChatEmptyState({
   agentSlug,
   agentName,
   canSend = true,
+  showInvitation = true,
 }: ChatEmptyStateProps) {
   const { data: status } = useSystemStatus();
   const { navigate } = useNavigation();
@@ -142,6 +148,8 @@ export function ChatEmptyState({
     );
   }
 
+  if (!showInvitation) return null;
+
   return (
     <Empty
       className="chat-empty-state"
@@ -150,7 +158,7 @@ export function ChatEmptyState({
       label="Start a chat"
       description={
         <>
-          <span>Type a message below to chat with {agentName}</span>
+          <span>Write a message below to chat with {agentName}</span>
           <span className="chat-empty-state__hint">
             <LightbulbGlyph /> Type <code>/</code> to see available commands
           </span>

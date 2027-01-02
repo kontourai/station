@@ -36,9 +36,12 @@
   background: var(--st-success);
 }
 
+/* The caution word is the kit caution the Home rows use (#5781): on this
+   fill it measures at least 5:1 on every light and dark surface
+   (caution-pill-contrast.chromium.test.tsx records the ratios). */
 .status-pill--caution {
   background: var(--st-warning-soft);
-  color: var(--st-warning-ink);
+  color: var(--k-caution);
 }
 .status-pill--caution .status-pill__dot {
   background: var(--st-warning);
@@ -69,4 +72,15 @@
   border: 1.5px solid currentColor;
   border-right-color: transparent;
   background: transparent;
+}
+
+/* An outline, not a fill: a filled accent is a button, a green fill is "fine". */
+.status-pill--needs-you {
+  border: var(--k-border-thin) solid
+    color-mix(in srgb, var(--st-accent) 45%, var(--k-line));
+  background: transparent;
+  color: var(--k-text);
+}
+.status-pill--needs-you .live-status-glyph {
+  color: var(--st-accent);
 }

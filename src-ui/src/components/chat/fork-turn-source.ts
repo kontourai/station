@@ -74,8 +74,10 @@ export interface MessageResendSource {
 }
 
 export interface MessageResendRequest extends MessageResendSource {
-  /** `regenerate` sends the message again; `edit` puts it in the composer. */
-  mode: 'regenerate' | 'edit';
+  /** For recovery after a failed change. The source keeps its own Agent. */
+  targetAgent?: string;
+  /** Only regenerate sends. Edit and continue leave the text in the composer. */
+  mode: 'regenerate' | 'edit' | 'continue';
 }
 
 const NO_PARTS: NonNullable<ChatMessage['contentParts']> = [];

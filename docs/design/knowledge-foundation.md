@@ -297,7 +297,8 @@ export interface KnowledgeIndexProvider {
   readonly displayName: string;
 
   upsert(entries: KnowledgeIndexEntry[]): Promise<void>;
-  removeByRecord(rootId: string, recordIds: string[]): Promise<void>;
+  // A false result means the data is still in the file. Retry cleanup.
+  removeByRecord(rootId: string, recordIds: string[]): Promise<boolean>;
   removeRoot(rootId: string): Promise<void>;   // drop a root's partition — cheap, index-only
 
   search(query: number[], opts: {

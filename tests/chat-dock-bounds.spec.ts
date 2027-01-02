@@ -1,5 +1,6 @@
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page } from '@playwright/test';
-import { codingViewItem } from './helpers/coding-stack';
+import { codingViewItem, seedDeclaredDevStack } from './helpers/coding-stack';
 import { test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
@@ -227,10 +228,11 @@ test.describe('Dock bar bounds (#4401)', () => {
         .getByText(LONG_TITLE, { exact: true })
         .and(dock.locator('.chat-workspace-header__title > span'));
       await expect(title).toBeVisible();
-      await dock.getByRole('button', { name: 'Move the dock' }).click();
+      await dock.getByRole('button', { name: 'More', exact: true }).click();
       await page
-        .getByRole('menuitemradio', {
-          name: region === 'right' ? 'Right' : 'Left',
+        .getByRole('menuitem', {
+          name: `Move to the ${region} panel`,
+          exact: true,
         })
         .click();
       await expect(dock).toHaveAttribute('data-region', region);
@@ -268,10 +270,17 @@ test.describe('Dock bar bounds (#4401)', () => {
     await expect(page).not.toHaveURL(/chat=conv-1/);
     await expect(dock.getByText(LONG_TITLE, { exact: true })).toBeHidden();
     await hideAndReopenSideDock(page, 'right');
-    await dock.getByRole('button', { name: /^New chat/ }).click();
+    // With no chat to show, the reopened region holds the New chat composer
+    // itself, so its bar does not repeat New chat (`dockChromeActions`).
     await expect(
       dock.getByRole('region', { name: 'New chat', exact: true }),
     ).toBeVisible();
+    await expect(
+      dock.getByRole('textbox', { name: 'What would you like done?' }),
+    ).toBeEditable();
+    await expect(dock.getByRole('button', { name: /^New chat/ })).toHaveCount(
+      0,
+    );
   });
 });
 
@@ -280,6 +289,9 @@ test.describe('Coding bar and rail (#4401)', () => {
 
   test.beforeEach(async ({ page }) => {
     await seed(page);
+    await seedDeclaredDevStack(page, [
+      WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+    ]);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await expect(page.locator('#chat-workspace-pane')).toBeVisible({
       timeout: 20_000,

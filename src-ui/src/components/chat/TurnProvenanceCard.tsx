@@ -16,6 +16,7 @@ import {
   providerPromptCacheInclusivity,
 } from '@kontourai/station-shared/usage-semantics';
 import { type ReactNode, useId, useState } from 'react';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import {
   exactTokenCount,
@@ -24,6 +25,7 @@ import {
 import { displayModelIdentifier } from '../../utils/modelDisplay';
 import { LazyBoundary } from '../LazyBoundary';
 import './TurnProvenanceCard.css';
+import { listNames } from '../../utils/phrases';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 
 const loadContextInjectionDisclosure = () =>
@@ -137,14 +139,7 @@ interface ProvenanceRow {
  * one shared predicate is accurate for all of them.
  */
 function notYetCapturedSentence(labels: readonly string[]): string {
-  const names = labels.map((label, index) =>
-    index === 0 ? label : label.toLowerCase(),
-  );
-  const listed =
-    names.length > 1
-      ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-      : names[0];
-  return `${listed} ${names.length > 1 ? 'are' : 'is'} not captured by Station yet.`;
+  return `Not captured by Station yet: ${listNames(labels)}.`;
 }
 
 function slotRow<TValue>(
@@ -418,6 +413,7 @@ const NOTHING_STATED_IN_ROW: TurnProvenanceStatedInRow = {};
 function summaryText(
   envelope: TurnProvenanceEnvelope,
   statedInRow: TurnProvenanceStatedInRow,
+  modelName: ReturnType<typeof useModelName>,
 ): string {
   const parts: string[] = [];
   if (!statedInRow.engine) {
@@ -428,7 +424,7 @@ function summaryText(
     );
   }
   if (!statedInRow.model && envelope.reportedModel.state === 'observed') {
-    parts.push(displayModelIdentifier(envelope.reportedModel.value));
+    parts.push(modelName(displayModelIdentifier(envelope.reportedModel.value)));
   }
   if (envelope.usage.state === 'observed') {
     const usage = headlineUsage(
@@ -609,6 +605,7 @@ export function TurnProvenanceCard({
 }: TurnProvenanceCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const detailsId = useId();
+  const modelName = useModelName();
 
   if (provenance === undefined || provenance === null) return null;
 
@@ -656,7 +653,7 @@ export function TurnProvenanceCard({
         onClick={() => setOpen((previous) => !previous)}
       >
         <span className="turn-provenance__headline">
-          {summaryText(provenance, statedInRow)}
+          {summaryText(provenance, statedInRow, modelName)}
         </span>
         {findings.length > 0 && (
           // Per-answer standing, not a backlog tally: only findings that can
@@ -690,7 +687,7 @@ export function TurnProvenanceCard({
               componentProps={{
                 contextInjection: provenance.contextInjection.value,
               }}
-              pending={null}
+              quiet
             />
           )}
 

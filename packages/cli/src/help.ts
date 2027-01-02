@@ -20,6 +20,7 @@ import {
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
+import { PEOPLE_USAGE } from './commands/environment-people.js';
 import { terminalApprovalDecisions } from './commands/operate/keys.js';
 import {
   bundledAvailabilityNote,
@@ -86,8 +87,6 @@ const VERBS: Record<string, VerbSpec> = {
       'Options:',
       '  --clean               Wipe and rebuild before starting',
       '  --force               Skip confirmation prompt (use with --clean)',
-      '  --allow-shared-home   Start even though another live instance owns this home',
-      '                        (default: refuse — concurrent writers silently lose data)',
       '  --allow-default-home-clean',
       '                        Explicitly allow deleting the selected channel default home',
       '  --build               Force rebuild before starting',
@@ -285,7 +284,8 @@ const VERBS: Record<string, VerbSpec> = {
       'intentionally strict: an old, marker-less, or wrong-version home is',
       'never absorbed. `station home reset` is the supported bridge --',
       'it renames (never deletes) the existing home aside with a',
-      'timestamp, so a fresh one is scaffolded on next start.',
+      'timestamp, so a fresh one is scaffolded on next start. Copies kept after',
+      'a failed update move with it.',
       '',
       'Options:',
       '  --output=<directory>  Backup destination (backup only)',
@@ -323,7 +323,15 @@ const VERBS: Record<string, VerbSpec> = {
   service: {
     group: 'Lifecycle',
     summary: 'Install and manage Station as a user service',
-    actions: ['install', 'start', 'status', 'stop', 'uninstall', 'run'],
+    actions: [
+      'install',
+      'start',
+      'status',
+      'stop',
+      'uninstall',
+      'run',
+      'recover',
+    ],
     detail: [
       'In a terminal, run station service with no action to manage the local server, connect devices or check for updates.',
       '',
@@ -334,8 +342,15 @@ const VERBS: Record<string, VerbSpec> = {
       'any Linux without a systemd user session). Use install/start for a',
       'durable OS-registered service; use `station start` to launch detached.',
       '',
+      'recover settles an update that failed and whose earlier data was not',
+      'put back. On its own it shows both copies, with dates and sizes, and',
+      'changes nothing. The copy you do not choose is kept.',
+      '',
       'Options:',
-      '  --json                status: print machine-readable status',
+      '  --json                status, recover: print machine-readable output',
+      '  --use=<earlier|current>  recover: which data to use',
+      '  --remove-kept=<id>    recover: show the copies kept for one update, and',
+      '                        delete them with --confirm',
       `  --home=<dir>          Runtime home for the service (default: STATION_HOME or ${runtimeHelp.channelHome})`,
       '  --base=<dir>          Same as --home, under its original name',
       '  --instance=<name>     Stable service instance name',
@@ -458,12 +473,13 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment show',
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
-      'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
+      'station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
       ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]',
+      ...PEOPLE_USAGE,
       'station environment hosts',
       'station environment list',
       'station environment show <id>',
@@ -490,6 +506,8 @@ const VERBS: Record<string, VerbSpec> = {
       // `station environment --help` denied the verb the Computers page tells
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
+      // Who can connect and their access tokens, for an owner without the app.
+      'people',
     ],
     detail: [
       'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
@@ -532,7 +550,7 @@ const VERBS: Record<string, VerbSpec> = {
     usage: [
       'station telemetry status',
       'station telemetry confirm [--tier lite|off]',
-      'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
+      'station telemetry set <kontour|operator> <off|daily|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
@@ -542,7 +560,7 @@ const VERBS: Record<string, VerbSpec> = {
     targets: true,
     group: 'Configuration',
     detail: [
-      'anonymous is an alias for lite only for kontour and operator; saved tiers and --json stay lite.',
+      'daily is the daily report to kontour or operator; the saved value and --json say lite.',
       'Plugin Lite contains plugin-chosen counts and can encode identifiers.',
       'DO_NOT_TRACK forces Off. Full requires the current disclosure acknowledgement.',
       'A producer token is accepted only on POST /v1/agent-events, /v1/traces and /v1/logs.',
@@ -602,6 +620,9 @@ const VERBS: Record<string, VerbSpec> = {
       'station plugin init [name]',
       'station plugin create [name] [--template=<pane|full|provider>]',
       'station plugin dev [--port=<n>] [flags]',
+      'station plugin review <plugin> [--binding=<json>] [--manifest | --check-host [--compare=private|room]]',
+      'station plugin share <plugin> --parts=all|order,... [--binding=<json>] [--name=<copy>] [--version=<version>] [--base=<plugin> --upstream=<plugin> --take=<parts>] [--out=<new-directory> --confirm=<digest>]',
+      'station plugin restore-review <plugin> [--replace=<previous-plugin>] [--confirm=<digest>]',
       'station plugin experience inspect <library> --entries=<skill,...>',
       'station plugin experience review <plugin> --library=<path> --entries=<skill,...> [--receipt=<json>]',
     ],
@@ -619,6 +640,9 @@ const VERBS: Record<string, VerbSpec> = {
       'create',
       'build',
       'dev',
+      'review',
+      'share',
+      'restore-review',
       'experience',
     ],
     detail: [
@@ -645,6 +669,15 @@ const VERBS: Record<string, VerbSpec> = {
       '',
       'The dev server binds 127.0.0.1 only; use SSH local port forwarding for',
       'remote development.',
+      '',
+      'review checks a local no-code package and previews binding changes.',
+      'Only --check-host reads the selected Station. Nothing is installed or started.',
+      '',
+      'share and restore-review require Portable setup bundles on the local Station.',
+      'Choose all or order with optional view, routine, setup, coordinator, reviewer',
+      'and skill:<name>. Check every outgoing string before repeating with --confirm.',
+      'restore-review installs inactive. To replace an installation, supply its',
+      'previous directory with --replace and keep the original source path.',
       '',
       'experience inspect emits bounded local sources, literal dependency edges,',
       'gaps and an agent authoring prompt as JSON. review without --receipt emits',
@@ -868,13 +901,6 @@ const VERBS: Record<string, VerbSpec> = {
       'Pin also reads block JSON from stdin. Data claims require source references.',
       '--after places a widget after another widget by its stable name.',
     ],
-  },
-  boards: {
-    group: 'Core Workspace',
-    summary: 'Read your saved Personal Boards',
-    targets: true,
-    usage: ['station boards list', 'station boards get <slug>'],
-    actions: ['list', 'get'],
   },
   conversation: {
     group: 'Core Workspace',
@@ -1308,8 +1334,15 @@ const VERBS: Record<string, VerbSpec> = {
       'migrate-stored-env',
     ],
     detail: [
-      'Every mutation takes structured --data JSON. Binding material is never printed or accepted as a CLI flag.',
-      '`migrate-stored-env <integration-id>` is keyed by the MCP integration, not a binding id.',
+      'A binding says where to find a secret. Station never takes, stores or prints the secret itself.',
+      'Send the fields as --data=<json>, --file=<path> or piped stdin. "expectedRevision" is the "revision" that `get` prints.',
+      `create: --data='{"id":"demo-token","name":"Demo token","authRef":{"env":"DEMO_TOKEN"}}'`,
+      `  authRef is {"env":"VARIABLE_NAME"}, {"keychain":{"service":"…","account":"…"}} or {"op":"op://vault/item/field"}.`,
+      `replace <binding-id>: --data='{"name":"…","authRef":{…},"expectedRevision":1}'`,
+      `revoke <binding-id>: --data='{"expectedRevision":1}' (can't be undone)`,
+      `bind or unbind <binding-id>: --data='{"integrationId":"github","envName":"GITHUB_TOKEN","expectedRevision":1}'`,
+      `migrate-stored-env <integration-id>: --data='{"executionReview":"…","bindings":{"GITHUB_TOKEN":{"bindingId":"demo-token","expectedRevision":1}}}'`,
+      '  "executionReview" comes from `station integrations get <integration-id>`.',
     ],
   },
   notifications: {
@@ -1348,6 +1381,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station setup-bundle preview <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       'station setup-bundle import <file.station-setup.json> [--conflict-policy=skip|overwrite]',
       '  Use --expected-plan-digest=<digest> to require the plan returned by preview.',
+      '  Use --take-back to bring back a deleted Project with the Tasks and chats it left.',
       'Enable Portable setup bundles in Settings → Advanced → Feature previews.',
     ],
   },

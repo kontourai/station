@@ -1,0 +1,19 @@
+{
+  "revision": "1a35dee5902c39e05c5b694cdfdef4e007066f1f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"At 1a35dee590 the conversation lineage module keeps its place and exports; one private helper reads whether a Session's start was refused. The module's described ownership is unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Added the refused start to the seed redelivery rule and checked it at 1a35dee590 against the lineage change and the four route tests, including the boundary case that stays refused.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the Session and successor terms at 1a35dee590. A successor after a refused start is the same successor the page describes; no term or invariant changes.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"At 1a35dee590 the lineage module's seed readers are untouched. The new check reads only event methods and an exit reason, never spilled content.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md","docs/reference/session-api.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Extended the seed refusal paragraph with the refused start and the reset message, checked at 1a35dee590 against the route tests for a plain chat, a restart, a history reset and a fresh start.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"At 1a35dee590 the lineage change adds no kernel command and no inbox transition, so this package's terms and guarantees stand.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/README.md","note":"At 1a35dee590 the lineage change calls no new kernel command. The package's described API and state machine are unaffected.","inputs":["packages/monument/README.md","src-server/services/orchestration/conversation-lineage.ts"]}
+  ]
+}

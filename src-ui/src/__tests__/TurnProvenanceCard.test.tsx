@@ -102,7 +102,7 @@ describe('TurnProvenanceCard', () => {
     const summary = screen.getByRole('button');
     // the product name people know, not Station's internal slug.
     expect(summary.textContent).toContain('Claude Code');
-    expect(summary.textContent).toContain('claude-opus-5');
+    expect(summary.textContent).toContain('Claude Opus 5');
     // The engine's own reported total, not a rebuilt in/out sentence — see
     // headlineUsageText's docblock for why total wins over a breakdown here.
     expect(summary.textContent).toContain('24 tokens');
@@ -178,7 +178,7 @@ describe('TurnProvenanceCard', () => {
     );
 
     expect(screen.getByRole('button').textContent).toContain(
-      'Claude Code · sonnet-9-20260701',
+      'Claude Code · Sonnet 9 20260701',
     );
     expand();
     // Both are shown, separately labelled — the disagreement is the point.
@@ -251,11 +251,11 @@ describe('TurnProvenanceCard', () => {
 
     const sentence = container.querySelector('.turn-provenance__not-captured');
     expect(sentence?.textContent).toBe(
-      'Routing receipt, sources and trust report are not captured by Station yet.',
+      'Not captured by Station yet: Routing receipt, Sources and Trust report.',
     );
     // Said once, not four times.
     expect(
-      (container.textContent ?? '').split('not captured by Station yet')
+      (container.textContent ?? '').split('Not captured by Station yet')
         .length - 1,
     ).toBe(1);
     expect(screen.queryByText('Not yet captured by Station')).toBeNull();
@@ -747,7 +747,7 @@ describe('TurnProvenanceCard', () => {
     // "Routing receipt" is Station's own gap and is demoted out of the
     // checkable facts entirely, into the collapsed backlog sentence (#1536 B3).
     expect(screen.queryByText('Routing receipt')).toBeNull();
-    const backlog = screen.getByText(/Routing receipt, sources and trust/);
+    const backlog = screen.getByText(/Routing receipt, Sources and Trust/);
     expect(backlog.className).toContain('turn-provenance__not-captured');
     expect(backlog.closest('.turn-provenance__facts')).toBeNull();
   });

@@ -1,0 +1,7 @@
+{
+  "revision": "83b07d5209b9f48b2a93a2d45526ea77eafab98f",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"The linkedom check now uses DOMParser, which linkedom types, instead of parseHTML. It still covers entities, selectors, script text, nested pages and the domutils version, as the page says.","inputs":["docs/guides/dependency-security.md","scripts/__tests__/dependency-availability.test.ts"]}
+  ]
+}

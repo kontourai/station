@@ -23,6 +23,7 @@ const queryState = vi.hoisted(() => ({
     | undefined,
   gitStatusArgs: [] as (string | null | undefined)[],
   modelCatalogFetchedAfterMount: false,
+  modelCatalogUpdatedAt: 0,
   modelCatalogError: undefined as Error | undefined,
   modelCatalogLoading: false,
   modelImageSupport: 'unknown' as 'yes' | 'no' | 'unknown',
@@ -63,6 +64,7 @@ vi.mock('@kontourai/station-sdk', () => ({
       modelConnections: queryState.modelConnections,
     },
     isFetchedAfterMount: queryState.modelCatalogFetchedAfterMount,
+    dataUpdatedAt: queryState.modelCatalogUpdatedAt,
     error: queryState.modelCatalogError,
     isLoading: queryState.modelCatalogLoading,
   }),
@@ -353,7 +355,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
       result.current.effectiveModels.find(
         (model) => model.id === 'claude-opus-5',
       )?.name,
-    ).toBe('Opus 5');
+    ).toBe('Claude Opus 5');
   });
 
   test('marks hydrated catalog data until a live fetch succeeds after mount', () => {
@@ -366,6 +368,63 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
     expect(result.current.modelsStale).toBe(false);
     queryState.modelCatalogFetchedAfterMount = false;
   });
+
+  // Another part of the page often reads the list first.
+  test('confirms a list read just before the dock looked, not an old one', () => {
+    queryState.modelCatalogFetchedAfterMount = false;
+    queryState.modelCatalogUpdatedAt = Date.now() - 5_000;
+    expect(renderVM('s1').result.current.modelsStale).toBe(false);
+    queryState.modelCatalogUpdatedAt = Date.now() - 10 * 60_000;
+    expect(renderVM('s1').result.current.modelsStale).toBe(true);
+    queryState.modelCatalogUpdatedAt = 0;
+  });
+
+  test.each([
+    { catalog: { source: 'live', models: [] }, partial: false },
+    { catalog: { source: 'live', truncated: true, models: [] }, partial: true },
+    // The engine could not list its models: read successfully, and empty.
+    { catalog: { source: 'none', models: [] }, partial: true },
+    { catalog: { source: 'built-in', models: [] }, partial: true },
+  ])(
+    'knows when an engine list cannot show a model is gone: $catalog',
+    ({ catalog, partial }) => {
+      queryState.modelCatalogFetchedAfterMount = true;
+      queryState.agentConnections = [
+        {
+          id: 'runtime',
+          engineId: 'claude',
+          config: {},
+          capabilities: [],
+          runtimeCatalog: catalog,
+        },
+      ];
+      const { result } = renderHook(() =>
+        useChatDockViewModel({
+          activeSessionId: 's1',
+          availableModels,
+          agents: [
+            {
+              ...agents[0],
+              execution: { agentConnectionId: engineConnectionId('runtime') },
+            },
+          ],
+          sessions: [
+            {
+              ...sessions[0],
+              executionMode: 'external',
+              agentConnectionId: 'runtime',
+            } as any,
+          ],
+        }),
+      );
+      expect(result.current).toMatchObject({
+        modelsStale: false,
+        modelsPartial: partial,
+        modelsUnchecked: partial,
+      });
+      queryState.modelCatalogFetchedAfterMount = false;
+    },
+  );
 
   test('selects model-picker loading for Station and external runtime catalogs, but global for the exact fallback', () => {
     queryState.modelCatalogLoading = true;
@@ -719,7 +778,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
     );
 
     expect(result.current.modelSupportsAttachments).toBe(false);
-    expect(result.current.imageAttachmentRefusal).toContain('text-only-model');
+    expect(result.current.imageAttachmentRefusal).toContain('Text Only Model');
     queryState.modelImageSupport = 'unknown';
   });
 
@@ -743,7 +802,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
         enabled: true,
         status: 'ready',
         capabilities: ['llm'],
-        config: { modelOptions: [{ id: 'shared', name: 'Shared model' }] },
+        config: { modelOptions: [{ id: 'shared', name: 'Other account' }] },
       },
     ];
     const stationSessions = [
@@ -780,12 +839,14 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
       expect.objectContaining({
         id: 'shared',
         providerId: 'codex-work',
+        name: 'Shared',
         available: false,
         unavailableReason: 'Disabled',
       }),
       expect.objectContaining({
         id: 'shared',
         providerId: 'bedrock-prod',
+        name: 'Other account',
         providerType: 'bedrock',
       }),
     ]);
@@ -1011,15 +1072,45 @@ describe('useChatDockViewModel — station#1146 session directory', () => {
     expect(result.current.activeOrchestrationSessionRead).toBe('present');
   });
 
-  test("git stays bound to the PROJECT's directory even when the session runs elsewhere", () => {
+  test('git speaks about the folder the chat works in, its separate copy too', () => {
+    const project = { workingDirectory: '~/dev/project-root' };
     render({
-      project: { workingDirectory: '~/dev/project-root' },
+      project,
       orchestrationSessions: [
-        { threadId: chatSession.id, cwd: '/tmp/s1146-elsewhere' },
+        { threadId: chatSession.id, cwd: '/work/project-root-copies/chat-1' },
       ] as any,
     });
+    expect(new Set(queryState.gitStatusArgs)).toEqual(
+      new Set(['/work/project-root-copies/chat-1']),
+    );
 
-    expect(queryState.gitStatusArgs).not.toHaveLength(0);
+    // A Session that has just taken over and names no folder yet: the chat
+    // still works where it worked, as the tools beside it say too.
+    queryState.gitStatusArgs = [];
+    render({
+      project,
+      orchestrationSessions: [
+        {
+          threadId: chatSession.id,
+          conversationId: 'lineage',
+          createdAt: '2026-12-24T10:00:00.000Z',
+        },
+        {
+          threadId: 'before',
+          conversationId: 'lineage',
+          cwd: '/work/project-root-copies/chat-1',
+          createdAt: '2026-12-24T09:00:00.000Z',
+        },
+      ] as any,
+      sessions: [{ ...chatSession, conversationId: 'lineage' }],
+    } as any);
+    expect(new Set(queryState.gitStatusArgs)).toEqual(
+      new Set(['/work/project-root-copies/chat-1']),
+    );
+
+    // Before its first message a chat has no folder of its own.
+    queryState.gitStatusArgs = [];
+    render({ project, orchestrationSessions: [] });
     expect(new Set(queryState.gitStatusArgs)).toEqual(
       new Set(['~/dev/project-root']),
     );

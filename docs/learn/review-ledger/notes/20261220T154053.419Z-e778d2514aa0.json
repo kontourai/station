@@ -1,0 +1,23 @@
+{
+  "revision": "02cd66ec987b790187b45cb6cbbb1cf6f47cea40",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Traced an Inbox answer from the inspected question through pending submission, uncertain retry and the success receipt. Documented the fixed target and how to distinguish an in-flight answer from a retry. This is local composer and request evidence only. No change to provider delivery, notification transport or mobile qualification.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer toolbar and reply guidance against ChatInputArea and AgentModelChip. An interactive picker still opens directly and child replies keep the disabled identity. A fixed Inbox answer now omits a missing identity and disables a reported model. The phone input, voice controls, ordinary picker and keyboard submission share the existing handlers.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the composer toolbar and reply guidance against ChatInputArea and AgentModelChip. An interactive picker still opens directly and child replies keep the disabled identity. A fixed Inbox answer now omits a missing identity and disables a reported model. The phone input, voice controls, ordinary picker and keyboard submission share the existing handlers.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the motion link in Notification inbox against Settings, Getting started and notification delivery. The shared touch target gives the existing link room on phones. The Appearance destination, keyboard handoff, alert levels, sound settings and push permissions are unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the motion link in Notification inbox against Settings, Getting started and notification delivery. The shared touch target gives the existing link room on phones. The Appearance destination, keyboard handoff, alert levels, sound settings and push permissions are unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the motion link in Notification inbox against Settings, Getting started and notification delivery. The shared touch target gives the existing link room on phones. The Appearance destination, keyboard handoff, alert levels, sound settings and push permissions are unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the persisted preview journey against Getting started. The test now measures the motion link at phone width and follows it with Enter to the selected Appearance radio, then checks Expressive, the Inbox list and keyboard return as before.","inputs":["tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the SDK answer binding and uncertainty rules. Only the inspected request supplies the model label. The same scoped submit still sends the inspected reference and client turn identifier and preserves the submitted draft on uncertain delivery. No picker or change to the SDK contract.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the SDK answer binding and uncertainty rules. Only the inspected request supplies the model label. The same scoped submit still sends the inspected reference and client turn identifier and preserves the submitted draft on uncertain delivery. No picker or change to the SDK contract.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]}
+  ]
+}

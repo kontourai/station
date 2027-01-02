@@ -28,6 +28,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -202,6 +203,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
         canUserReadSession: () => true,
         canUserReadConversation: () => true,
         firstStartedMetadataOfThread: () => undefined,
+        // The scheduler looks after cut-off runs once this has settled.
+        whenInterruptedTurnsRecovered: async () => {},
         ...options.orchestration,
       }),
       storageAdapter: deepStub({
@@ -210,7 +213,7 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
         },
       }),
       projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

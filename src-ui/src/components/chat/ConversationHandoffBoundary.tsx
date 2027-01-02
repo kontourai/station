@@ -9,8 +9,8 @@ import {
 } from '@kontourai/station-contracts/orchestration';
 import type { TurnProvenanceEngine } from '@kontourai/station-contracts/turn-provenance';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { agentEngineDescriptor } from '../../utils/engine';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { engineChipLabel } from '../badges/EngineChip';
 import { BrandIcon } from '../icons/BrandIcon';
 import { normalizedDisplayLabel } from './message-bubble/MessageAttribution';
@@ -19,6 +19,7 @@ import {
   TranscriptChangeMarker,
 } from './TranscriptChangeMarker';
 import './ConversationHandoff.css';
+import { listNames } from '../../utils/phrases';
 
 /**
  * Size of the recent-messages slice a handoff seeds the new engine with: the
@@ -29,22 +30,17 @@ const HANDOFF_SEED_BUDGET_LABEL = '8K';
 
 /** What starts fresh, in the order and words of chat-24. */
 const RESET_WORDS: ReadonlyArray<[ConversationHandoffResetField, string]> = [
-  ['sessionApprovals', 'Approvals'],
+  ['sessionApprovals', 'approvals'],
   ['mcpAndEngineConfiguration', 'tool servers'],
   ['queuedRequests', 'queued messages'],
 ];
 
-function listWords(words: readonly string[]): string {
-  if (words.length <= 1) return words.join('');
-  return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
-}
-
 function startsFreshSentence(handoff: ConversationHandoffProjection): string {
   const words = RESET_WORDS.filter(([field]) =>
     handoff.reset.includes(field),
-  ).map(([, word], index) => (index === 0 ? word : word.toLowerCase()));
+  ).map(([, word]) => word);
   if (words.length === 0) return '';
-  const subject = listWords(words);
+  const subject = listNames(words);
   return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} start fresh.`;
 }
 
@@ -104,6 +100,7 @@ export function ConversationHandoffBoundary({
   previousEngine?: TurnProvenanceEngine;
   startedFrom?: ConversationContextBoundaryPolicy;
 }) {
+  const modelName = useModelName();
   const agent = agents.find(
     (candidate) => candidate.slug === handoff.targetAgentId,
   );
@@ -119,7 +116,7 @@ export function ConversationHandoffBoundary({
     normalizedDisplayLabel(agentName) === normalizedDisplayLabel(engineName);
   const target = repeatsAgent ? agentName : `${agentName} · ${engineName}`;
   const model = handoff.targetModelId
-    ? ` · ${modelIdentityLabel(handoff.targetModelId)}`
+    ? ` · ${modelName(handoff.targetModelId)}`
     : '';
   const switched = `Switched to ${target}${model}`;
   const start = switchStart(handoff, startedFrom);

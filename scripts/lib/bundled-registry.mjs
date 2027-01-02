@@ -20,7 +20,11 @@ export function stageBundledRegistry({ projectRoot, outputRoot }) {
     throw new Error('Bundled registry must use manifest version 1');
   // Ship only reviewed catalog metadata. Remote plugin code is acquired
   // through the usual preview and consent flow when a person selects it.
-  const roots = new Set([MANIFEST, 'examples/registry/kontour.json']);
+  const roots = new Set([
+    MANIFEST,
+    'examples/registry/kontour.json',
+    'examples/registry/reviews',
+  ]);
   for (const entries of Object.values(manifest).filter(Array.isArray)) {
     for (const entry of entries) {
       if (typeof entry.source !== 'string')
@@ -72,4 +76,37 @@ export function stageBundledRegistry({ projectRoot, outputRoot }) {
     mkdirSync(dirname(destination), { recursive: true });
     cpSync(source, destination, { dereference: false, verbatimSymlinks: true });
   }
+}
+
+// Compare with the reviewed checkout, independently of the archive's rewritten
+// manifest. Pinned packages have local paths checked separately by the smoke.
+export function assertBundledCatalog(official, listings, pins) {
+  const remaining = new Map(listings.map((item) => [item.id, item]));
+  if (!remaining.size || remaining.size !== listings.length)
+    throw new Error('Expected a nonempty Kontour AI catalog with unique IDs');
+  for (const entry of official) {
+    const id = entry.catalog?.itemId;
+    const expected = remaining.get(id);
+    if (!expected)
+      throw new Error(`Unexpected or duplicate Kontour AI listing: ${id}`);
+    remaining.delete(id);
+    if (entry.version !== expected.version)
+      throw new Error(`Wrong version for Kontour AI listing: ${id}`);
+    if (
+      !expected.showcase?.cover ||
+      entry.showcase?.cover !== expected.showcase.cover
+    )
+      throw new Error(`Missing or mismatched Kontour AI cover: ${id}`);
+    if (pins.some((pin) => pin.id === id)) continue;
+    if (
+      entry.source !== expected.source ||
+      !entry.source.startsWith('https://github.com/kontourai/') ||
+      !entry.source.endsWith(`v${entry.version}`)
+    )
+      throw new Error(`Wrong remote source for Kontour AI listing: ${id}`);
+  }
+  if (remaining.size)
+    throw new Error(
+      `Missing Kontour AI listings: ${[...remaining.keys()].join(', ')}`,
+    );
 }

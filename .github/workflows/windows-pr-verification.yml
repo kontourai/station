@@ -1,22 +1,25 @@
 name: "PR: Windows"
 
 # Base-controlled routing keeps candidate YAML off the execution boundary.
-# Candidate code runs only on an ephemeral GitHub-hosted Windows runner with
+# Candidate code runs only on an ephemeral hosted Windows runner with
 # read-only permissions, so fork PRs receive the same proof instead of a
 # skipped required check that GitHub would incorrectly count as success.
 #
-# Job admission depends on readiness. Within the job a base-controlled
-# classifier defers UI-only and documentation PR work to the queue.
-# Specifically, on PR events a draft, and the
-# automation app's same-repository release PR (regenerated on every main
-# push), skip the floor. A draft can be neither merged nor queued. Marking
-# it ready enables the floor subject to the arming policy. The source
-# publisher verifies the actual PR result in when-armed mode, and the
-# merge group runs the floor for every candidate including release PRs.
+# Job admission depends on readiness. On PR events a draft skips the floor,
+# and so does the automation app's same-repository release PR (regenerated on
+# every main push) until it is armed. A draft can be neither merged nor
+# queued. Marking it ready enables the floor subject to the arming policy.
+# The source publisher verifies the actual PR result in when-armed mode, and
+# the merge group runs the floor for every candidate including release PRs.
+# A push to main runs it unless the merge queue proved that exact commit:
+# landings coalesce, and `Windows landing verdict` answers for everything
+# since the newest green one (scripts/main-landing-base.mjs).
 # In when-armed mode a same-repo ready PR waits for arming, full-checks
 # or an explicit rerun. Required platforms are verified by the source
 # publisher. Arming refreshes the PR run even in every-push mode.
 on:
+  push:
+    branches: [main]
   pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, auto_merge_enabled]
@@ -29,19 +32,110 @@ permissions:
 
 concurrency:
   group: windows-pr-verification-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
+  landing-range:
+    name: Windows landing range
+    if: github.event_name == 'push'
+    permissions: { contents: read, actions: read, pull-requests: read, statuses: read }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      base: ${{ steps.landing-base.outputs.base }}
+      needed: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.settled == 'true' && 'false' || steps.classify.outputs.heavy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - id: landing-base
+        name: Find where the unchecked part of main starts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/main-landing-base.mjs --workflow=windows-pr-verification.yml --job="Windows landing verdict"
+      - id: classify
+        name: Classify the complete unchecked diff
+        env:
+          BEFORE: ${{ steps.landing-base.outputs.base }}
+          AFTER: ${{ github.sha }}
+        run: node scripts/classify-ci-change.mjs --before "$BEFORE" --after "$AFTER" >> "$GITHUB_OUTPUT"
+      - id: merge-group-verdict
+        name: Reuse the merge queue verdict for this exact SHA
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-merge-group-verdict.mjs
+
+  classify:
+    name: Classify Windows PR inputs
+    if: "!cancelled() && github.event_name == 'pull_request_target' && (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))"
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 8
+    outputs:
+      relevant: ${{ steps.relevance.outputs.relevant }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+      - id: relevance
+        name: Classify Windows-specific inputs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FULL_CHECKS: ${{ contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+        run: |
+          if [[ "$FULL_CHECKS" == "true" ]]; then
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$RUNNER_TEMP/windows-pr-changes"
+          if git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$changed" && [[ -s "$changed" ]] &&
+             ! grep -qiE '(^\.github/workflows/windows-pr-verification\.yml$|^src-desktop/|^patches/|^schemas/|^config/portable-server-node-runtime\.json$|^packages/shared/src/installer/|^packages/shared/src/data-folder-wait\.ts$|^packages/cli/src/commands/profile-store\.ts$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc)$|windows|win32|portable-server|owned-process|node-pty|openssh|\.(ps1|cmd|bat|exe|msi|wxs)$)' "$changed"; then
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Confirm no Windows-specific inputs
+        if: steps.relevance.outputs.relevant == 'false'
+        run: echo "Windows PR portable floor not required by the trusted classifier"
+
   windows-pr-portable:
     name: Windows PR portable floor
     # The same draft and release-PR guard as build-ios.yml and
     # gallery-pr-check.yml (scripts/__tests__/ci-workflow-contract.test.ts
-    # pins all three); the header says why it fits this workflow's trust rule.
-    if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
-    runs-on: windows-latest
-    timeout-minutes: 45
+    # pins all three); on PRs it also skips unless the trusted classifier
+    # sees Windows-specific paths or the PR carries `full-checks`. Coalesced
+    # pushes to main still run the full floor for `Windows landing verdict`.
+    needs: [landing-range, classify]
+    if: "!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (github.event_name != 'pull_request_target' || (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true')) && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue') && github.event_name == 'merge_group' && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue') && github.event_name == 'merge_group' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
+    # Across 30 successful full-history checkouts, the median was 60 seconds.
+    # One took 1,470 seconds (run 52041594201) and the job still passed.
+    # Allow 30 minutes for checkout plus 45 for the remaining work. This job
+    # runs alongside the other checks in the queue's 120-minute window.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 30
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -55,22 +149,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-
-      - id: feedback
-        name: Classify duplicate PR feedback
-        if: github.event_name == 'pull_request_target'
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          classifier="$RUNNER_TEMP/feedback.mjs"
-          if git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&
-             result=$(node "$classifier" --scope windows-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&
-             [[ "$result" == 'relevant=false' ]]; then
-            echo 'Deferring duplicate feedback to the merge queue'
-            echo 'relevant=false' >> "$GITHUB_OUTPUT"
-          fi
 
       # The cargo compile later in this job is its longest step (202-276s) and
       # reads only the inputs classify-ci-change.mjs lists for `desktop-rust`.
@@ -86,8 +164,8 @@ jobs:
         name: Classify desktop Rust inputs
         shell: bash
         env:
-          BASE_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          BASE_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.landing-range.outputs.base }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
         run: |
           fail_closed() {
             echo "::warning::desktop Rust change classification failed closed: $1"
@@ -112,19 +190,35 @@ jobs:
               ;;
           esac
 
-      - if: &portable github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false' || steps.rust_relevance.outputs.relevant != 'false'
-        run: npm run dependencies:ci
+      # The policy, naming and UI contract gates read text, so Linux gives the
+      # same verdict on every change. Here they prove the gate scripts
+      # themselves run on Windows, which only a change to those scripts can
+      # break. Any doubt answers relevant=true.
+      - id: gate_relevance
+        name: Classify gate script inputs
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.landing-range.outputs.base }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+        run: |
+          changed="$RUNNER_TEMP/gate-script-changes"
+          if git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$changed" && [[ -s "$changed" ]] &&
+             ! grep -qE '^(scripts/|\.github/|package\.json$|pnpm-lock\.yaml$)' "$changed"; then
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - run: npm run dependencies:ci
 
       - name: Verify verification policy contract
-        if: *portable
+        if: &gates steps.gate_relevance.outputs.relevant != 'false'
         run: npm run verification:policy:gate
 
       - name: Run bounded Windows portable floor
-        if: *portable
         run: npm run test:windows:portable
 
       - name: Verify desktop resource staging
-        if: *portable
         run: npm run test:focused -- scripts/__tests__/windows-resource-staging.test.ts scripts/__tests__/tauri-context.test.ts
 
       - name: Upload Windows portable verification evidence
@@ -137,6 +231,10 @@ jobs:
             .kontourai/verification-output/
           include-hidden-files: true
           if-no-files-found: warn
+
+      # GitHub's Windows image has a default toolchain; other hosts' may not.
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
 
       - name: Compile desktop Rust tests
         if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
@@ -188,5 +286,28 @@ jobs:
       # contributor's pre-push typecheck.
 
       - name: Run focused static ratchets
-        if: *portable
+        if: *gates
         run: npm run gate:naming && npm run gate:ui-contracts
+
+  # GitHub reports a skipped job as passed, so the answer about main is a job
+  # of its own: the floor passed on this commit, or nothing needed it.
+  windows-landing-verdict:
+    name: Windows landing verdict
+    needs: [landing-range, windows-pr-portable]
+    if: always() && github.event_name == 'push'
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Require the Windows floor on this commit
+        env:
+          RANGE: ${{ needs.landing-range.result }}
+          NEEDED: ${{ needs.landing-range.outputs.needed }}
+          FLOOR: ${{ needs.windows-pr-portable.result }}
+        run: |
+          echo "range $RANGE, needed '$NEEDED', floor $FLOOR"
+          case "$RANGE/$NEEDED/$FLOOR" in
+            success/true/success|success/false/skipped) exit 0 ;;
+          esac
+          echo '::error::This commit on main has no Windows verdict'
+          exit 1

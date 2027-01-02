@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"sdk.md's search paragraph changed wording only; no SDK package rule is affected.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

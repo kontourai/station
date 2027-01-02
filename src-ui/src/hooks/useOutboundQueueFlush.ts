@@ -1,5 +1,6 @@
 /** One durable-delivery supervisor per owning connection, shared across remounts. */
 import { useConnectionStatus } from '@kontourai/station-connect';
+import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
 import { isSteerConflictCode } from '@kontourai/station-contracts/provider';
 import {
   useCallback,
@@ -23,6 +24,7 @@ import {
   conversationCanMutate,
   conversationOpenPhase,
 } from '../contexts/conversation-open-policy';
+import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
 import type {
   HeldOutboundIntent,
   OutboundDeliveryLookup,
@@ -38,9 +40,14 @@ import {
   outboundTurnKey,
   rowBelongsToStation,
 } from '../lib/outboundQueue';
-import { reportOutboundQueueUnavailable } from '../lib/outboundQueueReporting';
+import {
+  reportOutboundQueueUnavailable,
+  reportReloadSendsWaiting,
+} from '../lib/outboundQueueReporting';
+import { loadSendPart, SendPartMissingError } from '../lib/send-parts';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
-import { describeStationFailure } from '../utils/stationFailure';
+import { mayReachStation, subscribeStationAnswers } from '../lib/stationOnline';
+import { describeStationFailure, saidByStation } from '../utils/stationFailure';
 import {
   getStreamConnectionState,
   subscribeStreamConnectionState,
@@ -254,7 +261,8 @@ export function useOutboundQueueFlush(
             reconcileScope.connection.capabilities.send.state === 'allowed')) &&
         !pageHidden.current &&
         document.visibilityState !== 'hidden' &&
-        navigator.onLine !== false;
+        mayReachStation() &&
+        !sendingHeld();
       if (wasAllowed !== reconciliationAllowed.current)
         availabilityGeneration.current += 1;
       if (!reconciliationAllowed.current) resetRetry();
@@ -276,6 +284,10 @@ export function useOutboundQueueFlush(
     window.addEventListener('online', onAvailability);
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('pageshow', onPageShow);
+    const stopAccess = subscribeAccessDoubt(onAvailability);
+    // A local Station can answer after this hook reconnects, with no
+    // browser online event to wake the queue.
+    const stopAnswers = subscribeStationAnswers(onAvailability);
     onAvailability();
     return () => {
       availabilityGeneration.current += 1;
@@ -287,6 +299,8 @@ export function useOutboundQueueFlush(
       window.removeEventListener('online', onAvailability);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('pageshow', onPageShow);
+      stopAccess();
+      stopAnswers();
     };
   }, [reconcileScope]);
 
@@ -308,7 +322,9 @@ export function useOutboundQueueFlush(
         reconciliationAllowed.current &&
         (!connection || connection.isCurrent()) &&
         document.visibilityState !== 'hidden' &&
-        navigator.onLine !== false;
+        mayReachStation() &&
+        // Open who is here: these are the words of whoever wrote them.
+        !sendingHeld();
       if (!current()) return;
       const station = stationRef.current;
       const supervisor = supervisorFor(station);
@@ -323,7 +339,8 @@ export function useOutboundQueueFlush(
       }
       supervisor.flushing = true;
       supervisor.changedWhileFlushing = false;
-      void import('../lib/deliveryLookup')
+      void loadSendPart
+        .delivery()
         .then(async (delivery) => {
           const {
             lookupTurnDelivery,
@@ -463,10 +480,13 @@ export function useOutboundQueueFlush(
                     code?: unknown;
                     stationEnvelope?: unknown;
                   };
+                  if (refusal?.code === WRITTEN_FOR_SOMEBODY_ELSE_CODE)
+                    return { kind: 'deferred' as const };
                   if (
                     refusal?.stationEnvelope === true &&
                     (refusal.code === 'inbox_stale_head' ||
                       refusal.code === 'conversation_inbox_full' ||
+                      saidByStation(error) ||
                       isSteerConflictCode(refusal.code))
                   )
                     return {
@@ -532,6 +552,17 @@ export function useOutboundQueueFlush(
           }
         })
         .catch((error) => {
+          if (error instanceof SendPartMissingError) {
+            if (error.needsReload)
+              reportReloadSendsWaiting(error.notice, connection);
+            // Station is away or slow: ask again soon, without a word.
+            else
+              reconcileRetryTimer.current ??= setTimeout(() => {
+                reconcileRetryTimer.current = undefined;
+                triggerFlushRef.current(true);
+              }, LOOKUP_RETRY_FIRST_MS);
+            return;
+          }
           reportOutboundQueueUnavailable(
             describeStationFailure(error).body,
             connection,

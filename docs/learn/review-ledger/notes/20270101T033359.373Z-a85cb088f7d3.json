@@ -1,0 +1,15 @@
+{
+  "revision": "f87ef2fe9f0bfd6ac473f5339d5e040039c12df1",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the coverage matrix, smoke contract, validation plans and Layout fixture against the manifest. The Work map spec stays in product and runs alone for real preview and plugin writes. No smoke membership, other fixture, or multi-person coverage changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the coverage matrix, smoke contract, validation plans and Layout fixture against the manifest. The Work map spec stays in product and runs alone for real preview and plugin writes. No smoke membership, other fixture, or multi-person coverage changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the coverage matrix, smoke contract, validation plans and Layout fixture against the manifest. The Work map spec stays in product and runs alone for real preview and plugin writes. No smoke membership, other fixture, or multi-person coverage changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the coverage matrix, smoke contract, validation plans and Layout fixture against the manifest. The Work map spec stays in product and runs alone for real preview and plugin writes. No smoke membership, other fixture, or multi-person coverage changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked the coverage matrix, smoke contract, validation plans and Layout fixture against the manifest. The Work map spec stays in product and runs alone for real preview and plugin writes. No smoke membership, other fixture, or multi-person coverage changed.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

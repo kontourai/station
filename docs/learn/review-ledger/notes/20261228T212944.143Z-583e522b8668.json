@@ -1,0 +1,7 @@
+{
+  "revision": "b9bafbd2383fb0db743753dbbce4d44f0103b01a",
+
+  "notes": [
+    {"path":"docs/decisions/project-room-realtime.md","note":"The Project Room route tests now exercise attachment storage failures across platforms and compare native paths. The channel history checks and shared SSE stream are unchanged. The focused macOS suite passed, including per-channel admission, revocation and recovery after an access check fails.","inputs":["docs/decisions/project-room-realtime.md","src-server/routes/projects/project-room-routes.test.ts"]}
+  ]
+}

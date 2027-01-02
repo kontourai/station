@@ -3,7 +3,7 @@ import {
   authenticatedFetch,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
 
 /**
@@ -11,12 +11,33 @@ import { consentReviewUrl } from '../../utils/consentReviewUrl';
  * expired or came from the wrong host): its message is for the person and is
  * shown as written. Anything else is described by `describeStationFailure`.
  */
-export class DeviceAdminError extends Error {}
+export class DeviceAdminError extends Error {
+  constructor(
+    message: string,
+    /**
+     * Station couldn't say how the change ended: it may still be applied (a
+     * confirmation left pending, a status that couldn't be read or isn't
+     * known). False where nothing was applied.
+     */
+    readonly outcomeUnknown = false,
+  ) {
+    super(message);
+  }
+}
+
+/** The confirmation outcomes after which nothing was applied, for sure. */
+const NOTHING_APPLIED = new Set([
+  'denied',
+  'target_changed',
+  'session_ended',
+  'expired',
+]);
 
 /** A passkey check the Station is waiting on, for the "Confirm it's you" step. */
 export interface StepUpReview {
   /** The Station's own confirmation page; the person opens it to confirm. */
   reviewUrl: string;
+  close: () => void;
 }
 
 const POLL_MS = 1_500;
@@ -29,9 +50,91 @@ function stepUpOutcomeMessage(status: string): string {
       return 'This changed since you asked. Nothing was applied; try again.';
     case 'session_ended':
       return 'Your operator session ended; sign in again. Nothing was applied.';
-    default:
+    case 'expired':
       return 'The confirmation expired. Nothing was applied.';
+    default:
+      return 'Check the confirmation page before trying again.';
   }
+}
+
+export function useDeviceReview() {
+  const [review, setReview] = useState<StepUpReview | null>(null);
+
+  const confirmWithPasskey = useCallback(
+    async (
+      scope: ApiRequestScope & { isCurrent(): boolean },
+      { id, reviewUrl }: { id: string; reviewUrl: string },
+    ) => {
+      assertCurrent(scope);
+      const { apiBase, authorityKey } = scope;
+      const requestScope = { apiBase, authorityKey };
+      // The confirmation page must be the Station's own HTTPS consent origin,
+      // never another host: this link is where a passkey is presented.
+      const reviewHref = consentReviewUrl(apiBase, reviewUrl);
+      if (!reviewHref)
+        throw new DeviceAdminError(
+          'The Station sent an invalid confirmation address.',
+        );
+      // Only the consent page can cancel. Check for a decision even if the
+      // person closes this dialog between approval and the next poll.
+      let closed = false;
+      const confirmation = {
+        reviewUrl: reviewHref,
+        close() {
+          closed = true;
+          setReview(null);
+        },
+      };
+      setReview(confirmation);
+      try {
+        for (;;) {
+          await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+          assertCurrent(scope);
+          const finalCheck = closed;
+          const poll = await authenticatedFetch(
+            `${apiBase}/api/pairing/device-access-transactions/${encodeURIComponent(id)}`,
+            {
+              requestScope,
+              credentials: 'include',
+              headers: { 'X-Station-Background-Refresh': '1' },
+            },
+          );
+          if (!poll.ok)
+            throw new DeviceAdminError(
+              'The confirmation status is unavailable. Check device access before trying again.',
+              true,
+            );
+          const transaction: { status?: string; effect?: unknown } =
+            await poll.json();
+          assertCurrent(scope);
+          if (transaction.status === 'approved')
+            return new Response(JSON.stringify(transaction.effect ?? {}), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          if (transaction.status !== 'pending')
+            throw new DeviceAdminError(
+              stepUpOutcomeMessage(transaction.status ?? ''),
+              !NOTHING_APPLIED.has(transaction.status ?? ''),
+            );
+          if (finalCheck)
+            throw new DeviceAdminError(
+              'Confirmation was still pending when you closed the dialog. Check the passkey page before trying again.',
+              true,
+            );
+        }
+      } finally {
+        setReview((current) => (current === confirmation ? null : current));
+      }
+    },
+    [],
+  );
+  return { review, confirmWithPasskey };
+}
+
+function assertCurrent(scope: { isCurrent(): boolean }) {
+  if (!scope.isCurrent())
+    throw new DeviceAdminError('Your sign-in changed. Review access again.');
 }
 
 /**
@@ -48,20 +151,12 @@ export function useDeviceAdmin(
 ) {
   const { apiBase } = scope;
   const queryClient = useQueryClient();
-  const [review, setReview] = useState<StepUpReview | null>(null);
-  const cancelled = useRef(false);
+  const { review, confirmWithPasskey } = useDeviceReview();
 
   const request = useCallback(
     async (path: string, init: RequestInit = {}): Promise<Response> => {
       const requestScope = { apiBase, authorityKey: scope.authorityKey };
-      const assertCurrent = () => {
-        if (!scope.isCurrent())
-          throw new DeviceAdminError(
-            'Your sign-in changed. Review access again.',
-          );
-      };
-      assertCurrent();
-      cancelled.current = false;
+      assertCurrent(scope);
       const response = await authenticatedFetch(`${apiBase}${path}`, {
         ...init,
         requestScope,
@@ -82,58 +177,14 @@ export function useDeviceAdmin(
         throw new DeviceAdminError(
           'The Station sent an invalid confirmation request.',
         );
-      // The confirmation page must be the Station's own HTTPS consent origin,
-      // never another host: this link is where a passkey is presented.
-      const reviewHref = consentReviewUrl(apiBase, reviewUrl);
-      if (!reviewHref)
-        throw new DeviceAdminError(
-          'The Station sent an invalid confirmation address.',
-        );
-      setReview({ reviewUrl: reviewHref });
-      try {
-        for (;;) {
-          await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-          if (cancelled.current)
-            throw new DeviceAdminError('Cancelled. Nothing was applied.');
-          assertCurrent();
-          const poll = await authenticatedFetch(
-            `${apiBase}/api/pairing/device-access-transactions/${encodeURIComponent(id)}`,
-            {
-              requestScope,
-              credentials: 'include',
-              headers: { 'X-Station-Background-Refresh': '1' },
-            },
-          );
-          if (!poll.ok)
-            throw new DeviceAdminError(
-              'The confirmation status is unavailable. Check device access before trying again.',
-            );
-          const transaction: { status?: string; effect?: unknown } =
-            await poll.json();
-          if (transaction.status === 'approved')
-            return new Response(JSON.stringify(transaction.effect ?? {}), {
-              status: 200,
-              headers: { 'Content-Type': 'application/json' },
-            });
-          if (transaction.status !== 'pending')
-            throw new DeviceAdminError(
-              stepUpOutcomeMessage(transaction.status ?? ''),
-            );
-        }
-      } finally {
-        setReview(null);
-      }
+      return confirmWithPasskey(scope, { id, reviewUrl });
     },
-    [apiBase, scope],
+    [apiBase, scope, confirmWithPasskey],
   );
 
   const refresh = useCallback(
     () => queryClient.invalidateQueries({ queryKey: ['paired-devices'] }),
     [queryClient],
   );
-  const cancelReview = useCallback(() => {
-    cancelled.current = true;
-  }, []);
-
-  return { request, review, cancelReview, refresh };
+  return { request, review, refresh };
 }

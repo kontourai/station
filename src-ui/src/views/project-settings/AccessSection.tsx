@@ -1,7 +1,11 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import './project-access.css';
-import { useAttentionQuery } from '@kontourai/station-sdk';
-import { StationHttpError } from '@kontourai/station-sdk/client';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import {
+  type ApiRequestScope,
+  StationHttpError,
+} from '@kontourai/station-sdk/client';
 import {
   getProjectSharingStepUpStatus,
   type ProjectAccessCommand,
@@ -17,24 +21,12 @@ import {
   isAccountIdentityConflict,
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
-import { MonitorGlyph, ShieldGlyph } from '../../components/icons/Glyph';
-import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
-import {
-  InvitationRouteOptions,
-  type InvitationRoutes,
-} from '../../components/people/InvitationRoutes';
+import { useInvitationRoutes } from '../../components/people/InvitationRoutes';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
-import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import {
-  guestOrigin,
-  sharingAddressIssue,
-} from '../../lib/accountSharingOrigin';
-import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { AccessPanelView } from './AccessPanelView';
 import {
   ENABLE_SHARING_FORBIDDEN,
@@ -65,19 +57,12 @@ export function AccessSection({
   onSharingEnabled?: () => void;
 }) {
   const authority = useHostRequestAuthorityScope();
-  // Same rule as useStationRoutesPreview, read here so Project and Task pages
-  // do not depend on the route learning module before Home paints.
-  const devicePreview = useDeveloperFeatures().stationRoutes;
-  const flags = useSurfaceVisibilityFlags();
-  const stationRoutes =
-    devicePreview || flags.has('dynamic-route-publications');
   return (
     <AccessPanel
       key={`${slug}:${authority?.apiBase}:${authority?.authorityKey}`}
       slug={slug}
       projectId={projectId}
       authority={authority}
-      stationRoutes={stationRoutes}
       allowEnableSharing={allowEnableSharing}
       invitationShareId={invitationShareId}
       onSharingEnabled={onSharingEnabled}
@@ -86,50 +71,72 @@ export function AccessSection({
   );
 }
 
-function SharingSetupButton({ address = false }: { address?: boolean }) {
+function useSharingSetup() {
   const { navigate } = useNavigationActions();
+  const authority = useHostRequestAuthorityScope();
+  const previews = useFeaturePreviewsQuery(
+    authority?.apiBase,
+    undefined,
+    authority,
+  );
+  const needsPreview =
+    Array.isArray(previews.data) &&
+    previews.data.some(
+      (item) => item.id === 'project-sharing-setting' && !item.enabled,
+    );
+  return {
+    pending: previews.isPending,
+    needsPreview,
+    open: () =>
+      navigate(
+        '/settings',
+        needsPreview
+          ? { view: 'feature-previews', highlight: 'feature-previews' }
+          : { view: 'system' },
+      ),
+  };
+}
+
+export function SharingAddressAction() {
+  const setup = useSharingSetup();
   return (
-    <Button
-      variant={address ? 'primary' : 'ghost'}
-      tone={address ? undefined : 'link'}
-      onClick={() =>
-        navigate('/settings', { view: 'system', highlight: 'local-accounts' })
-      }
-    >
-      {address ? 'Sign-in address' : 'Sharing setup'}
-    </Button>
+    <div className="project-access__local">
+      <div>
+        <strong>{`${currentDeviceNoun().stationComputerStart} only`}</strong>
+        <p>
+          {setup.needsPreview
+            ? 'Enable Project sharing setting to change the sign-in address.'
+            : 'Change the sign-in address for remote guests.'}
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        tone="link"
+        disabled={setup.pending}
+        onClick={setup.open}
+      >
+        {setup.needsPreview ? 'Feature previews' : 'Sign-in address'}
+      </Button>
+    </div>
   );
 }
 
-export function SharingAddressAction({ origin }: { origin?: string }) {
-  return (
-    <PageRow
-      className="project-access__local"
-      icon={<MonitorGlyph />}
-      label={sharingAddressIssue(origin)}
-      description="Choose an HTTPS address guests can reach."
-      control={<SharingSetupButton address />}
-    />
-  );
-}
-
-function StationSharingActions({
-  refresh,
-  showSetup = true,
-  reviewing = false,
-}: {
-  refresh?: ReactNode;
-  showSetup?: boolean;
-  reviewing?: boolean;
-}) {
+function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
   const { navigate } = useNavigationActions();
+  const setup = useSharingSetup();
   return (
     <ResponsiveSurfaceActions className="project-access__setup-actions">
-      {showSetup && <SharingSetupButton />}
-      {refresh ??
-        (!reviewing && (
-          <Button onClick={() => navigate(INBOX_PATH)}>Browser requests</Button>
-        ))}
+      <Button
+        variant="ghost"
+        tone="link"
+        disabled={setup.pending}
+        onClick={setup.open}
+      >
+        {setup.needsPreview ? 'Feature previews' : 'Sharing setup'}
+      </Button>
+      {refresh ?? (
+        <Button onClick={() => navigate(INBOX_PATH)}>Browser requests</Button>
+      )}
     </ResponsiveSurfaceActions>
   );
 }
@@ -151,7 +158,6 @@ function AccessPanel({
   slug,
   projectId,
   authority,
-  stationRoutes,
   allowEnableSharing,
   writeDisabledReason,
   invitationShareId,
@@ -159,41 +165,21 @@ function AccessPanel({
 }: {
   slug: string;
   projectId: string;
-  stationRoutes: boolean;
-  authority: ReturnType<typeof useHostRequestAuthorityScope>;
+  authority?: ApiRequestScope;
   allowEnableSharing: boolean;
   writeDisabledReason?: string;
   invitationShareId?: string;
   onSharingEnabled?: () => void;
 }) {
   const { query, mutation, change } = useProjectAccess(slug, authority);
-  const busy = mutation.isPending || query.isFetching;
-  const { navigate } = useNavigationActions();
-  // Share the sidebar query. Device approvals belong to the whole Station,
-  // so never present them as requests for this Project or this invitation.
-  const canReview = !!(
-    query.isSuccess &&
-    !invitationShareId &&
-    !onSharingEnabled &&
-    !writeDisabledReason &&
-    authority?.isCurrent()
+  const routes = useInvitationRoutes(
+    authority,
+    query.data?.scope.stationId,
+    writeDisabledReason === undefined && !onSharingEnabled
+      ? query.data?.invitationOrigin
+      : undefined,
   );
-  const attention = useAttentionQuery(authority, {
-    enabled: canReview,
-    refetchOnMount: 'always',
-  });
-  const requests =
-    canReview && attention.isSuccess
-      ? (attention.data.items?.flatMap((item) =>
-          item.kind === 'device-pairing' &&
-          item.requiresAccountBinding &&
-          item.viewerCanDecide &&
-          item.requestKind !== 'delegation' &&
-          (item.viewerCanApprove !== false || item.viewerCanDeny !== false)
-            ? [item.source.requestId]
-            : [],
-        ) ?? [])
-      : [];
+  const busy = mutation.isPending || query.isFetching;
   const [enableError, setEnableError] = useState<string>();
   const [review, setReview] = useState<ProjectSharingStepUp>();
   const refused =
@@ -231,7 +217,7 @@ function AccessPanel({
       else void query.refetch();
     } else setEnableError(STEP_UP_OUTCOMES[reviewOutcome]);
   }, [reviewOutcome, query.refetch, onSharingEnabled]);
-  const [identityConflict, setIdentityConflict] = useState(false);
+  const [identityConflict, setIdentityConflict] = useState<unknown>();
 
   async function enable() {
     setEnableError(undefined);
@@ -258,7 +244,7 @@ function AccessPanel({
       setReview(result.transaction);
     } catch (cause) {
       reviewWindow?.close();
-      if (isAccountIdentityConflict(cause)) setIdentityConflict(true);
+      if (isAccountIdentityConflict(cause)) setIdentityConflict(cause);
       else
         setEnableError(
           projectAccessErrorMessage(cause, ENABLE_SHARING_FORBIDDEN),
@@ -270,7 +256,7 @@ function AccessPanel({
     try {
       return await change(command);
     } catch (cause) {
-      if (isAccountIdentityConflict(cause)) setIdentityConflict(true);
+      if (isAccountIdentityConflict(cause)) setIdentityConflict(cause);
       throw cause;
     }
   }
@@ -282,8 +268,9 @@ function AccessPanel({
     return (
       <AccountIdentityConflict
         apiBase={authority.apiBase}
+        cause={identityConflict ?? query.error}
         onRecovered={() => {
-          setIdentityConflict(false);
+          setIdentityConflict(undefined);
           void query.refetch();
         }}
       />
@@ -314,7 +301,7 @@ function AccessPanel({
         <AccessFrame>
           <Empty
             label="Set up this Station for invitations"
-            description="Choose how guests sign in and which address they can use."
+            description="Turn on Project sharing setting, then choose a sign-in address in System."
           />
           <StationSharingActions
             refresh={
@@ -462,65 +449,16 @@ function AccessPanel({
         Review Task
       </Button>
     );
-  const view = query.data;
-  const origin = guestOrigin(view.invitationOrigin);
-  const panel = (routes?: InvitationRoutes) => (
+  return (
     <AccessPanelView
-      view={view}
+      view={query.data}
       routes={routes}
       busy={busy}
       apply={apply}
       invitationShareId={invitationShareId}
       writeDisabledReason={writeDisabledReason}
-      reviewRequests={
-        requests.length > 0 && (
-          <PageRow
-            className="page-row--control-inline project-access__requests"
-            icon={<ShieldGlyph />}
-            label={
-              requests.length === 1
-                ? '1 browser request'
-                : `${requests.length} browser requests`
-            }
-            description="Across this Station"
-            control={
-              <Button
-                onClick={() => {
-                  if (!authority.isCurrent()) return;
-                  if (requests.length === 1)
-                    openConnectionsModal({
-                      mode: 'pair-host',
-                      focusRequestId: requests[0],
-                    });
-                  else navigate(INBOX_PATH);
-                }}
-              >
-                Review
-              </Button>
-            }
-          />
-        )
-      }
-      stationActions={
-        (origin || !requests.length) && (
-          <StationSharingActions
-            showSetup={!!origin}
-            reviewing={requests.length > 0}
-          />
-        )
-      }
-      addressAction={<SharingAddressAction origin={view.invitationOrigin} />}
+      stationActions={<StationSharingActions />}
+      addressAction={invitationShareId ? <SharingAddressAction /> : undefined}
     />
-  );
-  if (!stationRoutes || !authority || !origin || writeDisabledReason)
-    return panel();
-  return (
-    <InvitationRouteOptions
-      authority={authority}
-      stationId={view.scope.stationId}
-      defaultOrigin={origin}
-    >
-      {panel}
-    </InvitationRouteOptions>
   );
 }

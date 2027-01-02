@@ -215,8 +215,9 @@ read-only expiry. A grant change can keep or shorten the displayed expiry.
 The panel reports the passkey decision and refreshes the inventory. It lists
 current grants and up to 50 ended grants by approval date. In a paired browser, the
 panel offers operator sign-in when the listener is configured. The native app
-directs the operator to a paired browser. The release guard returns 404 before
-this panel can load inventory.
+directs the operator to a paired browser. Release builds omit the panel and
+skip the inventory request. The server still returns 404 for direct requests
+to `/api/outside-agent/clients`.
 
 The negative outside-token audience middleware is live in release builds even
 while `/mcp` itself remains compiled off. It matches only complete 47-character

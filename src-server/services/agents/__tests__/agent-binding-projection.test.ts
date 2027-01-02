@@ -140,6 +140,29 @@ describe('the Station identity binding is app state, not Agent state', () => {
     );
   }
 
+  test.each([
+    ['maxSteps', null],
+    ['region', ''],
+    ['guardrails', null],
+  ] as const)(
+    'clearing %s restores the default without resetting other overrides',
+    async (field, clear) => {
+      const saved = {
+        name: 'Writer',
+        prompt: 'Write.',
+        maxSteps: 7,
+        region: 'us-east-1',
+        guardrails: { temperature: 0.3 },
+      };
+      writeAgent('writer', saved);
+      const { [field]: removed, ...remaining } = saved;
+      expect((await service().getAgent('writer'))[field]).toEqual(removed);
+      await service().updateAgent('writer', { [field]: clear });
+      expect(await service().getAgent('writer')).toMatchObject(remaining);
+      expect(readAgent('writer')).not.toHaveProperty(field);
+    },
+  );
+
   describe('`execution: null` clears a binding (review HIGH-2 / delta H2)', () => {
     test('a Codex-bound Agent switched to Station loses its binding on disk', async () => {
       writeAgent('writer', {

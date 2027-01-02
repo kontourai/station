@@ -1,10 +1,15 @@
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import {
+  AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  AGENT_CONFIGURATION_CHANGED_CODE,
+  AGENT_START_CANCELLED_CODE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
@@ -19,7 +24,9 @@ import {
 import { PRINCIPAL_UNRESOLVED_CODE } from '@kontourai/station-contracts/principal';
 import {
   ACP_APPROVAL_GOVERNANCE_REFUSED_CODE,
+  ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ATTACHMENT_LIMIT_REACHED_CODE,
   ENGINE_MEMORY_EXHAUSTED_CODE,
   ENGINE_SESSION_BINDING_DEAD_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
@@ -35,6 +42,7 @@ import {
   WORKTREE_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
+import { modelInMessage } from '@kontourai/station-shared/model-label';
 
 /**
  * Client-side translation layer for chat/provider-connection failures — archive#191
@@ -80,6 +88,14 @@ export interface ChatErrorTranslation {
    * switch agent). Unset means retry is an honest affordance.
    */
   retryable?: boolean;
+  /** The engine refused its login: signing in to it is the next step. */
+  signIn?: boolean;
+  /**
+   * Set when a separate copy is what could not be made. It replaces `hint`
+   * where the caller can start the same message in the folder itself: only
+   * a person who chose the copy for this chat may choose again there.
+   */
+  checkoutHint?: string;
   /**
    * The hints a RESTRICTED caller may see, declared per kind: `noSend` when
    * the server's open read refused it a send here (`continue === false`),
@@ -123,6 +139,10 @@ interface ChatErrorInput {
    * English a second time.
    */
   code?: string;
+  /** What the person calls the engine, when the caller knows it. */
+  engineName?: string;
+  /** What the person calls the provider that went away, when known. */
+  providerName?: string;
 }
 
 /**
@@ -173,23 +193,115 @@ const CREDENTIALS_PATTERN =
  * Windows stderr as "raw engine message for bug reports".
  */
 const ENGINE_AUTH_PATTERN =
-  /OAuth session expired|could not be refreshed|authentication (failed|expired)|not logged in|please (log|sign) in/i;
+  /OAuth session expired|could not be refreshed|login (reached its time limit|expired)|token revoked|authentication (failed|expired)|not logged in|please (log|sign) in|please run \/login/i;
+/** A login that worked once, not one that was never made. */
+const ENGINE_LOGIN_ENDED_PATTERN =
+  /expired|could not be refreshed|reached its time limit|revoked/i;
 
-function engineAuthTranslation(text: string): ChatErrorTranslation | null {
+function engineAuthTranslation(
+  text: string,
+  engineName?: string,
+): ChatErrorTranslation | null {
   if (!ENGINE_AUTH_PATTERN.test(text)) return null;
+  return engineSignInTranslation(text, engineName);
+}
+
+/**
+ * The same refusal once the engine is signed in again. `movedOn`: the chat
+ * went on after it, so the message isn't offered a second time. `begun`: the
+ * refusal came in the middle of the work.
+ */
+export function signedInAgainTranslation(
+  engineName: string | undefined,
+  movedOn: boolean,
+  begun = false,
+): ChatErrorTranslation {
+  if (movedOn)
+    return {
+      // Without the engine's name: a reloaded chat doesn't have it, and the
+      // line must not change under the reader.
+      title: 'A new sign-in was needed',
+      body: 'The answer stopped here.',
+      signIn: true,
+      retryable: false,
+      disclosureRaw: true,
+    };
   return {
-    title: 'This engine needs to be signed in',
-    body: 'The computer running Station couldn’t refresh this engine’s login, so this turn didn’t run.',
-    hint: 'Sign in on that computer and try again, or switch to another agent.',
+    title: `Signed in to ${engineName ?? 'the engine'}`,
+    body: begun
+      ? 'The agent stopped halfway.'
+      : 'This message didn’t get an answer yet.',
+    hint: begun ? 'Continue goes on from there.' : 'Send it again here.',
+    callerHints: { noSend: null, noNewChat: true, neither: null },
+    signIn: true,
+    disclosureRaw: true,
+  };
+}
+
+/** Who can help when this device may not sign the engine in. */
+export const SIGN_IN_ELSEWHERE =
+  'This device may not sign engines in. Whoever runs this Station can.';
+
+/** A refused sign-in on a device that may not sign the engine in. */
+export function signInNeedsSomebodyElse(
+  translation: ChatErrorTranslation,
+): ChatErrorTranslation {
+  return {
+    ...translation,
+    hint: SIGN_IN_ELSEWHERE,
     callerHints: {
-      noSend:
-        'It needs signing in on that computer. You can switch to another agent in a new chat.',
-      noNewChat: 'Sign in on that computer, then try again.',
-      neither: 'It needs signing in on that computer.',
+      noSend: SIGN_IN_ELSEWHERE,
+      noNewChat: true,
+      neither: SIGN_IN_ELSEWHERE,
     },
+  };
+}
+
+/** A refused sign-in in the middle of the work: nothing is sent again. */
+export function signInStoppedWork(
+  translation: ChatErrorTranslation,
+): ChatErrorTranslation {
+  return {
+    ...translation,
+    body: 'The agent stopped halfway.',
+    hint: 'Sign in, then continue here.',
+  };
+}
+
+/** An ACP engine's refusal names the engine. */
+export function engineNamedInRefusal(text: string): string | undefined {
+  return /^(.{1,80}?) needs you to sign in before/.exec(text)?.[1];
+}
+
+function engineSignInTranslation(
+  text: string,
+  engineName = engineNamedInRefusal(text) ?? 'This engine',
+): ChatErrorTranslation {
+  return {
+    title: ENGINE_LOGIN_ENDED_PATTERN.test(text)
+      ? `${engineName}’s sign-in has expired`
+      : `${engineName} needs you to sign in`,
+    body: 'Your message didn’t get an answer.',
+    hint: 'Sign in, then send it again here.',
+    callerHints: {
+      noSend: 'It answers again once somebody signs it in.',
+      noNewChat: true,
+      neither: 'It answers again once somebody signs it in.',
+    },
+    signIn: true,
     retryable: false,
     disclosureRaw: true,
   };
+}
+
+/** The refusal names every prerequisite with its id: "… (codex-auth) is missing". */
+function lacksOnlySignIn(refusal: string): boolean {
+  const lacks = [
+    ...refusal.matchAll(/\(([\w-]+)\) is (?:missing|failing)\b/g),
+  ].map(([, id]) => id);
+  return (
+    lacks.length > 0 && lacks.every((id) => /-auth(entication)?$/.test(id))
+  );
 }
 
 const BEDROCK_ACCESS_PATTERN =
@@ -234,7 +346,7 @@ export const STATION_AGENT_TURN_FAILED_CODE = 'station_agent_turn_failed';
  * generic copy rather than being shown.
  */
 const STATION_AGENT_CLASSIFIED_REASON =
-  /^The model provider (rejected the credentials|could not find the model|timed out|rate-limited the request|returned an error|refused the request)(?: \(HTTP [45]\d\d\))?\.$/;
+  /^The model provider (stopped answering|rejected the credentials|could not find the model|timed out|rate-limited the request|returned an error|refused the request)(?: \(HTTP [45]\d\d\))?\.$/;
 
 /**
  * archive#3299: the stream ended without a well-formed body — the client
@@ -360,7 +472,7 @@ const SESSION_START_INDETERMINATE_SUFFIX =
 export function translateChatError(
   input: ChatErrorInput,
 ): ChatErrorTranslation {
-  const { status, message, code } = input;
+  const { status, message, code, engineName, providerName } = input;
   const text = message || '';
 
   if (text === 'The requested conversation is unavailable.') {
@@ -436,6 +548,32 @@ export function translateChatError(
       hint: 'Send again in a moment. If this keeps happening, restart Station (quit and reopen the app), which stops that process.',
       retryable: false,
     };
+  if (code === AGENTS_REFRESHING_CODE)
+    return {
+      title: 'Your agents aren’t ready yet',
+      body: 'Station has been reading them again for longer than usual, so this message was not sent.',
+      hint: 'Retry sends it.',
+    };
+  // The server's sentence names the engine and what is missing.
+  if (code === ENGINE_NO_ANSWER_CODE)
+    return {
+      title: 'The engine hasn’t answered yet',
+      body:
+        text || 'Station asked the engine and got no answer. Nothing was sent.',
+      hint: 'Retry sends it.',
+    };
+  if (code === ENGINE_NOT_READY_CODE)
+    return lacksOnlySignIn(text)
+      ? engineSignInTranslation(
+          text,
+          engineName ?? /^(.+?) is not ready\./.exec(text)?.[1],
+        )
+      : {
+          title: 'The engine can’t start yet',
+          body:
+            text || 'The engine answered that it can’t run. Nothing was sent.',
+          hint: 'Once that is put right, Retry sends it.',
+        };
   if (code === TURN_START_BUSY_CODE)
     return {
       title: 'Another start is still in progress',
@@ -493,6 +631,23 @@ export function translateChatError(
       title: "This engine can't take these attachments",
       body: `${text || 'This engine cannot take the attached files.'} Nothing was sent.`,
       hint: 'Remove the attachments to send your text, or switch to an engine or model that accepts them.',
+      retryable: false,
+    };
+  }
+
+  // Refused before anything was sent, until somebody frees space or raises the
+  // limit: the server's sentence says which.
+  if (
+    code === ATTACHMENT_DISK_LOW_CODE ||
+    code === ATTACHMENT_LIMIT_REACHED_CODE
+  ) {
+    return {
+      title:
+        code === ATTACHMENT_DISK_LOW_CODE
+          ? 'Not enough free space'
+          : 'File limit reached',
+      body: `${text} Nothing was sent.`,
+      hint: 'To send your text now, remove the file.',
       retryable: false,
     };
   }
@@ -556,9 +711,16 @@ export function translateChatError(
   // working from a stale snapshot looks like once the engine behind an Agent
   // changed; the client re-reads those snapshots.
   if (code === MODEL_NOT_ADVERTISED_CODE) {
+    // Only the quoted selector belongs to the model. Other refusals carry
+    // the same code and may have no model in their message.
+    const reason = text.replace(
+      /did not advertise '([^']+)' for this session\.$/,
+      (_, id: string) =>
+        `did not advertise '${modelInMessage(id)}' for this session.`,
+    );
     return {
       title: "This engine doesn't offer that model",
-      body: `${text || 'The engine did not offer the selected model.'} Nothing was sent.`,
+      body: `${reason || 'The engine did not offer the selected model.'} Nothing was sent.`,
       hint: 'Choose a model this engine offers and send again.',
       retryable: false,
     };
@@ -652,8 +814,38 @@ export function translateChatError(
   ) {
     return {
       title: 'Chat could not start',
-      body: 'Station couldn’t set up a separate folder for this chat.',
-      hint: 'Make a commit on the current branch, then send again.',
+      body: 'Station couldn’t make a separate copy for this chat.',
+      hint: 'Make a commit on the current branch, or choose “Work in the folder” in the Project’s settings.',
+      checkoutHint:
+        'Make a commit on the current branch, or start without a separate copy.',
+      disclosureRaw: true,
+    };
+  }
+
+  // The refusal lists the files too; those stay in Details.
+  const uncommitted =
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    /: the Project folder has (\d+ uncommitted changes?) \(/.exec(text)?.[1];
+  if (uncommitted) {
+    const those = uncommitted.startsWith('1 ') ? 'it' : 'them';
+    return {
+      title: 'Chat could not start',
+      body: `A separate copy starts from the last commit, and this folder has ${uncommitted}.`,
+      hint: `Commit or discard ${those}, or choose “Work in the folder” in the Project’s settings.`,
+      checkoutHint: `Commit or discard ${those}, or start without a separate copy.`,
+      disclosureRaw: true,
+    };
+  }
+
+  if (
+    code === WORKTREE_UNAVAILABLE_CODE &&
+    text.includes('This repository uses jj')
+  ) {
+    return {
+      title: 'Chat could not start',
+      body: 'This repository uses jj, and separate copies don’t work with jj yet.',
+      hint: 'Choose “Work in the folder” in the Project’s settings.',
+      checkoutHint: 'This chat can work in the folder itself.',
       disclosureRaw: true,
     };
   }
@@ -675,7 +867,7 @@ export function translateChatError(
         body: text,
       };
     }
-    const auth = engineAuthTranslation(text);
+    const auth = engineAuthTranslation(text, engineName);
     if (auth) return auth;
     return {
       title: 'This turn did not complete',
@@ -693,6 +885,15 @@ export function translateChatError(
     code === STATION_AGENT_TURN_FAILED_CODE || code === undefined
       ? STATION_AGENT_CLASSIFIED_REASON.exec(text.trim())
       : null;
+  if (classifiedReason?.[1] === 'stopped answering') {
+    // Messages that wait go by themselves once it is back; this one doesn't.
+    return {
+      title: 'This answer was cut off',
+      body: `${providerName ?? 'The model provider'} stopped answering.`,
+      hint: 'Send again asks the same question once more.',
+      callerHints: { noNewChat: true, noSend: null, neither: null },
+    };
+  }
   if (classifiedReason) {
     return {
       title: 'This turn did not complete',
@@ -723,6 +924,20 @@ export function translateChatError(
       retryable: false,
     };
 
+  if (code === AGENT_START_CANCELLED_CODE)
+    return {
+      title: 'Not sent',
+      body: 'You stopped this message before it was sent.',
+      retryable: false,
+    };
+
+  if (code === AGENT_CONFIGURATION_CHANGED_CODE)
+    return {
+      title: 'Not sent',
+      body: "Your agents changed just now, so this wasn't sent. Send it again.",
+      retryable: false,
+    };
+
   if (code === MODEL_PROVIDER_AMBIGUOUS_CODE) {
     return {
       title: 'Station can’t choose a provider',
@@ -732,24 +947,8 @@ export function translateChatError(
     };
   }
 
-  if (code === ENGINE_SIGN_IN_REQUIRED_CODE) {
-    return {
-      title: 'Sign in to this engine',
-      body: text || 'This engine needs you to sign in before it can run.',
-      hint: "Sign in from the engine's page in Customize, then start a new chat.",
-      // Signing in lets the engine run later turns; it does not resend this
-      // one, and without a new chat this conversation is where they go.
-      callerHints: {
-        noSend: true,
-        noNewChat:
-          "Signing in from the engine's page in Customize lets this engine run again. It does not resend this message.",
-        // No "resend" even in the negative: this caller cannot send at all.
-        neither:
-          "Signing in from the engine's page in Customize lets this engine run again. This message is not delivered by signing in.",
-      },
-      retryable: false,
-    };
-  }
+  if (code === ENGINE_SIGN_IN_REQUIRED_CODE)
+    return engineSignInTranslation(text, engineName);
 
   if (code === STATION_AGENT_TURN_FAILED_CODE) {
     return {

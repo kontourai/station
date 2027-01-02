@@ -1,0 +1,19 @@
+{
+  "revision": "f2bd765b48592984c2ab9d4a4fb2b37f364c0451",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reread what these pages say about backups and update rollback: an update now also leaves the separate copies beside an acquired checkout (checkout-N-worktrees) alone. The CLI reference and the runtime page name them; the ADR speaks of the backup as a whole, local speech of media-tools, the ACP page of engine profiles, and the config page of files whose class did not change.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

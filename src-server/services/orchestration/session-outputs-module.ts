@@ -5,13 +5,17 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import type { DeclaredOutputDescriptor } from '@kontourai/station-contracts/session-output-declaration';
 import {
   SESSION_OUTPUTS_V1,
+  type SessionOutputFolderFile,
   type SessionOutputInspection,
   type SessionOutputItem,
   type SessionOutputsPage,
 } from '@kontourai/station-contracts/session-outputs';
 import { TASK_DECLARED_OUTPUT_KEEP_V1 } from '@kontourai/station-contracts/task-graph';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import { isCanonicalPathStrictlyWithin } from '../../utils/path-containment.js';
+import {
+  isCanonicalPathStrictlyWithin,
+  isMissingPathError,
+} from '../../utils/path-containment.js';
 import {
   TaskDeclaredOutputKeepConflictError,
   TaskDeclaredOutputKeepDeletedError,
@@ -49,7 +53,11 @@ type SessionOutputsReadOutcome =
 type SessionOutputInspectOutcome =
   | { status: 'found'; inspection: SessionOutputInspection }
   | { status: 'not-found' }
-  | { status: 'unavailable' };
+  /**
+   * `changed`: it was read, and is not what the agent delivered any more.
+   * `folderGone`: the folder it was in isn't there, and nobody has a copy.
+   */
+  | { status: 'unavailable'; changed?: true; folderGone?: true };
 type SessionOutputKeepOutcome =
   | {
       status: 'kept';
@@ -114,6 +122,15 @@ export interface SessionOutputsModule {
     >;
   }): Promise<SessionOutputKeepOutcome>;
 }
+
+/** Changed, moved or deleted since the agent delivered it. */
+class DeliveredFileChangedError extends Error {}
+
+/** Not there any more, though its folder is. */
+class DeliveredFileGoneError extends DeliveredFileChangedError {}
+
+/** The chat's folder isn't there any more, such as a removed separate copy. */
+class DeliveredFolderGoneError extends Error {}
 
 function bounded(value: unknown, max: number): value is string {
   return typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= max;
@@ -209,6 +226,16 @@ function authorityKey(authority: SessionReadAuthority): string {
   return `${authority.mode}:${authority.tenantExecutionContext?.tenantId ?? ''}:${authority.userId}`;
 }
 
+async function openFolder(root: string): Promise<WorkspaceBinding> {
+  return bindWorkspace(root).catch((error: unknown) => {
+    if (isMissingPathError(error))
+      throw new DeliveredFolderGoneError('the folder is gone', {
+        cause: error,
+      });
+    throw error;
+  });
+}
+
 async function bindWorkspace(root: string): Promise<WorkspaceBinding> {
   const resolved = await realpath(root);
   return {
@@ -245,29 +272,46 @@ function jpegDimensions(
   return undefined;
 }
 
-async function inspectFile(
+type DeliveredFile = Extract<
+  DeclaredOutputDescriptor,
+  { kind: 'workspace-file' }
+>;
+
+/** The delivered file's bytes from the chat's folder, if it is still that one. */
+async function readFolderFile(
   workspace: WorkspaceBinding,
-  descriptor: Extract<DeclaredOutputDescriptor, { kind: 'workspace-file' }>,
-  base: SessionOutputItem,
-): Promise<SessionOutputInspection> {
+  descriptor: DeliveredFile,
+): Promise<Buffer> {
   await revalidateGuardedDirectories(workspace.root, workspace.rootDirectories);
   const target = resolve(workspace.root, descriptor.relativePath);
   if (!isCanonicalPathStrictlyWithin(workspace.root, target))
     throw new Error('outside workspace');
   const parent = dirname(target);
-  const parentDirectories = await bindGuardedDirectories(parent);
-  const link = await lstat(target);
-  if (link.isSymbolicLink() || !link.isFile()) throw new Error('not regular');
-  if (constants.O_NOFOLLOW === undefined) throw new Error('no no-follow');
-  const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const gone = (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+      throw new DeliveredFileGoneError('the file is gone', { cause: error });
+    throw error;
+  };
+  const parentDirectories = await bindGuardedDirectories(parent).catch(gone);
+  const path = await lstat(target).catch(gone);
+  if (path.isSymbolicLink() || !path.isFile())
+    throw new DeliveredFileChangedError('it is a link or not a file');
+  // Windows has no O_NOFOLLOW. There the opened file is proven to be the one
+  // just looked at, and the path is looked at again after the read.
+  const file = await open(
+    target,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
+  ).catch(gone);
   try {
     const before = await file.stat();
     if (
       !before.isFile() ||
+      before.dev !== path.dev ||
+      before.ino !== path.ino ||
       before.size !== descriptor.length ||
       before.size > 5 * 1024 * 1024
     )
-      throw new Error('changed');
+      throw new DeliveredFileChangedError('it is another file or size');
     const bytes = Buffer.alloc(before.size);
     let offset = 0;
     while (offset < bytes.length) {
@@ -281,7 +325,7 @@ async function inspectFile(
       offset += read.bytesRead;
     }
     const after = await file.stat();
-    const final = await lstat(target);
+    const final = await lstat(target).catch(gone);
     if (
       offset !== before.size ||
       before.dev !== after.dev ||
@@ -293,57 +337,79 @@ async function inspectFile(
       final.ino !== before.ino ||
       createHash('sha256').update(bytes).digest('hex') !== descriptor.digest
     )
-      throw new Error('changed');
+      throw new DeliveredFileChangedError('its contents changed');
     await revalidateGuardedDirectories(parent, parentDirectories);
     await revalidateGuardedDirectories(
       workspace.root,
       workspace.rootDirectories,
     );
-    if (isBoundedSafePng(bytes))
-      return {
-        version: SESSION_OUTPUTS_V1,
-        item: base,
-        kind: 'image',
-        mediaType: 'image/png',
-        data: bytes.toString('base64'),
-        width: bytes.readUInt32BE(16),
-        height: bytes.readUInt32BE(20),
-      };
-    const jpeg = jpegDimensions(bytes);
-    if (jpeg)
-      return {
-        version: SESSION_OUTPUTS_V1,
-        item: base,
-        kind: 'image',
-        mediaType: 'image/jpeg',
-        data: bytes.toString('base64'),
-        ...jpeg,
-      };
-    const declared = descriptor.mediaType?.toLowerCase() ?? '';
-    if (
-      !declared.includes('html') &&
-      !declared.includes('svg') &&
-      !declared.includes('pdf') &&
-      bytes.length <= MAX_PREVIEW_TEXT_BYTES &&
-      !bytes.some(
-        (byte) => byte === 0 || byte < 0x08 || (byte > 0x0d && byte < 0x20),
-      )
-    ) {
-      try {
-        return {
-          version: SESSION_OUTPUTS_V1,
-          item: base,
-          kind: 'text',
-          text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
-        };
-      } catch {
-        /* inert metadata below */
-      }
-    }
-    return { version: SESSION_OUTPUTS_V1, item: base, kind: 'metadata' };
+    return bytes;
   } finally {
     await file.close();
   }
+}
+
+/** How the window shows a delivered file, by what its bytes are. */
+function presentFile(
+  bytes: Buffer,
+  descriptor: DeliveredFile,
+  base: SessionOutputItem,
+): SessionOutputInspection {
+  if (isBoundedSafePng(bytes))
+    return {
+      version: SESSION_OUTPUTS_V1,
+      item: base,
+      kind: 'image',
+      mediaType: 'image/png',
+      data: bytes.toString('base64'),
+      width: bytes.readUInt32BE(16),
+      height: bytes.readUInt32BE(20),
+    };
+  const jpeg = jpegDimensions(bytes);
+  if (jpeg)
+    return {
+      version: SESSION_OUTPUTS_V1,
+      item: base,
+      kind: 'image',
+      mediaType: 'image/jpeg',
+      data: bytes.toString('base64'),
+      ...jpeg,
+    };
+  // By its name too: not every agent says what a file is, and the source of a
+  // page is nothing to read in its place.
+  const declared = `${descriptor.mediaType ?? ''} ${
+    /[^.]*$/.exec(descriptor.relativePath)?.[0] ?? ''
+  }`.toLowerCase();
+  if (
+    !/html?\b/.test(declared) &&
+    !declared.includes('svg') &&
+    !declared.includes('pdf') &&
+    bytes.length <= MAX_PREVIEW_TEXT_BYTES &&
+    !bytes.some(
+      (byte) => byte === 0 || byte < 0x08 || (byte > 0x0d && byte < 0x20),
+    )
+  ) {
+    try {
+      return {
+        version: SESSION_OUTPUTS_V1,
+        item: base,
+        kind: 'text',
+        text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+      };
+    } catch {
+      /* inert metadata below */
+    }
+  }
+  return { version: SESSION_OUTPUTS_V1, item: base, kind: 'metadata' };
+}
+
+function folderFileAfter(error: unknown): SessionOutputFolderFile {
+  if (
+    error instanceof DeliveredFileGoneError ||
+    error instanceof DeliveredFolderGoneError
+  )
+    return 'gone';
+  return error instanceof DeliveredFileChangedError ? 'changed' : 'unreadable';
 }
 
 export function createSessionOutputsModule(input: {
@@ -353,6 +419,7 @@ export function createSessionOutputsModule(input: {
     | 'readDeclaredOutputDescriptor'
     | 'readSessionByThread'
     | 'issueDeclaredOutputCursor'
+    | 'readDeliveredFile'
     | 'readDeclaredOutputCursor'
   >;
   canReadSession: (
@@ -360,6 +427,11 @@ export function createSessionOutputsModule(input: {
     authority: SessionReadAuthority,
   ) => boolean;
   workspaceForSession: (sessionId: string) => string | undefined;
+  /** Why a permitted reader got `unavailable`, for Station's own log. */
+  reportUnavailable?: (
+    read: { action: 'list' | 'inspect'; sessionId: string; eventId?: string },
+    error: unknown,
+  ) => void;
   pullRequestResolver?: {
     readCurrent(input: {
       provider: string;
@@ -475,7 +547,11 @@ export function createSessionOutputsModule(input: {
           ...(next ? { cursor: next } : {}),
         };
         return { status: 'found', page: result };
-      } catch {
+      } catch (error) {
+        input.reportUnavailable?.(
+          { action: 'list', sessionId: request.sessionId },
+          error,
+        );
         return { status: 'unavailable' };
       }
     },
@@ -507,19 +583,51 @@ export function createSessionOutputsModule(input: {
               kind: 'metadata',
             },
           };
+        const { descriptor } = candidate;
         const root = input.workspaceForSession(request.sessionId);
-        if (!root) return { status: 'unavailable' };
-        const workspace = await bindWorkspace(root);
-        const inspection = await inspectFile(
-          workspace,
-          candidate.descriptor,
-          candidate,
+        const kept = input.eventStore.readDeliveredFile(
+          request.sessionId,
+          descriptor.digest,
         );
+        const readFolder = async () => {
+          if (!root) throw new Error('the chat has no working folder');
+          return readFolderFile(await openFolder(root), descriptor);
+        };
+        const { bytes, folderFile } = await readFolder().then(
+          (bytes) => ({ bytes, folderFile: 'same' as const }),
+          (error: unknown) => {
+            // Without a copy, what is wrong with the folder is the answer.
+            if (!kept) throw error;
+            return { bytes: kept, folderFile: folderFileAfter(error) };
+          },
+        );
+        const inspection: SessionOutputInspection = {
+          ...presentFile(bytes, descriptor, candidate),
+          folderFile,
+          ...(kept ? { keptRef: `sha256-${descriptor.digest}` } : {}),
+        };
         return permitted(request.sessionId, request.authority, request.current)
           ? { status: 'found', inspection }
           : { status: 'not-found' };
-      } catch {
-        return { status: 'unavailable' };
+      } catch (error) {
+        input.reportUnavailable?.(
+          {
+            action: 'inspect',
+            sessionId: request.sessionId,
+            eventId: request.eventId,
+          },
+          error,
+        );
+        if (!permitted(request.sessionId, request.authority, request.current))
+          return { status: 'not-found' };
+        return {
+          status: 'unavailable',
+          ...(error instanceof DeliveredFileChangedError
+            ? { changed: true }
+            : error instanceof DeliveredFolderGoneError
+              ? { folderGone: true }
+              : {}),
+        };
       }
     },
     async keep(request) {

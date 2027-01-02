@@ -1,0 +1,7 @@
+{
+  "revision": "c9daf91a2a23913d7878db1b83cc61f0b52a61d9",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked the one changed line in the cited desktop build guide: which Ubuntu release the clean-checkout CI lane uses. This decision makes no claim about CI images.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]}
+  ]
+}

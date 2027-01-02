@@ -69,6 +69,8 @@ async function station(
     preview?: boolean;
     /** Other approved application origins (ALLOWED_ORIGINS). */
     allowedBrowserOrigins?: string[];
+    signedInOrOut?: (request: Request) => void;
+    dynamicRoutesEnabled?: () => boolean;
   } = {},
 ) {
   const origin = input.origin ?? ORIGIN;
@@ -105,7 +107,14 @@ async function station(
   const app = new Hono();
   app.route(
     '/api/account-auth',
-    createDeploymentAuthenticationRoutes(accounts),
+    createDeploymentAuthenticationRoutes(
+      accounts,
+      undefined,
+      undefined,
+      [],
+      input.signedInOrOut,
+      input.dynamicRoutesEnabled,
+    ),
   );
 
   async function call(
@@ -1123,9 +1132,44 @@ describe('member passkeys over the production account routes', () => {
     expect((await signIn(home, new Browser(ORIGIN), device)).status).toBe(200);
   });
 
+  test.each([false, true])(
+    'passkey sign-in and logout notify the device with dynamic routes enabled=%s',
+    async (enabled) => {
+      const changes: string[] = [];
+      const target = await station({
+        signedInOrOut: (request) => changes.push(new URL(request.url).pathname),
+        dynamicRoutesEnabled: () => enabled,
+      });
+      const device = new Device();
+      const browser = new Browser(ORIGIN);
+      expect((await signUp(target, browser, device, 'visitor')).status).toBe(
+        200,
+      );
+      expect(await target.session(browser)).toBeDefined();
+      changes.length = 0;
+      expect((await target.call(browser, '/sign-out', {})).status).toBe(200);
+      expect(await target.session(browser)).toBeUndefined();
+      expect((await signIn(target, browser, device)).status).toBe(200);
+      expect(await target.session(browser)).toBeDefined();
+      expect(changes).toEqual([
+        '/api/account-auth/sign-out',
+        '/api/account-auth/passkey/sign-in',
+      ]);
+    },
+  );
+
   test('an approved application origin that is not the authentication origin starts no passkey ceremony', async () => {
     const app = 'https://app.example.test';
-    const target = await station({ allowedBrowserOrigins: [app] });
+    let enabled = false;
+    const target = await station({
+      allowedBrowserOrigins: [app],
+      dynamicRoutesEnabled: () => enabled,
+    });
+    const off = await target.app.request(`${app}/api/account-auth`);
+    expect(await off.json()).toEqual({
+      data: target.accounts.service.describe(),
+    });
+    enabled = true;
     for (const [url, origin, offersPasskeys] of [
       [ORIGIN, undefined, true],
       [app, undefined, false],

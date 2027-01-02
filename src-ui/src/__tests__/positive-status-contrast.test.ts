@@ -13,6 +13,11 @@ const KIT_TOKENS = readFileSync(
   'utf8',
 );
 
+const KIT_STYLES = readFileSync(
+  resolve(process.cwd(), 'node_modules/@kontourai/ui/react/styles.css'),
+  'utf8',
+);
+
 type Theme = 'dark' | 'light';
 type Channel = 'default' | 'nightly';
 type Tone = 'positive' | 'caution' | 'negative' | 'active';
@@ -44,112 +49,61 @@ function kitBlock(theme: Theme): string {
   return KIT_TOKENS.slice(start, KIT_TOKENS.indexOf('\n}', start));
 }
 
-function themedHex(source: string, token: string, theme: Theme): string {
-  if (source === KIT_TOKENS) {
-    const [value] = hexValues(kitBlock(theme), token);
-    if (!value) throw new Error(`kit ${theme} block does not set ${token}`);
-    return value;
-  }
-  // Station's index.css declares each of these once per mode, dark first.
-  const values = hexValues(source, token);
-  return values[theme === 'dark' ? 0 : 1]!;
+function themedHex(token: string, theme: Theme): string {
+  const [value] = hexValues(kitBlock(theme), token);
+  if (!value) throw new Error(`kit ${theme} block does not set ${token}`);
+  return value;
 }
 
 const TONES: Record<
   Tone,
   {
-    oldFill: string;
     background: [source: string, token: string];
     foreground: [source: string, token: string];
     border: string;
   }
 > = {
   positive: {
-    oldFill: '--k-positive',
     background: [STATION_CSS, '--success-bg'],
     foreground: [STATION_CSS, '--success-text'],
     border: '--success-border',
   },
   caution: {
-    oldFill: '--k-caution',
     background: [STATION_CSS, '--warning-bg'],
     foreground: [STATION_CSS, '--warning-text'],
     border: '--warning-border',
   },
   negative: {
-    oldFill: '--k-negative',
     background: [STATION_CSS, '--error-bg'],
     foreground: [STATION_CSS, '--error-text'],
     border: '--error-border',
   },
   active: {
-    oldFill: '--k-active',
     background: [KIT_TOKENS, '--k-panel-raised'],
     foreground: [KIT_TOKENS, '--k-text'],
     border: '--k-active',
   },
 };
 
-function oldForeground(channel: Channel, theme: Theme): string {
-  if (channel === 'default') {
-    return themedHex(KIT_TOKENS, '--k-brand-contrast', theme);
-  }
-  // A channel's light block wins in light mode when it sets the token;
-  // otherwise its base block applies to both modes.
-  const block = (suffix: string) =>
-    STATION_CSS.match(
-      new RegExp(
-        `:root\\[data-app-channel="${channel}"\\]${suffix}\\s*{[^}]*--k-brand-contrast:\\s*(#[0-9a-f]{6})`,
-        'i',
-      ),
-    )?.[1];
-  return (
-    (theme === 'light' ? block('\\[data-theme="light"\\]') : undefined) ??
-    block('') ??
-    ''
-  );
-}
-
 describe('StatusBadge tone contrast (station#923)', () => {
-  test('pins the vendored filled-tone regression across every channel and theme', () => {
-    // This intentionally pins the VENDORED kit values. If the kit fixes its
-    // own filled-tone contract, this tripwire should red so Station can remove
-    // or reconsider its overrides—not be silenced by bumping these numbers.
-    const expected: Record<Tone, Record<Channel, [number, number]>> = {
-      positive: {
-        default: [10.43, 4.81],
-        nightly: [10.43, 4.81],
-      },
-      caution: {
-        default: [10.7, 5.93],
-        nightly: [10.7, 5.93],
-      },
-      negative: {
-        default: [7.4, 5.07],
-        nightly: [7.4, 5.07],
-      },
-      active: {
-        default: [8.06, 4.71],
-        nightly: [8.06, 4.71],
-      },
-    };
-
-    for (const [tone, config] of Object.entries(TONES) as [
-      Tone,
-      (typeof TONES)[Tone],
-    ][]) {
-      for (const channel of CHANNELS) {
-        for (const [themeIndex, theme] of THEMES.entries()) {
-          const ratio = contrastRatio(
-            themedHex(KIT_TOKENS, config.oldFill, theme),
-            oldForeground(channel, theme),
-          );
-          expect(ratio, `${tone}/${channel}/${theme}`).toBeCloseTo(
-            expected[tone][channel][themeIndex]!,
-            2,
-          );
-        }
-      }
+  test('the kit fills each tone behind its own readable text color', () => {
+    // Until ui 1.18 a filled tone used the brand's text color, which failed AA.
+    // Station's quiet `.tone-*` pairs are now a choice of look. If the kit goes
+    // back, a badge that Station does not repaint would be unreadable.
+    for (const tone of ['positive', 'caution', 'negative', 'active'] as const) {
+      const rule = KIT_STYLES.match(
+        new RegExp(`^\\.tone-${tone} {[^}]+}`, 'm'),
+      )?.[0];
+      expect(rule, tone).toContain('color: var(--k-status-contrast)');
+      expect(rule, tone).toContain(`background: var(--k-${tone})`);
+      for (const theme of THEMES)
+        expect(
+          contrastRatio(
+            themedHex(`--k-${tone}`, theme),
+            themedHex('--k-status-contrast', theme),
+          ),
+          `${tone}/${theme}`,
+        ).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -174,7 +128,7 @@ describe('StatusBadge tone contrast (station#923)', () => {
           '--k-negative',
           '--k-active',
           '--k-neutral',
-        ].map((token) => [token, themedHex(KIT_TOKENS, token, theme)]),
+        ].map((token) => [token, themedHex(token, theme)]),
       ]);
     for (const tone of STATE_TONES) {
       const dark = stateToneColours(tone, palette('dark'));

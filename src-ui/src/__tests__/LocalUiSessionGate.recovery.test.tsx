@@ -8,7 +8,7 @@ import { resetLocalUiBootstrapForTests } from '../lib/local-ui-bootstrap';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 vi.mock('../components/GuidedConnect', () => ({
-  GuidedConnect: ({
+  default: ({
     onSessionEstablished,
   }: {
     onSessionEstablished?: () => void;

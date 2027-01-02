@@ -1,0 +1,7 @@
+{
+  "revision": "d40722d681af8e5bc4bb86b27d8de56f94f3db98",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Focus-after-Cite sentence: on a phone citing raises the keyboard, with the native apps each relying on a shell hook (Android keyboard window, iOS input-delegate hook) documented in native-capabilities.md. Matches SelectionCite.kt and CiteKeyboard.swift.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

@@ -39,18 +39,22 @@
 }
 
 /* A full-screen dock on a computer has its bar there too, and a notice stood
-   on its settings, menu and hide controls. The same rule: a notice starts
+   on its settings, menu and hide controls. So does a side dock, whose bar
+   stands under the toolbar at every width. The same rule: a notice starts
    under the bar. The Chat workspace bar is a 44px row where the classic bar
-   is a 28px one, inside the same padding and edge. A dock that is not full
-   screen has its bar down the window, clear of a notice. */
+   is a 28px one, inside the same padding and edge. */
 :root:has(
-  .chat-dock.is-maximized .chat-dock__header:not(.chat-dock__mobile-header)
+  .chat-dock:is(.is-maximized, .chat-dock--left, .chat-dock--right)
+    .chat-dock__header:not(.chat-dock__mobile-header)
 ) {
   --notice-chat-bar-clearance: var(--chat-dock-header-height);
 }
 
 :root:has(
-  :is(.chat-dock.is-maximized, .chat-workspace-pane--fullscreen)
+  :is(
+      .chat-dock:is(.is-maximized, .chat-dock--left, .chat-dock--right),
+      .chat-workspace-pane--fullscreen
+    )
     .chat-workspace-header:not([data-mobile])
 ) {
   --notice-chat-bar-clearance: calc(
@@ -60,10 +64,66 @@
   );
 }
 
+/* A bottom dock's bar is wherever its height puts it: collapsed on the
+   window's foot, half open, or dragged up near the toolbar. The notice stack
+   keeps to the room between the toolbar (or a Project's bar, whichever sits
+   lower, as the stack's own top does) and the dock's top edge
+   (`--notice-dock-cap`, NotificationContainer.css), so a tall stack scrolls
+   instead of running onto the bar. Once that room is too short for a card
+   (under 120px), the stack starts under the bar instead. The clamp is a
+   step: 0px while there is room, and the room plus the bar's depth once
+   there is not.
+   `--dock-bottom-clearance` is the dock's whole footprint, mid-drag too. */
+:root:has(.chat-dock--bottom:not(.is-maximized)):not(
+  :has(.chat-workspace-pane--fullscreen)
+) {
+  /* On a computer an open dock's row never takes the page's floor
+     (`--dock-page-floor`, index.css), however far up it is dragged. The
+     room is measured under the toolbar, then loses what a Project's bar
+     below the toolbar takes (`--notification-project-bar-edge`). */
+  --notice-dock-room: calc(
+    max(
+      calc(
+        100dvh -
+        var(--app-toolbar-height, 46px) -
+        var(--safe-top, 0px) -
+        var(--dock-bottom-clearance, 0px)
+      ),
+      var(--dock-page-floor, 0px)
+    ) -
+    max(
+      0px,
+      var(--notification-project-bar-edge, 0px) -
+      var(--app-toolbar-height, 46px) -
+      var(--safe-top, 0px)
+    )
+  );
+  --notice-chat-bar-clearance: clamp(
+    0px,
+    (120px - var(--notice-dock-room)) *
+    10000,
+    var(--notice-dock-room) +
+    var(--notice-dock-bar, var(--chat-dock-header-height))
+  );
+  --notice-dock-cap: calc(
+    var(--notice-dock-room) -
+    16px +
+    var(--notice-chat-bar-clearance) *
+    100
+  );
+}
+
+:root:has(.chat-dock--bottom .chat-workspace-header:not([data-mobile])) {
+  --notice-dock-bar: calc(
+    var(--chat-dock-header-height) +
+    var(--st-touch) -
+    var(--chat-header-hit, 28px)
+  );
+}
+
 /* The phone's Back to Chats button (`ChatsBackMark`). The arrow keeps the
    44px box it has alone, so it does not move when its mark arrives; the mark
-   (a working dot, an unread count, or both) follows on the arrow's centre
-   line, drawn into the box's spare room. */
+   follows on the arrow's centre line, drawn into the box's spare room. */
 :is(.chat-dock__mobile-header, .chat-workspace-header) .chats-back {
   gap: 0;
   /* Stated here, with the glyph size and no border of its own: the shared
@@ -83,73 +143,80 @@
   inline-size: var(--st-touch);
 }
 
-.chats-back__behind {
-  display: inline-flex;
+/* The one mark on a button that opens the chats (`ChatsMark`). Told apart by
+   its shape: full, turning, empty. */
+.chats-mark {
+  display: grid;
   flex: none;
-  align-items: center;
-  gap: var(--k-space-1);
-  margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-2);
-}
-
-/* The inbox toggle carries the working chats' count, and a dot for unread
-   replies; both facts are also in its name. */
-.chat-dock__inbox-toggle {
-  position: relative;
-}
-
-.chat-dock__inbox-working {
-  position: absolute;
-  top: -2px;
-  right: -4px;
-  display: inline-flex;
-  min-width: 15px;
-  height: 15px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border: var(--k-border-thin, 1px) solid currentColor;
-  border-radius: var(--radius-pill);
-  /* The status hue as text on the raised panel: a pair the design tokens
-     hold to text contrast in every theme. A filled green with the accent's
-     on-colour was not a pair (an accent override changed one side only). */
-  background: var(--k-panel-raised);
+  place-items: center;
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
   color: var(--k-positive);
+}
+.chats-mark:is([data-mark="needs-you"], [data-mark="unread"])::before {
+  content: "";
+  box-sizing: border-box;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  border-radius: 50%;
+}
+.chats-mark[data-mark="needs-you"]::before {
+  background: var(--k-caution);
+}
+.chats-mark[data-mark="unread"]::before {
+  border: 2px solid var(--k-text-muted);
+}
+/* Drawn into the arrow box's spare room. */
+.chats-back > .chats-mark {
+  margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-1);
+}
+
+/* Open, "Chats" stands over the list and the chat's title over the chat. The
+   list publishes its own width (`ChatDockInboxPanel`), whatever sets it. */
+.chat-list-heading {
+  display: inline-flex;
+  flex: 0 1
+    calc(var(--chat-list-width, 300px) - var(--chat-list-heading-inset, 0px));
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-2);
+  min-inline-size: max-content;
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.chat-dock__header .chat-list-heading {
+  --chat-list-heading-inset: calc(var(--k-space-3) + var(--k-space-1));
+  padding-inline-start: 0;
+}
+
+/* Closed, the toggle says "Chats" and wears the one mark. */
+.chat-dock__inbox-toggle--closed {
+  flex: none;
+  min-block-size: 28px;
+  padding-inline: var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-control);
   font-size: var(--k-text-sm);
   font-weight: 600;
-  line-height: 1;
-  animation: chat-dock-status-arrive var(--motion-base) var(--ease-spring);
+  white-space: nowrap;
 }
-
-.chat-dock__inbox-toggle[data-unread]::after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  right: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-primary);
+.chat-dock__inbox-toggle--closed:hover {
+  border-color: var(--k-line-strong);
+  opacity: 1;
 }
-
-/* A working chat's row in the More menu, and a phone's Back to Chats while a
-   chat behind the one on screen is working: the same green as the badge. */
+.closed-chats {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+/* A working chat's row in the More menu. */
 .chat-dock__working-glyph {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--success-text);
-}
-
-@keyframes chat-dock-status-arrive {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 .chat-dock__inventory-button {
@@ -209,6 +276,19 @@
   min-height: var(--touch-target-min);
   padding: 0;
 }
+/* One size and colour for every icon in the bar: the list's tools are shared
+   buttons, a size smaller and greyer by default. */
+.chat-dock__mobile-header
+  :is(.app-toolbar__icon-btn, .action-overflow__trigger):not(.is-active) {
+  color: var(--k-text);
+  font-size: var(--st-prose);
+}
+/* On the others' centre line: as text it would sit on its font's baseline.
+   Dots drawn at the others' line weight look fainter than lines do. */
+.chat-dock__mobile-header .mobile-inbox__more svg {
+  display: block;
+  stroke-width: 2.6;
+}
 /* The bar's controls and the Chats list's own tools are drawn in document
    order (`dockChromeActions`): no `order` here, so focus follows the eye. */
 .chat-dock__mobile-inbox-tools {
@@ -226,7 +306,14 @@
 .mobile-inbox__selection-heading {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: var(--k-space-2);
+}
+/* It stands where the bar's title did, in the same type. */
+.mobile-inbox__selection-heading strong {
+  font-size: var(--st-heading);
+  font-weight: 600;
+  line-height: 1.2;
 }
 .chat-dock__mobile-header--child .chat-dock__mobile-leading:empty {
   display: none;

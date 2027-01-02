@@ -80,7 +80,29 @@
 
     "src-ui/src/components/voice/ChatVoiceCall.tsx",
 
-    "src-ui/src/components/voice/useCallKeys.ts"
+    "src-ui/src/components/voice/useCallKeys.ts",
+
+    "src-ui/src/providers/voice/VoiceRuntime.tsx",
+
+    "src-ui/src/providers/voice/speechChoice.ts",
+
+    "src-ui/src/providers/voice/__tests__/voice-startup.test.tsx",
+
+    "src-ui/src/components/voice/DictationDestination.tsx",
+
+    "src-ui/src/components/voice/DictationSetup.tsx",
+
+    "src-ui/src/components/voice/SpeechReadiness.tsx",
+
+    "src-ui/src/components/voice/speechTools.ts",
+
+    "src-ui/src/components/voice/useDictationEntry.ts",
+
+    "src-ui/src/__tests__/DictationSetup.test.tsx",
+
+    "src-ui/src/__tests__/VoiceFeaturesSection.test.tsx",
+
+    "src-ui/src/components/voice/speechRecipient.ts"
   ],
 
   "checks": [

@@ -1,0 +1,13 @@
+{
+  "revision": "f8203c0f61f367d216d666d8c293da4f70d9541f",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"One sentence added about the words for Detailed; the terms and links the citing pages use are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One sentence added about the words for Detailed; the terms and links the citing pages use are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"One sentence added about the words for Detailed; the terms and links the citing pages use are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"A table of the Detailed sentences was added; the installation analytics part is unchanged.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

@@ -204,3 +204,66 @@ test('Escape closes More actions from its trigger, and focus stays on the trigge
     await browser.close();
   }
 });
+
+test('room clocks, titles and action names follow changes to browser locale and time zone', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    `
+import {createRoot} from 'react-dom/client';
+import {RoomConversation} from './src-ui/src/components/room/RoomConversation';
+const rows = [30, 31].map(minute => ({
+  id: String(minute), kind: 'message', text: 'Hello',
+  author: {id: 'ana', label: 'Ana', agent: false},
+  at: new Date(Date.UTC(2026, 10, 3, 9, minute)).toISOString(),
+  actions: <button>Reply</button>,
+}));
+createRoot(document.getElementById('root')).render(
+  <RoomConversation label="Conversation" rows={rows} />);
+`,
+    [],
+    TOUCH_PHONE,
+  );
+  try {
+    const session = await page.context().newCDPSession(page);
+    const more = page.getByRole('button', { name: /^More actions/ }).last();
+    for (const [locale, timezoneId, clock, gutter] of [
+      ['en_US', 'America/Denver', '2:30 AM', '2:31'],
+      ['en_US', 'Asia/Tokyo', '6:30 PM', '6:31'],
+      ['de_DE', 'Asia/Tokyo', '18:30', '18:31'],
+    ] as const) {
+      await session.send('Emulation.setLocaleOverride', { locale });
+      await session.send('Emulation.setTimezoneOverride', { timezoneId });
+      // Opening actions rerenders the same rows and reveals the stacked time.
+      await more.tap();
+      const stacked = page.locator('.room-row__gutter-time');
+      await stacked.waitFor();
+      expect(await page.locator('.room-row__time').textContent()).toBe(clock);
+      expect(await stacked.textContent()).toBe(gutter);
+      // Use the browser's own locale data. Node's ICU may space the same
+      // date differently even when the browser rendered it correctly.
+      const expected = await page.evaluate(() => {
+        const at = new Date('2026-11-03T09:31:00Z');
+        const time = { hour: 'numeric', minute: '2-digit' } as const;
+        return {
+          instant: at.toISOString(),
+          short: at.toLocaleTimeString([], time),
+          full: at.toLocaleString([], {
+            ...time,
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          }),
+        };
+      });
+      expect(await stacked.getAttribute('datetime')).toBe(expected.instant);
+      expect(await stacked.getAttribute('title')).toBe(expected.full);
+      expect(await more.getAttribute('aria-label')).toBe(
+        `More actions for Ana's message at ${expected.short}`,
+      );
+      await page.keyboard.press('Escape');
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

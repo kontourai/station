@@ -11,6 +11,7 @@ import {
   type UsageRollupQuery,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
+import { UsageTable } from './UsageTable';
 import { usageRowCost, usageRowValue } from './usage-view-model';
 
 type LocalQuery = Pick<
@@ -33,56 +34,55 @@ export function OutsideEngineUsage({
 }) {
   if (!rows.length) return null;
   return (
-    <div className="usage-rollup__table-wrap">
-      <table className="usage-views__outside-engines">
-        <caption>Outside engines, by engine and provider</caption>
-        <thead>
-          <tr>
-            <th scope="col">Engine</th>
-            <th scope="col">Current subscription</th>
-            <th scope="col">Tokens</th>
-            <th scope="col">Cost</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
+    <UsageTable
+      label="Outside engines, by engine and provider"
+      caption
+      rows={rows}
+      rowKey={(row) => row.key}
+      heading={{
+        label: 'Engine',
+        cell: (row) => engineDisplayLabel(row.provider) ?? row.provider,
+      }}
+      columns={[
+        {
+          label: 'Current subscription',
+          wide: true,
+          cell: (row) =>
+            (row.provider === 'claude' ||
+              row.provider === 'codex' ||
+              row.provider === 'muse') &&
+            row.receiptCount > 0 ? (
+              <Subscription
+                key={row.provider}
+                row={row}
+                query={query}
+                scope={scope}
+              />
+            ) : (
+              '—'
+            ),
+        },
+        {
+          label: 'Tokens',
+          cell: (row) =>
+            usageRowValue(row, 'tokens')?.toLocaleString() ?? 'Not reported',
+        },
+        {
+          label: 'Cost',
+          cell: (row) => {
             const source = usageCostSource(row, showEstimates, true);
             return (
-              <tr key={row.key}>
-                <th scope="row">
-                  {engineDisplayLabel(row.provider) ?? row.provider}
-                </th>
-                <td>
-                  {(row.provider === 'claude' ||
-                    row.provider === 'codex' ||
-                    row.provider === 'muse') &&
-                  row.receiptCount > 0 ? (
-                    <Subscription
-                      key={row.provider}
-                      row={row}
-                      query={query}
-                      scope={scope}
-                    />
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td>
-                  {usageRowValue(row, 'tokens')?.toLocaleString() ??
-                    'Not reported'}
-                </td>
-                <td>
-                  {usageRowCost(row, showEstimates)}
-                  {source !== '—' && (
-                    <div className="usage-views__cost-source">{source}</div>
-                  )}
-                </td>
-              </tr>
+              <>
+                {usageRowCost(row, showEstimates)}
+                {source !== '—' && (
+                  <div className="usage-views__cost-source">{source}</div>
+                )}
+              </>
             );
-          })}
-        </tbody>
-      </table>
-    </div>
+          },
+        },
+      ]}
+    />
   );
 }
 

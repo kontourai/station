@@ -86,7 +86,7 @@ const logger = createLogger({ name: 'terminal-sessions' });
 const scopeSchema = z
   .object({ projectId: z.string().min(1), bindingKey: z.string().min(1) })
   .strict();
-type TerminalSessionScope = z.infer<typeof scopeSchema>;
+export type TerminalSessionScope = z.infer<typeof scopeSchema>;
 const recordSchema = scopeSchema
   .extend({
     terminalId: z.string().uuid(),
@@ -439,7 +439,7 @@ export class TerminalSessions<Principal> {
    * having exited does not show the tree is gone, so they stay active (and
    * hold what they write to) until a later termination settles cleanly.
    */
-  private unsettled = new Set<string>();
+  private unsettled = new Map<string, LiveSession>();
   private commands: Promise<unknown> = Promise.resolve();
   private persistence: Promise<void> = Promise.resolve();
   private readonly ready: Promise<void>;
@@ -965,6 +965,8 @@ export class TerminalSessions<Principal> {
       .filter((record) => record.projectId === projectId)
       .map((record) => ({
         ...sessionView(record, false),
+        // Its own shell. The rest may outlive it, see `active`.
+        live: this.live.has(record.terminalId),
         // The process, not the record's status: a launch marked `failed`
         // (its output could not be written) can still be alive or still be
         // ending, and what one of them writes to is not free until it is
@@ -979,9 +981,29 @@ export class TerminalSessions<Principal> {
   }
 
   /**
-   * Ends every running session of a deleted Project, in every binding. Their
-   * records and history stay, like any ended terminal's, until retention
-   * expires them; a deleted Project's shells are never restored.
+   * Whether nothing is left of a terminal whose ending went wrong: looked for
+   * anew. False as well where nobody can tell.
+   */
+  async isGoneInternal(
+    scope: TerminalSessionScope,
+    terminalId: string,
+  ): Promise<boolean> {
+    await this.ready;
+    this.internalRecord(scope, terminalId);
+    // Its shell is still there: it is ended once more.
+    if (this.live.has(terminalId)) {
+      await this.stop(terminalId).catch(() => undefined);
+      return !this.live.has(terminalId) && !this.unsettled.has(terminalId);
+    }
+    const session = this.unsettled.get(terminalId);
+    if (!session || !(await session.process.isGone?.())) return false;
+    this.unsettled.delete(terminalId);
+    return true;
+  }
+
+  /**
+   * Ends every running session of a deleted Project, in every binding.
+   * `deleteProject` then removes what was typed and shown in them.
    */
   endProject(projectId: string) {
     return this.serialize(async () => {
@@ -998,6 +1020,33 @@ export class TerminalSessions<Principal> {
       }
       if (records.length) await this.persist();
       return records.length;
+    });
+  }
+
+  /** Whether anything typed or shown in this Project's terminals is kept. */
+  async hasHistory(projectId: string): Promise<boolean> {
+    await this.ready;
+    return [...this.records.values()].some(
+      (record) => record.projectId === projectId,
+    );
+  }
+
+  /**
+   * The Project is gone: ends its terminals and removes what was typed and
+   * shown in them, whoever used them. `false` when one could not be ended.
+   */
+  async deleteProject(projectId: string): Promise<boolean> {
+    await this.endProject(projectId);
+    return this.serialize(async () => {
+      let complete = true;
+      for (const record of [...this.records.values()]) {
+        if (record.projectId !== projectId) continue;
+        const { terminalId } = record;
+        if (this.live.has(terminalId) || this.stopping.has(terminalId))
+          complete = false;
+        else await this.retire(record);
+      }
+      return complete;
     });
   }
 
@@ -1450,6 +1499,11 @@ export class TerminalSessions<Principal> {
 
   private changed(terminalId: string): void {
     for (const listener of this.listeners) listener(terminalId);
+  }
+
+  /** A detached core no longer knows which supervisor workloads are alive. */
+  get isDisposed(): boolean {
+    return this.disposed;
   }
 
   async dispose(): Promise<void> {
@@ -2061,7 +2115,7 @@ export class TerminalSessions<Principal> {
           this.unsettled.delete(id);
         },
         (error: unknown) => {
-          this.unsettled.add(id);
+          this.unsettled.set(id, session);
           throw error;
         },
       )

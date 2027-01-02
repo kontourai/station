@@ -1,0 +1,7 @@
+{
+  "revision": "2dabf1407a6c954510b8ffcede8f33af866d4583",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new phone toolbar instructions against the Inbox count, fixed actions, responsive breadcrumb, account name and exact app toolbar inventory. The combined phone journey on 76bf2eaaf8 covered touch, Escape and reload. Device hardware remains outside the Chromium checks.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "revision": "146ad37100fa9540d1f986ff59ae442341f46496",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the desktop rail, mobile drawer, New chat handoff and breakpoint focus restoration. The drawer still returns to the visible toggle or a surviving ancestor. The workspace and Stations audits retain their pinned revisions. No change to Apps navigation, Board data, branding, or their permissions.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Checked the desktop rail, mobile drawer, New chat handoff and breakpoint focus restoration. The drawer still returns to the visible toggle or a surviving ancestor. The workspace and Stations audits retain their pinned revisions. No change to Apps navigation, Board data, branding, or their permissions.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the desktop rail, mobile drawer, New chat handoff and breakpoint focus restoration. The drawer still returns to the visible toggle or a surviving ancestor. The workspace and Stations audits retain their pinned revisions. No change to Apps navigation, Board data, branding, or their permissions.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Checked the desktop rail, mobile drawer, New chat handoff and breakpoint focus restoration. The drawer still returns to the visible toggle or a surviving ancestor. The workspace and Stations audits retain their pinned revisions. No change to Apps navigation, Board data, branding, or their permissions.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the desktop rail, mobile drawer, New chat handoff and breakpoint focus restoration. The drawer still returns to the visible toggle or a surviving ancestor. The workspace and Stations audits retain their pinned revisions. No change to Apps navigation, Board data, branding, or their permissions.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Checked the desktop rail, mobile drawer, New chat handoff and breakpoint focus restoration. The drawer still returns to the visible toggle or a surviving ancestor. The workspace and Stations audits retain their pinned revisions. No change to Apps navigation, Board data, branding, or their permissions.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced both header and Chat dock toggle events. The phone captures the opener before a toolbar replacement. Desktop folding and the persisted rail preference still belong to the same device controls.","inputs":["src-ui/src/components/project-sidebar/useProjectSidebarState.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"The added mounted regression checks a toolbar removed in the opening update. The earlier focus audit describes the breakpoint transition and remains historical browser evidence. This test covers wiring in jsdom.","inputs":["src-ui/src/__tests__/ProjectSidebarReturnFocus.test.tsx"]}
+  ]
+}

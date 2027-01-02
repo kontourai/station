@@ -7,6 +7,8 @@ import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import { getActiveRuntimeProjectSlug } from '../bootstrap/runtime-startup.js';
+import { closeWhenIdle } from '../mcp/tool-calls-under-way.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import { ManagedModelUnavailableError } from '../plugins/runtime-provider-resolution.js';
 import { hasNoStationEngineInstanceToBuild } from './agent-engine-classification.js';
 import type { PreparedRuntimeAgentInstance } from './runtime-agent-builder.js';
@@ -43,7 +45,7 @@ export async function reloadRuntimeAgents({
   memoryAdapters: Map<string, any>;
   mcpConfigs: Map<string, { disconnect(): Promise<void> }>;
   preparedMcpConfigs?: Map<string, { disconnect(): Promise<void> }>;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -236,7 +238,21 @@ export async function reloadRuntimeAgents({
 
   for (const [key, config] of retiredResources) {
     try {
-      const cleanup = config.disconnect();
+      const cleanup = closeWhenIdle(config, (error) => {
+        if (error === undefined) releaseRetiredResource?.(config);
+        else
+          logger.error('Retired MCP cleanup failed; ownership retained', {
+            mcp: key,
+            error,
+          });
+      });
+      if (!cleanup) {
+        retainRetiredResource?.(key, config);
+        logger.info('Replaced tool server stays until its tool has ended', {
+          mcp: key,
+        });
+        continue;
+      }
       const settled = await awaitSettlementWithin(
         cleanup,
         retiredResourceCleanupTimeoutMs,

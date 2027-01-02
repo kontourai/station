@@ -2450,7 +2450,7 @@ function setTextAreaValue(editor: HTMLTextAreaElement, value: string): void {
 function settledAdoptionFailure(status: string): string {
   if (
     status.includes('may have taken effect') ||
-    status.includes('may already be saved')
+    status.startsWith('Saving plan')
   )
     return 'settled state indeterminate';
   if (

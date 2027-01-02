@@ -17,6 +17,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
@@ -64,7 +65,9 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
       environmentId: '44444444-4444-4444-8444-444444444444',
     });
     // A paired collaborator device: a non-operator subscriber, so every
-    // plugin frame it receives had to pass the grant record.
+    // plugin frame it receives had to pass the grant record. RD-2
+    // (inverted fixture): a device approved without a person binding is the
+    // operator's, so the collaborator's device is bound to their login.
     const offer = pairing.createOffer({
       endpoint: 'https://station.example.test',
       scope: DEFAULT_GRANT_PAIRING_SCOPE,
@@ -75,13 +78,18 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
       offerId: offer.offerId,
       proof: offer.challenge,
       deviceName: 'collaborator fixture',
+      source: 'tailnet',
+      requester: {
+        provider: 'tailscale-serve',
+        login: 'collaborator@example.test',
+      },
     });
     pairing.confirmRequest(
       pairingRequest.requestId,
       {
         kind: 'presented-credential',
       },
-      undefined,
+      { principalId: 'human:local:operator', kind: 'verified-ingress' },
       { matchNumber: pairingRequest.matchNumber, mayDeny: true },
     );
     const device = pairing.exchange({
@@ -89,7 +97,6 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
       proof: offer.challenge,
       requestId: pairingRequest.requestId,
     });
-    const deviceId = pairing.identifyDevice(device.credential)!.id;
     const eventBus = new EventBus();
     const app = new Hono();
     const context = deepStub({
@@ -124,7 +131,7 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
@@ -151,7 +158,11 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
     // The same record the runtime's own instance reads: one path per home.
     const visibility = new PluginVisibilityService(homeDir);
     await visibility.grant(
-      humanPrincipal('device', deviceId, 'collaborator fixture').id,
+      humanPrincipal(
+        'tailscale-serve',
+        'collaborator@example.test',
+        'collaborator fixture',
+      ).id,
       'notes',
     );
     return { app, credential: device.credential, eventBus, visibility };
@@ -194,7 +205,7 @@ describe('configureRuntimeRoutes: /events relays plugin frames through the visib
     const mark = () => {
       markers += 1;
       const marker = `relay-marker-${markers}`;
-      eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED, { marker });
+      eventBus.emit(SERVER_EVENTS.DATA_CHANGED, { marker });
       return marker;
     };
 

@@ -126,8 +126,12 @@ target's query identity.
 
 Registry entries are keyed by verified `environmentId` within a source authority
 namespace. A route lease carries its own generation. Concurrent readers share
-one stream and one queue supervisor for that entry. Last-reader release stops
-the stream unless retained outbound work needs observation. Replaced entries
+one stream and one queue supervisor for that entry. Over a relay that
+[feed](../../src-ui/src/hooks/orchestration/relayedChatFeed.ts) has one stream for
+each chat on screen and asks every ten seconds about the others whose turn is
+running; it asks nothing while the page is hidden, and at once when it is seen
+again. It loads with the first relay, so the start page carries none of it.
+Last-reader release stops the stream unless retained outbound work needs observation. Replaced entries
 cancel old readers and cannot publish late results. Host authority change
 retires all leases, including direct leases composed under that host, and clears
 the old query namespace. It does not destroy durable drafts.
@@ -289,7 +293,7 @@ session, or client-turn id alone across Stations.
 | Child-work and background-task snapshot reconciliation | Forget/stale only entries owned by that stream's Station; preserve foreign reporters and tasks even with colliding ids. |
 | `WorkObservation` | Partition epochs, sequence fences, readers, failures, and open-generation tokens by runtime key, within the existing QueryClient. A B epoch cannot cancel A opens or erase A failures/watermarks. |
 | React Query | Keep root first: `[root, targetApiBase, authorityKey, ...parameters]`. Include route generation where needed to fence replacement. Fix fetch target as well as key. Scope invalidations to that prefix. |
-| Query consumers | Migrate sessions, inventory, inbox head, agents/tools, model-picker/engine catalogs, Project defaults and Projects. Fix `OfflineSessionIndex` and all `work-observation` prefix matches. Ambient SDK hooks remain for other host surfaces; conversation hooks use explicit targets. |
+| Query consumers | Migrate sessions, inventory, inbox head, agents/tools, model-picker/engine catalogs, Project defaults and Projects. Fix all `work-observation` prefix matches. Ambient SDK hooks remain for other host surfaces; conversation hooks use explicit targets. |
 | Already base-scoped stream owners | Reuse sequenced events, semantic buffers, query-client registry, child-work store, stream status/listeners, replay capture, approval toast and queue-drain owners; audit composite ids inside them. Register each peer's stream with the host authority's QueryClient. Retire route state before reusing a base under new authority. |
 | Outbound queue | Every beginLive, held-intent sync, queue drain, lookup, check and replay supplies `{station}` with the target's environment id, target base, and principal namespace. No global `currentStation` fallback on conversation paths. Legacy rows without a Station are host-only; bind them from their original host storage namespace before starting peer flushers, or hold them when that identity cannot be established. Never retain the current `!row.station => true` membership rule for peer replay. |
 | Queue supervisors | One stably keyed flushing/flushRequested pair per connection, including overlapping-pass protection and cleanup; lookup and sending use that connection's transport and stream availability. A host flusher never sends B's row. |
@@ -345,7 +349,7 @@ the table, `:id` is one validated decoded segment, not an arbitrary suffix.
 | Foreground send and continue | POST orchestration `chat` and `chat/:id/continue` with receiver schemas reparsed and a mandatory current-Station target/environment. |
 | Commands | POST `commands` restricted to `interruptTurn`, `steerTurn`, `steerTurnOnce`, `inspectSteerInput`, `respondToRequest`, `stopSession` and `discardDraft`; GET exact command receipt(s). These are the actual wire discriminants. |
 | Transcript and requests | GET session content, request/content-binding, input-request and child-work transcript/instructions leaves required by shared readers. Child instructions write stays denied until separately admitted and tested. |
-| Checkpoints and usage | GET checkpoint history (its only query is the transcript's `revision`), restore history, usage-limit and usage-tree reads consumed by shared controls; POST exact restore-preview/restore only. No goal or other session mutation wildcard. The agent conversation-stats read is not admitted, so a relay chat does not request it. |
+| Checkpoints and usage | GET checkpoint history (its only query is the transcript's `revision`), restore history, usage-limit and usage-tree reads consumed by shared controls. No restore, goal or other session mutation wildcard. The agent conversation-stats read is not admitted, so a relay chat does not request it. |
 | Target choices | GET exact Projects list, agents list/detail, orchestration provider list/commands/models, `/api/connections/agents` and `/api/connections/models`. The exact `/api/settings/managed-policy` GET exposes the approval-policy summary. No secret/config indexes or model-inventory requiring inference scope. |
 | Attachments | GET exact attachment bytes and staging capability; POST staging prepare/reconcile, PUT one stage, DELETE one stage. Bound each body with its domain limit. |
 
@@ -358,7 +362,7 @@ Work map or open a developer trace, open the chat on the Station that owns
 it. These actions use that Station’s records.
 A relay uses the Project list and keeps the chat’s Project label. It skips
 Project detail, chat defaults and session continuity reads. The checkpoint
-history and restore routes remain available independently of live rewind.
+and restore history remain readable independently of live rewind.
 Relay chats keep editable drafts while withholding live rewind and MCP
 reconnect controls.
 The connection provider re-resolves a chat only when a profile fact it routes
@@ -444,8 +448,11 @@ R's answer as S's. Do not change that middleware's trust semantics.
 ### Failure attribution and ownership on R
 
 The [request-principal owner](../../src-server/runtime/bootstrap/orchestration-request-principal.ts)
-resolves the peer credential to R's device principal labelled with S's name,
-or an independently bound person where that resolver establishes one. S's
+resolves a delegation credential to S's remote Station principal on R
+(`station:<deviceId>`, labelled with S's name), never a person (RD-10). An S
+released before that kind does not send `X-Station-Principal-Kinds: station`,
+so R's JSON answers name it in the older `human:device:<deviceId>` form it
+parses. S's
 people generally share that owner on R. Its inventory can include S's portable
 delegated work. Do not show this as a per-person private inbox or fabricate
 person attribution, presence, personal defaults or verified human authorship.
@@ -488,8 +495,10 @@ was doing: `describeReadFailure` says `<Station> refused this device access.`,
 and `describeWriteFailure` says `<Station> refused to <action>.` (for example
 `create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
-diagnostic data, never UI copy. Preserve domain-specific safe hints and their
-capability gates.
+diagnostic data, never UI copy. The exception is a few refusals with a known
+code, such as `owner_answers_first` and `chat-owner-unreadable`: their message
+is a sentence Station wrote for the person, and it is shown as it is. Preserve
+domain-specific safe hints and their capability gates.
 
 Locally authored validation guidance uses
 [`StationUiError`](../../src-ui/src/utils/StationUiError.ts). Construct it from
@@ -532,7 +541,7 @@ UI copies. Shared-task history records are not fabricated chat messages; reuse
 the history renderer where that contract fits and shared action controls elsewhere.
 
 Saved-message Edit, reorder, merge, undo and discard controls use the owning
-Station and conversation, including the durable copy behind Unsent Dismiss.
+Station and conversation, including the durable copy behind Unsent Discard.
 They never borrow the selected host's queue identity. The
 [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
 retain colliding host, peer and other-conversation keys while exercising those

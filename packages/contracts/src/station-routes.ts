@@ -38,23 +38,21 @@ const ROUTE_KINDS: ReadonlySet<string> = new Set<StationRouteKind>([
 /** Upper bound on routes a client accepts from one answer. */
 export const MAX_STATION_ROUTES = 16;
 
-/** Exact origin equality excludes credentials, paths, query and fragment. */
-export function routeOrigin(value: unknown): URL | null {
+function routeOrigin(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value);
-    return (url.protocol === 'http:' || url.protocol === 'https:') &&
-      url.origin === value
-      ? url
-      : null;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.username || url.password) return null;
+    return url.origin === value ? value : null;
   } catch {
     return null;
   }
 }
 
 export function isTrustedConsentOrigin(value: string): boolean {
-  const url = routeOrigin(value);
-  if (!url) return false;
+  if (routeOrigin(value) !== value) return false;
+  const url = new URL(value);
   const labels = url.hostname.split('.');
   return (
     url.protocol === 'https:' &&
@@ -105,9 +103,9 @@ function parsePublication(value: unknown): StationRoutePublication | null {
   }
   const origins = new Set<string>();
   for (const candidate of appOrigins) {
-    const url = routeOrigin(candidate);
-    if (!url) return null;
-    origins.add(url.origin);
+    const origin = routeOrigin(candidate);
+    if (origin === null) return null;
+    origins.add(origin);
   }
   return {
     consentOrigin,
@@ -138,7 +136,7 @@ export function parseStationRoutesResponse(
   for (const entry of routes) {
     if (!entry || typeof entry !== 'object') continue;
     const { kind, url } = entry as Record<string, unknown>;
-    const origin = routeOrigin(url)?.origin;
+    const origin = routeOrigin(url);
     if (typeof kind !== 'string' || !ROUTE_KINDS.has(kind) || !origin) {
       continue;
     }
@@ -398,9 +396,10 @@ export const STATION_ENDPOINT_CHECK_PATH =
 /** A canonical HTTPS origin for a link another device can open.
  * This checks the address syntax only. LAN and VPN routes are eligible. */
 export function isSharingOrigin(value: string | undefined): value is string {
-  const url = routeOrigin(value);
+  if (!value || !routeOrigin(value)) return false;
+  const url = new URL(value);
   return (
-    url?.protocol === 'https:' &&
+    url.protocol === 'https:' &&
     url.port !== '0' &&
     !isLoopbackOrUnspecifiedHost(url.hostname)
   );
@@ -484,7 +483,13 @@ export function parseStationEndpointCheck(
   const { endpoint, result } = value as Record<string, unknown>;
   if (typeof result !== 'string' || !ENDPOINT_CHECK_RESULTS.has(result))
     return null;
-  const url = routeOrigin(endpoint);
-  if (url?.protocol !== 'https:') return null;
-  return { endpoint: url.origin, result: result as StationEndpointCheckResult };
+  if (typeof endpoint !== 'string') return null;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.origin !== endpoint) return null;
+  return { endpoint, result: result as StationEndpointCheckResult };
 }

@@ -1,0 +1,17 @@
+{
+  "revision": "9c4764f43287b7778f1e79d37c739434b6b25107",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the palette’s Workspace panes loop and the linked host sections. The catalog now explains ready entries without an instance. Destination registration, pane admission and the owner of each action are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The new CommandPalette test exercises a real File Preview descriptor with no preview instance. It checks the explanation, no navigation and unchanged history. Existing routes, the Task’s Open Basis actions and search result ownership still match this module.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The change is limited to the palette’s Workspace panes results. Quit Station, Ctrl+Q and the desktop tray entry are unchanged. Native behavior was not exercised.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the command palette’s Enter, Escape and action paths. A pane without a file now explains where to select one. As before, this informational selection keeps the palette open and adds no command history. The shortcut and focus guidance remains accurate.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the Project catalog and disclosure against the stack and extension instructions. A ready descriptor alone still cannot open a pane. Real instances retain Add and In rail, and extension review, setup and installation messages keep their existing actions. No plugin permission or manifest change.","inputs":["docs/guides/plugins.md","src-ui/src/workspace-panes/WorkspacePaneAvailabilityList.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the palette’s catalog projection against the SDK file preview, search and plugin command sections. UI guidance for a missing pane instance uses existing descriptor IDs. Queries, installation readiness, effect admission and the SDK surface are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

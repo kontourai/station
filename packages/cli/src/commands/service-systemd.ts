@@ -406,13 +406,27 @@ export function systemdStatus(
     registration.unitName,
   ]);
   const linger = lingerStatus(dependencies.run);
-  const isCleanNotFound = (result: ReturnType<CommandRunner>): boolean =>
+  // Exit 4 is systemctl's "no such unit", but also its answer to a failed
+  // query, so only a recognized word with nothing on stderr counts.
+  const saysNoUnit = (
+    result: ReturnType<CommandRunner>,
+    words: readonly string[],
+  ): boolean =>
     result.status === 4 &&
-    result.stdout?.trim() === 'not-found' &&
+    words.includes(result.stdout?.trim() ?? '') &&
     !result.stderr?.trim() &&
     !result.error;
-  const activeNotFound = isCleanNotFound(active);
-  const enabledNotFound = isCleanNotFound(enabled);
+  const enabledNotFound = saysNoUnit(enabled, ['not-found']);
+  // Newer systemd (Ubuntu 24.04 on) names the unit's activity here instead:
+  // `inactive`, or `failed` when a failed unit's file is gone. `deactivating`
+  // is left out: its processes may still be ending. Alone this is not proof,
+  // so below it counts only when is-enabled has no unit either.
+  const activeNotFound = saysNoUnit(active, [
+    'not-found',
+    'inactive',
+    'failed',
+    'unknown',
+  ]);
   const activePresent = active.status === 0 || active.status === 3;
   // systemctl is-enabled represents existing units with 0 (enabled, static,
   // indirect, ...) or 1 (disabled); only its clean not-found is absence.
@@ -423,7 +437,7 @@ export function systemdStatus(
     contradictory ||
     Boolean(active.error) ||
     active.status === null ||
-    (!activePresent && !activeNotFound);
+    (!activePresent && !(activeNotFound && enabledNotFound));
   const enabledUnknown =
     contradictory ||
     Boolean(enabled.error) ||

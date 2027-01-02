@@ -1,0 +1,7 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/guides/connections.md","packages/cli/src/commands/profile-store.ts","packages/contracts/src/tool.ts","src-desktop/src/lib.rs","src-server/tools/station-control-operations-tools.ts","src-ui/src/__tests__/AddToolServerDialog.test.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx","src-ui/src/views/integrations/AddToolServerDialog.tsx","src-ui/src/components/chat-dock/DelegationLauncher.tsx"]}
+  ]
+}

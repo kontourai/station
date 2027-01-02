@@ -1,0 +1,7 @@
+{
+  "revision": "ea5b1cb6cd771cba1fafa9ec3ff94478ff4900e8",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Project Library section: checked the listing sentences against list() (candidate names verified with stat/withDirectory on the held parent, nlink exclusion, typed refusal) and project-library-directory.ts entries/withDirectory per platform; checked the overwrite sentences against write() quarantine plus no-replace link and the overwrite test.","inputs":["docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

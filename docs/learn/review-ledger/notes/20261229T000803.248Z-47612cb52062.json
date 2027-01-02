@@ -1,0 +1,7 @@
+{
+  "revision": "09233e3d2fb6333b1673fe453d3479aad0ef915b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Plugins and extensions link and InstalledPluginInventory anchor. The updated recovery controls and selection rules stay in that section. No ownership or module path changed.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md","src-server/services/orchestration/event-store.ts","src-server/services/plugins/installed-plugin-inventory.ts","src-server/services/plugins/package-mcp-admission.ts","src-server/services/plugins/plugin-catalog-installation.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-installation-local.ts","src-server/services/plugins/plugin-installation-service.ts"]}
+  ]
+}

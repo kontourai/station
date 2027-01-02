@@ -110,9 +110,22 @@ export function evaluate(measured, baseline) {
   return { regressions, improvements };
 }
 
+const NON_A11Y_GROUPS = Object.freeze([
+  'complexity',
+  'correctness',
+  'nursery',
+  'performance',
+  'security',
+  'style',
+  'suspicious',
+]);
+
 /**
  * Run the bounded Biome launcher under the current Node. This avoids Windows
  * shell shims and shares the independent lint slot with other checks.
+ * Skip non-a11y rule groups rather than passing `--only=a11y`: `--only=a11y`
+ * enables non-recommended rules that `biome.json` leaves off, whereas
+ * skipping the other groups preserves the exact configured a11y rule set.
  */
 export function biomeLintInvocation() {
   return {
@@ -121,6 +134,7 @@ export function biomeLintInvocation() {
       join(ROOT, 'scripts/run-biome.mjs'),
       'lint',
       '--max-diagnostics=5000',
+      ...NON_A11Y_GROUPS.map((group) => `--skip=${group}`),
       ...lintCheckRoots(readFileSync(PACKAGE_JSON_PATH, 'utf8')),
     ],
   };

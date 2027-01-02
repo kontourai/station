@@ -1,0 +1,7 @@
+{
+  "revision": "e1c30f3201c6eec61272b493609e185da937c3bb",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"tests/task-first-home.spec.ts no longer opens the chat after a start and opens the model picker by keyboard; the page's claims about that spec are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-first-home.spec.ts"]}
+  ]
+}

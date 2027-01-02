@@ -1,0 +1,13 @@
+{
+  "revision": "c1ff6aa7e359d271651b5151726610167a9ac139",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Reviewed two wording changes to the opening rule: it now asks for a review of full screens against a polished sibling before handoff, and it drops the words familiar and useful to stay inside the 6,144 byte limit after merging main. The start steps, landing rules, routes and references these pages cite are unchanged, and none of them quotes the opening rule.","inputs":["AGENTS.md"]},
+
+    {"path":"CLAUDE.md","note":"Reviewed two wording changes to the opening rule: it now asks for a review of full screens against a polished sibling before handoff, and it drops the words familiar and useful to stay inside the 6,144 byte limit after merging main. The start steps, landing rules, routes and references these pages cite are unchanged, and none of them quotes the opening rule.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed two wording changes to the opening rule: it now asks for a review of full screens against a polished sibling before handoff, and it drops the words familiar and useful to stay inside the 6,144 byte limit after merging main. The start steps, landing rules, routes and references these pages cite are unchanged, and none of them quotes the opening rule.","inputs":["AGENTS.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed two wording changes to the opening rule: it now asks for a review of full screens against a polished sibling before handoff, and it drops the words familiar and useful to stay inside the 6,144 byte limit after merging main. The start steps, landing rules, routes and references these pages cite are unchanged, and none of them quotes the opening rule.","inputs":["AGENTS.md"]}
+  ]
+}

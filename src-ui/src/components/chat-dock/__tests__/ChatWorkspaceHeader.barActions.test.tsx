@@ -17,6 +17,7 @@ vi.mock('../../../hooks/useKeyboardShortcut', () => ({
 }));
 
 import { ChatWorkspaceHeader } from '../ChatWorkspaceHeader';
+import { MobileDockHeaderLeadingContext } from '../MobileDockHeaderLeading';
 
 interface Scene {
   phone?: boolean;
@@ -39,7 +40,11 @@ interface Scene {
   /** Chats working, and whether the one on screen is among them. */
   working?: number;
   workingHere?: boolean;
+  othersNeedYou?: number;
   unread?: number;
+  /** A phone host puts a control of its own at the bar's start. */
+  hostLeading?: boolean;
+  untitled?: boolean;
 }
 
 const onNewChat = vi.fn();
@@ -60,49 +65,59 @@ function renderBar(scene: Scene) {
     onHeaderDragClickCapture: vi.fn(),
   } as unknown as DockShellChrome;
   render(
-    <ChatWorkspaceHeader
-      chrome={chrome}
-      title="A chat"
-      isMobile={scene.phone ?? false}
-      fullscreen={scene.fullscreen ?? false}
-      paletteAnchor={createRef()}
-      inbox={{
-        column: scene.inboxColumn ?? false,
-        open: scene.inboxOpen ?? false,
-        needsYou: 0,
-        working: scene.working ?? 0,
-        workingHere: scene.workingHere,
-        unread: scene.unread ?? 0,
-        trigger: createRef(),
-        onToggle: vi.fn(),
-      }}
-      details={
-        rows === 'chat'
-          ? { open: false, trigger: createRef(), onOpen: vi.fn() }
-          : undefined
+    <MobileDockHeaderLeadingContext.Provider
+      value={
+        scene.hostLeading ? (
+          <button type="button" aria-label="Switch tool, current: Chat" />
+        ) : null
       }
-      changes={
-        scene.changes ? { count: 2, open: false, onOpen: vi.fn() } : undefined
-      }
-      codingLayout={{ label: 'Open in Coding', onSelect: vi.fn() }}
-      showing={scene.showing}
-      inboxBeside={scene.inboxBeside}
-      onNewChat={onNewChat}
-      actions={
-        rows === 'chat'
-          ? [{ key: 'rename', label: 'Rename', onSelect: vi.fn() }]
-          : rows === 'pane'
-            ? [
-                {
-                  key: 'switch-pane-terminal',
-                  group: 'dock' as const,
-                  label: 'Switch to Terminal',
-                  onSelect: onSwitchPane,
-                },
-              ]
-            : []
-      }
-    />,
+    >
+      <ChatWorkspaceHeader
+        chrome={chrome}
+        title={scene.untitled ? 'New chat' : 'A chat'}
+        untitled={scene.untitled}
+        isMobile={scene.phone ?? false}
+        fullscreen={scene.fullscreen ?? false}
+        paletteAnchor={createRef()}
+        inbox={{
+          column: scene.inboxColumn ?? false,
+          open: scene.inboxOpen ?? false,
+          needsYou: 0,
+          othersNeedYou: scene.othersNeedYou,
+          working: scene.working ?? 0,
+          workingHere: scene.workingHere,
+          unread: scene.unread ?? 0,
+          trigger: createRef(),
+          onToggle: vi.fn(),
+        }}
+        details={
+          rows === 'chat'
+            ? { open: false, trigger: createRef(), onOpen: vi.fn() }
+            : undefined
+        }
+        changes={
+          scene.changes ? { count: 2, open: false, onOpen: vi.fn() } : undefined
+        }
+        codingLayout={{ label: 'Open in Coding', onSelect: vi.fn() }}
+        showing={scene.showing}
+        inboxBeside={scene.inboxBeside}
+        onNewChat={onNewChat}
+        actions={
+          rows === 'chat'
+            ? [{ key: 'rename', label: 'Rename', onSelect: vi.fn() }]
+            : rows === 'pane'
+              ? [
+                  {
+                    key: 'switch-pane-terminal',
+                    group: 'dock' as const,
+                    label: 'Switch to Terminal',
+                    onSelect: onSwitchPane,
+                  },
+                ]
+              : []
+        }
+      />
+    </MobileDockHeaderLeadingContext.Provider>,
   );
 }
 
@@ -115,6 +130,23 @@ const bar = () =>
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+test('beside its list an empty chat has no name, and a named one is set off from “Chats”', () => {
+  const beside = { inboxColumn: true, inboxOpen: true };
+  const zone = () =>
+    document.querySelector<HTMLElement>('.chat-workspace-header__title-zone')!;
+  renderBar({ ...beside, untitled: true });
+  expect(zone().textContent).toBe('');
+  expect(zone().dataset.besideList).toBeUndefined();
+  cleanup();
+  renderBar(beside);
+  expect(zone().textContent).toBe('A chat');
+  expect(zone().dataset.besideList).toBeDefined();
+  cleanup();
+  // Without the list beside it, the name is all that says what this is.
+  renderBar({ untitled: true });
+  expect(zone().textContent).toBe('New chat');
 });
 
 describe('the Chat workspace bar’s actions in each state of the dock', () => {
@@ -241,6 +273,39 @@ describe('the Chat workspace bar’s actions in each state of the dock', () => {
     expect(bar()).toEqual(expected);
   });
 
+  // A layout's centre and the Chats page are not a dock: there is nothing to
+  // size, so a phone there offers no size control (in the Coding centre it
+  // changed only the address).
+  test('a phone’s full-screen placement has no size control', () => {
+    renderBar({ phone: true, fullscreen: true });
+    expect(bar()).toEqual(['More', 'New chat']);
+    expect(
+      screen.queryByRole('button', {
+        name: /Full screen chat|Restore chat size/,
+      }),
+    ).toBeNull();
+  });
+
+  // A phone host's own leading control (the Coding view's tool picker) leads
+  // this bar as it leads the dock's own, so no chat screen is without it.
+  test('a phone host’s leading control leads the bar, before Back', () => {
+    renderBar({ phone: true, fullscreen: true, hostLeading: true });
+    const controls = Array.from(
+      document.querySelectorAll('.chat-workspace-header button'),
+    ).map((button) => button.getAttribute('aria-label'));
+    expect(controls.slice(0, 2)).toEqual([
+      'Switch tool, current: Chat',
+      'Back to chats',
+    ]);
+  });
+
+  test('a computer’s bar does not draw a phone host’s control', () => {
+    renderBar({ fullscreen: true, hostLeading: true });
+    expect(
+      screen.queryByRole('button', { name: 'Switch tool, current: Chat' }),
+    ).toBeNull();
+  });
+
   test('New chat and the size control do what they say', () => {
     renderBar({ phone: true, maximized: true });
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
@@ -255,46 +320,50 @@ describe('a phone’s Back to chats says what the chats behind this one are doin
   const described = () =>
     document.getElementById(back().getAttribute('aria-describedby') ?? '')
       ?.textContent;
-  const dot = () => back().querySelector('.chat-dock__working-glyph');
-  const count = () => back().querySelector('.count-pill')?.textContent;
+  const mark = () =>
+    back().querySelector('.chats-mark')?.getAttribute('data-mark');
 
-  test('another chat working draws the working dot and says so', () => {
+  test('another chat working draws a working row’s ring and says so', () => {
     renderBar({ phone: true, working: 1 });
-    expect(dot()).not.toBeNull();
-    expect(dot()?.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(count()).toBeUndefined();
+    expect(mark()).toBe('working');
     expect(described()).toBe('1 other chat working');
     expect(back().getAttribute('title')).toBe(
       'Back to chats, 1 other chat working',
     );
   });
 
-  test('the chat on screen working alone draws no dot', () => {
+  test('the chat on screen working alone draws no mark', () => {
     renderBar({ phone: true, working: 1, workingHere: true });
-    expect(dot()).toBeNull();
+    expect(mark()).toBeUndefined();
     expect(back().getAttribute('aria-describedby')).toBeNull();
     expect(back().getAttribute('title')).toBe('Back to chats');
   });
 
-  test('this chat and two others working, with unread replies: one mark, the dot then the count', () => {
+  test('this chat and two others working, with unread replies: one mark, for the working ones', () => {
     renderBar({ phone: true, working: 3, workingHere: true, unread: 4 });
-    const mark = back().querySelectorAll('.chats-back__behind');
-    expect(mark).toHaveLength(1);
-    expect(
-      Array.from(mark[0].children).map((child) => child.className),
-    ).toEqual(['chat-dock__working-glyph', 'count-pill count-pill--attention']);
-    expect(count()).toBe('4');
-    expect(described()).toBe('2 other chats working, 4 unread');
+    expect(mark()).toBe('working');
+    expect(back().querySelectorAll('.chats-mark')).toHaveLength(1);
+    expect(back().querySelector('.chats-mark')?.textContent).toBe('');
+    expect(described()).toBe('2 other chats working, 4 have new replies');
   });
 
-  test('a computer’s toggle keeps its own count of every working chat', () => {
-    renderBar({ working: 1, workingHere: true });
-    const toggle = screen.getByRole('button', {
-      name: 'Show chats, 1 working',
-    });
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '1',
+  test('another chat that needs the person comes before all else', () => {
+    renderBar({ phone: true, othersNeedYou: 2, working: 1, unread: 9 });
+    expect(mark()).toBe('needs-you');
+    expect(described()).toBe(
+      '2 other chats need you, 1 working, 9 have new replies',
     );
-    expect(toggle.querySelector('.chat-dock__working-glyph')).toBeNull();
+  });
+
+  test('a computer’s toggle leaves out the open chat in words, and draws one mark', () => {
+    renderBar({ working: 1, workingHere: true, unread: 3 });
+    const toggle = screen.getByRole('button', {
+      name: 'Show chats, 3 unread',
+    });
+    const marks = [...toggle.querySelectorAll('.chats-mark')];
+    expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual([
+      'unread',
+    ]);
+    expect(toggle.textContent).toBe('');
   });
 });

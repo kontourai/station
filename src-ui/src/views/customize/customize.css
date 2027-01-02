@@ -47,6 +47,10 @@
   gap: var(--k-space-6);
 }
 
+.customize-landing__status:empty {
+  display: none;
+}
+
 /* The banner and the default line read as one block. */
 .customize-landing__status {
   display: flex;
@@ -158,6 +162,12 @@
   color: var(--k-caution);
 }
 
+/* The words leave room for their mark, so a narrow card breaks the sentence
+   and never puts the mark on a line of its own. */
+.customize-card__problem > svg + span {
+  max-inline-size: calc(100% - 1em - var(--k-space-2));
+}
+
 .customize-card__next a,
 .customize-card__problem a,
 .customize-card__fix,
@@ -197,12 +207,15 @@
   font-size: var(--k-text-sm);
 }
 
-/* The width of the touch area reaches past the words by half the gap to the
-   next action, so two neighbours' areas meet inside the gap and never overlap.
-   Change sits on a line of text, so it takes its height the same way. */
+/* A fix can sit beside Turn off. Keep each target inside its own flex box. */
+.customize-card__problem a,
+.customize-card__fix {
+  min-inline-size: var(--touch-target-min, 0px);
+}
+
+/* The links separated by a dot and the standalone callout have room on
+   either side of the words. */
 .customize-card__next a::after,
-.customize-card__problem a::after,
-.customize-card__fix::after,
 .customize-callout__link::after {
   content: "";
   position: absolute;
@@ -228,6 +241,11 @@
   color: var(--k-text-muted);
   cursor: progress;
   text-decoration: none;
+}
+
+.customize-card__fix-note {
+  flex-basis: 100%;
+  color: var(--k-text-muted);
 }
 
 .customize-card__fix-error {
@@ -277,7 +295,12 @@
   display: inline-flex;
   flex: none;
   align-self: flex-start;
-  margin: calc(var(--k-space-2) * -1) calc(var(--k-space-2) * -1) 0 0;
+  /* The icon, not its button, ends where the card's text ends. */
+  --pin-room: calc(
+    (var(--st-heading) - max(1.75rem, var(--touch-target-min, 0px))) /
+    2
+  );
+  margin: var(--pin-room) var(--pin-room) 0 0;
 }
 
 .customize-card__pin {

@@ -315,7 +315,10 @@ This health coordinator does not queue mutations.
 Each run also records `routes` on the snapshot: one `ConnectionRouteResult`
 per route with `in-use`, `failed` (with its reason), `blocked` (the page cannot
 use it, with its reason) or `not-checked` (ranked after the route that
-answered, so never probed). `connectionRoutes.ts` classifies a route by its
+answered, so never probed). When the route in use fails and another one answers,
+the connection goes over to it, unless someone chose a different address after
+the run began: a success on its own is evidence for its address and selects
+nothing. `connectionRoutes.ts` classifies a route by its
 address (`connectionRouteKind`, `CONNECTION_ROUTE_LABELS`) and backs three
 `ConnectionStore` operations: `applyAdvertisedRoutes` merges a Station's own
 report only when its `environmentId` matches the saved one, marking learned
@@ -367,11 +370,17 @@ without an HTTP status. The probe keeps its original `reason` for compatibility.
 The coordinator uses the additional evidence to keep rate limits, scope refusals
 and verification failures out of the pairing state. It
 consults this classifier on each failure and, for a terminal reason, stops
-scheduling its automatic retry ladder (surfaced as a new `blocked: boolean`
-on `ConnectionHealthSnapshot` / `ConnectionStatusResult`). It resumes on the next explicit
-`trigger()` — already reachable through a manual "Try now", the browser
-regaining network, or a saved-credential change). The coordinator keeps its own
-multi-endpoint polling loop; it does not instantiate `ConnectionSupervisor`.
+scheduling automatic retries and reports `blocked: true` on
+`ConnectionHealthSnapshot` and `ConnectionStatusResult`. When an application
+request rejects a browser Device session between probes, the hook stops the
+pending check and timer. Returning to the tab leaves polling paused. **Try now**,
+regaining network connectivity or pairing again can start a new health check.
+The separate authority observation retries transient errors on reconnect.
+If a protected request already returned 401, a throttled follow-up check
+keeps the workspace closed and leaves **Review Station** available. Pairing
+again verifies the replacement grant. Shared consumers start one health check
+for the new credential. The coordinator owns multi-endpoint polling
+independently of `ConnectionSupervisor`.
 The hook shares coordinators through a registry, which is separate from the
 proposed reusable supervisor registry (#1096). See the
 [supervisor](../../packages/connect/src/core/ConnectionSupervisor.ts),
@@ -552,6 +561,9 @@ Connect's root exports `savePendingExchange` alongside `loadPendingExchange`
 and `clearPendingExchange`. A host can retain the verified destination, target
 connection and activation policy before transferring the request into persistent
 approval chrome. These are Device-flow records, not the server-held peer journal.
+When a request for access runs out, the panel says so and offers **Ask again**,
+also when it is opened again within a day. `hasExpiredRequest` answers that from
+the time and the account alone; the proof, the request and its number are gone.
 
 Pairing offers and pending requests can disclose `kind: 'device' | 'delegation'`;
 absence in an older response means Device. A server's requested delegation kind
@@ -572,8 +584,11 @@ overbroad account-bound access requests to Read-only as well.
 
 Every approval surface (the **Devices with access** inbox, **Needs attention**, and
 `station environment access approve --scope=<scope,…>`) lists what the request
-asks for, summarized ("asks for full device access"), and approves it as asked
-unless the approver narrows it under **Limit access** (or with `--scope`). In
+asks for, and approves it without the elevated extras unless the approver ticks
+them under **Change** (or names them with `--scope`). The operator's own device
+that may work and open a terminal has [owner-device
+standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
+so the two change nothing there: the surface says so and doesn't offer them. In
 **Needs attention** the request is a one-line card whose **Review** opens a
 dialog with that summary, Deny, and an approval action. Direct approvers type
 the six digits shown on the requesting device. An operator-session action
@@ -581,11 +596,14 @@ continues to entry and fresh confirmation on the passkey consent page. An
 account-binding-required request instead opens pairing management. Its attention
 item does not disclose the account identity. The confirm
 route takes the kept scope as `scope`, which must be a non-empty subset of the
-request; omitted, the device gets what it asked for. Requested extras are the
-operator's to grant: an approval that keeps one needs the operator credential or
-the desktop's own local grant, never an `access:approve` device or the
-unauthenticated at-the-machine approval, which may still approve the rest with
-the extras left out. The same rule covers an operator-created offer whose scope
+request; omitted, the device gets what it asked for without the elevated
+extras, except those an operator put in the pairing code. Requested extras are the
+operator's to grant: an approval that keeps one, or a host shell that would
+give the new device owner standing, needs the operator credential, a local
+grant, the host browser or an owner device, never an `access:approve` device
+or the unauthenticated at-the-machine approval, which may still approve the
+rest with the extras left out. Every other approver is capped at its own
+scope. The same rule covers an operator-created offer whose scope
 carries one. A delegation, relay or account-bound grant cannot be trimmed: a delegation's
 **Needs attention** item carries its `delegationScope` and `requestKind:
 'delegation'` so the approver sees what it grants, with no list to limit it (a
@@ -673,7 +691,10 @@ in Devices. The guest does not need a terminal.
 For personal pairing when no browser is trusted yet, the waiting screen
 includes a local operator command containing only the short-lived request ID.
 Run it in a terminal on the Station host or over SSH. Approve prompts for the
-number shown on the device.
+number shown on the device. For an ordinary request with a verified Tailscale
+sign-in, Station may first ask whose sign-in it is. Type `mine` (`--my-device`)
+only for your own, or `theirs` (`--bind-person`) for another person's. The
+answer applies to every device under that sign-in.
 
 ```bash
 station environment access list
@@ -706,9 +727,10 @@ and fresh proof before sending any operator credential.
 The command loads the operator credential inside the host process, sends it
 only to the loopback Station API, asks for interactive confirmation, and prints
 only request metadata. It refuses a non-loopback `--api-base`. For scripted SSH,
-`--latest --force` is available as an explicit noninteractive choice; it should
-be used only after reviewing `access list`. `access deny` uses the same local,
-non-secret boundary.
+review `access list` first. Approving requires `--number=<six digits>` and
+`--force` plus an ownership flag if Station needs a choice. If several
+requests are waiting, name one by ID. `--latest` cannot choose between them.
+`access deny` uses the same local, non-secret boundary.
 
 The host's launcher sign-in session on the same computer may create invitations, decide pending
 requests and manage paired devices while its grant retains `access:manage`.
@@ -717,8 +739,11 @@ This authority comes from the server's private host-possession and
 scope. On a personal Station, one of the owner's own Devices that already holds
 a host shell gets the same standing and limits
 ([owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); other
-invited Devices do not inherit it. It does not grant operator identity,
-passkey management or the native desktop consent broker's local-grant authority.
+invited Devices do not inherit it. It does not grant the operator credential,
+passkey management or the native desktop consent broker's local-grant
+authority. A device waiting for ownership confirmation acts as itself until
+the owner confirms it in **Manage Station → Devices with access**. Even the
+owner's device needs owner standing to act as the operator in person.
 The host browser cannot introduce protected management or consent scopes into
 an invitation, a pending request's final approved scope, or another Device's
 permissions. Ordinary Device-use grants, including running commands and full
@@ -754,6 +779,15 @@ server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
+
+If the desktop app’s own access needs review, choose **Reconnect this
+Station**. The pairing panel pauses its request and device checks while the
+app tries to reconnect. Any code already on screen still expires on time.
+If reconnecting fails, the checks stay paused and you can try again.
+If the app still cannot load the reconnect action, quit and reopen
+Station. A successful reconnect refreshes the lists. It does not repeat a
+failed request to create a code.
+
 Scan the code with the phone's Camera app to open the selected
 installed Station channel. Under the code the panel says which app it opens
 (**Opens Station** or **Opens Station Nightly**), and **Change** opens **More
@@ -785,14 +819,12 @@ created it. Use a reachable HTTPS endpoint for that scan flow. Browser camera
 and mixed-content restrictions still apply. The
 QR contains that offer only—never a bearer credential. A 10-character manual
 code plus the Station address is available when camera access is unavailable.
-Where the browser has no camera API, the Stations dialog does not offer **Scan
-a QR code** and says to use the Station address or a pairing code, the pairing
-dialog is titled **Enter a pairing code** and opens on code entry, and the
-Connect Station dialog has no **Scan QR** method. Only when the page is not a
-secure context (plain HTTP) does code entry add the note "Camera scanning
-requires HTTPS or localhost."; a secure page without the API gets no note. Where
-the API exists but a capture attempt finds no camera, both dialogs switch to
-code entry without an error or a note.
+Without a camera API, the Stations dialog keeps the address and pairing code
+options and omits **Scan a QR code**. The pairing dialog opens on **Enter a
+pairing code**, and **Connect a Station** omits **Scan QR**. On an insecure page,
+code entry explains that scanning requires HTTPS or localhost. If a scan finds
+no camera, both dialogs switch to code entry and announce “No camera here.
+Type the code instead.”
 
 For another browser, set **Browser app address** to a reachable Station web
 address and choose **Copy browser link**. That address must serve the web UI
@@ -804,8 +836,11 @@ The CLI equivalent is `station environment offer --browser-url=<web-origin>`.
 App links and raw scanner payloads remain available for installed Station apps.
 
 On the other device, choose **Scan a QR code** or **Enter a pairing code**, and
-name the device. A CLI invitation that explicitly approves at creation can
-be exchanged once for a random device credential. **Connect a device**,
+name the device. For a CLI invitation, `station environment offer` asks
+`mine` (`--my-device`) or `theirs` (`--bind-person`). Only `mine` approves in
+advance. A signed-in account or a verified Tailscale sign-in that isn't
+known as the owner's still needs approval. An approved invitation can be
+exchanged once for a random device credential. **Connect a device**,
 legacy offers, and offers created with
 `station environment offer --require-approval` require the host to review the
 displayed name and scope and enter the digits shown on the requesting device
@@ -869,7 +904,8 @@ device's name, granted scope, address and that `access` receipt, and
 `describeConnectedAccess` says what the device may do from them: only what the
 known scope proves, so a device with just its grant is told no more than the
 grant bounds. The compatibility handshake that follows carries the device's own
-bearer, because a Station answers a page on an added address only with it.
+bearer, so a Station that isn't updated yet answers a page on an added address
+too.
 
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
@@ -885,7 +921,9 @@ or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. Stopping clears that request's number from the toolbar,
 even during a check. A newer request for the same Station keeps its number.
 If a check was already sent and its outcome is unknown, the device keeps
-the attempt for review. A hidden or offline page waits until it is visible
+the attempt for review. A signed-in guest's own request is asked again
+instead, after a second: the Station spends a request once and refuses it
+afterwards. A hidden or offline page waits until it is visible
 and online to start the next check. Once the Station refuses cookie delivery
 for an added address, subsequent checks for this request use bearer delivery
 directly. On approval during a normal wait, the device connects
@@ -913,7 +951,10 @@ remote WebSocket admission without rotating the operator credential or revoking
 other devices. Existing streams have their own revalidation boundaries; this is
 not a guarantee that revocation closes every already admitted socket. It does
 not recall data already delivered or guarantee cancellation of effects already
-dispatched. Paired credentials without owner-device standing cannot create
+dispatched. Revoking a device also ends what it prepared that nobody has used
+yet and the personal and telemetry tokens it made; devices it approved or
+widened and grants it made stay, and the removal lists them in
+`preparedAccess`. Paired credentials without owner-device standing cannot create
 pairing offers. An explicitly promoted
 `access:devices` Device can list, change scopes, revoke and remove revoked
 records using the same authenticated principal in the Devices with access panel.
@@ -934,7 +975,9 @@ the approver enters the six digits on that origin and confirms with a fresh
 passkey assertion.
 A device explicitly granted `access:approve` can list and decide pending requests (a
 device tied to a person only while that person's Station group is Admin); that
-does not grant device-inventory or offer-management access. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.
+does not grant device-inventory or offer-management access. A device tied to a
+person approves only by binding the requester's verified identity (otherwise
+`403 approval_requires_operator`), and never beyond its own scope. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.
 
 The host-managed `station environment credential rotate` path replaces the
 operator credential, preserves the environment ID and paired-device registry,
@@ -1008,10 +1051,12 @@ console.log(store.getActive()?.url); // 'http://192.168.1.10:3141'
 
 For a remote connection, Station Connect first fetches the public handshake
 without authorization. It then uses the saved credential for protected HTTP
-and fetch-SSE requests and the versioned first application frame for voice
-WebSockets. The terminal socket is admitted by a single-use ticket minted over
-authenticated HTTP instead. A `401` returns the connection to its masked
-credential-required recovery state. Reconnect/session continuity beyond this
+and fetch-SSE requests. Voice and terminal WebSockets each use a single-use
+ticket from authenticated HTTP. For voice, send the ticket returned by
+`POST /api/voice/sessions` in the first application frame. On a personal
+Station, only the Station owner can get a voice ticket. A change of person
+or loss of access ends the connection. A `401` returns the connection to its
+masked credential-required recovery state. Reconnect/session continuity beyond this
 credential recovery is tracked in #303.
 
 The desktop app is the one exception to that first step for a Station it

@@ -1,0 +1,7 @@
+{
+  "revision": "41b6a0769d2a6e308e91e83546d674e7884c60ce",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Reviewed the retry section against the Nightly workflow: the deciding job now runs after every uncancelled Nightly on main whose source gate passed, a quiet night reads that no job was lost, and the summary records what the calling jobs concluded before the decision; the rule, what a rerun repeats, the pause variable and the cases without a retry are unchanged.","inputs":["docs/guides/nightly.md",".github/workflows/nightly.yml"]}
+  ]
+}

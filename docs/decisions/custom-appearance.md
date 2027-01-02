@@ -57,7 +57,7 @@ black or white text partner. Values are `#rgb` or `#rrggbb`.
 
 Agents may read and propose. Keep, save, dismiss, turn off and the render
 report refuse any request that may be an agent's (`requestMayBeAnAgent`, 403
-`custom_appearance_person_only`), as the Personal Board routes do. Propose,
+`custom_appearance_person_only`). Propose,
 save and keep compare the revision; a stale one is 409. A change that would
 take the stored document over its 16 MiB limit is 413
 `custom_appearance_store_full` and changes nothing.
@@ -67,13 +67,13 @@ take the stored document over its 16 MiB limit is 413
 agent-origin header. An agent that holds the person's own CLI credential, a
 personal access token, or a signed-in browser (a Browser pane on Station
 itself) is indistinguishable from the person and can save or keep directly.
-This is the Personal Board posture; the same agent could press an approval in
+The same agent could press an approval in
 that browser too.
 
 Station-control has `get_appearance` (the document plus a guide: roles, CSS
 rules, hook selectors, "propose small changes; the person previews at
 /appearance") and `propose_appearance`. Both are `role: 'self'` with any
-caller assurance, the Personal Board tools' policy: a proposal changes nothing
+caller assurance. A proposal changes nothing
 the person has not seen, so a bearer-exposed caller may make one. They are in
 the restricted-network allow-list for the same reason.
 
@@ -153,7 +153,9 @@ landscape whenever an approval was anywhere on screen made the scene vanish
 for most of a working session, since "Needs you" almost always holds one.
 Instead, while the landscape is drawn, every decision surface sits on the
 theme's opaque panel colour, so its text keeps the contrast the theme is rated
-for. The rule names the decision surfaces that render over the scene (the
+for. The default is `--k-panel`. Notification history uses `--st-overlay`,
+which is raised in dark mode. Grouped Chat requests use `--k-panel`.
+The rule names the decision surfaces that render over the scene (the
 approval card, approval rows, the exact-request and input request cards,
 needs-input replies, check-back and proposal cards, the share-answer pairing
 prompt and the approval toast) and any element marked `data-decision-surface`.
@@ -168,7 +170,7 @@ requests, needs-input replies, tool access requests, agent terminal runs,
 plugin install and update confirmation, extension access consent, integration
 trust review, device pairing review, relay device enrollment, relay route key
 and browser Station trust approval, the share-answer pairing prompt, Task and
-account sharing controls, the usage-sharing prompt, job, automation and
+account sharing controls, the question about usage numbers, job, automation and
 check-back proposals, proposed file changes and gate exceptions, and the
 standing grants a person sets: the approval mode sheet with its full-access
 confirm, allowing agents to control devices, people's roles, and the
@@ -401,14 +403,30 @@ A scene is pinned to the window, so text in a column can scroll over any
 part of it. The chrome it shows through (the folded sidebar, a dock's bar
 and the composer's frame) keeps 72% of the panel, the share at which a bar's
 title, subtitle and icons keep their contrast over every scene at full
-strength in both themes. The dock's chat list and phone inbox take the same
-share; its details card and inline inspector, which hold muted labels and
+strength in both themes. The phone's chat list takes the same share. The
+desktop's lets more of the scene through: its cover is 45% up to River
+valley's stock 65%, rising to 60% at full strength. In exchange its small
+grey text is one step stronger and its open and pointed-at rows are solid.
+The details card and inline inspector, which hold muted labels and
 links, stand on the whole panel. Replies stay on the transcript's own dimmed
 strip. On a phone, where the scene is drawn taller, a page's content stands
 on a veil of the page color whose share is `1 − 0.2 / strength`: 69% at
 River valley's stock 65%, lighter for a fainter scene and none below 20%.
 The veil ends with the content, and a route that paints its own background
-keeps it; a wider window has none. The typed visual sheet
+keeps it. On a wider window the page stands on the whole page color, because
+its faintest lines (a chart's axis, an info mark) keep 4.5:1 only there. The
+color is drawn behind the scroll area, from edge to edge and with the scroll
+bar's room, because the scroll area clips its content to the left of the bar.
+CSS anchors tie its lower edge to the end of the content, so no script
+follows the page. A color on the narrower content column alone read as a
+sheet lying on the picture; a browser without anchors still shows that. The
+color fades out below the content, never over it, over 24 to 160 px that grow
+with the window, and the scene shows from there on. In a narrow window only the
+room of a computer's scroll bar is drawn there, in the page's veil; a phone's
+scroll bar takes none. The sky's stars draw only in the open
+sky of the page's area, never behind the sidebar, the toolbar or a dock
+([`WorkspaceLandscape.tsx`](../../src-ui/src/components/WorkspaceLandscape.tsx)),
+and not on a phone. The typed visual sheet
 ([`visual-css.ts`](../../src-ui/src/lib/custom-appearance/visual-css.ts)) owns
 these shares, and
 [a browser test](../../src-ui/src/__tests__/dock-chrome-landscape.browser.test.tsx)

@@ -1,0 +1,15 @@
+{
+  "revision": "e49d876ae58531cc92909b03ee042cb4fe5bd87e",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the approval claims against NotificationHistory. Only its export form changed to a default. Approval actions still answer in place through the same rows and shared answer path.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Help controller loading, retry and focus claims against HeaderActions and its deferred menu tests. Help loading is unchanged. The other header menus now load their default exports, and the tests add the account button's loading, failed and loaded names.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station chip and menu claims against HeaderActions and StationSwitcherMenu. The menu moved to a default export with the same props, contents and focus. The chip's name and actions are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone toolbar claims against HeaderActions and AccountIdentity. The loaded account button name still includes the displayed initials. While they load or fail the button is named Account and settings. The connection reflow test changed only its lazy module mocks.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/HeaderActions.connection-reflow.test.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the dated header focus observations. HeaderActions changed only how its lazy menus load and how the account button is named. The manager trigger is unchanged and the recorded November run remains historical.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

@@ -15,6 +15,7 @@ import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-r
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
 import { TurnPatchComments } from '../../checkpoints/turn-patch-comments.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { JsonFileStore } from '../../infra/json-store.js';
 import * as cancellationFence from '../cancellation-fence.js';
 import { EventBus } from '../event-bus.js';
@@ -386,13 +387,14 @@ test.each(['idle', 'completed'] as const)(
           metadata:
             id === 'child'
               ? {
+                  userId: LOCAL_OPERATOR_PRINCIPAL_ID,
                   delegation: {
                     parentConversationId: 'parent',
                     parentSessionId: 'parent',
                   },
                   stationDelegationProvenance: 'caller-derived',
                 }
-              : {},
+              : { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         });
         service.seedSessionRecord({
           threadId: id,
@@ -435,14 +437,17 @@ test.each(['idle', 'completed'] as const)(
           }),
         ).rejects.toThrow(/completed/);
         await expect(
-          service.dispatch({
-            type: 'sendTurn',
-            input: {
-              threadId: 'parent',
-              input: 'must not invoke a completed parent',
-              clientTurnId: 'completed-parent-guard',
+          service.dispatch(
+            {
+              type: 'sendTurn',
+              input: {
+                threadId: 'parent',
+                input: 'must not invoke a completed parent',
+                clientTurnId: 'completed-parent-guard',
+              },
             },
-          }),
+            { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+          ),
         ).rejects.toThrow(/complete|ended/i);
       }
       expect(

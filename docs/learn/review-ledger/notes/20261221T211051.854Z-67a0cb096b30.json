@@ -1,0 +1,7 @@
+{
+  "revision": "53ba9501a20c5c3414ce6a1781abfcc906d81364",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Checked the selected monitor’s Task link against NavigationContext and the page fixture. Only a plain click uses Station navigation. Modified clicks retain the encoded Task URL for the browser. Usage, cost reporting and the resolution POST are unchanged by the navigation fixture correction.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/AutomationMonitor.tsx"]}
+  ]
+}

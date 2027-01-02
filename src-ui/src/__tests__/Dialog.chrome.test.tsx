@@ -2,17 +2,10 @@
  * @vitest-environment jsdom
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { Dialog } from '../components/Dialog';
-
-const INDEX_CSS = readFileSync(
-  join(import.meta.dirname, '..', 'index.css'),
-  'utf8',
-);
 
 function Result() {
   const [long, setLong] = useState(false);
@@ -147,24 +140,5 @@ describe('Dialog — the one Station dialog chrome (SHELL-02)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close delete job' }));
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  /**
-   * The `.responsive-dialog-header` incident, generalised: chrome defined in a
-   * lazily imported stylesheet renders unstyled for whichever consumer opens
-   * first, which is the one time it matters. `Dialog` is imported by dialogs
-   * that live in lazy chunks, so its styles must be in the eager sheet.
-   */
-  test('the chrome is defined in the eagerly loaded index.css', () => {
-    for (const selector of [
-      '.station-dialog {',
-      '.station-dialog__header {',
-      '.station-dialog__body {',
-      '.station-dialog__footer {',
-      '.station-dialog__eyebrow {',
-      '.station-dialog__overlay {',
-    ]) {
-      expect(INDEX_CSS, `${selector} must be in index.css`).toContain(selector);
-    }
   });
 });

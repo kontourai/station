@@ -1,0 +1,19 @@
+{
+  "revision": "ba6c6e9734565cac7bac278e2ca1bd27824ed972",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked: the identity test now also covers a computer without Git; who owns the check and when it refuses is as described.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/__tests__/project-identity-service.test.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked: one more reason for project_setup_unfinished. A folder without a repository still gives a local-only resource, now also without Git; a repository that cannot be read still writes nothing.","inputs":["docs/design/portable-project-identity.md","packages/contracts/src/project-identity.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked: the contract gained one refusal sentence; the identity shape used here is unchanged.","inputs":["docs/design/remote-execution-preparation.md","packages/contracts/src/project-identity.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked: api.md changed only in the table of what keeps a Project unfinished (git_missing); this page does not rely on it.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked: api.md changed only in the table of what keeps a Project unfinished (git_missing); this page does not rely on it.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked: api.md changed only in the table of what keeps a Project unfinished (git_missing); this page does not rely on it.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Updated: git_missing in the table, and that a folder without a repository needs no Git. Compared with checkout-remote-reader.ts and the contract.","inputs":["docs/reference/api.md"]}
+  ]
+}

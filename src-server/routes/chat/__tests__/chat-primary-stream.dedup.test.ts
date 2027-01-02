@@ -6,17 +6,15 @@
  * against a minimal-but-real Hono app and a real, temp-file-backed
  * `ChatTurnDedupStore`.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { createNativeForegroundRelay } from '../../../runtime/conversation/native-foreground-invocation.js';
 import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runtime-configuration-lease.js';
 import { streamPrimaryAgentChat } from '../chat-primary-stream.js';
 import { ChatTurnDedupStore } from '../chat-turn-dedup.js';
+import { trackChatEventStores } from './chat-event-stores.js';
 
 function readSSEEvents(body: string): Array<Record<string, unknown>> {
   return body
@@ -106,7 +104,7 @@ function buildApp(ctx: any, agent: any, dedupStore: ChatTurnDedupStore) {
 }
 
 describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2)', () => {
-  let dir: string;
+  const openStore = trackChatEventStores('chat-primary-stream-dedup-');
   let dedupStore: ChatTurnDedupStore;
   let memoryAdapter: {
     getConversation: ReturnType<typeof vi.fn>;
@@ -117,8 +115,7 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
   };
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'chat-primary-stream-dedup-'));
-    dedupStore = new ChatTurnDedupStore(join(dir, 'chat-turn-dedup.json'));
+    dedupStore = new ChatTurnDedupStore(openStore());
     const conversations = new Map<string, { id: string; title?: string }>();
     memoryAdapter = {
       getConversation: vi.fn(
@@ -134,10 +131,6 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
       getMessages: vi.fn(async () => []),
       getConversations: vi.fn(async () => []),
     };
-  });
-
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
   });
 
   test('a reused key with changed input conflicts before another agent call', async () => {
@@ -389,9 +382,7 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
         throw new Error('injected replay persistence failure');
       }
     }
-    const store = new FailedResolutionStore(
-      join(dir, 'failed-resolution.sqlite'),
-    );
+    const store = new FailedResolutionStore(openStore());
     const streamText = vi.fn(async () => ({
       fullStream: emptyStream(),
       text: Promise.resolve(''),
@@ -429,9 +420,7 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
           super.beginInvocation(key);
         }
       }
-      const nativeStore = new RecordingStore(
-        join(dir, 'native-foreground.sqlite'),
-      );
+      const nativeStore = new RecordingStore(openStore());
       const streamText = vi.fn(async () => {
         events.push('call');
         if (outcome === 'throw') throw new Error('native invoked failure');
@@ -529,9 +518,7 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
         super.beginInvocation(clientTurnId);
       }
     }
-    const recordingStore = new RecordingStore(
-      join(dir, 'recording-chat-turn-dedup.sqlite'),
-    );
+    const recordingStore = new RecordingStore(openStore());
     const streamText = vi.fn(async () => {
       events.push('streamText');
       return {
@@ -566,10 +553,7 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
   });
 
   test('retained invoked failures do not consume the successful replay budget', async () => {
-    const store = new ChatTurnDedupStore(
-      join(dir, 'retained-budget.sqlite'),
-      2,
-    );
+    const store = new ChatTurnDedupStore(openStore(2));
     const streamText = vi.fn(
       async (_input: string, options: { clientTurnId?: string }) => {
         if (options.clientTurnId?.startsWith('failed-'))
@@ -611,8 +595,8 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
 
   // #3559: retention must never turn an old key back into a new one.
   test('a retry of an evicted clientTurnId is refused as indeterminate and never re-runs the agent', async () => {
-    const filePath = join(dir, 'capped-chat-turn-dedup.sqlite');
-    const cappedStore = new ChatTurnDedupStore(filePath, 2);
+    const events = openStore(2);
+    const cappedStore = new ChatTurnDedupStore(events);
     const streamText = vi.fn(async () => ({
       fullStream: emptyStream(),
       text: Promise.resolve(''),
@@ -624,11 +608,14 @@ describe('streamPrimaryAgentChat client-turn dedup (station#1224 offline slice 2
     const app = buildApp(ctx, agent, cappedStore);
     for (const clientTurnId of ['turn-a', 'turn-b', 'turn-c']) {
       if (clientTurnId === 'turn-c') {
-        const db = new DatabaseSync(filePath);
-        db.prepare(
-          'UPDATE orchestration_turn_dedup SET resolved_at = ? WHERE dedup_key = ?',
-        ).run(Date.now() - 8 * 24 * 60 * 60 * 1000, 'chat:6:turn-a');
-        db.close();
+        const db = new DatabaseSync(events.databasePath);
+        try {
+          db.prepare(
+            'UPDATE orchestration_turn_dedup SET resolved_at = ? WHERE dedup_key = ?',
+          ).run(Date.now() - 8 * 24 * 60 * 60 * 1000, 'chat:6:turn-a');
+        } finally {
+          db.close();
+        }
       }
       const response = await app.request(`/chat?clientTurnId=${clientTurnId}`, {
         method: 'POST',

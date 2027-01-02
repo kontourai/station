@@ -99,7 +99,7 @@ describe('SystemSection', () => {
       platform.isTauri = false;
     }
   });
-  it('distinguishes settings JSON from a full Station-home backup', () => {
+  it('says what the settings file leaves out, and promises no backup', () => {
     render(
       <SystemSection
         apiBase="http://station.test"
@@ -114,10 +114,12 @@ describe('SystemSection', () => {
     expect(screen.getByText('Settings Export & Import')).not.toBeNull();
     expect(
       screen.getByText(
-        /This does not include projects, sessions, or credentials/,
+        /Projects, chats, sign-ins and your account preferences aren’t in the file/,
       ),
     ).not.toBeNull();
-    expect(screen.getByText('station home backup')).not.toBeNull();
+    // The desktop app brings no `station` command, and the backup refuses
+    // homes it can't copy whole.
+    expect(screen.queryByText(/station home backup|full backup/)).toBeNull();
   });
 
   it('starts the Station name from the name every device shows', () => {

@@ -10,6 +10,7 @@ import {
   FAST_CHECKS_PROVISIONAL_STEP,
   HEAVY_DEFERRED_STEP,
   HEAVY_RAN_STEP,
+  LANDING_PROOF_STEP,
 } from './source-verification-policy.mjs';
 
 /**
@@ -441,12 +442,13 @@ export function findVerdictBearingContinueOnError(workflowText) {
 
 /**
  * The admission guard of every fast-checks part job that needs `classify`.
- * A pull request also needs `pr-admission` to succeed, so a confirmed merge
- * conflict defers the plan and statics instead of spending runner time.
+ * A pull request also needs `pr-admission` to admit the run and not defer
+ * heavy checks, so unarmed pushes under STATION_PR_HEAVY_CHECKS=when-armed
+ * spend zero plan, shard, or statics runners.
  */
 export const REQUIRED_FAST_CHECKS_CONDITION =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal reviewed GitHub Actions predicate.
-  "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
+  "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
 
 /**
  * #4748: the pinned actionlint archive is fetched once, by the trusted
@@ -460,13 +462,20 @@ const ACTIONLINT_ARTIFACT_CONDITION =
   "${{ always() && !cancelled() && ((needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true')) || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository)) }}";
 
 /**
- * The statics guard also requires no heavy-check deferral and success of the
- * actionlint artifact, so statics never runs on (or falls back to) a missing
- * archive.
+ * The statics guard also requires success of the actionlint artifact, so
+ * statics never runs on (or falls back to) a missing archive.
  */
 export const REQUIRED_FAST_CHECKS_STATICS_CONDITION =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal reviewed GitHub Actions predicate.
   "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
+
+/**
+ * Browser E2E journeys run on coalesced pushes to main, merge groups, manual
+ * dispatch, or pull requests opting in via the `full-checks` label.
+ */
+export const REQUIRED_FAST_CHECKS_JOURNEYS_CONDITION =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal reviewed GitHub Actions predicate.
+  "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && needs.pr-admission.outputs.full-checks == 'true' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository)) }}";
 
 /**
  * The required `fast-checks` aggregator's guard (#2709): the same event
@@ -480,59 +489,34 @@ export const REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION =
   "${{ always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
 
 /**
- * The aggregate checks all parts on full runs. A deferred run requires a
- * valid plan and both expensive jobs skipped. Only full runs can qualify.
- * Its `true)` arm is the TRANSITIONAL legacy branch (#2709): a candidate
- * without scripts/fast-checks-shard.mjs ran its whole unsharded ci:fast in
- * fast-checks-plan, so that job and fast-checks-statics must succeed and the
- * shards must have skipped. Only the exact outputs 'true'/'false' choose a
- * branch. Remove the arm, and the LEGACY constants below, with ci.yml's
- * detection step once open pull requests have merged main.
+ * The aggregate checks all parts on heavy runs. A deferred run requires all
+ * heavy parts (plan, statics, shards, journeys) to have skipped. On ordinary
+ * pull requests without `full-checks`, browser journeys may skip (they run on
+ * coalesced main pushes, merge groups, and `full-checks` opt-in PRs).
  */
 export const FAST_CHECKS_PART_RESULTS_RUN = `echo "$NEEDS" | jq -r 'to_entries[] | "\\(.key): \\(.value.result)"'
 if echo "$NEEDS" | jq -e '.["ui-bundle-delta"].outputs.regression == "true" and .["pr-admission"].outputs["paint-approved"] != "true"' > /dev/null; then
   echo "::error::Cold Home grew before first paint. See the UI entry bundle delta log. Defer startup work or get owner approval for this head."
   exit 1
 fi
-LEGACY="$(echo "$NEEDS" | jq -r '.["fast-checks-plan"].outputs.legacy // ""')"
 if echo "$NEEDS" | jq -e '.["pr-admission"].outputs.heavy == "false"' > /dev/null; then
   echo "$NEEDS" | jq -e '
-    .["fast-checks-plan"].result == "success" and
-    (.["fast-checks-plan"].outputs.legacy | . == "true" or . == "false") and
+    .["fast-checks-plan"].result == "skipped" and
     .["fast-checks-statics"].result == "skipped" and
-    .["fast-checks-shard"].result == "skipped"
+    .["fast-checks-shard"].result == "skipped" and
+    .["fast-checks-journeys"].result == "skipped"
   ' > /dev/null
   exit 0
 fi
-case "$LEGACY" in
-  false)
-    echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and (.["fast-checks-shard"].result == "success" or (.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped"))' > /dev/null
-    ;;
-  true)
-    echo "::warning::legacy candidate: fast-checks ran unsharded in fast-checks-plan"
-    echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and .["fast-checks-shard"].result == "skipped"' > /dev/null
-    ;;
-  *)
-    echo "::error::fast-checks-plan reported no valid legacy mode"
-    exit 1
-    ;;
-esac
+echo "$NEEDS" | jq -e --arg event "$EVENT" '
+  .["fast-checks-plan"].result == "success" and
+  .["fast-checks-statics"].result == "success" and
+  (.["fast-checks-shard"].result == "success" or (.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped")) and
+  (if $event == "pull_request_target" and .["pr-admission"].outputs["full-checks"] != "true"
+   then (.["fast-checks-journeys"].result == "skipped" or .["fast-checks-journeys"].result == "success")
+   else .["fast-checks-journeys"].result == "success" end)
+' > /dev/null
 `;
-export const FAST_CHECKS_LEGACY_DETECT_RUN = `if [ -f scripts/fast-checks-shard.mjs ]; then
-  echo "legacy=false" >> "$GITHUB_OUTPUT"
-else
-  echo "::warning::candidate predates the sharded fast-checks lane; running its unsharded ci:fast (merge main to shard)"
-  echo "legacy=true" >> "$GITHUB_OUTPUT"
-fi
-`;
-// biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-export const FAST_CHECKS_LEGACY_OUTPUT = '${{ steps.mode.outputs.legacy }}';
-export const FAST_CHECKS_LEGACY_STEP_IF =
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ steps.mode.outputs.legacy == 'true' }}";
-export const FAST_CHECKS_PLANNED_STEP_IF =
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ steps.mode.outputs.legacy == 'false' }}";
 /**
  * The shard admission. It must carry a status function: without one GitHub
  * prefixes success(), which a skipped `classify` (every pull_request_target)
@@ -542,23 +526,20 @@ export const FAST_CHECKS_PLANNED_STEP_IF =
  */
 export const FAST_CHECKS_SHARD_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ always() && !cancelled() && needs.fast-checks-plan.result == 'success' && needs.actionlint-artifact.result == 'success' && needs.fast-checks-plan.outputs.legacy == 'false' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}";
+  "${{ always() && !cancelled() && needs.fast-checks-plan.result == 'success' && needs.actionlint-artifact.result == 'success' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}";
 export const FAST_CHECKS_AGGREGATE_STEP_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ needs.fast-checks-plan.outputs.legacy != 'true' && needs.pr-admission.outputs.heavy != 'false' }}";
+  "${{ needs.pr-admission.outputs.heavy != 'false' }}";
 /**
  * STATION_PR_HEAVY_CHECKS (scripts/pr-heavy-checks-decision.mjs): pr-admission
  * says `heavy=false` only when the switch is `when-armed` and the pull
- * request is unarmed; the shards, the browser journeys and the optional
- * extras then skip, and the aggregate records which happened in one of two
- * marker steps the source policy reads.
+ * request is unarmed; the plan, shards, statics, journeys and optional extras
+ * then skip, and the aggregate records which happened in one of two marker
+ * steps the source policy reads.
  */
 export const HEAVY_CHECKS_RUN_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ needs.pr-admission.outputs.heavy != 'false' }}";
-export const BROWSER_FEEDBACK_IF =
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}";
 export const QUEUE_SHARD_FAIL_FAST =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ github.event_name == 'merge_group' }}";
@@ -587,7 +568,9 @@ const FAST_CHECKS_AGGREGATE_NEEDS = [
   'classify',
   'pr-admission',
   ...FAST_CHECKS_PART_JOBS,
+  'fast-checks-journeys',
   'ui-bundle-delta',
+  'repo-scans',
 ];
 
 function needsList(job) {
@@ -611,14 +594,67 @@ export const MERGE_INTEGRATION_DECISION_STEP = Object.freeze({
   name: 'Decide merge integration from the authoritative plan',
   id: 'merge-decision',
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  if: "${{ always() && !cancelled() && github.event_name == 'merge_group' }}",
+  if: "${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' }}",
   env: {
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-    HEAD_SHA: '${{ github.sha }}',
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-    PLAN_BASE: '${{ github.event.merge_group.base_sha }}',
+    HEAD_SHA:
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+      "${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}",
+    PLAN_BASE:
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+      "${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}",
   },
   run: 'node scripts/merge-queue-regression-decision.mjs --plan="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json" --head="$HEAD_SHA" --base="$PLAN_BASE"',
+});
+
+/**
+ * The aggregate's record of a complete landing proof. The source policy
+ * publishes `Landing proof` from LANDING_PROOF_STEP alone, so both steps are
+ * pinned: judge first, record only its exact answer.
+ */
+export const LANDING_JUDGE_STEP = Object.freeze({
+  name: 'Judge the complete landing proof',
+  id: 'landing',
+  if: HEAVY_CHECKS_RUN_IF,
+  env: {
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+    EVENT: '${{ github.event_name }}',
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+    NEEDS: '${{ toJSON(needs) }}',
+  },
+  run: `# Slim PR inner loops defer journeys, source scans and start size to
+# coalesced main pushes unless \`full-checks\` opted in.
+missing=$(echo "$NEEDS" | jq -r '
+  ($event == "pull_request_target" and .["pr-admission"].outputs["full-checks"] != "true") as $slim_pr |
+  [
+    (if .["fast-checks-plan"].outputs["integration-ready"] != "true" then "a valid integration plan" else empty end),
+    (if ($slim_pr and .["fast-checks-journeys"].result == "skipped") or .["fast-checks-journeys"].result == "success"
+     then empty else "the browser journeys" end),
+    (if ($slim_pr and .["repo-scans"].result == "skipped") or .["repo-scans"].result == "success"
+     then empty else "the repository source scans" end),
+    (if ($event == "merge_group" or $event == "push" or $event == "workflow_dispatch") or
+        ($slim_pr and .["ui-bundle-delta"].result == "skipped") or
+        (.["ui-bundle-delta"].result == "success" and
+          (.["ui-bundle-delta"].outputs["first-paint"] |
+            . == "pass" or . == "not-applicable" or
+            (. == "regression" and $paint == "true")))
+     then empty else "the cold Home start size" end)
+  ] | join(", ")' --arg event "$EVENT" --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
+if [ -n "$missing" ]; then
+  echo "::warning title=No landing proof::This run lacks $missing. Merge main if the branch is older than these checks; otherwise read that job and re-run it."
+  exit 0
+fi
+echo "complete=true" >> "$GITHUB_OUTPUT"
+`,
+});
+/** An empty plan is `planned`; tests the plan deferred make it `provisional`. */
+export const LANDING_COVERAGE_OUTPUT =
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  "${{ steps.verify.outputs.provisional == 'true' && 'provisional' || steps.verify.outcome == 'success' && 'planned' || '' }}";
+export const LANDING_RECORD_STEP = Object.freeze({
+  name: LANDING_PROOF_STEP,
+  // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+  if: "${{ steps.landing.outputs.complete == 'true' }}",
+  run: 'echo "every landing check ran on this commit"',
 });
 
 /** This restore is optional; the following Chromium install remains required. */
@@ -630,8 +666,7 @@ export function isOptionalChromiumCacheRestore(step) {
     step?.['continue-on-error'] === true &&
     [
       undefined,
-      `\${{ steps.mode.outputs.legacy == 'true' }}`,
-      `\${{ steps.slice.outputs.empty == 'false' }}`,
+      `\${{ steps.slice.outputs.empty == 'false' && steps.slice.outputs.requires-chromium != 'false' }}`,
     ].includes(step?.if) &&
     Object.keys(step).sort().join(',') ===
       (step.if === undefined
@@ -671,9 +706,9 @@ const VERDICT_BEARING_UPLOADS = Object.freeze([
 /**
  * Validates the actual required check and the jobs it vouches for, not a
  * similarly named optional lane (#2709): the `fast-checks` aggregator must
- * require the plan, every shard and the statics job, fail on anything but
- * their success, and verify the shard receipts; the browser smoke must run
- * unconditionally inside fast-checks-statics.
+ * require the plan, every shard and both statics matrix jobs. Verify the
+ * shard receipts and keep the browser smoke on the journeys leg for every
+ * applicable PR and viable merge group.
  */
 export function collectRequiredBrowserSmokeFindings(workflowText) {
   let document;
@@ -712,6 +747,7 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
       `\${{ steps.delta.outputs.regression }}` ||
     jobs['ui-bundle-delta']?.steps?.find((step) => step.id === 'delta')?.run !==
       'node scripts/ui-bundle-delta-report.mjs' ||
+    partResults?.env?.EVENT !== `\${{ github.event_name }}` ||
     partResults?.env?.NEEDS !== `\${{ toJSON(needs) }}` ||
     partResults?.run !== FAST_CHECKS_PART_RESULTS_RUN ||
     partResults.if !== undefined ||
@@ -752,6 +788,29 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
       'Required fast-checks must record whether the heavy checks ran for the source policy.',
     );
 
+  const pinned = (step, expected) =>
+    step &&
+    sameList(Object.keys(step).sort(), Object.keys(expected).sort()) &&
+    Object.entries(expected).every(
+      ([key, value]) => JSON.stringify(step[key]) === JSON.stringify(value),
+    );
+  const judged = steps(job).findIndex((step) => step?.id === 'landing');
+  if (
+    marker(LANDING_JUDGE_STEP.name).length !== 1 ||
+    marker(LANDING_RECORD_STEP.name).length !== 1 ||
+    judged <= steps(job).indexOf(aggregate[0]) ||
+    !pinned(steps(job)[judged], LANDING_JUDGE_STEP) ||
+    !pinned(steps(job)[judged + 1], LANDING_RECORD_STEP) ||
+    !sameList(Object.keys(job.outputs ?? {}), ['landing', 'coverage']) ||
+    job.outputs.coverage !== LANDING_COVERAGE_OUTPUT ||
+    job.outputs.landing !== `\${{ steps.landing.outputs.complete }}` ||
+    jobs['ui-bundle-delta']?.outputs?.['first-paint'] !==
+      `\${{ steps.delta.outputs.first-paint }}`
+  )
+    findings.push(
+      'fast-checks must record a landing proof only after judging every landing check present and passed.',
+    );
+
   for (const [partId, condition, partNeeds] of [
     [
       'fast-checks-plan',
@@ -762,6 +821,11 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
       'fast-checks-statics',
       REQUIRED_FAST_CHECKS_STATICS_CONDITION,
       ['classify', 'pr-admission', ACTIONLINT_ARTIFACT_JOB],
+    ],
+    [
+      'fast-checks-journeys',
+      REQUIRED_FAST_CHECKS_JOURNEYS_CONDITION,
+      ['classify', 'pr-admission'],
     ],
   ]) {
     const part = jobs[partId];
@@ -795,27 +859,10 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
   );
   if (
     planned.length !== 1 ||
-    planned[0].if !== FAST_CHECKS_PLANNED_STEP_IF ||
-    planUpload?.if !== FAST_CHECKS_PLANNED_STEP_IF
-  )
-    findings.push('fast-checks-plan must compute the plan exactly once.');
-  // TRANSITIONAL (#2709): the legacy path must run the candidate's WHOLE
-  // lane, never less, and only when the detection says so.
-  const detect = planSteps.findIndex(
-    (step) => step?.run === FAST_CHECKS_LEGACY_DETECT_RUN,
-  );
-  const legacyLane = planSteps.filter(
-    (step) => step?.run === 'npm run ci:fast',
-  );
-  if (
-    detect < 0 ||
-    planSteps[detect].id !== 'mode' ||
-    planSteps[detect].if !== undefined ||
-    detect >
-      planSteps.findIndex((step) => step?.run === 'npm run dependencies:ci') ||
+    planned[0].if !== undefined ||
+    planUpload?.if !== undefined ||
     JSON.stringify(plan?.outputs) !==
       JSON.stringify({
-        legacy: FAST_CHECKS_LEGACY_OUTPUT,
         'integration-ready':
           // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
           '${{ steps.merge-decision.outputs.integration-ready }}',
@@ -828,14 +875,9 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
         'shard-count': '${{ steps.plan.outputs.shard-count }}',
         // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
         empty: '${{ steps.plan.outputs.empty }}',
-      }) ||
-    legacyLane.length !== 1 ||
-    legacyLane[0].if !== FAST_CHECKS_LEGACY_STEP_IF ||
-    legacyLane[0].env?.STATION_CI_FAST_SCOPE !== undefined
+      })
   )
-    findings.push(
-      'fast-checks-plan must run the whole unsharded ci:fast lane exactly when the candidate lacks the sharded lane.',
-    );
+    findings.push('fast-checks-plan must compute the plan exactly once.');
 
   const shard = jobs['fast-checks-shard'];
   const matrix = shard?.strategy?.matrix?.shard;
@@ -844,6 +886,7 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     shard.if !== FAST_CHECKS_SHARD_IF ||
     swallowsFailure(shard) ||
     !sameList(needsList(shard), [
+      'classify',
       'pr-admission',
       'fast-checks-plan',
       ACTIONLINT_ARTIFACT_JOB,
@@ -874,27 +917,77 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
     );
 
   const statics = jobs['fast-checks-statics'];
-  const smoke = steps(statics).filter(
+  const lane = steps(statics).filter((step) => step?.run === 'npm run ci:fast');
+  if (
+    lane.length !== 1 ||
+    lane[0].if !== undefined ||
+    statics?.strategy !== undefined ||
+    lane[0].env?.STATION_CI_FAST_SCOPE !== 'statics'
+  )
+    findings.push(
+      'fast-checks-statics must run one statics lane without a matrix.',
+    );
+  const journeys = jobs['fast-checks-journeys'];
+  const smoke = steps(journeys).filter(
     (step) => step?.name === 'Verify critical browser journeys before merge',
   );
   if (
     smoke.length !== 1 ||
     smoke[0].run !== 'npm run test:e2e:pr-smoke' ||
-    smoke[0].if !== BROWSER_FEEDBACK_IF ||
+    smoke[0].if !== undefined ||
     smoke[0]['continue-on-error']
   )
     findings.push(
-      'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
+      'Required browser smoke must execute once for every viable merge group, main push, dispatch, and full-checks PR inside fast-checks-journeys.',
     );
-  const lane = steps(statics).filter((step) => step?.run === 'npm run ci:fast');
-  if (
-    lane.length !== 1 ||
-    lane[0].if !== undefined ||
-    lane[0].env?.STATION_CI_FAST_SCOPE !== 'statics'
-  )
-    findings.push(
-      'fast-checks-statics must run the statics-only ci:fast lane once, unconditionally.',
-    );
+  return findings;
+}
+
+/** The only jobs that may set a commit status, as `file#job`. */
+const STATUS_WRITERS = Object.freeze([
+  'ci.yml#merge-queue-regression',
+  'ci.yml#pr-title',
+  'ci.yml#source-policy',
+  'source-verification-policy.yml#*',
+]);
+
+/** Commit statuses that decide a landing. A check run may not share the name. */
+const LANDING_STATUS_CONTEXTS = Object.freeze([
+  'Landing proof',
+  'Main is open',
+  'PR title policy',
+  'Source verification policy',
+]);
+
+/**
+ * A ruleset binds a required status to GitHub Actions as a whole, not to one
+ * workflow. So every other workflow must be unable to write one, and no job
+ * may carry its name: GitHub accepts a check run of that name as well.
+ *
+ * @param {Record<string, string>} workflows workflow text by file name
+ */
+export function collectStatusWriterFindings(workflows) {
+  const findings = [];
+  const writes = (permissions) =>
+    permissions === 'write-all' ||
+    permissions?.statuses === 'write' ||
+    permissions?.checks === 'write';
+  for (const [file, text] of Object.entries(workflows)) {
+    const workflow = load(text, { schema: JSON_SCHEMA });
+    for (const [id, job] of Object.entries(workflow?.jobs ?? {})) {
+      const allowed =
+        STATUS_WRITERS.includes(`${file}#${id}`) ||
+        STATUS_WRITERS.includes(`${file}#*`);
+      if (!allowed && writes(job?.permissions ?? workflow.permissions))
+        findings.push(
+          `${file} job ${id} may write commit statuses or check runs. Only the reviewed publishers may, because the landing rules trust every GitHub Actions status alike.`,
+        );
+      if (LANDING_STATUS_CONTEXTS.includes(job?.name ?? id))
+        findings.push(
+          `${file} job ${id} is named like the landing status "${job?.name ?? id}" and would satisfy it as a check run.`,
+        );
+    }
+  }
   return findings;
 }
 

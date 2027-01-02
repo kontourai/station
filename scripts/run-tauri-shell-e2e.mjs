@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { npmBuildInvocation } from './lib/desktop-build-command.mjs';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -44,7 +46,7 @@ export function tauriShellBinaryCandidates(
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: options.cwd ?? root,
-    env: options.env ?? process.env,
+    env: options.env ?? isolatedRunnerEnv(),
     stdio: 'inherit',
     shell: false,
     windowsHide: true,
@@ -57,7 +59,18 @@ function npmRun(args) {
   const invocation = npmBuildInvocation(args, {
     npmExecPath: process.env.npm_execpath,
   });
-  run(invocation.command, invocation.args);
+  // rustup needs the installed toolchain, never the host Cargo credentials.
+  run(invocation.command, invocation.args, {
+    env: {
+      ...isolatedRunnerEnv([
+        'SDKROOT',
+        'DEVELOPER_DIR',
+        'CARGO_PROFILE_DEV_DEBUG',
+        'CARGO_INCREMENTAL',
+      ]),
+      RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup'),
+    },
+  });
 }
 
 function buildHarness(laneName) {
@@ -85,6 +98,15 @@ function buildHarness(laneName) {
 
 export const SHELL_E2E_LANES = [
   {
+    // The packaged app reads its files from its own bundle: Home, the pages
+    // that load late, and one opened while Station does not answer.
+    name: 'packaged-start',
+    spec: 'tests/tauri-shell/packaged-start.e2e.ts',
+    inputs: ['STATION_TAURI_E2E_OLDER_BINARY'],
+    manual: true,
+    packaged: true,
+  },
+  {
     name: 'native-shell-previews',
     spec: 'tests/tauri-shell/native-shell-previews.e2e.ts',
     manual: true,
@@ -98,6 +120,13 @@ export const SHELL_E2E_LANES = [
     name: 'native-nearby-discovery',
     spec: 'tests/tauri-shell/native-nearby-discovery.e2e.ts',
     manual: true,
+    inputs: [
+      'STATION_NEARBY_INTERFACE',
+      'STATION_NEARBY_REMOTE_ORIGIN',
+      'STATION_NEARBY_REMOTE_PROJECT',
+      'STATION_NEARBY_REMOTE_SSH',
+      'STATION_NEARBY_REMOTE_TRAFFIC',
+    ],
   },
   {
     name: 'native-chat-dispatch',
@@ -117,13 +146,16 @@ export const SHELL_E2E_LANES = [
   },
   {
     name: 'native-relay-key-prepare',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-key-approval.e2e.ts',
     manual: true,
+    packaged: true,
   },
   {
     // Explicit macOS/keyring lane: uses an isolated real Keychain account,
     // loopback broker and Station signer, with exact owned cleanup.
     name: 'native-relay-key-approval',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-candidate-approval.e2e.ts',
     manual: true,
   },
@@ -132,6 +164,7 @@ export const SHELL_E2E_LANES = [
     // revokes and retries cleanup against a free loopback broker using exact
     // fixture-owned Keychain identities. It never mounts app data ingress.
     name: 'native-relay-grant-lifecycle',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-grant-lifecycle.e2e.ts',
     manual: true,
   },
@@ -140,6 +173,7 @@ export const SHELL_E2E_LANES = [
     // real grant lifecycle journey, then runs the actual connect client inside
     // the main WebView against loopback broker, coturn and Pion fixtures.
     name: 'native-relay-diagnostic-echo',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-grant-lifecycle.e2e.ts',
     manual: true,
     env: { STATION_TAURI_E2E_NATIVE_DIAGNOSTIC_ECHO: '1' },
@@ -149,13 +183,16 @@ export const SHELL_E2E_LANES = [
     // StationRuntime/Pion ingress, native pairing, Device proof and account
     // continuation through the main WebView and protected Project routes.
     name: 'native-project-proof',
+    keychain: true,
     spec: 'tests/tauri-shell/native-project-acceptance.e2e.ts',
     manual: true,
   },
 ];
 
 function resolveShellBinary(requested, build) {
-  const packaged = requested === 'native-relay-key-prepare';
+  const packaged = SHELL_E2E_LANES.some(
+    (lane) => lane.name === requested && lane.packaged,
+  );
   const candidates = tauriShellBinaryCandidates(
     root,
     process.platform,
@@ -168,7 +205,7 @@ function resolveShellBinary(requested, build) {
       (explicit && !candidates.includes(resolve(explicit))))
   ) {
     throw new Error(
-      'Native key recovery requires this worktree’s packaged macOS WebDriver app.',
+      'This lane requires this worktree’s packaged macOS WebDriver app.',
     );
   }
   if (build) buildHarness(requested);
@@ -182,6 +219,15 @@ function resolveShellBinary(requested, build) {
   return binary;
 }
 
+export function tauriShellLaneEnv(lane) {
+  return isolatedRunnerEnv([
+    ...(lane.inputs ?? []),
+    'STATION_TAURI_E2E_SITE_ORIGIN',
+    'STATION_TAURI_E2E_INJECT_ECHO_CLEANUP_FAILURE',
+    'STATION_TAURI_E2E_INJECT_ECHO_JOURNEY_FAILURE',
+  ]);
+}
+
 function main() {
   const requested = process.argv
     .slice(2)
@@ -189,8 +235,15 @@ function main() {
     ?.slice('--lane='.length);
   const build = process.argv.slice(2).includes('--build');
   const binary = resolveShellBinary(requested, build);
-  const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
+  const realRoot = realpathSync(root);
+  const safeArgs = [
+    '-c',
+    `safe.directory=${root}`,
+    ...(realRoot !== root ? ['-c', `safe.directory=${realRoot}`] : []),
+  ];
+  const revision = spawnSync('git', [...safeArgs, 'rev-parse', 'HEAD'], {
     cwd: root,
+    env: isolatedRunnerEnv(),
     encoding: 'utf8',
     windowsHide: true,
   });
@@ -217,9 +270,20 @@ function main() {
     );
   }
   for (const lane of lanes) {
-    run(process.execPath, ['--import', 'tsx', lane.spec], {
+    const [command, ...args] = [
+      ...(lane.keychain && process.platform === 'darwin'
+        ? ['/bin/bash', join(root, 'scripts/with-test-keychain.sh')]
+        : []),
+      process.execPath,
+      '--import',
+      'tsx',
+      lane.spec,
+    ];
+    run(command, args, {
       env: {
-        ...process.env,
+        ...tauriShellLaneEnv(lane),
+        MISE_DATA_DIR:
+          process.env.MISE_DATA_DIR ?? join(homedir(), '.local/share/mise'),
         ...lane.env,
         STATION_TAURI_E2E_BINARY: binary,
         STATION_TAURI_E2E_SOURCE_SHA: revision.stdout.trim(),

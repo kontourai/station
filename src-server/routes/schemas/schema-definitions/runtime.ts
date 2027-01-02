@@ -413,6 +413,11 @@ function isAuthorizationServerIssuer(value: string): boolean {
   }
 }
 
+export const integrationUpdateSchema = integrationSchema.partial().extend({
+  /** The `revision` the page was shown; a save over a newer one is refused. */
+  expectedRevision: z.string().max(128).optional(),
+});
+
 export const integrationEnabledSchema = z.object({
   enabled: z.boolean(),
   executionReview: z
@@ -558,7 +563,7 @@ export const chatSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: attachmentError });
     }
   }),
-  // Ambient, model-facing context (timezone, geolocation, …) composed into
+  // Ambient, model-facing context (timezone, attached files, …) composed into
   // the model input server-side; never part of the persisted user turn.
   ambientContext: z.string().max(CHAT_AMBIENT_CONTEXT_MAX_CHARS).optional(),
   options: z

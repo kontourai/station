@@ -43,6 +43,8 @@ type WorkspacePaneCatalogSnapshot = {
   projectSlug?: string;
   descriptors: readonly WorkspacePaneDescriptor[];
   instances: readonly WorkspacePaneInstance[];
+  /** The layouts a person can turn on and off in Browse layouts. */
+  contributions?: readonly { id: string; name: string }[];
   /** Optional only while an older server/SDK pair is in flight. */
   availability?: readonly CatalogAvailabilityEntry[];
 };
@@ -63,6 +65,8 @@ export interface ResolvedWorkspacePaneCatalogEntry
    */
   clientRendererPresence: ClientWorkspacePaneRendererPresence;
   pluginManifestPresent?: boolean;
+  /** Hosts that supply more context must rerun all checks for the chosen mode. */
+  availabilityInput?: WorkspacePaneAvailabilityInput;
   /** Exact declared renderer selected from host facts; absent when none qualify. */
   selectedRenderer?: Extract<
     ReturnType<typeof selectClientWorkspacePaneRenderer>,
@@ -199,6 +203,10 @@ export function resolveWorkspacePaneCatalogPresentation(
     instancesByDescriptor.set(instance.descriptorId, instances);
   }
 
+  const layouts = new Map(
+    (snapshot?.contributions ?? []).map(({ id, name }) => [id, { id, name }]),
+  );
+
   const resolveEntry = (
     descriptor: WorkspacePaneDescriptor,
     instance?: WorkspacePaneInstance,
@@ -215,22 +223,36 @@ export function resolveWorkspacePaneCatalogPresentation(
       ? (projections?.instances.get(instance.instanceId) ??
         projections?.descriptor)
       : projections?.descriptor;
-    const availability = projection?.input
-      ? resolveWorkspacePaneAvailability(
-          {
+    const availabilityInput: WorkspacePaneAvailabilityInput | undefined =
+      projection?.input
+        ? {
             ...adaptWorkspacePaneAvailabilityInput(
               projection.input,
               facts ?? {},
             ),
             renderer: clientRendererPresence,
-          },
+          }
+        : undefined;
+    const availability = availabilityInput
+      ? resolveWorkspacePaneAvailability(
+          availabilityInput,
           descriptor.modes[0].contextRequirement,
         )
       : unavailableUntilCatalogIsResolved();
+    const contributionId = instance?.boundContext?.contribution?.id;
+    const layout =
+      contributionId === undefined ? undefined : layouts.get(contributionId);
+    // A descriptor without a known origin belongs to no app.
+    const app =
+      descriptor.provenance?.origin === 'plugin'
+        ? descriptor.provenance.pluginId
+        : undefined;
     return {
       descriptor,
       ...(instance ? { instance } : {}),
+      ...(layout ? { layout } : {}),
       availability,
+      availabilityInput,
       // Remote isolation can only explain a renderer absence when this
       // descriptor is POSITIVELY plugin-hosted. "Not in the builtin registry"
       // is not that claim — mcp-tool-ui and standard-data renderers are also
@@ -238,7 +260,9 @@ export function resolveWorkspacePaneCatalogPresentation(
       // of archive#2640).
       ...(rendererGate && descriptor.renderer.kind === 'plugin-component'
         ? { rendererGate }
-        : {}),
+        : app !== undefined && pluginRegistry.turnOff?.isOff(app)
+          ? { rendererGate: 'app-off' as const, app }
+          : {}),
       // Only where the renderer is not selected AND its selection actually
       // depends on a fact still arriving. A descriptor whose renderer resolved
       // does not become "pending" because some OTHER pane's bundle is slow, and
@@ -281,9 +305,13 @@ export function resolveWorkspacePaneCatalogPresentation(
 }
 
 /** One resolved-catalog seam for Project, add menu, palette, and direct URL. */
-export function useResolvedWorkspacePaneCatalog(projectSlug: string) {
+export function useResolvedWorkspacePaneCatalog(
+  projectSlug: string,
+  options?: { refetchOnMount: 'always' },
+) {
   const query = useProjectWorkspacePanesQuery(projectSlug, {
     enabled: Boolean(projectSlug),
+    refetchOnMount: options?.refetchOnMount,
     // Never hold the previous Project's catalog across a slug change: its
     // panes would read as this Project's.
     keepPreviousData: false,

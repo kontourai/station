@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -36,7 +37,7 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
   },
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate: state.navigate }),
+  useNavigationActions: () => ({ navigate: state.navigate }),
 }));
 vi.mock('../../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation: state.open },
@@ -56,14 +57,17 @@ vi.mock('@kontourai/station-sdk/task-relationships', async (importOriginal) => {
     >();
   return {
     ...original,
-    useTaskChildrenQuery: () => ({ data: { children: [] } }),
+    useTaskChildrenQuery: () => ({ isSuccess: true, data: { children: [] } }),
     useCreateTaskChildMutation: () => useMutation({ mutationFn: state.create }),
     useSetTaskWorkChatMutation: () => useMutation({ mutationFn: state.update }),
   };
 });
 
 import { navigationStore } from '../../contexts/navigation-store';
-import { TaskRelationships } from './TaskRelationships';
+import {
+  TaskRelationships,
+  TaskRelationshipsProvider,
+} from './TaskRelationships';
 
 const task: TaskRecord = {
   id: 'parent',
@@ -83,7 +87,9 @@ function view(
 ) {
   return (
     <QueryClientProvider client={client}>
-      <TaskRelationships task={record} kind={kind} />
+      <TaskRelationshipsProvider task={record}>
+        <TaskRelationships kind={kind} />
+      </TaskRelationshipsProvider>
     </QueryClientProvider>
   );
 }
@@ -111,6 +117,16 @@ beforeEach(() => {
   });
   state.candidate.mockReset().mockResolvedValue({ revision: 4 });
 });
+/** The list opens once both reads have settled. */
+async function chooseChat(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'Link a chat' }));
+  const field = screen.getByLabelText<HTMLButtonElement>('Link a chat');
+  await waitFor(() => expect(field.disabled).toBe(false));
+  fireEvent.click(field);
+  const list = screen.getByRole('dialog', { name: 'Link a chat' });
+  fireEvent.click(within(list).getByRole('button', { name }));
+}
+
 test('restores exact creation across a new live activation and opens the returned Task', async () => {
   state.create
     .mockRejectedValueOnce(new Error('lost acknowledgement'))
@@ -159,9 +175,7 @@ test('a failed relationship refresh withholds cached rows, titles and actions un
   const client = new QueryClient();
   render(view('work-chats', task, client));
   await screen.findByRole('button', { name: 'Implementation' });
-  fireEvent.change(screen.getByLabelText('Link a chat'), {
-    target: { value: 'candidate-chat' },
-  });
+  await chooseChat('Private candidate');
   state.readChats.mockRejectedValueOnce(new Error('Task access unavailable'));
   await act(async () => {
     await client.refetchQueries({ queryKey: ['task-relationships'] });
@@ -177,7 +191,7 @@ test('a failed relationship refresh withholds cached rows, titles and actions un
   expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull();
   expect(
-    (screen.getByLabelText('Link a chat') as HTMLSelectElement).disabled,
+    (screen.getByLabelText('Link a chat') as HTMLButtonElement).disabled,
   ).toBe(true);
   const link = screen.getByRole('button', { name: 'Link chat' });
   expect((link as HTMLButtonElement).disabled).toBe(true);
@@ -195,9 +209,7 @@ test('a failed inventory refresh hides cached titles and candidates and blocks m
   const client = new QueryClient();
   render(view('work-chats', task, client));
   await screen.findByRole('button', { name: 'Implementation' });
-  fireEvent.change(screen.getByLabelText('Link a chat'), {
-    target: { value: 'candidate-chat' },
-  });
+  await chooseChat('Private candidate');
   state.inventory.mockRejectedValueOnce(new Error('Inventory unavailable'));
   await act(async () => {
     await client.refetchQueries({ queryKey: ['task-work-chat-candidates'] });
@@ -212,7 +224,7 @@ test('a failed inventory refresh hides cached titles and candidates and blocks m
   expect(screen.queryByText('Implementation')).toBeNull();
   expect(screen.queryByText('Private candidate')).toBeNull();
   expect(
-    (screen.getByLabelText('Link a chat') as HTMLSelectElement).disabled,
+    (screen.getByLabelText('Link a chat') as HTMLButtonElement).disabled,
   ).toBe(true);
   for (const name of ['Link chat', 'Unlink']) {
     const button = screen.getByRole('button', { name });
@@ -243,10 +255,7 @@ test.each(['task-relationships', 'task-work-chat-candidates'])(
         }),
     );
     render(view('work-chats', task, client));
-    await screen.findByRole('option', { name: 'Private candidate' });
-    fireEvent.change(screen.getByLabelText('Link a chat'), {
-      target: { value: 'candidate-chat' },
-    });
+    await chooseChat('Private candidate');
     fireEvent.click(screen.getByRole('button', { name: 'Link chat' }));
     await waitFor(() => expect(state.candidate).toHaveBeenCalledTimes(1));
     const read =
@@ -302,10 +311,7 @@ test.each([true, false])(
       .mockResolvedValueOnce({});
     const mounted = render(view('work-chats'));
     if (linked) {
-      await screen.findByRole('option', { name: 'Implementation' });
-      fireEvent.change(screen.getByLabelText('Link a chat'), {
-        target: { value: 'canonical-chat' },
-      });
+      await chooseChat('Implementation');
       fireEvent.click(screen.getByRole('button', { name: 'Link chat' }));
     } else
       fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
@@ -315,7 +321,10 @@ test.each([true, false])(
     const client = new QueryClient();
     render(view('work-chats', task, client));
     const retry = await screen.findByRole('button', { name: 'Retry update' });
-    await screen.findByText('Implementation');
+    // It can be pressed once the Task's chats have been read again.
+    await waitFor(() =>
+      expect((retry as HTMLButtonElement).disabled).toBe(false),
+    );
     expect(state.update).toHaveBeenCalledTimes(1);
     state.current = false;
     fireEvent.click(retry);
@@ -528,3 +537,65 @@ test.each(['counterfeit', 'overlong', 'wrong-parent'])(
     expect(state.create).toHaveBeenCalledTimes(1);
   },
 );
+
+test('an asked agent\u2019s chat is listed by itself, says what came of it, and cannot be unlinked', async () => {
+  const run = (threadId: string, over = {}) => ({
+    threadId,
+    conversationId: threadId,
+    provider: 'claude',
+    status: 'ready',
+    lifecycleState: 'idle',
+    displayTitle: `About ${threadId}`,
+    assignedAgentSlug: 'scout',
+    controlMode: 'station-owned',
+    answerability: { answerable: true },
+    isLoaded: true,
+    isPersisted: true,
+    eventCount: 2,
+    createdAt: '2026-10-22T10:00:00.000Z',
+    updatedAt: '2026-10-22T10:05:00.000Z',
+    ...over,
+  });
+  const sessions = new Map(
+    [
+      run('asked-chat', { lastTurnTerminalTurnId: 'turn' }),
+      run('canonical-chat', { hasActiveTurn: true, lifecycleState: 'running' }),
+      // In the reader's own list, but not one the server named for this Task.
+      run('other-chat', { lastTurnTerminalTurnId: 'turn' }),
+    ].map((session) => [session.threadId, session]),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TaskRelationshipsProvider task={task}>
+        <TaskRelationships
+          kind="work-chats"
+          sessions={sessions as never}
+          agents={[{ slug: 'scout', name: 'Scout' }] as never}
+          askedChats={['asked-chat', 'canonical-chat']}
+        />
+      </TaskRelationshipsProvider>
+    </QueryClientProvider>,
+  );
+  const asked = (await screen.findByText('About asked-chat')).closest('li')!;
+  expect(asked.textContent).toMatch(/Scout \u00b7 Finished/);
+  expect(asked.textContent).not.toContain('Unlink');
+  // Linked by hand and asked: one row, and the link can be taken back.
+  const linked = (await screen.findByText('Implementation')).closest('li')!;
+  expect(linked.textContent).toContain('Scout');
+  expect(linked.textContent).toContain('Unlink');
+  expect(document.querySelectorAll('.task-chat-row')).toHaveLength(2);
+  expect(screen.queryByText(/other-chat/)).toBeNull();
+  fireEvent.click(screen.getByText('About asked-chat'));
+  await waitFor(() => expect(state.open.mock.calls[0]?.[0]).toBe('asked-chat'));
+});
+
+test('no chats yet is one quiet link, not an empty box', async () => {
+  state.linked = false;
+  render(view('work-chats'));
+  const link = await screen.findByRole('button', { name: 'Link a chat' });
+  expect(screen.queryByRole('heading', { name: 'Chats' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Link chat' })).toBeNull();
+  fireEvent.click(link);
+  expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Link chat' })).toBeTruthy();
+});

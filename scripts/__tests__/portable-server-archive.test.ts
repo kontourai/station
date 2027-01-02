@@ -21,7 +21,9 @@ import {
   execFileSyncBounded,
   spawnSyncBounded,
 } from '../lib/bounded-capture.mjs';
+import { assertBundledCatalog } from '../lib/bundled-registry.mjs';
 import { stageDesktopNodeRuntime } from '../lib/desktop-node-runtime.mjs';
+import { downloadBuildInput } from '../lib/download-build-input.mjs';
 import {
   archiveTool,
   assertBuildSourceIsCheckout,
@@ -346,7 +348,9 @@ describe('obtainNodeDistribution', () => {
     expect(readFileSync(join(cacheDir, target.node.file), 'utf8')).toBe(
       'official node bytes',
     );
-    expect(fetchImpl).toHaveBeenCalledWith(target.node.url);
+    expect(fetchImpl).toHaveBeenCalledWith(target.node.url, {
+      signal: expect.any(AbortSignal),
+    });
     const cached = await obtainNodeDistribution(target, {
       cacheDir,
       fetchImpl,
@@ -355,14 +359,69 @@ describe('obtainNodeDistribution', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('restarts an interrupted download and verifies the final response before caching', async () => {
+    const cacheDir = makeTempDir('portable-node-cache-');
+    const target = fakeTarget('official node bytes');
+    const wait = vi.fn(async (_ms: number) => {
+      expect(readdirSync(cacheDir)).toEqual([]);
+    });
+    const fetchImpl = responding('official node bytes')
+      .mockRejectedValueOnce(
+        new TypeError('fetch failed', {
+          cause: { code: 'UND_ERR_CONNECT_TIMEOUT' },
+        }),
+      )
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }));
+    const bytes = await obtainNodeDistribution(target, {
+      cacheDir,
+      fetchImpl,
+      wait,
+    });
+    expect(wait.mock.calls).toEqual([[1000], [2000]]);
+    expect(bytes.toString()).toBe('official node bytes');
+    expect(readFileSync(join(cacheDir, target.node.file))).toEqual(bytes);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops after three socket failures and names the failed input', async () => {
+    const cacheDir = makeTempDir('portable-node-cache-');
+    const target = fakeTarget('official node bytes');
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error('lost'), { code: 'ECONNRESET' }),
+      );
+    await expect(
+      obtainNodeDistribution(target, { cacheDir, fetchImpl, wait: vi.fn() }),
+    ).rejects.toThrow(
+      `Downloading ${target.node.url} failed with ECONNRESET (attempt 3)`,
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(readdirSync(cacheDir)).toEqual([]);
+  });
+
+  it('never retries an oversized plugin input', async () => {
+    const fetchImpl = responding('too large');
+    await expect(
+      downloadBuildInput('https://example.invalid/package.json', {
+        fetchImpl,
+        limit: 3,
+        wait: vi.fn(),
+      }),
+    ).rejects.toThrow(/Size limit exceeded/);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
   it('rejects downloaded bytes that differ from the pin and caches nothing', async () => {
     const cacheDir = makeTempDir('portable-node-cache-');
+    const fetchImpl = responding('substituted bytes');
     await expect(
       obtainNodeDistribution(fakeTarget('official node bytes'), {
         cacheDir,
-        fetchImpl: responding('substituted bytes'),
+        fetchImpl,
       }),
     ).rejects.toThrow(/the pinned Node.js distribution is [0-9a-f]{64}/);
+    expect(fetchImpl).toHaveBeenCalledOnce();
     expect(readdirSync(cacheDir)).toEqual([]);
   });
 
@@ -395,12 +454,14 @@ describe('obtainNodeDistribution', () => {
 
   it('fails on an HTTP error rather than caching a response body', async () => {
     const cacheDir = makeTempDir('portable-node-cache-');
+    const fetchImpl = responding('official node bytes', 404);
     await expect(
       obtainNodeDistribution(fakeTarget('official node bytes'), {
         cacheDir,
-        fetchImpl: responding('official node bytes', 404),
+        fetchImpl,
       }),
     ).rejects.toThrow(/failed with HTTP 404/);
+    expect(fetchImpl).toHaveBeenCalledOnce();
     expect(readdirSync(cacheDir)).toEqual([]);
   });
 });
@@ -473,6 +534,11 @@ describe('portable server archive workflow', () => {
         ref: expect.objectContaining({ required: true, type: 'string' }),
         version: expect.objectContaining({ required: true, type: 'string' }),
         ring: expect.objectContaining({ required: true, type: 'string' }),
+        replace: expect.objectContaining({
+          required: false,
+          default: '',
+          type: 'string',
+        }),
         non_blocking: expect.objectContaining({
           required: false,
           default: false,
@@ -546,6 +612,51 @@ it('the archive smoke refuses a missing required companion before launching the 
   expect(result.stderr).toContain(
     'archive is missing its required telemetry companion payload',
   );
+});
+
+describe('portable Kontour AI catalog', () => {
+  const listing = (id: string) => ({
+    id,
+    version: '1.2.0',
+    source: `https://github.com/kontourai/station-plugins.git#${id}-v1.2.0`,
+    showcase: { cover: `${id}-cover` },
+  });
+  const listings = ['board', 'guardian', 'notes'].map(listing);
+  const pins = [{ id: 'board' }];
+  const [board, guardian, notes] = listings.map(({ id, ...item }) => ({
+    ...item,
+    catalog: { itemId: id },
+  }));
+  const local = { ...board, source: '/archive/packages/board' };
+
+  it('accepts reordered listings and local pins as the reviewed catalog grows', () => {
+    assertBundledCatalog([notes, local, guardian], listings, pins);
+    assertBundledCatalog([local, guardian], listings.slice(0, 2), pins);
+  });
+
+  it('reports a missing or substituted app even with the same total count', () => {
+    expect(() => assertBundledCatalog([local, notes], listings, pins)).toThrow(
+      'Missing Kontour AI listings: guardian',
+    );
+    expect(() =>
+      assertBundledCatalog([local, notes, notes], listings, pins),
+    ).toThrow('Unexpected or duplicate Kontour AI listing: notes');
+  });
+
+  it('rejects a wrong tag, version or cover for the same listing', () => {
+    const check = (change: Partial<typeof guardian>) =>
+      assertBundledCatalog(
+        [local, { ...guardian, ...change }, notes],
+        listings,
+        pins,
+      );
+    expect(() => check({ source: notes.source })).toThrow(/source.*guardian/);
+    expect(() => check({ version: '1.1.0' })).toThrow(/version.*guardian/);
+    expect(() => check({ showcase: notes.showcase })).toThrow(
+      /cover.*guardian/,
+    );
+    expect(() => check({ showcase: undefined })).toThrow(/cover.*guardian/);
+  });
 });
 
 describe('portable archive workflow paths filter', () => {

@@ -1,0 +1,99 @@
+{
+  "revision": "3e874ccc6e41198067e57cff7a5bdbcb6503b7a6",
+
+  "notes": [
+    {"path":"README.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-product.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"packages/supervisor/README.md","note":"Reviewed CLI clean and build promotion. Owned output removal still runs under maintenance ownership. Candidate disposal still warns without masking build failure. Only the Windows delay between refused removals changes. No flag, output location, backup or release behavior changes.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Reviewed the busy candidate fixture. The shared Windows caller owns retries and passes zero native retries. Preserving the build error and warning about deferred cleanup remain the assertions. No CLI contract changes.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the busy candidate fixture. The shared Windows caller owns retries and passes zero native retries. Preserving the build error and warning about deferred cleanup remain the assertions. No CLI contract changes.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the busy candidate fixture. The shared Windows caller owns retries and passes zero native retries. Preserving the build error and warning about deferred cleanup remain the assertions. No CLI contract changes.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked directory removal and path rename against the existing Windows guidance. Bounded synchronous removal retries now cover permission refusals. First error, forced absence handling, atomic rename and fsync contracts remain intact. Three named lock cases passed on Windows with the implementation at 748742b236.","inputs":["packages/shared/src/fs-windows-compat.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked directory removal and path rename against the existing Windows guidance. Bounded synchronous removal retries now cover permission refusals. First error, forced absence handling, atomic rename and fsync contracts remain intact. Three named lock cases passed on Windows with the implementation at 748742b236.","inputs":["packages/shared/src/fs-windows-compat.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Checked directory removal and path rename against the existing Windows guidance. Bounded synchronous removal retries now cover permission refusals. First error, forced absence handling, atomic rename and fsync contracts remain intact. Three named lock cases passed on Windows with the implementation at 748742b236.","inputs":["packages/shared/src/fs-windows-compat.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the short staging path and cleanup before and after packaging. Windows retries affect the same staging directory. Archive layout and verification, keep-stage behavior and the warning on deferred cleanup are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked temporary smoke workspace disposal against the portable delivery documentation. Keep mode, extraction and read-only smoke checks and preservation of the original verdict are unchanged.","inputs":["scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked temporary smoke workspace disposal against the portable delivery documentation. Keep mode, extraction and read-only smoke checks and preservation of the original verdict are unchanged.","inputs":["scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed lease and output reclamation. Same lease checks, symlink guard, target scope and cleanup failures. A brief Windows refusal can be retried. Browser suite selection, launch and reporting are unchanged.","inputs":["scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed lease and output reclamation. Same lease checks, symlink guard, target scope and cleanup failures. A brief Windows refusal can be retried. Browser suite selection, launch and reporting are unchanged.","inputs":["scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed lease and output reclamation. Same lease checks, symlink guard, target scope and cleanup failures. A brief Windows refusal can be retried. Browser suite selection, launch and reporting are unchanged.","inputs":["scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed staged image disposal in the Muse adapter. The same local directory is removed with bounded retries on Windows and the same deferred cleanup warning. No change to engine input, access, transmission, telemetry or persistence policy.","inputs":["src-server/providers/adapters/muse-adapter.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked fixture lifetime, hook ordering, restoration of read-only trees and sibling cleanup. Three named Windows tests verified transient and persistent locks and preservation of the original error. No change to examples, authoring or product behavior.","inputs":["src-server/__test-utils__/temp-dirs.ts"]},
+
+    {"path":"examples/visual-skill-experience/README.md","note":"Checked fixture lifetime, hook ordering, restoration of read-only trees and sibling cleanup. Three named Windows tests verified transient and persistent locks and preservation of the original error. No change to examples, authoring or product behavior.","inputs":["src-server/__test-utils__/temp-dirs.ts"]}
+  ]
+}

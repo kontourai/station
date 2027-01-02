@@ -852,7 +852,7 @@ export function registerOperationsTools(
 
   server.tool(
     'list_delegation_environments',
-    'List Stations for delegation without connecting or revealing connection details.',
+    'List Stations for delegation with known machine facts. Never connects.',
     {},
     // #2795: its failures are MCP errors in the delegation family's one shape.
     async () => delegationToolResult(() => discoverDelegationEnvironments()),
@@ -860,13 +860,13 @@ export function registerOperationsTools(
 
   server.tool(
     'list_delegation_targets',
-    'List Agent readiness, models, and controls. Selecting a saved SSH Station may reconnect it.',
+    'List Agents, models and controls. `readiness` means still checking but selectable. Saved SSH targets may reconnect.',
     {
       environmentId: z
         .string()
         .min(1)
         .optional()
-        .describe('Environment ID. Omit for this Station.'),
+        .describe('Omit for this Station.'),
       projectSlug: z
         .string()
         .min(1)
@@ -958,15 +958,13 @@ export function registerOperationsTools(
 
   server.tool(
     'list_delegated_tasks',
-    'List your delegated task handles. Selecting a saved SSH Station may reconnect it.',
+    'List your delegated task handles. Saved SSH targets may reconnect.',
     {
       environmentId: z
         .string()
         .min(1)
         .optional()
-        .describe(
-          'Original Station environment ID; omit to inspect the current environment',
-        ),
+        .describe('Original environment ID. Omit for this Station.'),
       limit: z.number().int().min(1).max(100).optional().default(50),
       _userId: z.string().optional(),
     },

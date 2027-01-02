@@ -8,19 +8,18 @@
  * exact review digest, and every later step re-reads the definition at the
  * bound commit and re-plans it before the run moves.
  *
- * The only stage host is Station's read-only review host
- * (`station.read-only-review`). It runs no model, no repository script and no
- * network call: it records what each stage received and the change facts Git
- * reports between two bound commits. Provider Agents cannot be mapped yet,
- * because Station cannot enforce `networkPolicy`, read-only access or the
- * absence of tools on them.
+ * Rehearsals record facts. Local execution additionally requires a reviewed
+ * Project Agent, an installed Ollama model and an explicit launch grant.
+ * Both hosts refuse tools, repository code and autonomous gate decisions.
  *
  * Pure shapes and boundary parsers only (see packages/contracts/AGENTS.md).
  */
 
+import { assertCleanIdentity } from './agent-identity.js';
+
 export const OPEN_FACTORY_RUNS_API_PATH = '/api/open-factory-runs';
 export const OPEN_FACTORY_RUNS_PREVIEW_ID = 'open-factory-runs';
-/** The one stage host this Station can map a worker to. */
+export const OPEN_FACTORY_LOCAL_ENGINE = 'station.local-ollama';
 export const OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE = 'station.read-only-review';
 export const OPEN_FACTORY_RUN_PREVIEW_FORMAT =
   'station.open-factory-run-preview.v1';
@@ -79,7 +78,23 @@ export interface OpenFactoryGateBinding {
   notesRequired?: string[];
 }
 
+export interface OpenFactoryLocalMapping {
+  agentId: string;
+  modelId: string;
+  /** Optionally review a Task for a Project dispatch and resume policy. */
+  subject?: { taskId: string; requiredAnswer: string };
+}
+
+export interface OpenFactoryAgentReceipt extends OpenFactoryLocalMapping {
+  connectionId: string;
+  configurationDigest: string;
+  modelDigest: string;
+  taskDigest?: string;
+  taskTitle?: string;
+}
+
 export interface OpenFactoryRunPreviewRequest {
+  local?: OpenFactoryLocalMapping;
   projectId: string;
   /**
    * The commit whose Factory files are read: `HEAD` (default), a full object
@@ -146,9 +161,9 @@ export interface OpenFactoryStageHostView {
   id: string;
   version: string;
   label: string;
-  runsModel: false;
+  runsModel: boolean;
   guarantees: {
-    network: 'none';
+    network: 'none' | 'local-ollama';
     filesystem: 'git-objects-read-only';
     executesRepositoryCode: false;
     tools: 'none';
@@ -232,6 +247,7 @@ export interface OpenFactoryRequiredGrant {
 }
 
 export interface OpenFactoryRunPreview {
+  local?: OpenFactoryAgentReceipt;
   format: typeof OPEN_FACTORY_RUN_PREVIEW_FORMAT;
   approval: 'not-granted';
   status: 'ready' | 'blocked';
@@ -279,8 +295,18 @@ export interface OpenFactoryRunGrantView {
 export interface OpenFactoryStageOutput {
   format: typeof OPEN_FACTORY_STAGE_OUTPUT_FORMAT;
   host: { id: string; version: string };
-  runsModel: false;
-  promptFollowed: false;
+  runsModel: boolean;
+  /** Legacy field. Station cannot attest to model compliance. */
+  promptFollowed: boolean;
+  promptSent?: boolean;
+  inference?: {
+    agentId: string;
+    modelId: string;
+    sessionId: string;
+    turnId: string;
+    inputDigest: string;
+    text: string;
+  };
   stage: string;
   attempt: number;
   worker: string;
@@ -315,6 +341,9 @@ export type OpenFactoryRunStatus =
   | 'canceled';
 
 export interface OpenFactoryRunView {
+  local?: OpenFactoryAgentReceipt;
+  /** Run that established the active Project policy, if any. */
+  policyRunId?: string;
   format: typeof OPEN_FACTORY_RUN_VIEW_FORMAT;
   id: string;
   revision: number;
@@ -545,10 +574,67 @@ function previewFields(
         gateBinding(binding, `gates.${stage}.${gate}`);
     }
   }
-  return { projectId, revision: rev, change, mapping: { workers }, gates };
+  let local: OpenFactoryLocalMapping | undefined;
+  if (input.local !== undefined) {
+    const choice = record(input.local, 'local');
+    onlyKeys(choice, ['agentId', 'modelId', 'subject'], 'local');
+    const agentId = string(choice.agentId, 'local.agentId');
+    const modelId = string(choice.modelId, 'local.modelId', 256);
+    try {
+      assertCleanIdentity(agentId);
+    } catch {
+      fail('Choose a local Agent.');
+    }
+    if (
+      !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(modelId) ||
+      /[:-]cloud$/i.test(modelId)
+    )
+      fail('Choose a local Agent and model.');
+    local = { agentId, modelId };
+    if (choice.subject !== undefined) {
+      const subject = record(choice.subject, 'local.subject');
+      onlyKeys(subject, ['taskId', 'requiredAnswer'], 'local.subject');
+      local.subject = {
+        taskId: string(subject.taskId, 'local.subject.taskId'),
+        requiredAnswer: string(
+          subject.requiredAnswer,
+          'local.subject.requiredAnswer',
+          MAX_ANSWER_CHARS,
+        ),
+      };
+    }
+  }
+  return {
+    projectId,
+    revision: rev,
+    change,
+    mapping: { workers },
+    gates,
+    ...(local ? { local } : {}),
+  };
 }
 
-const PREVIEW_KEYS = ['projectId', 'revision', 'change', 'mapping', 'gates'];
+const PREVIEW_KEYS = [
+  'projectId',
+  'revision',
+  'change',
+  'mapping',
+  'gates',
+  'local',
+];
+
+export function parseOpenFactoryPolicyRequest(value: unknown) {
+  const input = record(value, 'body');
+  onlyKeys(input, ['projectId', 'runId', 'expectedRunId'], 'body');
+  return {
+    projectId: string(input.projectId, 'projectId'),
+    runId: input.runId === null ? null : string(input.runId, 'runId'),
+    expectedRunId:
+      input.expectedRunId === null
+        ? null
+        : string(input.expectedRunId, 'expectedRunId'),
+  };
+}
 
 export function parseOpenFactoryRunPreviewRequest(
   value: unknown,

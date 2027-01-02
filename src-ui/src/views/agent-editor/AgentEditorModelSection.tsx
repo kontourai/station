@@ -9,6 +9,7 @@ import {
   connectionStatusLabel,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
+import { connectionMayStart, waitLabel } from '../../utils/readiness-wait';
 import {
   DefaultModelField,
   ProviderRegionField,
@@ -75,12 +76,7 @@ export function AgentEditorModelSection({
   const modelConnectionOptions = modelConnections.filter(
     (connection) => connection.enabled,
   );
-  /**
-   * The SAME answer Create is gated on (archive#3743). When this section says
-   * a connection will serve the agent, Create is pressable; when it says why
-   * one will not, that sentence is the reason Create is disabled. There is no
-   * second opinion to drift from.
-   */
+  // Submission checks the same binding as the inline repair (archive#3743).
   const binding = resolveStationModelBinding({
     modelConnectionId: form.execution.modelConnectionId,
     modelConnections,
@@ -140,9 +136,11 @@ export function AgentEditorModelSection({
                 <option
                   key={connection.id}
                   value={connection.id}
-                  disabled={connection.status !== 'ready'}
+                  disabled={!connectionMayStart(connection)}
                 >
-                  {connection.name} — {connectionStatusLabel(connection.status)}
+                  {connection.name} —{' '}
+                  {waitLabel(connection) ??
+                    connectionStatusLabel(connection.status)}
                 </option>
               ))}
             </Select>
@@ -152,7 +150,7 @@ export function AgentEditorModelSection({
           </div>
 
           {modelConnectionOptions
-            .filter((connection) => connection.status !== 'ready')
+            .filter((connection) => !connectionMayStart(connection))
             .map((connection) => (
               <div
                 className="agent-editor__capability-banner"

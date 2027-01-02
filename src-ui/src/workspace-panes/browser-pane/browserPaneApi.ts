@@ -193,6 +193,31 @@ export function browserPaneApi(apiBase: string, fetcher: BrowserFetch) {
             generation === undefined ? { viewport } : { viewport, generation },
         },
       ),
+    /**
+     * How big this pane is. `fit` takes control and fits the page to it,
+     * `opened` fits a page this pane has just opened, and `using` says that
+     * control is being taken here.
+     */
+    pane: (
+      browserSessionId: string,
+      size: {
+        pane: string;
+        viewport: BrowserViewportView;
+        intent?: 'fit' | 'opened' | 'using';
+      },
+    ) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/pane`,
+        { method: 'PUT', body: size },
+      ),
+    /** This pane is gone; its size counts for nothing any more. */
+    paneClosed: (browserSessionId: string, pane: string) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/pane`,
+        { method: 'PUT', body: { pane, closed: true } },
+      ),
     zoom: (browserSessionId: string, factor: number, generation?: number) =>
       call<BrowserSessionView>(
         fetcher,
@@ -214,6 +239,13 @@ export function browserPaneApi(apiBase: string, fetcher: BrowserFetch) {
           method: 'POST',
           body: generation === undefined ? { scheme } : { scheme, generation },
         },
+      ),
+    /** Let one chat's agents use the session, or take it back with null. */
+    setChat: (browserSessionId: string, conversationId: string | null) =>
+      call<BrowserSessionView>(
+        fetcher,
+        `${root}/sessions/${enc(browserSessionId)}/chat`,
+        { method: 'PUT', body: { conversationId } },
       ),
     /** A person's answer to the dialog the page holds for them. */
     answerDialog: (
@@ -482,9 +514,14 @@ const BROWSER_GUIDE_URL =
 /** A guide section that fixes this failure, when one exists. */
 export function browserFailureHelpUrl(error: unknown): string | undefined {
   if (!(error instanceof BrowserApiError)) return undefined;
-  return error.code === 'browser-sandbox-unavailable'
-    ? `${BROWSER_GUIDE_URL}#no-usable-sandbox-on-linux`
-    : undefined;
+  switch (error.code) {
+    case 'browser-sandbox-unavailable':
+      return `${BROWSER_GUIDE_URL}#no-usable-sandbox-on-linux`;
+    case 'browser-mac-sandbox-blocked':
+      return `${BROWSER_GUIDE_URL}#mac-blocked-the-browser`;
+    case 'browser-host-failed':
+      return `${BROWSER_GUIDE_URL}#troubleshooting`;
+  }
 }
 
 /** Why a browser request failed, for a notice line. */
@@ -506,6 +543,8 @@ export function describeBrowserFailure(error: unknown, typed = ''): string {
       return 'You do not have access to this browser session.';
     case 'browser-unavailable':
       return 'The browser is not set up on this Station yet.';
+    case 'browser-mac-sandbox-blocked':
+      return 'macOS blocked the browser from starting.';
     case 'browser-host-failed':
       return 'The browser could not start, or stopped unexpectedly.';
     case 'browser-sandbox-unavailable':

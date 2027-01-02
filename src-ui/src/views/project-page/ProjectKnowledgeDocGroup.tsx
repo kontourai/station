@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react';
+import { Checkbox } from '../../components/Checkbox';
 import { Count } from '../../components/Count';
 import {
   ArrowDownGlyph,
@@ -60,14 +61,11 @@ export function ProjectKnowledgeDocGroup({
           )}
         </button>
         {docs.length > 0 && (
-          <label className="project-page__doc-check">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={onToggleAll}
-              aria-label={`Select all files in ${title}`}
-            />
-          </label>
+          <div className="project-page__doc-check">
+            <Checkbox checked={allSelected} onChange={onToggleAll}>
+              <span className="sr-only">{`Select all files in ${title}`}</span>
+            </Checkbox>
+          </div>
         )}
       </div>
       {open && (
@@ -106,14 +104,11 @@ function ProjectDocRow({
   const countId = useId();
   return (
     <div className="project-page__doc">
-      <label className="project-page__doc-check">
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={onToggleSelected}
-          aria-label={`Select ${doc.filename}`}
-        />
-      </label>
+      <div className="project-page__doc-check">
+        <Checkbox checked={selected} onChange={onToggleSelected}>
+          <span className="sr-only">{`Select ${doc.filename}`}</span>
+        </Checkbox>
+      </div>
       <button
         type="button"
         className="project-page__doc-open"
@@ -123,8 +118,14 @@ function ProjectDocRow({
       >
         <span className="project-page__doc-name">{doc.filename}</span>
         <span id={countId} className="project-page__doc-count">
-          <Count value={doc.chunkCount} />{' '}
-          {doc.chunkCount === 1 ? 'chunk' : 'chunks'}
+          {doc.textLost ? (
+            <span className="project-page__doc-lost">Text lost</span>
+          ) : (
+            <>
+              <Count value={doc.chunkCount} />{' '}
+              {doc.chunkCount === 1 ? 'chunk' : 'chunks'}
+            </>
+          )}
         </span>
       </button>
       <button

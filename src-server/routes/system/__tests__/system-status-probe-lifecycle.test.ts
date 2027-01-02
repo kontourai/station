@@ -59,7 +59,10 @@ const { checkOllamaAvailability } = await import(
 function deps() {
   return {
     getACPStatus: () => ({ connected: false, connections: [] }),
-    listProviderConnections: () => [],
+    // Credentials are looked for only where somebody added Bedrock.
+    listProviderConnections: () => [
+      { id: 'aws', type: 'bedrock', enabled: true, capabilities: ['llm'] },
+    ],
     checkOllamaAvailability,
     getAppConfig: () => ({
       region: 'us-east-1',
@@ -104,6 +107,25 @@ afterEach(() => {
 });
 
 describe('the probes beside the engine lookups', () => {
+  test('a stalled credential lookup does not erase a completed install check', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const discovery = createStatusDiscoveryCache({
+      ...(deps() as object),
+      checkOllamaAvailability: async () => false,
+      listUnconnectedACPRegistryEntries: async () => [
+        { id: 'kiro', name: 'Kiro CLI', detected: true },
+      ],
+    } as never);
+    const pending = discovery.observeAfter(discovery.scansBegun());
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(probes.credentialChainsStarted).toBe(1);
+    await expect(pending).resolves.toMatchObject({
+      status: 'observed',
+      engines: [{ engineId: 'kiro', detected: true }],
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   test('two looks that each run out of time never have two Ollama requests open at once', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const discovery = createStatusDiscoveryCache(deps());

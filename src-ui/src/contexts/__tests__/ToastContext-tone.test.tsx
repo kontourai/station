@@ -27,6 +27,22 @@ function Probe() {
       >
         Session notice
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          showToast('Chat failed', { tone: 'error', sessionId: 's' })
+        }
+      >
+        Named kind
+      </button>
+      <button
+        type="button"
+        // @ts-expect-error A kind is not a chat's ID: this filed a failure as
+        // plain information, under a chat called "error".
+        onClick={() => showToast('Refused', 'error')}
+      >
+        Refused
+      </button>
     </>
   );
 }
@@ -39,6 +55,7 @@ test('one host toast entry preserves explicit tone and existing session attribut
   );
   fireEvent.click(screen.getByRole('button', { name: 'Plugin tone' }));
   fireEvent.click(screen.getByRole('button', { name: 'Session notice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Named kind' }));
   expect(toastStore.getSnapshot()).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -50,6 +67,11 @@ test('one host toast entry preserves explicit tone and existing session attribut
         message: 'Session notice',
         type: 'info',
         sessionId: 'session-one',
+      }),
+      expect.objectContaining({
+        message: 'Chat failed',
+        type: 'error',
+        sessionId: 's',
       }),
     ]),
   );

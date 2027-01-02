@@ -4,7 +4,7 @@
  *
  * The Claude adapter resolves its executable and probes `claude --version`
  * before it can launch a session (`resolveClaudeExecutable`), and that probe
- * is bounded by `runCliCommand`'s 10s timeout — on a cold mise/asdf shim it
+ * is bounded by a 30s timeout of its own — on a cold mise/asdf shim it
  * really can take seconds. Nothing at boot reached it: readiness is resolved
  * lazily by the `/status` route (`resolveExternalEngineReadiness`), so a user
  * who starts a session before opening any surface that fetches status paid

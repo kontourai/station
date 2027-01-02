@@ -4,6 +4,7 @@ import {
   originalMcpToolName,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { type ReactNode, useId, useMemo, useState } from 'react';
+import { agentPagePath } from '../../app-shell/agent-routes';
 import { ActionRow, type OverflowAction } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
@@ -76,6 +77,7 @@ export function ToolServerPage({
   onRemove,
   onSave,
   onDiscard,
+  changedElsewhere,
 }: {
   form: IntegrationViewModel;
   isNew: boolean;
@@ -95,6 +97,7 @@ export function ToolServerPage({
   onRemove: () => void;
   onSave: () => void;
   onDiscard?: () => void;
+  changedElsewhere?: ReactNode;
 }) {
   const mobile = useIsMobile();
   const framed = useIsPageFramed();
@@ -184,7 +187,6 @@ export function ToolServerPage({
       className={mobile ? 'tool-server-actions--phone' : undefined}
       overflowLabel="More tool server actions"
       overflow={overflow}
-      status={actionOutcome}
       secondary={
         !isNew &&
         stateAction && (
@@ -220,11 +222,7 @@ export function ToolServerPage({
           <PageRow
             key={user.slug || user.name}
             title={user.name}
-            to={
-              user.slug
-                ? `/agents/${encodeURIComponent(user.slug)}?tab=tools`
-                : undefined
-            }
+            to={user.slug ? agentPagePath(user.slug, 'tools') : undefined}
             description={user.implicit ? undefined : POSTURE[user.posture]}
           />
         ))
@@ -245,7 +243,10 @@ export function ToolServerPage({
   return (
     <div className="tool-server-page content-stack">
       {!framed && <h2>{header.title}</h2>}
-      <PageFrameActions>{actions}</PageFrameActions>
+      <PageFrameActions>
+        {actions}
+        {actionOutcome}
+      </PageFrameActions>
       {message && (
         <div
           role="status"
@@ -389,8 +390,14 @@ export function ToolServerPage({
         )}
       </div>
       {!isNew && dirtyCount > 0 && (
-        <div className="tool-server-save-bar">
-          <span role="status">{dirtyCount} unsaved</span>
+        <div
+          className={
+            mobile
+              ? 'tool-server-save-bar tool-server-save-bar--phone'
+              : 'tool-server-save-bar'
+          }
+        >
+          {changedElsewhere || <span role="status">{dirtyCount} unsaved</span>}
           <ActionRow
             overflowLabel="More save actions"
             secondary={

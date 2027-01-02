@@ -53,6 +53,9 @@ const queuedMessagesPropsMock = vi.hoisted(() => ({
   current: null as Record<string, any> | null,
 }));
 const realControlsMock = vi.hoisted(() => ({ enabled: false }));
+const systemStatusMock = vi.hoisted(() => ({
+  current: undefined as Record<string, unknown> | undefined,
+}));
 const steerOrchestrationTurnMock = vi.hoisted(() => vi.fn());
 const inspectOrchestrationSteerInputMock = vi.hoisted(() => vi.fn());
 
@@ -140,6 +143,19 @@ vi.mock('../contexts/MessageContextContext', () => ({
   useMessageContextContext: () => ({ getComposedContext: () => '' }),
 }));
 
+vi.mock('../hooks/useSystemStatus', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../hooks/useSystemStatus')>();
+  return {
+    ...actual,
+    useSystemStatus: (...args: Parameters<typeof actual.useSystemStatus>) => {
+      const query = actual.useSystemStatus(...args);
+      return systemStatusMock.current
+        ? { ...query, data: systemStatusMock.current }
+        : query;
+    },
+  };
+});
 vi.mock('../hooks/useACPConnections', () => ({
   useACPConnections: () => ({ data: [] }),
 }));
@@ -240,6 +256,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -341,12 +358,10 @@ function renderDock({
         loadingEscapeDelayMs={loadingEscapeDelayMs}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={{ ...buildChatInput(), ...chatInputOverrides } as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -404,6 +419,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     chatInputPropsMock.current = null;
     queuedMessagesPropsMock.current = null;
     realControlsMock.enabled = false;
+    systemStatusMock.current = undefined;
     steerOrchestrationTurnMock.mockReset();
     inspectOrchestrationSteerInputMock.mockReset();
     inspectOrchestrationSteerInputMock.mockResolvedValue({
@@ -421,10 +437,14 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     });
 
     const banner = await screen.findByTestId('chat-dock-session-failure');
-    expect(banner.getAttribute('role')).toBe('alert');
+    // #6208: the banner is the shared ErrorState, which owns the alert role.
+    const alert = within(banner).getByRole('alert');
+    expect(alert.classList.contains('error-state')).toBe(true);
     // Same copy shape the session detail uses for the same fact.
-    expect(within(banner).getByText('Failed:')).toBeTruthy();
-    expect(banner.textContent).toContain(LONG_UNBREAKABLE_REASON);
+    expect(alert.querySelector('.empty__label')?.textContent).toBe('Failed');
+    expect(alert.querySelector('.session-failure__cause')?.textContent).toBe(
+      LONG_UNBREAKABLE_REASON,
+    );
   });
 
   test('queued Steer targets the receipted current execution Session', async () => {
@@ -581,7 +601,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       });
       fireEvent.click(
         await screen.findByRole('button', {
-          name: 'Queue · 1 pending',
+          name: 'Waiting · 1',
         }),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry steering' }));
@@ -653,9 +673,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         openTurnId: 'original-turn',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 1' }));
     const write = vi
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -705,9 +723,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         openTurnId: 'original-turn',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 1' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send as steer' }));
     });
@@ -836,9 +852,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         orchestrationProvider: 'claude',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 2 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 2' }));
     ensureOrchestrationEventStream('http://localhost:3242');
     expect(nativeRaceTransport.onMessage).not.toBeNull();
     vi.useFakeTimers();
@@ -879,7 +893,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     try {
       await act(async () => {
         const queuedSteer = within(
-          screen.getByRole('dialog', { name: 'Queue' }),
+          screen.getByRole('dialog', { name: 'Waiting messages' }),
         )
           .getByRole('button', { name: 'Edit message: confirmed B' })
           .closest('fieldset');
@@ -1093,7 +1107,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     expect(chatInputPropsMock.current?.sendBlockedReason).toBe(
       "You can read this chat but can't send to it.",
     );
-    // No "Type a message" placeholder on a composer that cannot send.
+    // No "Write a message" placeholder on a composer that cannot send.
     expect(chatInputPropsMock.current?.sendRefused).toBe(true);
     expect(
       screen.getByTestId('chat-dock-session-failure').textContent,
@@ -1154,7 +1168,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       }),
     });
     expect(await screen.findByText('This chat is empty')).toBeTruthy();
-    expect(screen.queryByText(/Type a message below/)).toBeNull();
+    expect(screen.queryByText(/Write a message below/)).toBeNull();
   });
 
   test('an empty chat still invites typing when the caller may send', async () => {
@@ -1168,7 +1182,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         conversationOpenState: openState({ continue: true, startChat: true }),
       }),
     });
-    expect(await screen.findByText(/Type a message below/)).toBeTruthy();
+    expect(await screen.findByText(/Write a message below/)).toBeTruthy();
   });
 
   test.each([
@@ -2062,7 +2076,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
   // The mirror: once the read lands on a genuine verdict the error chrome is
   // exactly what must appear. Without this, suppressing the banner in the
   // resolving case would be indistinguishable from suppressing it always.
-  test('#1582 E3 a failed resolution still gets the red banner and the empty state, without a read-only verdict (#2424)', async () => {
+  test('#1582 E3 a failed resolution gets the recovery notice over a quiet filler, without a read-only verdict (#2424)', async () => {
     renderDock({
       orchestrationSession: buildOrchestrationSession({
         status: 'idle',
@@ -2085,6 +2099,95 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     // The notice carries the explanation and the Retry; the composer does not
     // repeat it, and above all does not call the chat read-only.
     expect(chatInputPropsMock.current?.sendBlockedReason).toBeUndefined();
+    // Nothing invites a message while sending is paused, and the filler that
+    // pins the composer to the bottom stays.
+    expect(screen.queryByText('Start a chat')).toBeNull();
+    expect(screen.queryByText(/Write a message below/)).toBeNull();
+    expect(screen.queryByText(/to see available commands/)).toBeNull();
+    expect(document.querySelector('.chat-messages--empty')).toBeTruthy();
+  });
+
+  test('a recovered open brings the empty-chat invitation back', async () => {
+    const onRetryConversationOpen = vi.fn();
+    const base = { conversationId: 'cool', messages: [] };
+    const { rerenderSession } = renderDock({
+      orchestrationSession: null,
+      read: 'absent',
+      session: buildSession({ ...base, conversationOpenFailed: true }),
+      onRetryConversationOpen,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(onRetryConversationOpen).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Start a chat')).toBeNull();
+
+    // The re-read in flight is a wait, not yet an empty chat.
+    rerenderSession(buildSession({ ...base, conversationOpenPending: true }));
+    expect(await screen.findByLabelText('Loading chat')).toBeTruthy();
+    expect(screen.queryByText('Start a chat')).toBeNull();
+
+    rerenderSession(
+      buildSession({
+        ...base,
+        conversationOpenState: openState({ continue: true, startChat: true }),
+      }),
+    );
+    expect(await screen.findByText('Start a chat')).toBeTruthy();
+    expect(screen.queryByText("Couldn't check this chat.")).toBeNull();
+    await waitFor(() =>
+      expect(chatInputPropsMock.current?.disabled).toBe(false),
+    );
+  });
+
+  test('a failed open keeps the messages already on screen', async () => {
+    transcriptMock.enabled = true;
+    transcriptMock.messages = [
+      { role: 'user', content: 'first message', timestamp: 1 },
+      { role: 'assistant', content: 'first answer', timestamp: 2 },
+    ];
+    renderDock({
+      orchestrationSession: buildOrchestrationSession({
+        status: 'idle',
+        lifecycleState: 'idle',
+      }),
+      session: buildSession({
+        conversationId: 'cool',
+        conversationOpenFailed: true,
+        orchestrationSessionStarted: true,
+        messages: [],
+      }),
+    });
+
+    expect(await screen.findByText("Couldn't check this chat.")).toBeTruthy();
+    expect(await screen.findByText('first answer')).toBeTruthy();
+    expect(document.querySelector('.chat-messages--empty')).toBeNull();
+  });
+
+  test('a failed open keeps the way to connect a model', async () => {
+    systemStatusMock.current = {
+      prerequisites: [],
+      acp: { connected: false, connections: [] },
+      providers: {
+        configuredChatReady: false,
+        configured: [],
+        detected: { ollama: false, bedrock: false },
+      },
+      clis: {},
+      recommendation: { code: 'unconfigured' },
+      ready: false,
+    };
+    renderDock({
+      orchestrationSession: null,
+      read: 'absent',
+      session: buildSession({
+        conversationId: 'cool',
+        conversationOpenFailed: true,
+        messages: [],
+      }),
+    });
+
+    expect(await screen.findByText("Couldn't check this chat.")).toBeTruthy();
+    expect(screen.getByText('Connect a model to start chatting')).toBeTruthy();
+    expect(screen.queryByText('Start a chat')).toBeNull();
   });
 
   test('#749 transport failure stays fail-closed (unverified, #2424) and exposes recovery actions', async () => {
@@ -2099,12 +2202,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
           })}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput() as any}
-          setShowStatsPanel={vi.fn()}
           onRetryConversationOpen={onRetryConversationOpen}
           onNewChat={onNewChat}
         />
@@ -2250,12 +2351,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
             }),
             chatFontSize: 14,
             dockHeight: 400,
-            showStatsPanel: false,
             modelSupportsAttachments: false,
             fileAttachmentsSupported: false,
             availableModels: [],
             chatInput: buildChatInput(),
-            setShowStatsPanel: vi.fn(),
           } as any)}
         />
       </QueryClientProvider>,

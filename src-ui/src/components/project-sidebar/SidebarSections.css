@@ -9,7 +9,7 @@
 }
 
 .sidebar__group-header h2 {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
   margin: 0;
   font: inherit;

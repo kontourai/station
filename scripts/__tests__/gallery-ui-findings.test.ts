@@ -225,6 +225,52 @@ describe('gallery-ui-findings check', () => {
     expect(run.out).toContain('OK: 1 screen(s)');
   });
 
+  it('notes a file that was lost once, and fails on one lost twice', () => {
+    const root = scratch();
+    const identity = 'lost-file:/assets/HeaderBreadcrumb-<hash>.js';
+    const dir = gallery(root, [
+      screen('home', audit()),
+      screen('room', audit(identity)),
+    ]);
+    const path = join(dir, 'capture.json');
+    const capture = JSON.parse(readFileSync(path, 'utf8'));
+    const files = [
+      {
+        path: '/assets/HeaderBreadcrumb-abcdefgh.js',
+        error: 'net::ERR_ABORTED',
+      },
+    ];
+    capture.lostFileCaptures = [
+      { screen: 'home', files, secondFiles: [], second: 'passed' },
+      {
+        screen: 'room',
+        files,
+        secondFiles: [
+          ...files,
+          { path: '/assets/index-abcdefgh.css', error: 'HTTP 404' },
+        ],
+        second: 'lost-again',
+      },
+    ];
+    // The error surface was gone the second time, the file was not.
+    capture.secondCaptures = [
+      { screen: 'room', identity: 'app-error-surface', second: 'passed' },
+    ];
+    writeFileSync(path, JSON.stringify(capture));
+    const list = allowlist(root, {});
+    const run = judge(['check', `--gallery=${dir}`, `--allowlist=${list}`]);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(
+      'LOST FILE home: first capture without /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); fine on the second capture',
+    );
+    expect(run.out).toContain(
+      'LOST FILE room: first capture without /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); lost on both captures: /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); lost only on the second capture: /assets/index-abcdefgh.css (HTTP 404)',
+    );
+    expect(run.out).toContain('TRANSIENT room: came up on a second capture');
+    expect(run.out).toContain(`FAIL room: ${identity}`);
+    expect(run.out).not.toContain('FAIL home');
+  });
+
   it('passes when a listed finding is gone, and says it can be removed', () => {
     const root = scratch();
     const dir = gallery(root, [screen('home', audit())]);
@@ -278,6 +324,113 @@ describe('gallery-ui-findings check', () => {
         `--allowlist=${join(root, 'x')}`,
       ]).status,
     ).toBe(2);
+  });
+});
+
+describe('gallery-ui-findings report (the nightly)', () => {
+  const run = (
+    screens: unknown[],
+    {
+      previous,
+      listed = {},
+    }: { previous?: unknown[]; listed?: Record<string, string[]> } = {},
+  ) => {
+    const root = scratch();
+    const summary = join(root, 'summary.md');
+    writeFileSync(summary, '');
+    const args = [
+      'report',
+      `--gallery=${gallery(root, screens)}`,
+      `--allowlist=${allowlist(root, listed)}`,
+      `--summary=${summary}`,
+    ];
+    if (previous)
+      args.push(
+        `--previous=${gallery(join(root, 'previous'), previous)}`,
+        '--previous-label=nightly 7',
+      );
+    return { ...judge(args), summary: readFileSync(summary, 'utf8') };
+  };
+
+  it('leads with the count and the new problems, by screen, without failing', () => {
+    const result = run(
+      [
+        screen('home', audit('overflow:document', 'hit-target:small:Send')),
+        screen('agents', audit('hit-target:small:Send')),
+        screen('tasks', audit('listed:one')),
+      ],
+      {
+        previous: [
+          screen('home', audit('overflow:document', 'axe:gone')),
+          screen('agents', audit()),
+          screen('tasks', audit('listed:one')),
+        ],
+        listed: { tasks: ['listed:one'] },
+      },
+    );
+    expect(result.status, result.out).toBe(0);
+    expect(result.summary.trim().split('\n')[0]).toBe(
+      '## Gallery: 3 product problems on 2 screens (2 new since nightly 7, 1 gone)',
+    );
+    const [, fresh, all] = result.summary.split('\n### ');
+    expect(fresh).toContain('New since nightly 7');
+    expect(fresh).toContain(
+      '- `hit-target:small:Send` on 2 screens: home, agents',
+    );
+    expect(fresh).not.toContain('overflow:document');
+    expect(all).toContain('- `overflow:document` on 1 screen: home');
+    expect(result.out).toContain(
+      '::warning title=Gallery product problems::3 product problems on 2 screens (2 new since nightly 7, 1 gone). New: home: hit-target:small:Send; agents: hit-target:small:Send',
+    );
+  });
+
+  it('says so when there is nothing to compare with, and when nothing is wrong', () => {
+    const first = run([screen('home', audit('overflow:document'))]);
+    expect(first.status, first.out).toBe(0);
+    expect(first.summary).toContain('no earlier nightly to compare with');
+    expect(first.summary).toContain('`overflow:document` on 1 screen: home');
+    const clean = run([screen('home', audit())], { previous: [] });
+    expect(clean.summary).toContain(
+      '## Gallery: 0 product problems on 0 screens (0 new since nightly 7, 0 gone)',
+    );
+    expect(clean.out).not.toContain('::warning');
+  });
+
+  it('fails when a rendered screen was not checked, and names it', () => {
+    for (const uiAudit of [
+      undefined,
+      { error: 'axe failed: frame detached' },
+    ]) {
+      const result = run([screen('home', audit()), screen('agents', uiAudit)]);
+      expect(result.status, result.out).toBe(1);
+      expect(result.summary).toContain('### NOT CHECKED: 1 screen');
+      expect(result.out).toContain(
+        '::error title=Gallery product checks did not run::',
+      );
+      expect(result.out).toMatch(/did not run on 1 screen: agents/);
+    }
+  });
+
+  it('leaves a screen that did not render to the capture, and out of what is gone', () => {
+    const failed = screen('home', null, { ok: false, error: 'timeout' });
+    const result = run([failed, screen('agents', audit())], {
+      previous: [screen('home', audit('overflow:document'))],
+    });
+    expect(result.status, result.out).toBe(0);
+    expect(result.summary).toContain('0 new since nightly 7, 0 gone');
+    expect(result.summary).toContain(
+      'Not checked because they failed to render: home',
+    );
+  });
+
+  it('is an input error, not a clean report, without a capture', () => {
+    const root = scratch();
+    const { status, out } = judge([
+      'report',
+      `--gallery=${root}`,
+      `--allowlist=${allowlist(root, {})}`,
+    ]);
+    expect(status, out).toBe(2);
   });
 });
 

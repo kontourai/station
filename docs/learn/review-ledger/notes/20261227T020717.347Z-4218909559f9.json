@@ -1,0 +1,19 @@
+{
+  "revision": "31a35f03f00ea84b3f32f71512780f82a3d19859",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Against the version reviewed before, this file gains one two-line comment on where the service's folder comes from. No behavior changes, so no statement of this page does.","inputs":["packages/cli/src/commands/service-windows.ts"]}
+  ]
+}

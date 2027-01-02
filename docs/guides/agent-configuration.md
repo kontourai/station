@@ -17,7 +17,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | Field | Description |
 |-------|-------------|
 | `name` | Display name |
-| `prompt` | Optional agent instructions. On its own engine, Station combines the default instructions with the authored instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
+| `prompt` | Optional agent instructions. On its own engine, Station adds **Instructions for Station's own agents** before the Agent’s own instructions. The shared field starts empty. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
 | `model` | Station-engine model preference; see resolution order below |
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
@@ -26,9 +26,89 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
+| `skills` | Skill names. An empty list disables the Station catalog and overrides connection defaults. |
+| `skillBindings` | Reviewed source identities and how the list was chosen. See [Skill assignment](#skill-assignment). |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
+
+### Inspect an Agent’s sources
+
+Open **Customize › Agents** and select a saved Agent. On **Overview**, select
+a skill name to read its instructions or a tool server name to inspect its
+setup. The **Skills** and **Tools** headings open the Agent’s full lists.
+Station checks the Project’s tool library before linking a server. If the
+original installation was replaced, open **Tools** to review the change.
+
+In **Runs on**, select the engine or provider name to inspect its connection.
+For a verified Claude Code or Codex subscription, the weekly balance uses
+the Agent’s selected account or the engine’s active account. Open the
+[subscription](connections.md) to see each reported limit and reset time.
+
+### Skill assignment
+
+In **Customize › Agents › Skills**, select individual skills or choose
+**Inherit current skills** on Station’s engine. Inheritance takes a snapshot
+of the names and sources shown for review. Removing an entry changes that
+snapshot to an individual selection. Adding a package never extends either
+list. A copy keeps the saved sources. Choose **Use no skills** to clear them.
+
+This changes prelaunch behavior. Previously, omitting `skills` on Station’s
+engine exposed every discovered skill. Station now reads an omitted list as
+none there. Old explicit lists without source identities still select by name.
+Review and reattach those entries to bind them to specific sources. On Claude,
+an older omitted field still lets the connection supply its configured
+defaults. New and copied agents start without that fallback. Engines may
+independently provide native capabilities. Global slash commands remain
+available separately on engines that accept them.
+
+Station checks the saved sources at disclosure and activation. Local edits
+in the same directory keep the assignment. A local override takes precedence
+in discovery, so a package assignment becomes unavailable while the override
+is present. A new selection can use that override. Restoring the original
+package and content restores its assignment. Recreating a local directory
+requires a new selection. To switch sources, remove the unavailable row and
+add the intended skill. See [Skills](../user/skills.md) and the
+[SDK contract](../reference/sdk.md#agent-skill-assignment).
+
+### Choose or repair an engine
+
+In **New agent**, select **Change** beside **Runs on** to choose an engine.
+Station needs a ready provider. For an external engine, select a ready
+connection. **Create** and Enter check the selection before saving. If it
+cannot run, **Runs on** opens with the available fixes. The draft checks
+again when live updates connect. If a connection fixed elsewhere still
+doesn’t appear, select **Refresh providers** or **Refresh engines**.
+Choose a ready connection and submit the same draft again.
+
+A saved Agent can still be starting. The editor keeps your instructions
+editable while Station checks readiness. For an external engine, Station
+also checks that its connection is ready. If a check fails, select **Retry**.
+Once the Agent is ready, choose **Chat** to start a conversation.
+
+For an external engine, **Runs on** shows the account selection when
+available. An Agent without a saved selection follows the engine. If a
+previously selected account is missing, select **Use the engine's account**
+and save to clear the old selection. This changes only this Agent.
+
+Choosing an ACP engine keeps your own Agent editable. You can switch back
+under **Runs on**, duplicate the Agent or delete it. The ready-made Agent
+created by that ACP connection stays read-only.
+
+Open **More actions** to duplicate or delete your own Agent. On a phone,
+save or discard edits first. **Duplicate** is at the bottom of the Agent’s
+section list. When **Add skill** or **Add tool server** is visible, look for
+**Duplicate** in **More agent actions**. Use that menu to select **Delete**
+and check the name in the confirmation before deleting.
+
+If you switch Stations or accounts while adding an engine or saving, creating,
+enabling or deleting an Agent, return to the original Station and account.
+Check **Engines** or **Agents** before trying again. A request that already
+reached Station may have succeeded. Start Chat again from the intended account.
+
+On a saved Agent, **Discard** restores the saved engine and its controls.
+If you change the draft while **Draft it for me** is running, Station keeps
+your edits. Select **Draft it for me** again to request new instructions.
 
 ### Inspect shared Task models
 
@@ -36,6 +116,13 @@ Open **Runs on**. If the Agent has a saved list, choose the model count
 on **Shared Task models** to inspect the exact IDs. Station keeps the
 list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
+
+The row also says when shared requests can't run, for example because the
+Agent uses an external engine or its provider is off, and what to do. The
+Project's Agents settings mark the same Agent **Check setup**, and **Manage
+models** repeats the reason. A list that works for at least one model isn't
+marked. No message doesn't mean ready: Station checks the installed model and
+the person's access when someone asks.
 
 To try a shared answer on a personal Station, enable **Settings → Advanced
 → Feature previews → Shared Task agents**. Use a dedicated Project Agent
@@ -65,11 +152,12 @@ asking again.
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.
-If the connection has a default, change it in **Connections** before choosing
+If the provider has a default, change it in **Providers** before choosing
 a different tag. Station checks the installed tags when you save.
 
 To stop shared requests, choose **Turn off…** and confirm **Turn off**.
-This works even when Ollama is offline. The Agent, its personal model,
+This works even when Ollama is offline. It is final for that Agent: to share
+again, use **Set up** to create a new one. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
 requests. Work that has started may continue. If the last model goes
 offline or is removed, eligible Contributors can open **Past answers**
@@ -170,6 +258,22 @@ Individual tool decisions and Station's permission checks still apply.
 Autopilot can still run a tool without asking. Other engines use their own
 approval rules.
 
+For Agents on Station's own engine, a tool server that does not answer never
+holds up Station. Starting Station or saving a setting waits up to two seconds
+for all tool servers together, then goes on; a message sent in the first
+seconds waits up to five more for tools still on their way. A server that
+answers later gives its tools to those Agents without a restart, under the
+same approval rules, and a turn already running carries on with the tools it
+started with. After about a minute with no answer the
+[Agent's health](../reference/api.md#get-agent-health) says so, and Station
+keeps trying in the background, at most every five minutes. A server that
+refuses is reported at once and tried again when you save a setting or choose
+**Check now** on its page. A connected server keeps its connection when settings are
+saved, unless it no longer answers, or its own settings or a secret bound to
+it changed. After updating the server's program, or a credential kept outside
+Station, choose **Check now** there. A chat does not yet say which tools are
+missing.
+
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the
 **Station tools in chats** Feature Preview on (off by default), as a small set
@@ -185,9 +289,7 @@ Copilot SDK engine receive that small set and no other tool server from
 Station: the tool servers an Agent lists are still not delivered to them. If changing the engine or owning
 Project makes a tool setting unavailable, Save explains what must be reviewed
 before applying the change. The check includes the destination Project's
-inherited tools. For Board authoring, use an authorized chat and review the
-private proposal before applying it in the Board. See
-[Personal Boards](../user/personal-boards.md).
+inherited tools.
 
 That small set is a row in the Agent's **Tools** tab, **Station tools**, beside
 the Agent's other tool servers. Station adds it to every Agent and marks it
@@ -205,8 +307,10 @@ give the reason: **Off** when **Station tools in chats** is off for this
 Station (with a link to Feature previews), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
-reads **Already included**: it already has every Station tool. A chat another
-agent starts or delegates
+reads **Already included**: it already has every Station tool. Each chat's
+**Details › Setup** shows what that chat was handed, in the same words, and
+links back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
+A chat another agent starts or delegates
 never gets the set, and tools that manage Agents, Connections, Projects and
 plugins are not part of it.
 
@@ -256,24 +360,60 @@ access** shows its roles or required permission. It grants no execution rights.
 For setup questions, contact a Project Owner or Admin. **Setup help** names
 active human contacts only when the [Project access read](../../src-server/routes/projects/project-membership-routes.ts)
 allows member administration. A refused read leaves only the role names.
-Neither this role nor starting a run establishes individual maintainership.
+Neither this role nor starting a run makes someone the maintainer.
 For an unavailable Agent, the [profile](../../src-ui/src/components/room/RoomAgentProfileDetails.tsx)
 can suggest which setting to check without exposing connection details.
 Choose **Refresh profile** to recheck catalog access and availability.
-The catalog reports no runner activity or funding. Missing availability stays
-unknown, even after a reply. You can also inspect these profiles while
-[choosing a team](starter-work.md#invite-a-team).
+Missing availability stays unknown, even after a reply. The Station operator
+also sees whether the Agent is working now or idle. You can inspect these
+profiles while [choosing a team](starter-work.md#invite-a-team).
 
-The Station operator installs and connects sources. Project Admins and Owners
-can create and edit Project agents and attach permitted installed sources. An
+#### Name a maintainer
+
+A maintainer is the person to ask about a Project Agent. The role grants no
+access. An Agent without one works as before, and working alone needs no setup.
+
+With **Task collaboration** on, open **Project settings → Agents → Project
+agents** and select an Agent. Members who can run work find the same list
+under **Project agents** on the shared Project page.
+
+| Action | Who can | What happens |
+| --- | --- | --- |
+| **Maintain it myself** | Operator, Owner or Admin | You become maintainer when there is none |
+| **Offer** | The same people and the maintainer | The person is notified. Nothing changes until they accept |
+| **Accept** or **Decline** | Only the person named | They must still be able to run work in the Project and see the Agent |
+| **Suspend** | The same people and the maintainer | Running chats stop and new work is refused |
+| **Resume** | The same people and the maintainer | The Agent takes work again. Stopped chats continue when someone messages them |
+
+If the maintainer leaves the Project or can no longer run work there, Station
+stops the Agent and refuses new work until someone accepts it. Restoring that
+person's access does not resume it. An Admin can take it over at once.
+
+A suspension covers chats, Tasks, Open Factory runs, schedules, automations,
+delegation, voice and direct API calls. A schedule that comes due meanwhile records why its run did not start. Station asks a running engine to stop and ends open voice. An engine may
+already have finished an action. A direct API call or schedule already waiting
+for its model finishes that reply. Tool calls Station checks are refused from
+then on. Changing the engine keeps the maintainer, history and any suspension.
+Moving the Agent to another Project keeps only a suspension. Turning the
+preview off keeps every hold in force, with **Resume** still available.
+
+[The service](../../src-server/services/agents/agent-stewardship-service.ts)
+decides who can act. Records live in `security/agent-stewardship.json` in the
+Station home. An older Station ignores that file, so resume or hand over held
+Agents before downgrading if you rely on them staying stopped.
+
+The Station operator installs and connects sources. On a personal Station,
+only the Station owner can create or edit Project Agents, attach sources or
+change the Project's tool policy. Project Admins and Owners can request
+sources and manage teams and maintainers within their Project. An
 uninstalled source offers **Request**, then **Pending**. The operator handles
 requests in the existing Inbox, including connection or plugin consent setup.
 Requests survive restarts and become available only when setup succeeds and the
-Project still permits the source. Installation approval never widens an Owner's
-selected policy.
+Project still permits the source. Installation approval never widens the
+Project's tool policy.
 
 Project **Tool permissions** defaults to all sources shared by the operator. A
-Project Owner can select a smaller list. The operator can withdraw a source from
+Station owner can select a smaller list. The operator can withdraw a source from
 Projects using **About this source → Share with Projects**. This setting covers
 all Projects on the Station; turning it off blocks new Project runs using the
 source without uninstalling it. Already-running engines without pre-tool
@@ -297,14 +437,18 @@ Admins and Owners can reach **Agents and tools** there and from their shared
 Project. Shared Project pages load Agent management only when it is opened;
 viewers and contributors do not load the tool catalog. This authoring surface
 grants no execution permission. Direct Agent and orchestration HTTP routes
-retain their member-execution gate. Explicit Project Room Agent requests
-separately require current Project execution authority, transport permission,
+retain their member-execution gate. Only the Station's owner makes
+explicit Project Room Agent requests; they also require transport permission,
 host execution permission and the selected execution root. These source paths
 do not by themselves qualify provider execution. The engine picker includes
 managed **Station** alongside enabled external connections. Connections that
 still need setup appear with their status and cannot be newly selected. For an
 unavailable saved binding, use **Set up engine** to review the connection.
 Station Agents keep their managed choice and tool approvals when edited and saved.
+
+When other people can read a Session's answers, Station starts Claude
+without the owner's personal instructions, Skills, subagents or automatic
+folder memory. Settings and hooks still apply.
 
 Explicit Room Agent requests capture only Task summaries already shared to the
 Project, even for an operator. The immutable snapshot includes Task/share
@@ -328,7 +472,9 @@ the browser runs outside that session's sandbox, so it is not offered there. Cod
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
 unavailable. The editor's engine status may not reflect that preview. Browser
-access is independent of attaching MCP sources. [Computer access](computer-access.md)
+access is independent of attaching MCP sources. A turn sent or steered from a
+device paired with limited access gets no browser or Computer access, and the
+refusal says why. [Computer access](computer-access.md)
 is not an editor setting: the operator approves one window per Session in
 Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
@@ -436,6 +582,11 @@ protocol-version field, and there is no era selector to maintain.
 
 ### Guardrails
 
+To restore a default, open the Agent’s **Advanced** page, clear **Region**,
+**Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
+Clearing one override keeps the others. **Steps per turn** is editable for
+custom Agents using Station’s VoltAgent runtime. The built-in Assistant uses the framework’s own step limit.
+
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
 Station guardrail declaration does not establish external enforcement:
@@ -450,8 +601,8 @@ Station guardrail declaration does not establish external enforcement:
 }
 ```
 
-- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset to inherit the Station fallback. Strands and external engines use their own limits.
-- `maxTokens` — maximum output tokens per model call (overrides `defaultMaxOutputTokens` from app.json)
+- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset for a limit of 200 steps. Strands and external engines use their own limits.
+- `maxTokens` — maximum output tokens per model call (otherwise the model’s own limit applies)
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
 
@@ -496,10 +647,25 @@ load → MCP connect → ready → chat → reload
 ```
 
 1. **load** — `station-runtime.ts` reads the Agent configuration and resolves its connection and model. Model preference is `execution.modelId` → `spec.model` → connection default → app `defaultModel`; the selected connection determines the provider, not a hardcoded Bedrock choice. The native runtime creates the Agent's conversation memory adapter.
-2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station loads tool schemas and metadata and shares eligible connections across Agents.
+2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station begins them all together, loads tool schemas and metadata, and shares one connection to each server across Agents. An Agent whose server has not answered within the short wait becomes ready without it and is given its tools when it does.
 3. **ready** — the agent is registered in `activeAgents` and available for requests
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
-5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
+5. **reload** — `reloadAgents()` keeps each tool server connection that still answers, connects the others, publishes the new agents, and retires connections nothing uses any more, without a full restart
+
+Saving or deleting an Agent can return before the runtime finishes reloading.
+After a save, Station checks that the Agent appears in the reloaded catalog.
+After a deletion, it checks that the Agent is gone. If you recreate the same
+slug before the reload finishes, Station expects it to appear again.
+
+A Station-engine turn is stored as it runs: outside a crash-durable turn, each
+model step appends the whole response so far under one message ID. Station
+merges those records when it reads the conversation for a model, so each tool
+call is sent once and the history limit counts messages. Text, tool results and
+attachments in earlier records are kept unless a later one repeats them. A
+message sent during the turn keeps its place between the steps. Stored files
+and the transcript people read are unchanged. The conversation list's message
+count and the Agent's message statistics count each response once. The read is
+[`memory-adapter-prompt-view.ts`](../../src-server/adapters/file/memory-adapter-prompt-view.ts).
 
 The **Crash-durable Station Agent** Feature Preview is off by default. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
@@ -610,7 +776,8 @@ The `InjectableStream` wrapper ensures approval events are emitted in the correc
 
 With the **Chat workspace** preview on, use **Deny** or **Allow once** on the
 approval card in the chat. The card's **⋯** menu offers the session grants
-available for that request.
+available for that request. If someone else started all or part of the chat,
+Station refuses approval. You can still choose **Deny**.
 
 When several approvals are waiting, **Review all** opens the **Approvals**
 sheet. Select the requests to include, then choose **Allow all** to allow
@@ -620,20 +787,39 @@ have their own controls. Open each question to send its answer.
 
 ### Pending approvals in the Inbox
 
-`/notifications` is the Inbox: it puts active operator attention ahead of
-ordinary notification history. An approval or `review_pending` item with an
-exact request reference opens the request's decision controls. An approval
-without that reference uses its persisted notification's Allow/Deny actions;
-`review_pending` without one opens the session. A local input reply targets the
-exact request in its Session. For a task on a paired Station, the Inbox can
-forward a permitted decision or answer a question bound to the paired
+Open the Inbox at `/inbox`. Older `/notifications` links redirect there.
+The Inbox puts active requests ahead of ordinary notification history.
+For a local approval or `review_pending` item, Station inspects the exact
+request and offers only the decisions it allows. Without an exact request
+reference, open the chat to review it. A local input reply targets the
+exact request in its Session. A confirmed answer replaces the reply and
+snooze controls while the Inbox refreshes.
+
+For a task on a paired Station, the Inbox can forward a permitted
+decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
-badge is the same deduplicated active-attention count shown in the Inbox.
+badge counts entries under **Needs you**, including failed chats and
+automations. It also counts each chat with unsent messages on this device
+once if it isn't already counted. Only people who can act on a request see
+it in the count. Someone who may only read a chat sees in the chat list that it is waiting,
+without a number.
+A request that belongs to no chat, such as one from an app's panel, can only be
+denied from the Inbox, because Station can't show everything it asks for.
+
+**For you** lists what others sent: a mention, somebody who joined a Project, or
+an agent you are asked to maintain. The bell shows the newest three. A dot on
+the bell without a number means that one of them is new.
+In a chat, **Needs approval · Review** goes to the request's card. If the chat
+can't show that card, it opens the request's row in the Inbox. If the request
+isn't waiting there, the Inbox says so in one sentence above the list.
+A chat opened from another Station marks its own row in the Chats list; its
+requests aren't in this Station's Inbox or header badge.
 Concrete approval requests suppress a duplicate lifecycle item for the same
 session. Gate exceptions also suppress that session's lifecycle duplicate;
 gate route-back and blocked items remain separate and offer re-evaluation.
-The Inbox can accept a gate exception, while Survey/Flow gate-review items
+The Inbox leads to a run that waits for a gate exception, which a person
+accepts on the run's page, while Survey/Flow gate-review items
 open the review workbench for decisions and continuation.
 
 The [attention projection](../../src-server/services/projects/attention-projection.ts)
@@ -647,9 +833,10 @@ enforce tenant ownership. See the [Session API attention contract](../reference/
 Claude Code's `AskUserQuestion`, Codex's `requestUserInput` and questions an
 ACP engine asks through Cursor's `cursor/ask_question` or Grok Build's
 `_x.ai/ask_user_question` appear as one form in the Session, rendered by the same card as a tool server's form
-(#3390): inline on desktop, and in the request sheet on a phone. Each
-question keeps the engine's short header above it, when it has one. Select an
-option, choose several where the harness supports it, or choose Other to
+(#3390). On desktop, answer inline. On a phone, tap **Answer** to open the
+request sheet. A single question starts with its prompt. When several arrive
+together, each keeps the engine's short header if it has one. Select an
+option, choose several where the harness supports it, or choose **Other** to
 enter a custom answer (`cursor/ask_question` and `_x.ai/ask_user_question`
 offer no Other: the engine takes back only the options it offered). Send checks every question first; an unanswered one is
 marked on its own field with its reason, and focus moves to the first.
@@ -667,8 +854,9 @@ drafts; this does not promise secrecy in the engine's own history. A failed
 send keeps the entered answers. Optional Codex questions remain answerable
 without pausing the running Session. Every question, form and approval with no
 tool row of its own leaves a transcript record that shows what became of it
-(answered, declined, cancelled, allowed, denied), including when it was
-answered on another device.
+(answered, declined, canceled, allowed, denied, expired), including when it was
+answered on another device. For an agent's questions, the record shows the
+prompts and the outcome, such as **Answered**. It leaves out your answers.
 
 ### What autoApprove never covers
 
@@ -807,7 +995,13 @@ unattended approval patterns.
 To let an agent run a tool unattended, list it in `unattendedAutoApprove`. For
 a scheduled job, an operator can instead record an unattended tool grant for
 that job alone through `/api/agents/unattended-grants`, keyed by the exact
-runtime tool name (the name a denial quotes).
+runtime tool name. Station's log names it where the call was refused.
+
+A scheduled job that stops at such a tool has **failed**. Its page says what it
+wanted to use and offers **Use its own chat**: later runs then land in a chat,
+where it asks you. Its schedule, past runs and output files stay. The Inbox
+names the automation and the reason only to someone who may open that run;
+push notifications never do.
 
 Example:
 

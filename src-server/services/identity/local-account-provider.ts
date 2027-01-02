@@ -1138,6 +1138,12 @@ export async function createLocalAccountProvider(
           (provider) => path === `/oidc/${provider.id}/begin`,
         );
         if (external) {
+          // The callback and its browser state belong to the sign-in origin.
+          if (request.headers.get('Origin') !== host.publicOrigin)
+            return Response.json(
+              { error: { code: 'origin_forbidden' } },
+              { status: 403 },
+            );
           if (!availableOidc.has(external.id))
             return Response.json(
               { error: { code: 'oidc_provider_unavailable' } },
@@ -1174,10 +1180,6 @@ export async function createLocalAccountProvider(
                 provider: external.id,
                 callbackURL: account.href,
                 errorCallbackURL: account.href,
-                // Station sign-out leaves the provider session intact. Give
-                // invitees a chance to switch accounts without logging them
-                // out of other apps or sending the invited address.
-                additionalParams: invitation ? { prompt: 'login' } : undefined,
                 requestSignUp: !!invitation,
                 disableRedirect: true,
               }),

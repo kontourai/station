@@ -79,7 +79,9 @@ Agent/model. See the [plugin guide](../../docs/guides/plugins.md).
 5. **Ask:** the scope starts at all personal + active-Project roots. Choose a
    specific relevant root if needed, then search. [AskPane](src/AskPane.tsx) uses
    `useSearchKnowledgeIndexMutation` and shows title, category, excerpt, and
-   score. Changing scope or refreshing to a different set of relevant store
+   score. When one line of a multiline excerpt contains the submitted phrase,
+   Ask shows that line first. Choose **Full excerpt** to read it in context.
+   Changing scope or refreshing to a different set of relevant store
    registrations clears previous results, including searches still in flight.
    Your question stays in the box. If the chosen store disappears or is
    replaced, choose a scope again. **View source record** waits for a fresh

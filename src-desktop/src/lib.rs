@@ -12,7 +12,13 @@ mod channel_ports_generated;
 #[cfg(target_os = "macos")]
 mod chat_close_shortcut;
 #[cfg(not(mobile))]
+mod checkout_open;
+#[cfg(not(mobile))]
+mod conversation_mcp;
+#[cfg(not(mobile))]
 mod custom_frontend;
+#[cfg(not(mobile))]
+mod data_folder_notice;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -99,6 +105,10 @@ mod ssh_launcher;
 mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
+#[cfg(not(mobile))]
+mod unsettled_update;
+#[cfg(not(mobile))]
+mod update_recovery;
 #[cfg(target_os = "windows")]
 mod windows_frame;
 mod windows_path_trust;
@@ -454,6 +464,10 @@ fn compile_target_capability_report(identifier: &str) -> NativeCapabilityReport 
 }
 
 const STATION_CREDENTIAL_SERVICE: &str = "io.kontourai.station";
+#[cfg(not(mobile))]
+const HELPER_FAILURE: &str = "Station’s local helper returned an answer this app does not know.";
+const PROFILE_STORE_BUSY: &str =
+    "saved Station metadata is busy in another CLI or Desktop process; retry the explicit change.";
 #[cfg(not(mobile))]
 const NODE_BRIDGE_TIMEOUT: &str = "Station’s local helper did not respond in time. Exit and try again; if this continues, review the desktop logs.";
 #[cfg(not(mobile))]
@@ -1987,10 +2001,7 @@ fn local_device_name() -> String {
         if result == 0 {
             if let Some(end) = buffer.iter().position(|&byte| byte == 0) {
                 if let Ok(name) = std::str::from_utf8(&buffer[..end]) {
-                    let trimmed = name.trim();
-                    if !trimmed.is_empty() {
-                        return format!("{trimmed} \u{b7} Station");
-                    }
+                    return device_name_for(name);
                 }
             }
         }
@@ -1998,13 +2009,47 @@ fn local_device_name() -> String {
     #[cfg(windows)]
     {
         if let Ok(name) = std::env::var("COMPUTERNAME") {
-            let trimmed = name.trim();
-            if !trimmed.is_empty() {
-                return format!("{trimmed} \u{b7} Station");
-            }
+            return device_name_for(&name);
         }
     }
-    "This device \u{b7} Station".to_string()
+    device_name_for("")
+}
+
+/// The computer's name with " · Station" behind it, never longer than a
+/// Station takes (`MAX_DEVICE_NAME_LENGTH`, `device-pairing-service.ts`, which
+/// counts UTF-16 units). Company networks give computers long names, and one
+/// character too many kept the app out of its own Station.
+fn device_name_for(computer: &str) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+    const LONGEST: usize = 64;
+    const APP: &str = " \u{b7} Station";
+    let units = |text: &str| text.encode_utf16().count();
+    // A Station refuses a name with characters nobody sees, too.
+    let hidden = |character: char| {
+        character.is_control()
+            || matches!(character, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+    };
+    let shown = computer.replace(hidden, "");
+    let computer = shown.trim();
+    let room = LONGEST - units(APP);
+    if units(computer) <= room && !computer.is_empty() {
+        return format!("{computer}{APP}");
+    }
+    // Whole characters as a person sees them: an emoji or a letter with its
+    // accents stays together.
+    let mut start = String::new();
+    for character in computer.graphemes(true) {
+        if units(&start) + units(character) + 1 > room {
+            break;
+        }
+        start.push_str(character);
+    }
+    let start = start.trim_end();
+    if start.is_empty() {
+        format!("This device{APP}")
+    } else {
+        format!("{start}\u{2026}{APP}")
+    }
 }
 
 #[cfg(not(mobile))]
@@ -2216,6 +2261,82 @@ fn station_profile_store_genesis_lock_target(
 fn station_profile_store_genesis_admissible(root: &std::path::Path) -> Result<bool, String> {
     station_profile_store_genesis_admissible_with_schema(root, false)
 }
+/// Whether the homes below `instances/` hold identities and nothing else: no
+/// Station ever ran there. (`holdsOnlyIdentities` in the CLI's
+/// packages/cli/src/commands/profile-store.ts says how that comes about.)
+fn holds_only_identities(directory: &std::path::Path) -> Result<bool, String> {
+    let inspect = |error| format!("inspect Station instances: {error}");
+    let in_security = directory.file_name().is_some_and(|name| name == "security");
+    // An empty home is what a removed Station leaves, so it still counts.
+    let mut only_identities = false;
+    for entry in std::fs::read_dir(directory).map_err(inspect)? {
+        let entry = entry.map_err(inspect)?;
+        let kind = std::fs::symlink_metadata(entry.path())
+            .map_err(inspect)?
+            .file_type();
+        only_identities = if kind.is_dir() {
+            holds_only_identities(&entry.path())?
+        } else {
+            kind.is_file()
+                && in_security
+                && entry.file_name().to_str().is_some_and(is_identity_file)
+        };
+        if !only_identities {
+            break;
+        }
+    }
+    Ok(only_identities)
+}
+
+/// What setting up a Station's identity writes into `<home>/security/`.
+fn is_identity_file(name: &str) -> bool {
+    let evidence_id = name
+        .strip_prefix("revision-evidence-")
+        .and_then(|rest| rest.strip_suffix(".key"));
+    match evidence_id {
+        Some(id) => {
+            id.len() == 36
+                && id
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'-'))
+        }
+        None => matches!(
+            name,
+            "environment.json" | "station-groups.json" | "station-groups-activated.json"
+        ),
+    }
+}
+
+/// The list's lock, its guard, or a temporary of either. This app takes the lock
+/// in the background while a first start is under way, and a process that ended
+/// may have left one. It never says that a list was there. The same rule as
+/// `isListLock` in the CLI's profile-store.ts.
+fn is_list_lock(path: &std::path::Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let known = ["profiles.json.lock", "profiles.json.lock.reclaim"]
+        .iter()
+        .any(|lock| name == *lock || is_whole_file_temporary(name, lock));
+    known
+        && match std::fs::symlink_metadata(path) {
+            Ok(metadata) => metadata.file_type().is_file(),
+            // It may be released at this very moment.
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        }
+}
+
+/// Entries of a root that are never saved-Station history: what the system's
+/// file browsers leave, and what an installation keeps there. `kind` is of the
+/// entry itself, so a link is neither a file nor a directory.
+fn is_root_bookkeeping(name: &std::ffi::OsStr, kind: std::fs::FileType) -> bool {
+    if kind.is_file() {
+        name == ".DS_Store" || name == "Thumbs.db" || name == "desktop.ini"
+    } else {
+        kind.is_dir() && (name == "installs" || name == "state")
+    }
+}
+
 fn station_profile_store_genesis_admissible_with_schema(
     root: &std::path::Path,
     fresh_schema: bool,
@@ -2227,11 +2348,13 @@ fn station_profile_store_genesis_admissible_with_schema(
                 let name = entry.file_name();
                 let metadata = std::fs::symlink_metadata(entry.path())
                     .map_err(|error| format!("inspect Station install root: {error}"))?;
-                if metadata.file_type().is_file()
-                    && [".DS_Store", "Thumbs.db", "desktop.ini"]
-                        .iter()
-                        .any(|allowed| name == *allowed)
+                if name == "instances"
+                    && metadata.file_type().is_dir()
+                    && holds_only_identities(&entry.path())?
                 {
+                    continue;
+                }
+                if is_root_bookkeeping(&name, metadata.file_type()) {
                     continue;
                 }
                 if fresh_schema
@@ -2244,17 +2367,15 @@ fn station_profile_store_genesis_admissible_with_schema(
                 if !metadata.file_type().is_dir() {
                     return Ok(false);
                 }
-                if name == "installs" || name == "state" {
-                    continue;
-                }
                 // Windows establishes the ACL/reparse boundary before the
                 // genesis lock so its `config/` directory can exist during a
                 // legitimate first launch. An empty directory alone is not
-                // history; any residue is a relocation/cutover fence.
+                // history, nor is a lock; any other residue is a
+                // relocation/cutover fence.
                 if name == "config" {
                     let mut children = std::fs::read_dir(entry.path())
                         .map_err(|error| format!("inspect Station config root: {error}"))?;
-                    if children.next().is_none() {
+                    if children.all(|child| child.is_ok_and(|child| is_list_lock(&child.path()))) {
                         continue;
                     }
                 }
@@ -2279,18 +2400,7 @@ fn profile_store_root_entry_names(root: &Path) -> Result<String, String> {
         let metadata = std::fs::symlink_metadata(entry.path())
             .map_err(|error| format!("inspect Station root entry: {error}"))?;
         let raw_name = entry.file_name();
-        if metadata.is_file()
-            && [".DS_Store", "Thumbs.db", "desktop.ini"]
-                .iter()
-                .any(|allowed| raw_name == *allowed)
-        {
-            continue;
-        }
-        if metadata.is_dir()
-            && ["installs", "state"]
-                .iter()
-                .any(|allowed| raw_name == *allowed)
-        {
+        if is_root_bookkeeping(&raw_name, metadata.file_type()) {
             continue;
         }
         if metadata.is_dir()
@@ -2467,8 +2577,8 @@ fn create_confirmed_profile_store(root: &Path, lock: &StationProfileLock) -> Res
                 .into(),
         );
     }
-    write_profile_store_genesis_marker(root)?;
-    write_empty_station_profile_store(&root.join("config/profiles.json"))
+    write_empty_station_profile_store(&root.join("config/profiles.json"))?;
+    write_profile_store_genesis_marker(root)
 }
 
 #[cfg(not(mobile))]
@@ -2521,6 +2631,124 @@ fn offer_legacy_profile_store_recovery(app: &AppHandle, root: PathBuf) {
         });
     });
 }
+
+/// Where a test ends this process hard, to see what the next start makes of it.
+#[cfg(test)]
+fn profile_store_cut_point() {
+    static PASSED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+    let passed = PASSED.fetch_add(1, Ordering::SeqCst);
+    if std::env::var("STATION_TEST_CUT_OFF").is_ok_and(|at| at == passed.to_string()) {
+        // As hard as a power cut. `abort` would leave a crash report on macOS.
+        #[cfg(unix)]
+        unsafe {
+            libc::kill(libc::getpid(), libc::SIGKILL);
+        }
+        std::process::abort();
+    }
+}
+
+#[cfg(not(test))]
+fn profile_store_cut_point() {}
+
+/// Creates an owner-only file at `path` with all of `contents`, or returns
+/// false when something is already there. It is written and protected under a
+/// temporary name and then linked into place, so a process ended at any moment
+/// leaves either no file or a whole one. On Windows the protection step can
+/// take seconds. `createWholeOwnerOnlyFile` in the CLI's
+/// packages/cli/src/commands/profile-store.ts is the same, down to the
+/// temporary name, so that each side clears what the other left.
+fn create_whole_owner_only_file(
+    path: &std::path::Path,
+    contents: &[u8],
+    what: &str,
+) -> Result<bool, String> {
+    #[cfg(unix)]
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| format!("{what} has no filename"))?;
+    let temporary = path.with_file_name(format!("{name}.{}.tmp", uuid::Uuid::new_v4()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let result = (|| {
+        let mut file = options
+            .open(&temporary)
+            .map_err(|error| format!("create {what}: {error}"))?;
+        profile_store_cut_point();
+        crate::windows_path_trust::ensure(&[(
+            crate::windows_path_trust::TrustKind::File,
+            &temporary,
+        )])?;
+        file.write_all(contents)
+            .map_err(|error| format!("write {what}: {error}"))?;
+        profile_store_cut_point();
+        file.sync_all()
+            .map_err(|error| format!("sync {what}: {error}"))?;
+        drop(file);
+        #[cfg(target_os = "android")]
+        let publication = publish_android_profile_genesis(&temporary, path);
+        #[cfg(not(target_os = "android"))]
+        let publication = std::fs::hard_link(&temporary, path);
+        match publication {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+            Err(error) => Err(format!("publish {what}: {error}")),
+        }
+    })();
+    profile_store_cut_point();
+    let _ = std::fs::remove_file(&temporary);
+    profile_store_cut_point();
+    result
+}
+
+/// Whether `name` is a temporary of `create_whole_owner_only_file` for `target`.
+fn is_whole_file_temporary(name: &str, target: &str) -> bool {
+    name.strip_prefix(target)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .and_then(|rest| rest.strip_suffix(".tmp"))
+        .is_some_and(|id| id.len() == 36 && uuid::Uuid::parse_str(id).is_ok())
+}
+
+/// Removes the temporaries of `path` that ended processes left behind. Callers
+/// pass a minimum age unless they hold the lock every writer of `path` takes.
+/// Housekeeping: whatever it cannot do, it leaves.
+fn remove_left_temporaries(path: &std::path::Path, min_age: Duration) {
+    let Some(target) = path.file_name().and_then(|name| name.to_str()) else {
+        return;
+    };
+    let Some(entries) = path
+        .parent()
+        .and_then(|parent| std::fs::read_dir(parent).ok())
+    else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let old_enough = |metadata: std::fs::Metadata| {
+            metadata.file_type().is_file()
+                && (min_age.is_zero()
+                    || metadata
+                        .modified()
+                        .ok()
+                        .and_then(|modified| modified.elapsed().ok())
+                        .is_some_and(|age| age >= min_age))
+        };
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(|name| is_whole_file_temporary(name, target))
+            && std::fs::symlink_metadata(entry.path()).is_ok_and(old_enough)
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Far beyond any acquisition, so no live process can still need the file.
+const PROFILE_LOCK_TEMPORARY_MIN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[cfg(not(mobile))]
 fn profile_store_genesis_marker_path(root: &std::path::Path) -> std::path::PathBuf {
@@ -2600,38 +2828,19 @@ fn validate_profile_store_genesis_marker(root: &std::path::Path) -> Result<bool,
 
 #[cfg(not(mobile))]
 fn write_profile_store_genesis_marker(root: &std::path::Path) -> Result<(), String> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
-
     validate_station_profile_store_root(root)?;
-    let marker = profile_store_genesis_marker_path(root);
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    options.mode(0o600);
-    match options.open(&marker) {
-        Ok(mut file) => {
-            #[cfg(windows)]
-            crate::windows_path_trust::ensure(&[(
-                crate::windows_path_trust::TrustKind::File,
-                &marker,
-            )])?;
-            file.write_all(STATION_PROFILE_STORE_GENESIS_SIGNATURE.as_bytes())
-                .map_err(|error| format!("write saved Station genesis marker: {error}"))?;
-            file.sync_all()
-                .map_err(|error| format!("sync saved Station genesis marker: {error}"))?;
-            sync_profile_store_directory(root)?;
-            let parent = root
-                .parent()
-                .ok_or_else(|| "saved Station root has no parent directory".to_string())?;
-            sync_profile_store_directory(parent)?;
-            Ok(())
-        }
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            validate_profile_store_genesis_marker(root).map(|_| ())
-        }
-        Err(error) => Err(format!("create saved Station genesis marker: {error}")),
+    if !create_whole_owner_only_file(
+        &profile_store_genesis_marker_path(root),
+        STATION_PROFILE_STORE_GENESIS_SIGNATURE.as_bytes(),
+        "saved Station genesis marker",
+    )? {
+        return validate_profile_store_genesis_marker(root).map(|_| ());
     }
+    sync_profile_store_directory(root)?;
+    let parent = root
+        .parent()
+        .ok_or_else(|| "saved Station root has no parent directory".to_string())?;
+    sync_profile_store_directory(parent)
 }
 
 /// Android denies hard links in the app sandbox. Publish the already-synced
@@ -2665,9 +2874,6 @@ fn publish_android_profile_genesis(
 }
 
 fn write_empty_station_profile_store(path: &std::path::Path) -> Result<(), String> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
-
     let parent = path
         .parent()
         .ok_or_else(|| "saved Station metadata has no parent directory".to_string())?;
@@ -2679,41 +2885,136 @@ fn write_empty_station_profile_store(path: &std::path::Path) -> Result<(), Strin
         std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
             .map_err(|error| format!("secure saved Station directory: {error}"))?;
     }
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    options.mode(0o600);
-    let temporary = parent.join(format!(".profiles-genesis-{}.tmp", uuid::Uuid::new_v4()));
-    let result = (|| {
-        let mut file = options
-            .open(&temporary)
-            .map_err(|error| format!("create initial saved Station metadata: {error}"))?;
-        #[cfg(windows)]
-        crate::windows_path_trust::ensure(&[(
-            crate::windows_path_trust::TrustKind::File,
-            &temporary,
-        )])?;
-        file.write_all(EMPTY_STATION_PROFILE_STORE.as_bytes())
-            .map_err(|error| format!("write initial saved Station metadata: {error}"))?;
-        file.sync_all()
-            .map_err(|error| format!("sync initial saved Station metadata: {error}"))?;
-        drop(file);
-        // A completed inode is published without replacing an existing store.
-        #[cfg(target_os = "android")]
-        let publication = publish_android_profile_genesis(&temporary, path);
-        #[cfg(not(target_os = "android"))]
-        let publication = std::fs::hard_link(&temporary, path);
-        match publication {
-            Ok(()) => {
-                sync_profile_store_directory(parent)?;
-                Ok(())
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-            Err(error) => Err(format!("publish initial saved Station metadata: {error}")),
+    if create_whole_owner_only_file(
+        path,
+        EMPTY_STATION_PROFILE_STORE.as_bytes(),
+        "initial saved Station metadata",
+    )? {
+        sync_profile_store_directory(parent)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(mobile))]
+fn is_former_genesis_temporary(name: &str) -> bool {
+    // The name this app used before both sides shared one.
+    name.strip_prefix(".profiles-genesis-")
+        .and_then(|rest| rest.strip_suffix(".tmp"))
+        .is_some_and(|id| id.len() == 36 && uuid::Uuid::parse_str(id).is_ok())
+}
+
+/// Removes what a first start, here or in the CLI, left under temporary names.
+/// Both write them only under the genesis lock, which the caller holds, so
+/// their age does not matter.
+#[cfg(not(mobile))]
+fn remove_genesis_temporaries(root: &std::path::Path) {
+    let config = root.join("config");
+    remove_left_temporaries(&config.join("profiles.json"), Duration::ZERO);
+    remove_left_temporaries(&profile_store_genesis_marker_path(root), Duration::ZERO);
+}
+
+/// After the repair, for which an unfinished one is evidence, and never beside
+/// a marker without a list, where nothing is touched.
+#[cfg(not(mobile))]
+fn remove_former_genesis_temporaries(root: &std::path::Path) {
+    let config = root.join("config");
+    for entry in std::fs::read_dir(&config).into_iter().flatten().flatten() {
+        if entry
+            .file_name()
+            .to_str()
+            .is_some_and(is_former_genesis_temporary)
+            && std::fs::symlink_metadata(entry.path())
+                .is_ok_and(|metadata| metadata.file_type().is_file())
+        {
+            let _ = std::fs::remove_file(entry.path());
         }
-    })();
-    let _ = std::fs::remove_file(&temporary);
-    result
+    }
+}
+
+/// What a first start of an earlier version left when it was ended before its
+/// list was there, if that is certain: the marker or the empty list is
+/// unfinished, also under this app's former temporary name.
+/// None for a whole marker alone, which a lost list leaves just the same. A
+/// whole temporary says no more, because a first start that did finish leaves
+/// one when it could not remove it. None, too, when anything but bookkeeping
+/// exists beside it. Only a person can tell then. The same rule as
+/// `cutOffGenesisLeftovers` in the CLI's profile-store.ts, except that only
+/// here a home may be its own root, with its schema file written before the list.
+#[cfg(not(mobile))]
+fn cut_off_genesis_leftovers(root: &std::path::Path) -> Option<Vec<std::path::PathBuf>> {
+    let beginning_of = |whole: &str, path: &std::path::Path| -> Option<String> {
+        let metadata = std::fs::symlink_metadata(path).ok()?;
+        if !metadata.file_type().is_file() || metadata.len() > whole.len() as u64 {
+            return None;
+        }
+        std::fs::read_to_string(path)
+            .ok()
+            .filter(|contents| whole.starts_with(contents.as_str()))
+    };
+    let marker = profile_store_genesis_marker_path(root);
+    let config = root.join("config");
+    let mut leftovers = Vec::new();
+    let mut marker_found = false;
+    let mut unfinished = false;
+    for entry in std::fs::read_dir(root).ok()? {
+        let path = entry.ok()?.path();
+        let kind = std::fs::symlink_metadata(&path).ok()?.file_type();
+        if path == marker {
+            let contents = beginning_of(STATION_PROFILE_STORE_GENESIS_SIGNATURE, &path)?;
+            marker_found = true;
+            unfinished |= contents != STATION_PROFILE_STORE_GENESIS_SIGNATURE;
+        } else if path == config && kind.is_dir() {
+            for child in std::fs::read_dir(&config).ok()? {
+                let child = child.ok()?.path();
+                if is_list_lock(&child) {
+                    continue;
+                }
+                let is_list = child == config.join("profiles.json");
+                let name = child.file_name()?.to_str()?;
+                if !is_list && !is_former_genesis_temporary(name) {
+                    return None;
+                }
+                let contents = beginning_of(EMPTY_STATION_PROFILE_STORE, &child)?;
+                // A whole empty list is a healthy one, not a leftover.
+                if is_list && contents == EMPTY_STATION_PROFILE_STORE {
+                    return None;
+                }
+                unfinished |= contents != EMPTY_STATION_PROFILE_STORE;
+                leftovers.push(child);
+            }
+        } else if !is_root_bookkeeping(path.file_name()?, kind)
+            && !(path == root.join(".station-home-schema.json") && kind.is_file())
+        {
+            return None;
+        }
+    }
+    (marker_found && unfinished).then_some(leftovers)
+}
+
+/// Runs under the genesis lock. True when it cleared such a start.
+#[cfg(not(mobile))]
+fn clear_cut_off_genesis(root: &std::path::Path) -> Result<bool, String> {
+    let Some(leftovers) = cut_off_genesis_leftovers(root) else {
+        return Ok(false);
+    };
+    let failed = |error| format!("clear a first start that was cut off: {error}");
+    // An unfinished marker is evidence of its own. It comes first and goes
+    // last, so a repair that is itself cut off is found again.
+    let marker = profile_store_genesis_marker_path(root);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&marker)
+        .and_then(|file| file.set_len(0).and_then(|()| file.sync_all()))
+        .map_err(failed)?;
+    profile_store_cut_point();
+    for path in leftovers.into_iter().chain([marker]) {
+        std::fs::remove_file(&path).map_err(failed)?;
+        profile_store_cut_point();
+    }
+    log::warn!(
+        "Station finished a first start that had been cut off. No saved Station existed yet."
+    );
+    Ok(true)
 }
 
 /// Mobile owns a private profile store, independent of desktop channel roots.
@@ -2761,9 +3062,8 @@ fn ensure_mobile_profile_store_genesis(path: &std::path::Path) -> Result<(), Str
 }
 
 /// Establish the shared profile document before a desktop runtime can create
-/// channel state.  The marker is durable before the empty document: a crash
-/// can require explicit recovery, but can never silently relabel a used root
-/// as virgin and publish a credentialless replacement over its profile set.
+/// channel state. It can never silently relabel a used root as virgin and
+/// publish a credentialless replacement over its profile set.
 #[cfg(not(mobile))]
 fn ensure_station_profile_store_genesis(
     app: &AppHandle,
@@ -2836,13 +3136,10 @@ fn station_profile_store_is_initialized(root: &std::path::Path) -> Result<bool, 
     }
 }
 
+/// Before the genesis lock: on Windows also the protection of `config/`, which
+/// reading the list requires.
 #[cfg(not(mobile))]
-fn ensure_station_profile_store_genesis_after_schema(
-    app: &AppHandle,
-    root: &std::path::Path,
-    fresh_schema: bool,
-) -> Result<(), String> {
-    let path = root.join("config").join("profiles.json");
+fn prepare_station_profile_directories(root: &std::path::Path) -> Result<(), String> {
     ensure_station_profile_store_root(root)?;
     #[cfg(windows)]
     {
@@ -2852,13 +3149,40 @@ fn ensure_station_profile_store_genesis_after_schema(
             (crate::windows_path_trust::TrustKind::Directory, &config),
         ])?;
     }
+    Ok(())
+}
+
+#[cfg(not(mobile))]
+fn ensure_station_profile_store_genesis_after_schema(
+    app: &AppHandle,
+    root: &std::path::Path,
+    fresh_schema: bool,
+) -> Result<(), String> {
+    prepare_station_profile_directories(root)?;
     // This lives beside the root rather than under `config/`, so contenders
     // serialize before either can create the directory whose presence is
     // evidence of a non-virgin/cutover root.  A waiter always re-reads after
     // the winner publishes; it never evaluates that transient config directory
     // as a failed admission.
     let _genesis_lock = lock_station_profile_store_genesis_for_app(app, root)?;
+    establish_station_profile_store(root, fresh_schema)
+}
+
+/// Runs under the genesis lock. The document comes first and the marker last:
+/// a marker without a document means a lost store and is refused, so a start
+/// cut off half-way must never leave one. The next start adds a missing marker.
+#[cfg(not(mobile))]
+fn establish_station_profile_store(
+    root: &std::path::Path,
+    fresh_schema: bool,
+) -> Result<(), String> {
+    let path = root.join("config").join("profiles.json");
+    remove_genesis_temporaries(root);
+    let cleared = clear_cut_off_genesis(root)?;
     let marker_exists = validate_profile_store_genesis_marker(root)?;
+    if !marker_exists || std::fs::symlink_metadata(&path).is_ok() {
+        remove_former_genesis_temporaries(root);
+    }
     match read_station_profile_store(&path) {
         Ok(_) => {
             if !marker_exists {
@@ -2868,15 +3192,16 @@ fn ensure_station_profile_store_genesis_after_schema(
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             if marker_exists
-                || !station_profile_store_genesis_admissible_with_schema(root, fresh_schema)?
+                || !station_profile_store_genesis_admissible_with_schema(
+                    root,
+                    fresh_schema || cleared,
+                )?
             {
                 return Err("saved Station metadata is missing from an initialized or in-progress shared root; restore profiles.json before launching Station".to_string());
             }
-            let parent = path.parent().expect("profiles path has config parent");
-            std::fs::create_dir_all(parent)
-                .map_err(|error| format!("create saved Station directory: {error}"))?;
-            write_profile_store_genesis_marker(root)?;
-            write_empty_station_profile_store(&path)
+            write_empty_station_profile_store(&path)?;
+            sync_profile_store_directory(root)?;
+            write_profile_store_genesis_marker(root)
         }
         Err(error) => Err(format!("read saved Station metadata: {error}")),
     }
@@ -5239,7 +5564,8 @@ fn station_native_http_request_to_sink_blocking(
                 }
 
                 let status = response.status().as_u16();
-                let requester_cookie = if status == 200 && requester_binding.is_some() {
+                let requester_cookie = if matches!(status, 200 | 202) && requester_binding.is_some()
+                {
                     response
                         .headers()
                         .get_all("set-cookie")
@@ -5339,9 +5665,13 @@ fn station_native_http_request_to_sink_blocking(
                     requester_cookie.as_deref(),
                     requester_body.as_deref(),
                 ) {
-                    if let Some(pending) =
-                        native_requester_consent::Pending::capture(&origin, binding, cookie, body)
-                    {
+                    if let Some(pending) = native_requester_consent::Pending::capture(
+                        &origin,
+                        binding,
+                        parsed_url.path(),
+                        cookie,
+                        body,
+                    ) {
                         if let Ok(mut state) = authority.0.lock() {
                             if state
                                 .active
@@ -5761,6 +6091,73 @@ fn consent_broker_error(body: &str, fallback: &str) -> NativeCommandError {
     NativeCommandError::new("consent_broker_refused", detail)
 }
 
+fn consent_requester_session_missing() -> NativeCommandError {
+    NativeCommandError::new(
+        "requester_session_missing",
+        "Request this approval again from the connected person; no requester session is available.",
+    )
+}
+
+/// Station forgets pending approvals when it restarts. Its text for a session
+/// it does not know addresses operators, so a requester gets its own code.
+fn consent_refusal(
+    status: u16,
+    body: &str,
+    requester_only: bool,
+    fallback: &str,
+) -> NativeCommandError {
+    if requester_only && matches!(status, 403 | 404) {
+        consent_requester_session_missing()
+    } else {
+        consent_broker_error(body, fallback)
+    }
+}
+
+/// Whether Station itself wrote this answer, rather than a gateway before it.
+fn is_station_refusal(body: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| {
+        value.get("success") == Some(&serde_json::Value::Bool(false))
+            && value.get("error").is_some_and(|error| error.is_string())
+    })
+}
+
+/// A gateway answers 5xx for a Station that is stopped or restarting.
+fn consent_review_error(status: u16, body: &str, requester_only: bool) -> NativeCommandError {
+    if status >= 500 && !is_station_refusal(body) {
+        NativeCommandError::new("consent_review_unreachable", "Station is not responding.")
+    } else {
+        consent_refusal(
+            status,
+            body,
+            requester_only,
+            "The approval could not be reviewed.",
+        )
+    }
+}
+
+/// The approval may still have committed. Callers must also treat a code they
+/// do not know this way.
+fn consent_decision_uncertain(detail: impl Into<String>) -> NativeCommandError {
+    NativeCommandError::new("consent_decision_uncertain", detail)
+}
+
+/// Only Station's own refusal settles a sent decision. A gateway error while
+/// Station restarts says nothing about whether the approval was committed.
+fn consent_decision_error(status: u16, body: &str, requester_only: bool) -> NativeCommandError {
+    let refused = (400..500).contains(&status) && is_station_refusal(body);
+    let error = consent_refusal(
+        status,
+        body,
+        requester_only,
+        "The approval could not be decided.",
+    );
+    if refused {
+        error
+    } else {
+        consent_decision_uncertain(error.message)
+    }
+}
+
 fn consent_broker_post(
     agent: &ureq::Agent,
     url: &str,
@@ -5841,9 +6238,11 @@ fn station_native_consent_review_blocking(
             .ok_or_else(|| "Station has no active profile".to_string())?
             .binding_id
             .clone();
-        let index = state.requester_consents.iter().position(|entry|
-            entry.request_id == request_id && entry.is_current(&origin, &binding))
-            .ok_or_else(|| NativeCommandError::new("requester_session_missing", "Request this approval again from the connected person; no requester session is available."))?;
+        let index = state
+            .requester_consents
+            .iter()
+            .position(|entry| entry.request_id == request_id && entry.is_current(&origin, &binding))
+            .ok_or_else(consent_requester_session_missing)?;
         Some(state.requester_consents.remove(index))
     } else {
         None
@@ -5899,9 +6298,7 @@ fn station_native_consent_review_blocking(
             &reference,
         )?;
         if !requester.is_current(&origin, &requester.binding_id) {
-            return Err("The requester session expired before review"
-                .to_string()
-                .into());
+            return Err(consent_requester_session_missing());
         }
     }
     let review_url =
@@ -5912,12 +6309,10 @@ fn station_native_consent_review_blocking(
         &credential,
         None,
         requester.as_ref().map(|entry| entry.secret.as_str()),
-    )?;
+    )
+    .map_err(|error| NativeCommandError::new("consent_review_unreachable", error.message))?;
     if status != 200 {
-        return Err(consent_broker_error(
-            &body,
-            "the approval could not be reviewed",
-        ));
+        return Err(consent_review_error(status, &body, requester_only));
     }
     let review = serde_json::from_str::<ConsentNativeReviewEnvelope>(&body)
         .map_err(|_| "unexpected consent review response".to_string())?
@@ -5956,13 +6351,13 @@ fn station_native_consent_review_blocking(
             &reference,
         )?;
         if !requester.is_current(&origin, &requester.binding_id) {
-            return Err("The requester session expired while being reviewed"
-                .to_string()
-                .into());
+            return Err(consent_requester_session_missing());
         }
     }
     let decide_url =
         format!("{send_origin}/api/consent/requests/{request_id}/native-decide{scope_query}");
+    // Sent once, never retried: Station answers a repeat of a committed
+    // approval with a refusal, which would read as "nothing was decided".
     let decide_body = serde_json::json!({
         "decision": if approved { "approve" } else { "deny" },
         "nonce": review.nonce,
@@ -5976,15 +6371,13 @@ fn station_native_consent_review_blocking(
                 .map_err(|_| "invalid consent decision".to_string())?,
         ),
         requester.as_ref().map(|entry| entry.secret.as_str()),
-    )?;
+    )
+    .map_err(|error| consent_decision_uncertain(error.message))?;
     if status != 200 {
-        return Err(consent_broker_error(
-            &body,
-            "the approval could not be decided",
-        ));
+        return Err(consent_decision_error(status, &body, requester_only));
     }
     let decided = serde_json::from_str::<ConsentNativeDecideEnvelope>(&body)
-        .map_err(|_| "unexpected consent decision response".to_string())?
+        .map_err(|_| consent_decision_uncertain("unexpected consent decision response"))?
         .request;
     Ok(NativeConsentOutcome {
         status: decided.status,
@@ -6009,7 +6402,7 @@ async fn station_native_consent_review(
     })
     .await
     .map_err(|error| {
-        NativeCommandError::from(format!("native consent review task failed: {error}"))
+        consent_decision_uncertain(format!("native consent review task failed: {error}"))
     })?
 }
 
@@ -6920,6 +7313,24 @@ async fn credential_vault_commit_pairing(
 /// read-compare-replace window interprocess-safe rather than best-effort.
 struct StationProfileLock {
     path: std::path::PathBuf,
+    /// The exact words this process wrote into it.
+    record: Vec<u8>,
+}
+
+impl StationProfileLock {
+    /// False only when the lock is certainly gone or another's. An earlier
+    /// version that was slow or asleep between making its lock and naming
+    /// itself in it can remove ours when it ends.
+    fn is_still_ours(&self) -> bool {
+        profile_lock_is_still_ours(&self.path, &self.record)
+    }
+}
+
+fn profile_lock_is_still_ours(path: &std::path::Path, record: &[u8]) -> bool {
+    match std::fs::read(path) {
+        Ok(contents) => contents == record,
+        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+    }
 }
 
 /// An exclusive sibling guard held only while removing a stale `.lock` file.
@@ -6927,6 +7338,7 @@ struct StationProfileLock {
 /// the other acquired after reclaiming the stale predecessor.
 struct StationProfileReclaimGuard {
     path: std::path::PathBuf,
+    record: Vec<u8>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -7056,13 +7468,17 @@ fn profile_lock_birth_observation(
 
 impl Drop for StationProfileLock {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if self.is_still_ours() {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
 impl Drop for StationProfileReclaimGuard {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if profile_lock_is_still_ours(&self.path, &self.record) {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -7082,43 +7498,57 @@ fn acquire_profile_reclaim_guard(
     record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
     birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
 ) -> Result<Option<StationProfileReclaimGuard>, String> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
-
     let path = profile_reclaim_guard_path(lock_path)?;
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    options.mode(0o600);
     for attempt in 0..2 {
-        match options.open(&path) {
-            Ok(mut file) => {
-                let guard = StationProfileReclaimGuard { path };
-                crate::windows_path_trust::ensure(&[(
-                    crate::windows_path_trust::TrustKind::File,
-                    &guard.path,
-                )])?;
-                let contents = record_bytes()?;
-                file.write_all(&contents)
-                    .map_err(|error| format!("write saved Station reclaim guard: {error}"))?;
-                file.sync_all()
-                    .map_err(|error| format!("sync saved Station reclaim guard: {error}"))?;
-                return Ok(Some(guard));
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && attempt == 0 => {
-                // A process can crash after acquiring `.reclaim`, before it
-                // gets a chance to release it. Recover only a proven old,
-                // dead owner; a live or ambiguous guard stays fail-closed.
-                if reclaim_stale_profile_reclaim_guard(&path, birth_for_pid)? {
-                    continue;
-                }
-                return Ok(None);
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(None),
-            Err(error) => return Err(format!("acquire saved Station reclaim guard: {error}")),
+        if let Some(record) = create_profile_lock_file(&path, record_bytes)? {
+            return Ok(Some(StationProfileReclaimGuard { path, record }));
+        }
+        // A process can crash after acquiring `.reclaim`, before it gets a
+        // chance to release it. Recover only a proven old, dead owner; a live
+        // or ambiguous guard stays fail-closed.
+        if attempt > 0 || !reclaim_stale_profile_reclaim_guard(&path, birth_for_pid)? {
+            return Ok(None);
         }
     }
     Ok(None)
+}
+
+/// The words written, or None when a lock is already there. A lock made here
+/// always names its owner.
+fn create_profile_lock_file(
+    path: &std::path::Path,
+    record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
+) -> Result<Option<Vec<u8>>, String> {
+    // Contention is the common failure, and answering it must stay cheap. The
+    // link still decides.
+    if std::fs::symlink_metadata(path).is_ok() {
+        return Ok(None);
+    }
+    let record = record_bytes()?;
+    Ok(create_whole_owner_only_file(path, &record, "saved Station lock")?.then_some(record))
+}
+
+/// Volume and file number of a plain file, or None when Windows cannot say.
+#[cfg(windows)]
+fn windows_lock_identity(path: &std::path::Path) -> Option<(u32, u64)> {
+    managed_update_policy::windows_identity(&managed_update_policy::open_no_follow(path).ok()?)
+}
+
+/// Earlier versions protected a lock only after creating it. Ended in between,
+/// they left an empty one, which nobody releases. An old one that this process
+/// could have made is free; every doubt keeps it. The same rule as `isAbandonedWindowsLock` in the
+/// CLI's profile-store.ts. Returns the file to compare right before removal.
+#[cfg(windows)]
+fn abandoned_windows_lock(
+    path: &std::path::Path,
+    metadata: &std::fs::Metadata,
+    empty_after: Duration,
+) -> Option<(u32, u64)> {
+    let identity = windows_lock_identity(path)?;
+    (metadata.len() == 0
+        && profile_lock_mtime_is_older(metadata, empty_after)
+        && windows_path_trust::verify_owner(path).is_ok())
+    .then_some(identity)
 }
 
 fn reclaim_stale_profile_reclaim_guard(
@@ -7147,6 +7577,16 @@ fn reclaim_stale_profile_reclaim_guard(
         Ok(contents) => contents,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("read saved Station reclaim guard: {error}")),
+    };
+    #[cfg(windows)]
+    let abandoned = if contents.is_empty() {
+        let Some(identity) = abandoned_windows_lock(path, &metadata, PROFILE_LOCK_STALE_AFTER)
+        else {
+            return Ok(false);
+        };
+        Some(identity)
+    } else {
+        None
     };
     let reclaimable = match serde_json::from_str::<ParsedStationProfileLockRecord>(&contents) {
         Ok(record) => {
@@ -7185,8 +7625,10 @@ fn reclaim_stale_profile_reclaim_guard(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("reinspect saved Station reclaim guard: {error}")),
     };
-    #[cfg(not(unix))]
-    let _ = &current;
+    #[cfg(windows)]
+    if abandoned.is_some() && (current.len() != 0 || windows_lock_identity(path) != abandoned) {
+        return Ok(false);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -7282,9 +7724,6 @@ fn lock_station_profiles_with_record_within(
     wait: Duration,
     probe_interval: Duration,
 ) -> Result<StationProfileLock, String> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
-
     let lock_path = path.with_extension("json.lock");
     let mut reclaimed_stale_lock = false;
     // Windows hardens and verifies each newly-created lock through the ACL
@@ -7294,50 +7733,49 @@ fn lock_station_profiles_with_record_within(
     let started = std::time::Instant::now();
     let mut next_probe_at: Option<std::time::Instant> = None;
     loop {
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        options.mode(0o600);
-        match options.open(&lock_path) {
-            Ok(mut file) => {
-                let lock = StationProfileLock { path: lock_path };
-                crate::windows_path_trust::ensure(&[(
-                    crate::windows_path_trust::TrustKind::File,
-                    &lock.path,
-                )])?;
-                let contents = record_bytes()?;
-                file.write_all(&contents)
-                    .map_err(|error| format!("write saved Station lock: {error}"))?;
-                file.sync_all()
-                    .map_err(|error| format!("sync saved Station lock: {error}"))?;
-                return Ok(lock);
+        if let Some(record) = create_profile_lock_file(&lock_path, record_bytes)? {
+            remove_left_temporaries(&lock_path, PROFILE_LOCK_TEMPORARY_MIN_AGE);
+            if let Ok(guard) = profile_reclaim_guard_path(&lock_path) {
+                remove_left_temporaries(&guard, PROFILE_LOCK_TEMPORARY_MIN_AGE);
             }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                let now = std::time::Instant::now();
-                let expired = now.duration_since(started) >= wait;
-                if !reclaimed_stale_lock && (expired || next_probe_at.is_none_or(|at| now >= at)) {
-                    next_probe_at = Some(now + probe_interval);
-                    if reclaim_stale_profile_lock(&lock_path, record_bytes, birth_for_pid)? {
-                        reclaimed_stale_lock = true;
-                        continue;
-                    }
-                }
-                let elapsed = started.elapsed();
-                if expired || elapsed >= wait {
-                    break;
-                }
-                std::thread::sleep(PROFILE_LOCK_NAP.min(wait - elapsed));
-            }
-            Err(error) => return Err(format!("lock saved Station metadata: {error}")),
+            return Ok(StationProfileLock {
+                path: lock_path,
+                record,
+            });
         }
+        let now = std::time::Instant::now();
+        let expired = now.duration_since(started) >= wait;
+        if !reclaimed_stale_lock && (expired || next_probe_at.is_none_or(|at| now >= at)) {
+            next_probe_at = Some(now + probe_interval);
+            if reclaim_stale_profile_lock(&lock_path, record_bytes, birth_for_pid)? {
+                reclaimed_stale_lock = true;
+                continue;
+            }
+        }
+        let elapsed = started.elapsed();
+        if expired || elapsed >= wait {
+            break;
+        }
+        std::thread::sleep(PROFILE_LOCK_NAP.min(wait - elapsed));
     }
-    Err("saved Station metadata is busy in another CLI or Desktop process; retry the explicit change.".to_string())
+    Err(PROFILE_STORE_BUSY.to_string())
 }
 
 fn reclaim_stale_profile_lock(
     path: &std::path::Path,
     record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
     birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
+) -> Result<bool, String> {
+    reclaim_profile_lock_empty_after(path, record_bytes, birth_for_pid, PROFILE_LOCK_STALE_AFTER)
+}
+
+/// `empty_after` is the age of an EMPTY lock from which it is left over. Every
+/// other lock keeps its own rule.
+fn reclaim_profile_lock_empty_after(
+    path: &std::path::Path,
+    record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
+    birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
+    empty_after: Duration,
 ) -> Result<bool, String> {
     // The guard is deliberately acquired before the stale check. A concurrent
     // reclaimer fails closed instead of inspecting and later unlinking a lock
@@ -7368,13 +7806,27 @@ fn reclaim_stale_profile_lock(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("read saved Station lock: {error}")),
     };
+    #[cfg(windows)]
+    let abandoned = if contents.is_empty() {
+        let Some(identity) = abandoned_windows_lock(path, &metadata, empty_after) else {
+            return Ok(false);
+        };
+        Some(identity)
+    } else {
+        None
+    };
     let record: Option<ParsedStationProfileLockRecord> = match serde_json::from_str(&contents) {
         Ok(record) => Some(record),
         // A process can crash after exclusive creation but before its JSON
         // record is durable. Under the exclusive reclaim guard, only a
         // safe owner-only zero/partial file old enough by mtime is recoverable.
         Err(_) if serde_json::from_str::<serde_json::Value>(&contents).is_err() => {
-            if !profile_lock_mtime_is_stale(&metadata) {
+            let after = if contents.is_empty() {
+                empty_after
+            } else {
+                PROFILE_LOCK_STALE_AFTER
+            };
+            if !profile_lock_mtime_is_older(&metadata, after) {
                 return Ok(false);
             }
             None
@@ -7404,12 +7856,17 @@ fn reclaim_stale_profile_lock(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(format!("reinspect saved Station lock: {error}")),
     };
-    #[cfg(not(unix))]
-    let _ = &current;
+    #[cfg(windows)]
+    if abandoned.is_some() && (current.len() != 0 || windows_lock_identity(path) != abandoned) {
+        return Ok(false);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if current.dev() != metadata.dev() || current.ino() != metadata.ino() {
+        if current.dev() != metadata.dev()
+            || current.ino() != metadata.ino()
+            || current.len() != metadata.len()
+        {
             return Ok(false);
         }
     }
@@ -7421,11 +7878,15 @@ fn reclaim_stale_profile_lock(
 }
 
 fn profile_lock_mtime_is_stale(metadata: &std::fs::Metadata) -> bool {
+    profile_lock_mtime_is_older(metadata, PROFILE_LOCK_STALE_AFTER)
+}
+
+fn profile_lock_mtime_is_older(metadata: &std::fs::Metadata, than: Duration) -> bool {
     metadata
         .modified()
         .ok()
         .and_then(|modified| SystemTime::now().duration_since(modified).ok())
-        .is_some_and(|age| age >= PROFILE_LOCK_STALE_AFTER)
+        .is_some_and(|age| age >= than)
 }
 
 #[cfg(unix)]
@@ -7934,11 +8395,38 @@ fn station_profile_store_read_blocking(
     station_profile_store_read_with_host(&AppProfileWriteHost::new(app)?, authority)
 }
 
+/// The list when reading it changes nothing: every configured Station in it is
+/// already bound exactly as it stands there. The page asks every few seconds,
+/// and a lock is a file written each time, on Windows with a PowerShell start.
+/// The list is replaced whole, so a reader needs no lock to see a whole one.
+/// Everything else, also every doubt, gets None and is judged under the lock.
+fn station_profile_store_read_unchanged(
+    path: &std::path::Path,
+    authority: &NativeProfileAuthority,
+) -> Option<String> {
+    let contents = read_station_profile_store(path).ok()?;
+    let store = parse_station_profile_store(&contents).ok()?;
+    let state = authority.0.lock().ok()?;
+    profile_bindings_are_authorized(&state, &store).ok()?;
+    let observed = store
+        .profiles
+        .iter()
+        .filter(|profile| profile.configuration_state == "configured")
+        .filter_map(|profile| profile.credential_ref.as_ref())
+        .all(|reference| {
+            credential_reference_key(reference).is_ok_and(|key| state.bindings.contains_key(&key))
+        });
+    observed.then_some(contents)
+}
+
 fn station_profile_store_read_with_host(
     host: &impl ProfileWriteHost,
     authority: &NativeProfileAuthority,
 ) -> Result<String, String> {
     let path = host.path()?;
+    if let Some(contents) = station_profile_store_read_unchanged(&path, authority) {
+        return Ok(contents);
+    }
     let _lock = host.lock(&path)?;
     match read_station_profile_store(&path) {
         Ok(contents) => {
@@ -8103,7 +8591,7 @@ fn station_profile_store_write_with_host(
             .map_err(|error| format!("secure saved Station directory: {error}"))?;
     }
     validate_station_profile_store(&path)?;
-    let _lock = host.lock(&path)?;
+    let lock = host.lock(&path)?;
     // Serialize all pairing-handle phases across the durable CAS. This keeps a
     // handle one-use without ever consuming it before the write it authorizes.
     let mut pending_entries = if pairing_handle.is_some() {
@@ -8255,6 +8743,14 @@ fn station_profile_store_write_with_host(
         // Windows ReplaceFileW cannot consume a replacement file while this
         // process still owns its descriptor; POSIX permits the old ordering.
         drop(file);
+        if !lock.is_still_ours() {
+            // Whoever took the lock may have saved something. A caller
+            // that meets a revision conflict reads the list and begins again.
+            return Err(
+                "saved Station revision conflict: the lock was lost before publication. Reload and retry the explicit change."
+                    .to_string(),
+            );
+        }
         replace_station_profile_store(&staged, &path)?;
         published = true;
         host.postpublication_trust(&path)?;
@@ -9508,8 +10004,11 @@ fn native_capability_report(app: AppHandle) -> NativeCapabilityReport {
 const LOCAL_BROWSER_PREVIEW_URL_MAX_BYTES: usize = 2048;
 #[cfg(not(mobile))]
 const LOCAL_BROWSER_PREVIEW_GRANT_TTL: Duration = Duration::from_secs(60);
+/// Windows asks a closed port again for about two seconds before it reports the
+/// refusal. A shorter wait would call every closed port unreachable there.
 #[cfg(not(mobile))]
-const LOCAL_BROWSER_PREVIEW_PROBE_DEADLINE: Duration = Duration::from_secs(1);
+const LOCAL_BROWSER_PREVIEW_PROBE_DEADLINE: Duration =
+    Duration::from_millis(if cfg!(windows) { 2_500 } else { 1_000 });
 
 #[cfg(not(mobile))]
 #[derive(Debug, Deserialize)]
@@ -10130,12 +10629,32 @@ mod external_link_tests {
 /// the separate-window command consumes, so a later caller cannot retarget it.
 #[cfg(not(mobile))]
 #[tauri::command]
-fn discover_local_browser_preview_target(
+async fn discover_local_browser_preview_target(
     app: AppHandle,
     request: NativeBrowserPreviewDiscoveryRequest,
-    grants: State<'_, NativeBrowserPreviewGrants>,
 ) -> NativeBrowserPreviewGrantResponse {
-    let service = unified_server_status(&app);
+    // The probe waits for the port, and neither the window nor other commands
+    // may wait with it.
+    tauri::async_runtime::spawn_blocking(move || {
+        let grants = app.state::<NativeBrowserPreviewGrants>();
+        discover_local_browser_preview_target_blocking(&app, &request, grants.inner())
+    })
+    .await
+    .unwrap_or_else(|_| {
+        browser_preview_grant_rejected(
+            "target-unreachable",
+            "Station could not check the approved local Browser Preview target.",
+        )
+    })
+}
+
+#[cfg(not(mobile))]
+fn discover_local_browser_preview_target_blocking(
+    app: &AppHandle,
+    request: &NativeBrowserPreviewDiscoveryRequest,
+    grants: &NativeBrowserPreviewGrants,
+) -> NativeBrowserPreviewGrantResponse {
+    let service = unified_server_status(app);
     let Some(service_endpoint) = service
         .api_base
         .filter(|_| matches!(service.phase, bundled_server_state::ServerPhase::Running))
@@ -10164,7 +10683,7 @@ fn discover_local_browser_preview_target(
             &approved_target,
             &service_endpoint,
             SystemTime::now(),
-            grants.inner(),
+            grants,
             observation,
         ),
         "refused" => browser_preview_grant_observation_rejected(
@@ -10347,10 +10866,19 @@ struct PrepareRuntimeBridgeResponse {
 enum RegistryBridgeFailure {
     Untrusted,
     HomeSchema,
+    /// A failed update's earlier data was not put back; a person chooses.
+    HomeUpdate,
+    /// The drive keeps no access rights, so nothing on it stays private.
+    DriveNotPrivate,
+    HomeNotYours,
+    /// Told here once, because the helper couldn't write it down.
+    OthersFilesChanged,
     SupervisorIdentity,
     Protocol,
     Invocation,
     Timeout,
+    /// Another process, or one that ended just now, holds the saved Stations.
+    StoreBusy,
 }
 
 #[cfg(not(mobile))]
@@ -10426,7 +10954,12 @@ fn registry_bridge_error(response: &RegistryBridgeReadResponse) -> RegistryBridg
     match response.error.as_ref().map(|error| error.code.as_str()) {
         Some("REGISTRY_UNTRUSTED") => RegistryBridgeFailure::Untrusted,
         Some("HOME_SCHEMA_INCOMPATIBLE") => RegistryBridgeFailure::HomeSchema,
+        Some("HOME_UPDATE_UNFINISHED") => RegistryBridgeFailure::HomeUpdate,
+        Some("STATION_DRIVE_NOT_PRIVATE") => RegistryBridgeFailure::DriveNotPrivate,
+        Some("STATION_HOME_NOT_YOURS") => RegistryBridgeFailure::HomeNotYours,
+        Some("STATION_OTHERS_FILES_CHANGED") => RegistryBridgeFailure::OthersFilesChanged,
         Some("SUPERVISOR_IDENTITY_UNAVAILABLE") => RegistryBridgeFailure::SupervisorIdentity,
+        Some("PROFILE_STORE_BUSY") => RegistryBridgeFailure::StoreBusy,
         _ => RegistryBridgeFailure::Protocol,
     }
 }
@@ -10529,6 +11062,9 @@ fn write_registry_bridge_input(
         .map_err(|_| RegistryBridgeFailure::Invocation)
 }
 
+#[cfg(not(mobile))]
+const DATA_FOLDER_LOOK_LIMIT: Duration = Duration::from_secs(10 * 60);
+
 /// Every registry bridge operation is bounded. `prepareRuntime` uses the same
 /// watchdog now that the shared v2 profile lock can immediately reclaim an
 /// owner proven dead or PID-reused after a parent kill.
@@ -10537,14 +11073,15 @@ fn wait_for_registry_bridge_child(
     child: &mut Child,
     _operation: &str,
     timeout: Duration,
+    heard: &Mutex<std::time::Instant>,
 ) -> Result<ExitStatus, RegistryBridgeFailure> {
-    let started = std::time::Instant::now();
     loop {
         let poll = child.try_wait();
         if let Some(status) = registry_bridge_poll_result(child, poll)? {
             return Ok(status);
         }
-        if started.elapsed() >= timeout {
+        let quiet = heard.lock().unwrap_or_else(|e| e.into_inner()).elapsed();
+        if quiet >= timeout {
             terminate_registry_bridge_child(child);
             return Err(RegistryBridgeFailure::Timeout);
         }
@@ -10570,9 +11107,41 @@ fn execute_registry_bridge_command(
     operation: &str,
     input: serde_json::Value,
 ) -> Result<Vec<u8>, RegistryBridgeFailure> {
+    // A home can be of any size, so copying one is limited by the time without
+    // a sign of progress, which arrives on stderr (station-home-progress.ts).
+    let reports_progress = update_recovery::reports_progress(operation);
+    let closes_data_folder = matches!(
+        operation,
+        "ensureHomeSchema"
+            | "ensureHomeSchemaAndIdentity"
+            | "prepareRuntime"
+            | "prepareDesktopRuntime"
+    );
+    // Started at sign-in, without a window: nobody is waiting for one.
+    let tells_the_person = closes_data_folder
+        && !desktop_companion::background_arguments(&std::env::args().collect::<Vec<_>>());
+    let speaks = reports_progress || closes_data_folder;
+    if speaks {
+        command.stderr(Stdio::piped());
+    }
     let mut child = command
         .spawn()
         .map_err(|_| RegistryBridgeFailure::Invocation)?;
+    let heard = Arc::new(Mutex::new(std::time::Instant::now()));
+    if let Some(mut stderr) = child.stderr.take().filter(|_| speaks) {
+        let heard = Arc::clone(&heard);
+        // Ends with the child, whose end closes the pipe.
+        thread::spawn(move || {
+            let mut chunk = [0_u8; 1024];
+            let mut notice = data_folder_notice::DataFolderNotice::default();
+            while let Ok(read @ 1..) = std::io::Read::read(&mut stderr, &mut chunk) {
+                *heard.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
+                if tells_the_person {
+                    notice.hear(&chunk[..read]);
+                }
+            }
+        });
+    }
     let stdout = match child.stdout.take() {
         Some(stdout) => stdout,
         None => {
@@ -10592,16 +11161,20 @@ fn execute_registry_bridge_command(
     }
     // Parent identity probes may need the shared Windows cold-start schedule
     // (10s + 250ms + 20s). Other operations retain the ordinary watchdog.
-    let timeout = if cfg!(target_os = "windows")
-        && matches!(
-            operation,
-            "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
-        ) {
+    let timeout = if cfg!(target_os = "windows") && closes_data_folder {
+        // Once for each data folder, everything in it is looked at: about a
+        // second for 10,000 files, more on a slow disk.
+        DATA_FOLDER_LOOK_LIMIT
+    } else if cfg!(target_os = "windows")
+        && matches!(operation, "profileLockIdentity" | "supervisorIdentity")
+    {
         Duration::from_secs(35)
+    } else if reports_progress {
+        update_recovery::QUIET_LIMIT
     } else {
         Duration::from_secs(10)
     };
-    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout) {
+    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout, &heard) {
         Ok(status) => status,
         Err(error) => {
             // The waiter reaps on every error path. Keep this explicit before
@@ -10808,6 +11381,33 @@ fn appimage_runtime_resource_dir(executable: &Path) -> std::io::Result<PathBuf> 
     Ok(bin.with_file_name("share").join("Station"))
 }
 
+// linuxdeploy prepends the AppImage's GTK libraries. Host tools such as
+// /usr/bin/env can require a newer libsystemd than the one bundled for WebKit.
+#[cfg(any(
+    all(test, unix),
+    all(target_os = "linux", feature = "appimage-runtime")
+))]
+fn set_appimage_host_libraries(
+    command: &mut Command,
+    resource_dir: &Path,
+    inherited: &std::ffi::OsStr,
+) -> std::io::Result<()> {
+    let app_dir = resource_dir
+        .ancestors()
+        .nth(3)
+        .filter(|_| resource_dir.is_absolute() && resource_dir.ends_with("usr/share/Station"))
+        .ok_or_else(|| std::io::Error::other("Invalid Station AppImage resource directory"))?;
+    let paths = std::env::split_paths(inherited)
+        .filter(|path| !path.as_os_str().is_empty() && !path.starts_with(app_dir));
+    let host = std::env::join_paths(paths).map_err(std::io::Error::other)?;
+    if host.is_empty() {
+        command.env_remove("LD_LIBRARY_PATH");
+    } else {
+        command.env("LD_LIBRARY_PATH", host);
+    }
+    Ok(())
+}
+
 /// Present packaged entrypoint for the desktop-owned Command Station sidecar.
 #[cfg(not(mobile))]
 fn command_station_script_path(resource_dir: &Path) -> PathBuf {
@@ -10895,7 +11495,17 @@ fn desktop_node_command(resource_dir: &Path, shell_path: &str) -> std::io::Resul
             .env_remove("DYLD_INSERT_LIBRARIES")
             .env_remove("DYLD_LIBRARY_PATH");
     }
+    #[cfg(all(
+        target_os = "linux",
+        feature = "appimage-runtime",
+        not(feature = "managed-host")
+    ))]
+    if let Some(inherited) = std::env::var_os("LD_LIBRARY_PATH") {
+        set_appimage_host_libraries(&mut command, resource_dir, &inherited)?;
+    }
     command.env("PATH", shell_path);
+    #[cfg(windows)]
+    desktop_update::give_own_temp(&mut command);
     Ok(command)
 }
 
@@ -11790,11 +12400,11 @@ fn request_native_cover(
 #[cfg(target_os = "macos")]
 const NATIVE_STARTUP_COVER_WAITING_TEXT: &str = "Starting Station";
 #[cfg(target_os = "macos")]
-const NATIVE_STARTUP_COVER_OVERDUE_TEXT: &str = "Station is taking longer than usual to start.";
+const NATIVE_STARTUP_COVER_OVERDUE_TEXT: &str = "Station is still starting";
 /// Overdue detail: no action is required, and the usual cause.
 #[cfg(target_os = "macos")]
 const NATIVE_STARTUP_COVER_OVERDUE_DETAIL: &str =
-    "It opens on its own when ready. A one-time upgrade after an update can take a few minutes.";
+    "This can take a while on a slow computer or after an update. It opens by itself when it's ready.";
 
 /// An sRGB colour with alpha, each component 0-1.
 #[cfg(target_os = "macos")]
@@ -12621,7 +13231,6 @@ thread_local! {
 enum CoverKeyRoute {
     Pass,
     Swallow,
-    Restart,
     FocusNext,
     FocusPrevious,
     PressFocused,
@@ -12639,7 +13248,6 @@ struct CoverKeyEvent<'a> {
     /// One of the cover's own controls is first responder (keyboard
     /// navigation is on); never the hidden WebView, which the monitor evicts.
     focus_on_cover_control: bool,
-    overdue: bool,
 }
 
 /// Pure key routing while the cover is up. No key-down or key-up event
@@ -12648,17 +13256,16 @@ struct CoverKeyEvent<'a> {
 /// matched as `command_shortcut_key` describes and limited to app and window
 /// management (Quit, Close, Hide, Hide Others, Minimize, cycle windows);
 /// editing shortcuts such as copy, paste, select all and undo would target the
-/// page and are swallowed. Return and keypad Enter choose the overdue cover's
-/// default Restart. Tab, Shift-Tab and Space operate the cover's own buttons
-/// only when one of them has focus; the monitor performs them itself because
-/// the window's content view (tao) consumes key events before the window's
-/// key-view loop sees them. Escape never quits.
+/// page and are swallowed. So is Return: a start that only takes long must not
+/// begin again because somebody pressed a key; Restart needs a press. Tab,
+/// Shift-Tab and Space operate the cover's own buttons only when one of them
+/// has focus; the monitor performs them itself because the window's content
+/// view (tao) consumes key events before the window's key-view loop sees them.
+/// Escape never quits.
 #[cfg(target_os = "macos")]
 fn cover_key_route(event: CoverKeyEvent<'_>) -> CoverKeyRoute {
-    const RETURN_KEY: u16 = 36;
     const TAB_KEY: u16 = 48;
     const SPACE_KEY: u16 = 49;
-    const KEYPAD_ENTER_KEY: u16 = 76;
     if event.command {
         return if matches!(
             command_shortcut_key(event.characters, event.key_code),
@@ -12670,7 +13277,6 @@ fn cover_key_route(event: CoverKeyEvent<'_>) -> CoverKeyRoute {
         };
     }
     match event.key_code {
-        RETURN_KEY | KEYPAD_ENTER_KEY if event.overdue && event.key_down => CoverKeyRoute::Restart,
         TAB_KEY if event.focus_on_cover_control && event.key_down => {
             if event.shift {
                 CoverKeyRoute::FocusPrevious
@@ -12714,7 +13320,6 @@ fn command_shortcut_key(characters: &str, key_code: u16) -> Option<char> {
 fn install_native_startup_cover_key_monitor(
     window_number: isize,
     cover: objc2::rc::Retained<objc2_app_kit::NSBox>,
-    overdue: Option<(AppHandle, u64)>,
     marker: objc2::MainThreadMarker,
 ) {
     use objc2_app_kit::{
@@ -12749,7 +13354,6 @@ fn install_native_startup_cover_key_monitor(
             shift: key.modifierFlags().contains(NSEventModifierFlags::Shift),
             characters: &characters,
             focus_on_cover_control,
-            overdue: overdue.is_some(),
         });
         match route {
             CoverKeyRoute::Pass => event.as_ptr(),
@@ -12770,19 +13374,6 @@ fn install_native_startup_cover_key_monitor(
                                 unsafe { button.performClick(None) };
                             }
                         }
-                    }
-                }
-                std::ptr::null_mut()
-            }
-            CoverKeyRoute::Restart => {
-                if let Some((app, epoch)) = &overdue {
-                    // Never unwind across the Objective-C block boundary.
-                    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        resolve_slow_startup(app, *epoch, SlowStartupChoice::Restart)
-                    }))
-                    .is_err()
-                    {
-                        log::error!("native startup cover Return action panicked");
                     }
                 }
                 std::ptr::null_mut()
@@ -12901,18 +13492,11 @@ fn with_native_startup_cover(
                 install_native_startup_cover_key_monitor(
                     ns_window.windowNumber(),
                     cover.clone(),
-                    match cover_kind {
-                        startup_readiness::StartupCoverContent::Overdue { epoch } => {
-                            Some((app.clone(), epoch))
-                        }
-                        startup_readiness::StartupCoverContent::Waiting => None,
-                    },
                     marker,
                 );
                 // Always take keyboard focus off the hidden WebView first. The
-                // default Restart button can take it only when keyboard
-                // navigation is on; otherwise AppKit refuses and focus stays on
-                // the window, while Return still reaches Restart via the monitor.
+                // Restart button can take it only when keyboard navigation is
+                // on; otherwise AppKit refuses and focus stays on the window.
                 ns_window.makeFirstResponder(None);
                 if let Some(restart) = focus {
                     if !ns_window.makeFirstResponder(Some(&restart)) {
@@ -12975,7 +13559,7 @@ fn with_native_startup_cover(
 /// channel mark and "tation" as one centred wordmark, the river track below
 /// it and a centred status line under the track (`cover_layout`). While
 /// waiting with motion allowed, a crest runs along the track as the renderer's
-/// does. Overdue content adds a detail line, then Restart (default) and Quit.
+/// does. Overdue content adds a detail line, then Restart and Quit.
 /// The stage places every part from one layout whenever the window resizes.
 /// Returns the control that should receive keyboard focus.
 #[cfg(target_os = "macos")]
@@ -13121,9 +13705,6 @@ fn populate_native_startup_cover(
         cover_restart_title_ink(water, palette, true),
         cover_restart_title_ink(water, palette, false),
     );
-    // Restart is the default button. The cover's key monitor delivers Return
-    // to it even when WebKit has made the hidden WebView first responder.
-    restart.setKeyEquivalent(ns_string!("\r"));
     unsafe {
         let _: () =
             objc2::msg_send![&*restart, setAccessibilityLabel: ns_string!("Restart Station")];
@@ -13502,17 +14083,26 @@ const SLOW_START_DIALOG_QUIT: &str = "Quit";
 #[cfg(not(mobile))]
 const SLOW_START_DIALOG_WAIT: &str = "Keep Waiting";
 
+/// The first button is the one Return presses, so it changes nothing: a start
+/// that only takes long must not begin again because somebody pressed a key.
+#[cfg(not(mobile))]
+fn slow_start_dialog_buttons() -> [&'static str; 3] {
+    [
+        SLOW_START_DIALOG_WAIT,
+        SLOW_START_DIALOG_RESTART,
+        SLOW_START_DIALOG_QUIT,
+    ]
+}
+
 /// Maps the native dialog's answer. Only an explicit Restart or Quit acts:
 /// dismissing the dialog (Esc, the close box) or choosing Keep Waiting must
 /// never quit, because Station opens on its own once the start completes.
+/// The dialog plugin reports a dismissal as its last button, so this reads
+/// `rfd`'s own answer, which tells the two apart.
 #[cfg(not(mobile))]
-fn slow_start_dialog_choice(
-    result: &tauri_plugin_dialog::MessageDialogResult,
-) -> Option<SlowStartupChoice> {
-    use tauri_plugin_dialog::MessageDialogResult;
+fn slow_start_dialog_choice(result: &rfd::MessageDialogResult) -> Option<SlowStartupChoice> {
+    use rfd::MessageDialogResult;
     match result {
-        MessageDialogResult::Yes => Some(SlowStartupChoice::Restart),
-        MessageDialogResult::No => Some(SlowStartupChoice::Quit),
         MessageDialogResult::Custom(label) if label == SLOW_START_DIALOG_RESTART => {
             Some(SlowStartupChoice::Restart)
         }
@@ -13620,21 +14210,19 @@ impl StartupRecoveryHost for AppStartupRecoveryHost<'_> {
     }
 
     fn ask_slow_start_choice(&self, epoch: u64, attempt: u32) {
-        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
         // Non-blocking: a blocking alert scheduled on the main thread would
         // queue later cover tasks, including a late reveal, behind it.
         let app = self.app.clone();
-        self.app
-            .dialog()
-            .message("Station will open automatically when it is ready. Restart tries the start again; Quit closes Station.")
-            .title("Station is taking longer than usual to start")
-            .kind(MessageDialogKind::Warning)
-            .buttons(MessageDialogButtons::YesNoCancelCustom(
-                SLOW_START_DIALOG_RESTART.into(),
-                SLOW_START_DIALOG_QUIT.into(),
-                SLOW_START_DIALOG_WAIT.into(),
-            ))
-            .show_with_result(move |result| {
+        let shown = self.app.run_on_main_thread(move || {
+            let [wait, restart, quit] = slow_start_dialog_buttons().map(String::from);
+            let answer = rfd::AsyncMessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Station is still starting")
+                .set_description("This can take a while on a slow computer or after an update. It opens by itself when it's ready. Restart begins the start again; Quit closes Station.")
+                .set_buttons(rfd::MessageButtons::YesNoCancelCustom(wait, restart, quit))
+                .show();
+            std::thread::spawn(move || {
+                let result = tauri::async_runtime::block_on(answer);
                 let Some(state) = app.try_state::<DesktopServerState>() else {
                     return;
                 };
@@ -13648,6 +14236,10 @@ impl StartupRecoveryHost for AppStartupRecoveryHost<'_> {
                     slow_start_dialog_choice(&result),
                 );
             });
+        });
+        if let Err(error) = shown {
+            log::warn!("the slow start dialog could not be shown: {error}");
+        }
     }
 
     fn arm_slow_start_reoffer(&self, epoch: u64, attempt: u32) {
@@ -13936,14 +14528,29 @@ where
 }
 
 #[cfg(not(mobile))]
+const HOME_NOT_YOURS: &str = "This data folder belongs to another account on this computer, and you haven't used it with Station before. Nothing was changed. Choose a data folder of your own.";
+
+#[cfg(not(mobile))]
+const OTHERS_FILES_CHANGED: &str = "Station closed your data folder to other accounts. Windows also changed who can open another account's files in it, and Station couldn't save a note about that. Check who can open those files, then start Station again.";
+
+#[cfg(not(mobile))]
+const DRIVE_NOT_PRIVATE: &str =
+    "Station can't keep its data private on this drive. Choose a folder on another drive.";
+
+#[cfg(not(mobile))]
 fn runtime_bridge_failure_detail(error: &RegistryBridgeFailure) -> &'static str {
     match error {
         RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE,
         RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT,
         RegistryBridgeFailure::Untrusted => "Station refused an unsafe legacy service record before starting a backend.",
         RegistryBridgeFailure::HomeSchema => "The selected Station home has an incompatible schema.",
+        RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED,
+        RegistryBridgeFailure::DriveNotPrivate => DRIVE_NOT_PRIVATE,
+        RegistryBridgeFailure::HomeNotYours => HOME_NOT_YOURS,
+        RegistryBridgeFailure::OthersFilesChanged => OTHERS_FILES_CHANGED,
         RegistryBridgeFailure::SupervisorIdentity => "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station.",
-        RegistryBridgeFailure::Protocol => "Station’s local helper returned an invalid response. Review the desktop logs before changing data.",
+        RegistryBridgeFailure::Protocol => HELPER_FAILURE,
+        RegistryBridgeFailure::StoreBusy => PROFILE_STORE_BUSY,
     }
 }
 
@@ -13971,14 +14578,306 @@ fn desktop_home_preparation_failure_copy(detail: &str) -> (&'static str, &'stati
         ("Station’s built-in Node component could not start", "Reinstall Station to repair its built-in Node component. Your Station data was not changed.")
     } else if detail.contains(NODE_BRIDGE_TIMEOUT) {
         ("Station’s local helper timed out", NODE_BRIDGE_TIMEOUT)
+    } else if detail.contains(HELPER_FAILURE) {
+        (
+            "Station couldn’t start its helper",
+            "Start Station again. If this happens again, look at the desktop logs.",
+        )
     } else if detail.contains(DESKTOP_PROCESS_IDENTITY_FAILURE) {
         (
             "Station could not verify its desktop process",
             DESKTOP_PROCESS_IDENTITY_FAILURE,
         )
+    } else if detail.contains(DRIVE_NOT_PRIVATE) {
+        ("Station needs another drive", DRIVE_NOT_PRIVATE)
+    } else if detail.contains(HOME_NOT_YOURS) {
+        ("Station needs a folder of your own", HOME_NOT_YOURS)
+    } else if detail.contains(OTHERS_FILES_CHANGED) {
+        ("Check another account's files", OTHERS_FILES_CHANGED)
     } else {
         ("Station could not validate its home folder", "Station could not validate its data folder. Review the detail below, correct the folder problem without deleting data, then launch Station again.")
     }
+}
+
+/// Whether a new start would get past this lock: it is gone, or old enough to
+/// be cleared although it names nobody (an earlier version's empty lock).
+#[cfg(not(mobile))]
+fn profile_lock_no_longer_blocks(lock_path: &Path) -> bool {
+    match std::fs::symlink_metadata(lock_path) {
+        // One that names its owner is only cleared when that process is gone,
+        // and then a start clears it at once. Never restart over a live one.
+        Ok(metadata) => metadata.len() == 0 && profile_lock_mtime_is_stale(&metadata),
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+/// After this many automatic restarts in a row the waiting dialog only asks.
+#[cfg(not(mobile))]
+const BUSY_STORE_RESTARTS: u32 = 3;
+/// Longer than one start needs to find the store busy again.
+#[cfg(not(mobile))]
+const BUSY_STORE_RESTART_WINDOW: Duration = Duration::from_secs(2 * 60);
+
+/// How often Station just restarted by itself because of a busy store, kept as
+/// `<count> <unix seconds>` beside the logs. A file, because an environment
+/// value would reach the server and everything it starts, and one more argument
+/// would hide the link the app may have been opened with.
+#[cfg(not(mobile))]
+fn recent_busy_store_restarts(record: &Path, now: SystemTime) -> u32 {
+    let Ok(contents) = std::fs::read_to_string(record) else {
+        return 0;
+    };
+    let mut fields = contents.split_whitespace();
+    let count = fields.next().and_then(|field| field.parse().ok());
+    let at = fields.next().and_then(|field| field.parse().ok());
+    let (Some(count), Some(at)) = (count, at) else {
+        return 0;
+    };
+    UNIX_EPOCH
+        .checked_add(Duration::from_secs(at))
+        .and_then(|at| now.duration_since(at).ok())
+        .filter(|age| *age < BUSY_STORE_RESTART_WINDOW)
+        .map_or(0, |_| count)
+}
+
+#[cfg(not(mobile))]
+fn record_busy_store_restarts(record: &Path, count: u32, now: SystemTime) -> std::io::Result<()> {
+    let at = now
+        .duration_since(UNIX_EPOCH)
+        .map_err(std::io::Error::other)?
+        .as_secs();
+    if let Some(directory) = record.parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    std::fs::write(record, format!("{count} {at}"))
+}
+
+/// The automatic restarts so far, or None when there may be no further one:
+/// this start could not clear a lock although it was old enough, so the next
+/// could not either; the limit is reached; or they could not be counted.
+#[cfg(not(mobile))]
+fn busy_store_restarts_before_another(
+    locks: &[PathBuf],
+    record: Option<&Path>,
+    now: SystemTime,
+) -> Option<u32> {
+    if locks
+        .iter()
+        .any(|lock| lock.symlink_metadata().is_ok() && profile_lock_no_longer_blocks(lock))
+    {
+        return None;
+    }
+    let record = record?;
+    let count = recent_busy_store_restarts(record, now);
+    (count < BUSY_STORE_RESTARTS && record_busy_store_restarts(record, count, now).is_ok())
+        .then_some(count)
+}
+
+/// An old empty lock of another owner, for which waiting does not help. The same
+/// as `lockThatStays` in the CLI's profile-store.ts.
+#[cfg(not(mobile))]
+fn lock_that_stays(lock: &Path) -> bool {
+    std::fs::symlink_metadata(lock).is_ok_and(|metadata| {
+        #[cfg(unix)]
+        let own = {
+            use std::os::unix::fs::MetadataExt;
+            profile_lock_owned_by_current_user(metadata.uid())
+        };
+        #[cfg(windows)]
+        let own = windows_path_trust::verify_owner(lock).is_ok();
+        metadata.is_file() && metadata.len() == 0 && profile_lock_mtime_is_stale(&metadata) && !own
+    })
+}
+
+/// An empty lock is left over from this age on, but only for the waiting app,
+/// and only after it looked this often and found the same lock still empty.
+#[cfg(not(mobile))]
+const EMPTY_LOCK_LEFT_AFTER: Duration = Duration::from_secs(60);
+#[cfg(not(mobile))]
+const EMPTY_LOCK_LOOKS: u32 = 5;
+#[cfg(not(mobile))]
+const BUSY_STORE_LOOK_INTERVAL: Duration = Duration::from_secs(3);
+
+/// An earlier version makes its lock empty and then names itself in it. Its
+/// computer may sleep in between, so the age alone proves nothing. A sleeping
+/// computer does not look, so five looks give that process twelve seconds awake
+/// to finish. Known limit: one that needs over a minute for it while awake.
+#[cfg(not(mobile))]
+#[derive(Default)]
+struct EmptyLockWatch {
+    seen: Option<(u64, u64, SystemTime)>,
+    looks: u32,
+}
+
+#[cfg(not(mobile))]
+impl EmptyLockWatch {
+    /// One look. True when the lock may be cleared as left over.
+    fn look(&mut self, lock: &Path) -> bool {
+        let metadata = std::fs::symlink_metadata(lock)
+            .ok()
+            .filter(|metadata| metadata.is_file() && metadata.len() == 0);
+        let seen = metadata.as_ref().and_then(|metadata| {
+            #[cfg(unix)]
+            let (volume, file) = {
+                use std::os::unix::fs::MetadataExt;
+                (metadata.dev(), metadata.ino())
+            };
+            #[cfg(windows)]
+            let (volume, file) =
+                windows_lock_identity(lock).map(|(volume, file)| (u64::from(volume), file))?;
+            Some((volume, file, metadata.modified().ok()?))
+        });
+        self.looks = match seen {
+            None => 0,
+            Some(_) if seen == self.seen => self.looks + 1,
+            Some(_) => 1,
+        };
+        self.seen = seen;
+        self.looks >= EMPTY_LOCK_LOOKS
+            && metadata.is_some_and(|metadata| {
+                profile_lock_mtime_is_older(&metadata, EMPTY_LOCK_LEFT_AFTER)
+            })
+    }
+}
+
+/// Looks at a lock once, and clears it when it is left over.
+#[cfg(not(mobile))]
+fn look_at_waiting_lock(
+    lock: &Path,
+    watch: &mut EmptyLockWatch,
+    record_bytes: &dyn Fn() -> Result<Vec<u8>, String>,
+    birth_for_pid: &dyn Fn(u32) -> Result<Option<String>, String>,
+) -> Result<bool, String> {
+    if !watch.look(lock) {
+        return Ok(false);
+    }
+    // When it cannot be cleared now, look anew before the next try.
+    *watch = EmptyLockWatch::default();
+    reclaim_profile_lock_empty_after(lock, record_bytes, birth_for_pid, EMPTY_LOCK_LEFT_AFTER)
+}
+
+/// Only empty locks are in the way. Those are cleared once they are old enough,
+/// so this wait has an end; one that names a living process has none.
+#[cfg(not(mobile))]
+fn only_empty_locks_block(locks: &[PathBuf]) -> bool {
+    let mut present = locks
+        .iter()
+        .filter_map(|lock| std::fs::symlink_metadata(lock).ok())
+        .peekable();
+    present.peek().is_some() && present.all(|lock| lock.is_file() && lock.len() == 0)
+}
+
+/// The holder may be a start that was cut off, another Station app that waits
+/// for the Keychain, or a command, so the sentence blames none of them.
+#[cfg(not(mobile))]
+fn busy_store_message(
+    restarts_by_itself: bool,
+    within_a_minute: bool,
+    stays: Option<&Path>,
+) -> String {
+    if let Some(lock) = stays {
+        return format!(
+            "Station found an old empty lock that it may not clear:\n\n{}\n\nDelete this one empty file, then try again.",
+            lock.display()
+        );
+    }
+    if restarts_by_itself {
+        let message = "Your saved Stations are still locked, by an earlier start or by another Station program. Station goes on by itself when they are free.";
+        if within_a_minute {
+            format!("{message} This can take about a minute.")
+        } else {
+            message.into()
+        }
+    } else {
+        "Your saved Stations are still in use by another program. Close other Station windows or commands, then try again.".into()
+    }
+}
+
+/// The saved Stations are held by a process that is still running, or by one
+/// that ended before it could say who it was. Both pass by themselves, so tell
+/// the person, look every few seconds, and start again when the way is free.
+/// When that did not help a few times, only the person starts it again.
+#[cfg(not(mobile))]
+fn wait_for_busy_profile_store(app: &AppHandle, root: &Path) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+    log::warn!("desktop startup waits: {PROFILE_STORE_BUSY}");
+    let mut locks = vec![root.join("config").join("profiles.json.lock")];
+    if let Ok(genesis) = station_profile_store_genesis_lock_target(root) {
+        locks.push(genesis.with_extension("json.lock"));
+    }
+    let record = app
+        .path()
+        .app_log_dir()
+        .ok()
+        .map(|directory| directory.join("busy-store-restarts"));
+    let restarts = busy_store_restarts_before_another(&locks, record.as_deref(), SystemTime::now());
+    let stays = locks.iter().find(|lock| lock_that_stays(lock)).cloned();
+    let within_a_minute = only_empty_locks_block(&locks);
+    if let (Some(record), Some(count)) = (record, restarts) {
+        let watcher = app.clone();
+        let _ = thread::Builder::new()
+            .name("station-busy-profile-store".into())
+            .spawn(move || {
+                let mut watches: Vec<_> = locks.iter().map(|_| EmptyLockWatch::default()).collect();
+                let birth_for_pid = |pid| native_profile_lock_birth(&watcher, pid);
+                let record_bytes = || {
+                    let birth = birth_for_pid(std::process::id())?
+                        .ok_or("saved Station lock process identity is unavailable")?;
+                    profile_lock_record_bytes(&birth)
+                };
+                loop {
+                    thread::sleep(BUSY_STORE_LOOK_INTERVAL);
+                    for (lock, watch) in locks.iter().zip(&mut watches) {
+                        match look_at_waiting_lock(lock, watch, &record_bytes, &birth_for_pid) {
+                            Ok(true) => {
+                                log::info!("cleared an empty lock that an earlier start left")
+                            }
+                            Ok(false) => {}
+                            Err(error) => log::warn!("cannot clear an empty lock: {error}"),
+                        }
+                    }
+                    if !locks.iter().all(|lock| profile_lock_no_longer_blocks(lock)) {
+                        continue;
+                    }
+                    // Never restart uncounted: that could go on for ever.
+                    match record_busy_store_restarts(&record, count + 1, SystemTime::now()) {
+                        Ok(()) => {
+                            log::info!("the saved Stations are free again; starting again");
+                            watcher.restart();
+                        }
+                        Err(error) => {
+                            log::warn!("cannot count an automatic restart: {error}");
+                            break;
+                        }
+                    }
+                }
+            });
+    }
+    let handle = app.clone();
+    app.dialog()
+        .message(busy_store_message(
+            restarts.is_some(),
+            within_a_minute,
+            stays.as_deref(),
+        ))
+        .title(if restarts.is_some() {
+            "Station is almost ready"
+        } else {
+            "Station cannot start yet"
+        })
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Try again".into(),
+            "Exit".into(),
+        ))
+        .show(move |again| {
+            if again {
+                handle.restart();
+            } else {
+                handle.exit(0);
+            }
+        });
 }
 
 /// Keep startup refusals inside the native dialog lifecycle: returning a
@@ -14504,9 +15403,9 @@ fn attached_service_status(app: &AppHandle, id: &str, port: u16) -> BundledServe
     let (phase, api_base, message, detail) = (
         "stopped",
         None,
-        "A durable Station service owns this home.".to_string(),
+        "Station is already running with this data.".to_string(),
         Some(format!(
-            "Service {id} is registered on port {port}. Desktop does not attach to it automatically; open it only by user choice."
+            "{id} runs on port {port}. Desktop opens it when you choose it, and starts none beside it."
         )),
     );
     let desktop_log_path = app
@@ -15876,6 +16775,9 @@ fn log_dir_is_writable(dir: &std::path::Path) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything uses it.
+    #[cfg(windows)]
+    desktop_update::restore_temp();
     #[cfg(target_os = "linux")]
     linux_webkit::configure();
     let (log_level, invalid_log_level) =
@@ -16314,6 +17216,8 @@ If a stable instance is running, this launch will focus its window and exit.",
         notification_feed::notification_feed_native_consumer,
         notification_feed::notification_feed_adopt_cursor,
         notification_feed::take_notification_open_link,
+        checkout_open::station_checkout_open,
+        conversation_mcp::station_conversation_mcp,
         open_local_browser_preview,
         open_external_link,
         discover_local_browser_preview_target,
@@ -16587,16 +17491,29 @@ If a stable instance is running, this launch will focus its window and exit.",
                                         "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
                                     },
                                     RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
+                                    RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED.to_string(),
+                                    RegistryBridgeFailure::DriveNotPrivate => DRIVE_NOT_PRIVATE.to_string(),
+                                    RegistryBridgeFailure::HomeNotYours => HOME_NOT_YOURS.to_string(),
+                                    RegistryBridgeFailure::OthersFilesChanged => OTHERS_FILES_CHANGED.to_string(),
                                     RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
                                     RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
-                                    _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
+                                    RegistryBridgeFailure::StoreBusy => PROFILE_STORE_BUSY.to_string(),
+                                    _ => HELPER_FAILURE.to_string(),
                                 })
                         },
                         |fresh_schema| ensure_station_profile_store_genesis_after_schema(app, &station_root, fresh_schema),
                     );
                     let station_home = match prepared_home {
                         Ok(home) => home,
+                        Err(error) if error.contains(update_recovery::UNSETTLED) => {
+                            update_recovery::offer(app, resource_dir, station_home);
+                            return Ok(());
+                        }
                         Err(error) => {
+                            if error.contains(PROFILE_STORE_BUSY) {
+                                wait_for_busy_profile_store(app, &station_root);
+                                return Ok(());
+                            }
                             if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
                                 offer_legacy_profile_store_recovery(app, station_root.clone());
                                 return Ok(());
@@ -16617,6 +17534,14 @@ If a stable instance is running, this launch will focus its window and exit.",
                         &station_home,
                     ) {
                         Ok(kind) => kind,
+                        Err(RegistryBridgeFailure::HomeUpdate) => {
+                            update_recovery::offer(app, resource_dir, station_home);
+                            return Ok(());
+                        }
+                        Err(RegistryBridgeFailure::StoreBusy) => {
+                            wait_for_busy_profile_store(app, &station_root);
+                            return Ok(());
+                        }
                         Err(error) => {
                             let detail = runtime_bridge_failure_detail(&error);
                             let (title, message) = desktop_home_preparation_failure_copy(detail);
@@ -16835,6 +17760,9 @@ mod tests {
         staged_path: Option<std::path::PathBuf>,
         fail_invalidation: bool,
         fail_postpublication_trust: bool,
+        locks_taken: std::sync::atomic::AtomicUsize,
+        /// Takes the lock during the write and saves this list.
+        other_writer: Option<String>,
     }
 
     #[cfg(not(mobile))]
@@ -16847,6 +17775,8 @@ mod tests {
             Ok(())
         }
         fn lock(&self, path: &std::path::Path) -> Result<StationProfileLock, String> {
+            self.locks_taken
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             lock_station_profiles(path)
         }
         fn invalidate_removed_routes(
@@ -16854,6 +17784,10 @@ mod tests {
             _: &CredentialProfileStore,
             _: &CredentialProfileStore,
         ) -> Result<(), String> {
+            if let Some(list) = &self.other_writer {
+                std::fs::write(self.path.with_extension("json.lock"), "{}").unwrap();
+                std::fs::write(&self.path, list).unwrap();
+            }
             if self.fail_invalidation {
                 Err("injected relay grant invalidation failure".into())
             } else {
@@ -16892,6 +17826,8 @@ mod tests {
         let root = directory.path();
         ensure_station_profile_store_root(root).unwrap();
         std::fs::create_dir(root.join("config")).unwrap();
+        // As in the app: on Windows the list is only read below protected folders.
+        prepare_station_profile_directories(root).unwrap();
         write_profile_store_genesis_marker(root).unwrap();
         let path = root.join("config/profiles.json");
         write_empty_station_profile_store(&path).unwrap();
@@ -16923,6 +17859,8 @@ mod tests {
             staged_path: None,
             fail_invalidation: false,
             fail_postpublication_trust: false,
+            locks_taken: Default::default(),
+            other_writer: None,
         };
         (
             directory,
@@ -16985,6 +17923,58 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["one", "pending"]
         );
+    }
+
+    /// The open page reads the list every few seconds. Only a read that has
+    /// something to record, or to refuse, takes the lock.
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_read_takes_the_lock_only_for_what_it_must_record_or_refuse() {
+        let (_directory, path, _observed, _pending, host, current) =
+            writer_with_stored_pending_profile();
+        let locks = || host.locks_taken.load(std::sync::atomic::Ordering::SeqCst);
+        let save = |store: &CredentialProfileStore| {
+            std::fs::write(&path, serde_json::to_string(store).unwrap()).unwrap();
+        };
+        let authority = NativeProfileAuthority::default();
+        let read = || station_profile_store_read_with_host(&host, &authority);
+
+        read().unwrap();
+        assert_eq!(locks(), 1, "the first read records the bindings");
+        assert_eq!(authority.0.lock().unwrap().bindings.len(), 2);
+
+        // Nothing new: no lock, even while a writer holds it.
+        let writer = lock_station_profiles(&path).unwrap();
+        for _ in 0..3 {
+            assert_eq!(read().unwrap(), std::fs::read_to_string(&path).unwrap());
+        }
+        drop(writer);
+        assert_eq!(locks(), 1);
+
+        // A change that concerns no credential is seen without the lock too.
+        let mut next = current.clone();
+        next.revision += 1;
+        next.default_profile = Some("two".into());
+        save(&next);
+        assert_eq!(read().unwrap(), serde_json::to_string(&next).unwrap());
+        assert_eq!(locks(), 1);
+
+        // A Station that became configured is recorded under the lock, once.
+        next.revision += 1;
+        next.profiles[2].configuration_state = "configured".into();
+        save(&next);
+        read().unwrap();
+        read().unwrap();
+        assert_eq!(locks(), 2);
+        assert_eq!(authority.0.lock().unwrap().bindings.len(), 3);
+
+        // A bound credential that now points elsewhere is refused, each time.
+        next.revision += 1;
+        next.profiles[0].endpoint = "https://elsewhere.example".into();
+        save(&next);
+        assert!(read().unwrap_err().contains("host-authorized"));
+        assert!(read().unwrap_err().contains("host-authorized"));
+        assert_eq!(locks(), 4);
     }
 
     /// #6020 L10: a connect that fails after its first saved-Station write
@@ -17584,6 +18574,8 @@ mod tests {
         let root = directory.path();
         ensure_station_profile_store_root(root).unwrap();
         std::fs::create_dir(root.join("config")).unwrap();
+        // As in the app: on Windows the list is only read below protected folders.
+        prepare_station_profile_directories(root).unwrap();
         write_profile_store_genesis_marker(root).unwrap();
         let path = root.join("config/profiles.json");
         write_empty_station_profile_store(&path).unwrap();
@@ -17593,6 +18585,8 @@ mod tests {
             staged_path: None,
             fail_invalidation: false,
             fail_postpublication_trust: false,
+            locks_taken: Default::default(),
+            other_writer: None,
         };
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -18441,11 +19435,11 @@ mod tests {
         // status line must use the named constant to stay centered.
         assert!(cover.contains("label.setAlignment(NSTextAlignment::Center)"));
         assert!(!cover.contains("NSTextAlignment("));
-        // Overdue recovery: labelled native buttons, Return activates Restart,
-        // and keyboard focus lands on it instead of the hidden WebView.
+        // Overdue recovery: labelled native buttons. Return presses neither;
+        // keyboard focus lands on Restart instead of the hidden WebView.
         assert!(cover.contains("setAccessibilityLabel: ns_string!(\"Restart Station\")"));
         assert!(cover.contains("setAccessibilityLabel: ns_string!(\"Quit Station\")"));
-        assert!(cover.contains("restart.setKeyEquivalent(ns_string!(\"\\r\"))"));
+        assert!(!cover.contains("setKeyEquivalent"));
         // Focus always leaves the hidden WebView before Restart may take it.
         let clear_focus = cover
             .match_indices("ns_window.makeFirstResponder(None);")
@@ -18890,6 +19884,7 @@ mod tests {
                 &mut preparation,
                 "prepareRuntime",
                 Duration::from_millis(1),
+                &Mutex::new(std::time::Instant::now())
             ),
             Err(RegistryBridgeFailure::Timeout)
         ));
@@ -18900,7 +19895,12 @@ mod tests {
             .expect("ordinary bridge child starts");
         assert!(
             matches!(
-                wait_for_registry_bridge_child(&mut ordinary, "read", Duration::from_millis(1)),
+                wait_for_registry_bridge_child(
+                    &mut ordinary,
+                    "read",
+                    Duration::from_millis(1),
+                    &Mutex::new(std::time::Instant::now())
+                ),
                 Err(RegistryBridgeFailure::Timeout)
             ),
             "ordinary bridge operations retain their bounded kill watchdog"
@@ -19594,7 +20594,7 @@ mod tests {
     #[test]
     #[cfg(not(mobile))]
     fn dialog_dismissal_never_quits() {
-        use tauri_plugin_dialog::MessageDialogResult;
+        use rfd::MessageDialogResult;
         assert_eq!(
             slow_start_dialog_choice(&MessageDialogResult::Custom("Restart".into())),
             Some(SlowStartupChoice::Restart)
@@ -19603,9 +20603,12 @@ mod tests {
             slow_start_dialog_choice(&MessageDialogResult::Custom("Quit".into())),
             Some(SlowStartupChoice::Quit)
         );
+        // Return presses the first button.
         assert_eq!(
-            slow_start_dialog_choice(&MessageDialogResult::Yes),
-            Some(SlowStartupChoice::Restart)
+            slow_start_dialog_choice(&MessageDialogResult::Custom(
+                slow_start_dialog_buttons()[0].into()
+            )),
+            None
         );
         for kept_waiting in [
             MessageDialogResult::Cancel,
@@ -19633,32 +20636,11 @@ mod tests {
             shift: false,
             characters,
             focus_on_cover_control: false,
-            overdue: true,
         };
-        // Return / keypad Enter choose the default Restart on overdue content.
-        assert_eq!(
-            cover_key_route(key(36, false, "\r")),
-            CoverKeyRoute::Restart
-        );
-        assert_eq!(
-            cover_key_route(key(76, false, "\u{3}")),
-            CoverKeyRoute::Restart
-        );
-        assert_eq!(
-            cover_key_route(CoverKeyEvent {
-                overdue: false,
-                ..key(36, false, "\r")
-            }),
-            CoverKeyRoute::Swallow,
-            "waiting content has no default action"
-        );
-        assert_eq!(
-            cover_key_route(CoverKeyEvent {
-                key_down: false,
-                ..key(36, false, "\r")
-            }),
-            CoverKeyRoute::Swallow
-        );
+        // Return and keypad Enter never begin the start again by themselves.
+        for return_key in [key(36, false, "\r"), key(76, false, "\u{3}")] {
+            assert_eq!(cover_key_route(return_key), CoverKeyRoute::Swallow);
+        }
         // Escape never quits; typing never reaches the page.
         assert_eq!(
             cover_key_route(key(53, false, "\u{1b}")),
@@ -20311,6 +21293,77 @@ mod tests {
     static CONSENT_LEASE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     #[test]
+    fn a_requester_is_not_shown_operator_instructions_for_a_forgotten_approval() {
+        let body = r#"{"success":false,"error":"Only the Station desktop app can do this."}"#;
+        for status in [403, 404] {
+            assert_eq!(
+                consent_refusal(status, body, true, "fallback").code,
+                "requester_session_missing"
+            );
+            assert_eq!(
+                consent_decision_error(status, body, true).code,
+                "requester_session_missing"
+            );
+        }
+        assert_eq!(
+            consent_review_error(404, body, true).code,
+            "requester_session_missing"
+        );
+        let operator = consent_refusal(403, body, false, "fallback");
+        assert_eq!(operator.code, "consent_broker_refused");
+        assert_eq!(
+            operator.message,
+            "Only the Station desktop app can do this."
+        );
+        assert_eq!(
+            consent_refusal(409, body, true, "fallback").code,
+            "consent_broker_refused"
+        );
+    }
+
+    #[test]
+    fn a_failed_consent_review_keeps_stations_reason_but_not_a_gateways() {
+        for body in [
+            "",
+            "<html>Bad Gateway</html>",
+            r#"{"ready":false,"status":"unavailable"}"#,
+        ] {
+            for requester_only in [true, false] {
+                let error = consent_review_error(503, body, requester_only);
+                assert_eq!(error.code, "consent_review_unreachable");
+                assert_eq!(error.message, "Station is not responding.");
+            }
+        }
+        let own = r#"{"success":false,"error":"The consent page is not configured."}"#;
+        for requester_only in [true, false] {
+            let error = consent_review_error(503, own, requester_only);
+            assert_eq!(error.code, "consent_broker_refused");
+            assert_eq!(error.message, "The consent page is not configured.");
+        }
+    }
+
+    #[test]
+    fn only_a_station_refusal_settles_a_sent_consent_decision() {
+        let refusal = r#"{"success":false,"error":"The subject changed."}"#;
+        let settled = consent_decision_error(409, refusal, true);
+        assert_eq!(settled.code, "consent_broker_refused");
+        assert_eq!(settled.message, "The subject changed.");
+        for (status, body) in [
+            (502, refusal),
+            (502, "<html>Bad Gateway</html>"),
+            (404, "not found"),
+            (409, r#"{"error":"from something else"}"#),
+            (204, ""),
+        ] {
+            assert_eq!(
+                consent_decision_error(status, body, true).code,
+                "consent_decision_uncertain",
+                "{status} {body}"
+            );
+        }
+    }
+
+    #[test]
     fn one_native_consent_dialog_at_a_time() {
         let _serialized = CONSENT_LEASE_TEST_LOCK
             .lock()
@@ -20952,6 +22005,20 @@ mod tests {
 
     #[cfg(not(mobile))]
     #[test]
+    fn what_the_helper_could_not_write_down_is_told_in_words() {
+        let response: RegistryBridgeReadResponse =
+            serde_json::from_str(r#"{"ok":false,"error":{"code":"STATION_OTHERS_FILES_CHANGED"}}"#)
+                .unwrap();
+        let failure = registry_bridge_error(&response);
+        assert_eq!(failure, RegistryBridgeFailure::OthersFilesChanged);
+        let (title, message) =
+            desktop_home_preparation_failure_copy(runtime_bridge_failure_detail(&failure));
+        assert_eq!(title, "Check another account's files");
+        assert!(message.contains("then start Station again"));
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
     fn ownership_refresh_never_rederives_while_this_desktop_owns_the_sidecar() {
         // Holding the registry claim makes our ownership authoritative: nothing
         // can take the home from under us, and reporting Service while our own
@@ -21582,6 +22649,27 @@ mod tests {
         );
         assert!(appimage_runtime_resource_dir(Path::new("usr/bin/station")).is_err());
         assert!(appimage_runtime_resource_dir(Path::new("/tmp/other/bin/station")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn appimage_host_libraries_exclude_bundle_paths_from_node_and_its_children() {
+        let resources = Path::new("/tmp/Station/usr/share/Station");
+        for (inherited, expected) in [
+            ("/tmp/Station/usr/lib/:/tmp/Station/lib64:", None),
+            (
+                "/opt/one:/tmp/Station/usr/lib:/tmp/Station-tools/lib:/opt/two",
+                Some("/opt/one:/tmp/Station-tools/lib:/opt/two"),
+            ),
+        ] {
+            let mut command = Command::new("station-node");
+            set_appimage_host_libraries(&mut command, resources, inherited.as_ref()).unwrap();
+            let (_, path) = command
+                .get_envs()
+                .find(|(name, _)| *name == "LD_LIBRARY_PATH")
+                .unwrap();
+            assert_eq!(path.and_then(|value| value.to_str()), expected);
+        }
     }
 
     #[test]
@@ -24687,6 +25775,50 @@ mod tests {
         assert!(name.ends_with("Station"));
     }
 
+    #[test]
+    fn a_long_computer_name_fits_what_a_station_takes() {
+        let units = |name: &str| name.encode_utf16().count();
+        // 54 is the longest that fits whole; every longer one ends in "…".
+        assert_eq!(
+            device_name_for(&"a".repeat(54)),
+            format!("{} \u{b7} Station", "a".repeat(54))
+        );
+        for length in [55, 64, 77, 255] {
+            assert_eq!(
+                device_name_for(&"a".repeat(length)),
+                format!("{}\u{2026} \u{b7} Station", "a".repeat(53)),
+                "{length} characters"
+            );
+        }
+        assert_eq!(
+            device_name_for("  \u{6771}\u{4eac}\u{306e}\u{30de}\u{30c3}\u{30af}\n"),
+            "\u{6771}\u{4eac}\u{306e}\u{30de}\u{30c3}\u{30af} \u{b7} Station"
+        );
+        // A skin tone, an accent and the mark for a coloured picture are
+        // characters of their own; none is cut off, wherever the end falls.
+        for whole in ["\u{1f44d}\u{1f3fd}", "e\u{301}", "\u{1f5a5}\u{fe0f}"] {
+            for lead in 0..12 {
+                let name = device_name_for(&format!("{}{}", "a".repeat(lead), whole.repeat(40)));
+                let kept = name
+                    .strip_suffix("\u{2026} \u{b7} Station")
+                    .expect("the app stays readable at the end");
+                assert!(units(&name) <= 64, "{name}");
+                assert_eq!(
+                    kept[lead..].replace(whole, ""),
+                    "",
+                    "only whole characters: {name}"
+                );
+            }
+        }
+        assert_eq!(
+            device_name_for("\u{202e}Desk\u{7}\u{200d}top"),
+            "Desktop \u{b7} Station"
+        );
+        for nothing in ["", " \t ", "\n", "\u{200b}"] {
+            assert_eq!(device_name_for(nothing), "This device \u{b7} Station");
+        }
+    }
+
     /// The EXACT shape `station setup local`
     /// (packages/cli/src/commands/setup-command.ts) writes for a fresh local
     /// install: `configurationState: "configured"`, no `credentialRef` at
@@ -25101,6 +26233,36 @@ mod tests {
             !station_profile_store_genesis_admissible(&root).unwrap(),
             "a prior channel runtime must never be mistaken for a virgin root"
         );
+        std::fs::remove_dir_all(&root).unwrap();
+
+        let security = root.join("instances/dev/one/security");
+        std::fs::create_dir_all(&security).unwrap();
+        for name in [
+            "environment.json",
+            "revision-evidence-1ee373a0-2f83-44c7-9db9-cf303f836287.key",
+            "station-groups.json",
+            "station-groups-activated.json",
+        ] {
+            std::fs::write(security.join(name), "{}").unwrap();
+        }
+        assert!(
+            station_profile_store_genesis_admissible(&root).unwrap(),
+            "an identity that `station environment show` wrote is not history"
+        );
+        for other in [
+            "security/devices.json",
+            "environment.json",
+            "monitoring/a.db",
+        ] {
+            let path = root.join("instances/dev/one").join(other);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, "{}").unwrap();
+            assert!(
+                !station_profile_store_genesis_admissible(&root).unwrap(),
+                "a home with {other} was used"
+            );
+            std::fs::remove_file(&path).unwrap();
+        }
         std::fs::remove_dir_all(&root).unwrap();
 
         std::fs::create_dir_all(root.join("backups/cutover-proof")).unwrap();
@@ -25796,16 +26958,25 @@ mod tests {
     #[test]
     fn profile_store_genesis_syncs_and_trusts_before_first_publication() {
         let source = include_str!("lib.rs");
+        let whole = &source[source
+            .find("fn create_whole_owner_only_file(")
+            .expect("whole-file writer exists")
+            ..source
+                .find("fn is_whole_file_temporary(")
+                .expect("temporary names follow the writer")];
+        let position = |needle: &str| whole.find(needle).expect("step of the writer");
+        assert!(position("TrustKind::File") < position("write_all(contents)"));
+        assert!(position("sync_all()") < position("std::fs::hard_link("));
+
         let marker = &source[source
             .find("fn write_profile_store_genesis_marker(")
             .expect("marker writer exists")
             ..source
                 .find("fn write_empty_station_profile_store(")
                 .expect("empty writer follows marker writer")];
+        assert!(marker.contains("create_whole_owner_only_file("));
         assert!(marker.contains("sync_profile_store_directory(root)?"));
-        assert!(marker.contains("sync_profile_store_directory(parent)?"));
-        assert!(marker.contains("#[cfg(windows)]"));
-        assert!(marker.contains("TrustKind::File"));
+        assert!(marker.contains("sync_profile_store_directory(parent)"));
 
         let empty = &source[source
             .find("fn write_empty_station_profile_store(")
@@ -25813,9 +26984,8 @@ mod tests {
             ..source
                 .find("fn ensure_station_profile_store_genesis(")
                 .expect("genesis admission follows empty writer")];
+        assert!(empty.contains("create_whole_owner_only_file("));
         assert!(empty.contains("sync_profile_store_directory(parent)?"));
-        assert!(empty.contains("#[cfg(windows)]"));
-        assert!(empty.contains("TrustKind::File"));
 
         let admission = &source[source
             .find("fn ensure_station_profile_store_genesis(")
@@ -25847,6 +27017,610 @@ mod tests {
                 .find("fn native_bundled_profile_process_worker()")
                 .expect("native worker follows publisher")];
         assert!(worker.contains("replace_station_profile_store(&temporary, path)?"));
+    }
+
+    /// The first start of `STATION_TEST_FIRST_START`, in a process of its own
+    /// that `STATION_TEST_CUT_OFF` can end hard. Without them it does nothing.
+    #[cfg(not(mobile))]
+    #[test]
+    fn first_start_in_its_own_process() {
+        let Some(root) = std::env::var_os("STATION_TEST_FIRST_START") else {
+            return;
+        };
+        let root = std::path::PathBuf::from(root);
+        prepare_station_profile_directories(&root).unwrap();
+        let target = station_profile_store_genesis_lock_target(&root).unwrap();
+        let birth = |_| Ok(None);
+        let lock = lock_station_profiles_with_identity(&target, "test-birth", &birth).unwrap();
+        establish_station_profile_store(&root, false).unwrap();
+        drop(lock);
+    }
+
+    #[cfg(not(mobile))]
+    fn first_start(root: &std::path::Path, cut_off: Option<usize>) -> bool {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args(["--exact", "tests::first_start_in_its_own_process"])
+            .env("STATION_TEST_FIRST_START", root)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if let Some(at) = cut_off {
+            command.env("STATION_TEST_CUT_OFF", at.to_string());
+        }
+        command.status().unwrap().success()
+    }
+
+    #[cfg(not(mobile))]
+    fn names_below(root: &std::path::Path) -> Vec<String> {
+        let mut names = Vec::new();
+        for directory in [root.to_path_buf(), root.join("config")] {
+            for entry in std::fs::read_dir(&directory)
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                let path = entry.path();
+                names.push(
+                    path.strip_prefix(root)
+                        .unwrap()
+                        .to_string_lossy()
+                        .replace('\\', "/"),
+                );
+            }
+        }
+        names.sort();
+        names
+    }
+
+    #[cfg(not(mobile))]
+    const FIRST_START: [&str; 3] = [
+        ".station-profile-store-v1",
+        "config",
+        "config/profiles.json",
+    ];
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn the_next_start_works_wherever_the_first_one_was_cut_off() {
+        // Beside a home nothing is repaired, so there the order alone has to
+        // hold: a marker is never there before its list.
+        for home in [None, Some("instances/nightly/security")] {
+            let mut cuts = 0;
+            loop {
+                let temp = tempfile::tempdir().unwrap();
+                let root = temp.path().join(".station");
+                let mut expected = FIRST_START.to_vec();
+                if let Some(home) = home {
+                    ensure_station_profile_store_root(&root).unwrap();
+                    std::fs::create_dir_all(root.join(home)).unwrap();
+                    std::fs::write(root.join(home).join("environment.json"), "{}").unwrap();
+                    expected.push("instances");
+                }
+                if first_start(&root, Some(cuts + 1)) {
+                    break;
+                }
+                cuts += 1;
+                assert!(
+                    first_start(&root, None),
+                    "{home:?}: refused after cut {cuts}"
+                );
+                assert_eq!(
+                    names_below(&root),
+                    expected,
+                    "{home:?}: left over after cut {cuts}"
+                );
+            }
+            assert!(cuts >= 10, "{home:?}: only {cuts} places were tried");
+        }
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_first_start_that_is_stuck_heals_only_when_nothing_can_be_lost() {
+        let id = "6f1c427c-0c1d-4a1b-9c2d-0123456789ab";
+        let marker = (
+            ".station-profile-store-v1",
+            STATION_PROFILE_STORE_GENESIS_SIGNATURE,
+        );
+        let old_temporary = format!("config/.profiles-genesis-{id}.tmp");
+        // Not the list: one that cannot be read is only refused when it is read.
+        let unfinished = (old_temporary.as_str(), "");
+        let shared_temporary = format!("config/profiles.json.{id}.tmp");
+        let marker_temporary = format!(".station-profile-store-v1.{id}.tmp");
+        let lay = |files: &[(&str, &str)]| {
+            let temp = tempfile::tempdir().unwrap();
+            let root = temp.path().join(".station");
+            prepare_station_profile_directories(&root).unwrap();
+            std::fs::create_dir_all(root.join("config")).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(
+                    root.join("config"),
+                    std::fs::Permissions::from_mode(0o700),
+                )
+                .unwrap();
+            }
+            for (name, contents) in files {
+                let path = root.join(name);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                std::fs::write(&path, contents).unwrap();
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+                        .unwrap();
+                }
+            }
+            // Station protects a file before it writes into it, so on Windows
+            // only an empty one can have been left without.
+            for (name, _) in files.iter().filter(|(_, contents)| !contents.is_empty()) {
+                let path = root.join(name);
+                windows_path_trust::ensure(&[(windows_path_trust::TrustKind::File, &path)])
+                    .unwrap();
+            }
+            (temp, root)
+        };
+        for files in [
+            vec![(marker.0, "")],
+            vec![(marker.0, "station-pro")],
+            vec![marker, ("config/profiles.json", "")],
+            vec![marker, ("config/profiles.json", "{\"schemaVersion\"")],
+            vec![marker, (old_temporary.as_str(), "")],
+            // What the CLI leaves, and what this app left without a marker.
+            vec![(shared_temporary.as_str(), "")],
+            vec![(marker_temporary.as_str(), "")],
+            vec![(old_temporary.as_str(), EMPTY_STATION_PROFILE_STORE)],
+        ] {
+            let (_temp, root) = lay(&files);
+            establish_station_profile_store(&root, false)
+                .unwrap_or_else(|error| panic!("{files:?}: {error}"));
+            assert_eq!(names_below(&root), FIRST_START, "{files:?}");
+            assert_eq!(
+                std::fs::read_to_string(root.join("config/profiles.json")).unwrap(),
+                EMPTY_STATION_PROFILE_STORE
+            );
+        }
+        for beside in [
+            "installs/1/station",
+            "state/lock.json",
+            ".DS_Store",
+            ".station-home-schema.json",
+        ] {
+            let (_temp, root) = lay(&[marker, unfinished, (beside, "mine")]);
+            establish_station_profile_store(&root, false)
+                .unwrap_or_else(|error| panic!("{beside}: {error}"));
+            assert_eq!(std::fs::read_to_string(root.join(beside)).unwrap(), "mine");
+        }
+        // An installation has both. They stay as they are, and one thing of the
+        // person's beside them keeps the refusal.
+        let installed = [
+            marker,
+            unfinished,
+            ("installs/1/station", "mine"),
+            ("state/lock.json", "mine"),
+        ];
+        let (_temp, root) = lay(&installed);
+        establish_station_profile_store(&root, false).unwrap();
+        for (name, contents) in &installed[2..] {
+            assert_eq!(std::fs::read_to_string(root.join(name)).unwrap(), *contents);
+        }
+        let (_temp, root) = lay(&[&installed[..], &[("config/app.json", "{}")]].concat());
+        let before = names_below(&root);
+        assert!(establish_station_profile_store(&root, false).is_err());
+        assert_eq!(names_below(&root), before);
+        // A lock beside it, held in the background or left behind, is no
+        // history: a first start works, a repair too, and the lock stays.
+        let left_lock = format!("config/profiles.json.lock.{id}.tmp");
+        for start in [vec![], vec![marker, unfinished]] {
+            let locks = [
+                ("config/profiles.json.lock", "{}"),
+                (left_lock.as_str(), ""),
+            ];
+            let (_temp, root) = lay(&[&start[..], &locks].concat());
+            establish_station_profile_store(&root, false)
+                .unwrap_or_else(|error| panic!("{start:?}: {error}"));
+            assert!(root.join("config/profiles.json.lock").exists());
+        }
+        // Beside real history a lock changes nothing: the list was lost.
+        for history in [
+            ("instances/nightly/state/station.db", "x"),
+            ("instances/nightly/security/signing.key", "x"),
+            ("config/profiles.json.lock.old", ""),
+            ("config/unknown", ""),
+        ] {
+            let (_temp, root) = lay(&[("config/profiles.json.lock", "{}"), history]);
+            let before = names_below(&root);
+            assert!(
+                establish_station_profile_store(&root, false).is_err(),
+                "{history:?}"
+            );
+            assert_eq!(names_below(&root), before, "{history:?}");
+        }
+        // A whole marker alone is also what a lost list leaves, and the
+        // temporary of a first start that did finish proves nothing either.
+        let whole_temporary = (old_temporary.as_str(), EMPTY_STATION_PROFILE_STORE);
+        for files in [
+            vec![marker],
+            vec![marker, whole_temporary],
+            vec![marker, ("config/profiles.json.lock", "{}")],
+        ] {
+            let (_temp, root) = lay(&files);
+            let before = names_below(&root);
+            assert!(establish_station_profile_store(&root, false).is_err());
+            assert_eq!(names_below(&root), before, "{files:?}");
+        }
+        // A refusal keeps the evidence for the start after it.
+        let (_temp, root) = lay(&[marker, (old_temporary.as_str(), ""), ("notes.txt", "")]);
+        let before = names_below(&root);
+        assert!(establish_station_profile_store(&root, false).is_err());
+        assert_eq!(names_below(&root), before);
+        std::fs::remove_file(root.join("notes.txt")).unwrap();
+        establish_station_profile_store(&root, false).unwrap();
+        assert_eq!(names_below(&root), FIRST_START);
+        let list = ("config/profiles.json", EMPTY_STATION_PROFILE_STORE);
+        let (_temp, root) = lay(&[marker, whole_temporary, list]);
+        establish_station_profile_store(&root, false).unwrap();
+        assert_eq!(names_below(&root), FIRST_START);
+        // A damaged list with something in it is kept. Reading it refuses.
+        let damaged = "{\"mine\":1";
+        let (_temp, root) = lay(&[marker, ("config/profiles.json", damaged)]);
+        establish_station_profile_store(&root, false).unwrap();
+        let kept = std::fs::read_to_string(root.join("config/profiles.json")).unwrap();
+        assert_eq!(kept, damaged);
+        assert!(parse_station_profile_store(&kept).is_err());
+        // Each of these may mean a list was lost, so nothing is touched.
+        for extra in [
+            ("instances/nightly/security/environment.json", "{}"),
+            ("instances/nightly/state/station.db", "x"),
+            ("config/app.json", "{}"),
+            ("config/profiles.json.bak", "{}"),
+            ("config/profiles.json.4711.tmp", "{}"),
+            ("notes.txt", ""),
+            ("mine/notes.txt", ""),
+        ] {
+            let (_temp, root) = lay(&[marker, unfinished, extra]);
+            let before = names_below(&root);
+            assert!(
+                establish_station_profile_store(&root, false).is_err(),
+                "{extra:?}"
+            );
+            assert_eq!(names_below(&root), before, "{extra:?}");
+            assert_eq!(
+                std::fs::read_to_string(root.join(extra.0)).unwrap(),
+                extra.1
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_old_empty_lock_without_its_protection_is_cleared_and_nothing_else_is() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = temp.path().join("profiles.json");
+        let lock = store.with_extension("json.lock");
+        let minutes_ago = |minutes: u64| {
+            std::fs::File::options()
+                .write(true)
+                .open(&lock)
+                .unwrap()
+                .set_modified(SystemTime::now() - Duration::from_secs(minutes * 60))
+                .unwrap();
+        };
+        let start = || {
+            lock_station_profiles_with_record_within(
+                &store,
+                &|| profile_lock_record_bytes("mine"),
+                &|_| Ok(Some("mine".to_string())),
+                Duration::from_millis(30),
+                Duration::from_millis(10),
+            )
+        };
+        // Ended between creating the lock and protecting it.
+        std::fs::write(&lock, "").unwrap();
+        minutes_ago(4);
+        assert_eq!(start().err().as_deref(), Some(PROFILE_STORE_BUSY));
+        minutes_ago(6);
+        drop(start().expect("nobody releases this one"));
+        assert!(!lock.exists());
+        // One that says something else is no abandoned lock.
+        std::fs::write(&lock, "{\"mine\":1}").unwrap();
+        minutes_ago(6);
+        assert!(start().is_err());
+        assert_eq!(std::fs::read_to_string(&lock).unwrap(), "{\"mine\":1}");
+        std::fs::remove_file(&lock).unwrap();
+        // A junction needs no privilege.
+        let elsewhere = temp.path().join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        let made = Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([&lock, &elsewhere])
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        assert!(start().is_err());
+        assert!(elsewhere.exists() && std::fs::symlink_metadata(&lock).is_ok());
+        std::fs::remove_dir(&lock).unwrap();
+        // Windows itself owns this file; ours have the token's default owner.
+        let windows = std::env::var_os("SystemRoot").unwrap();
+        let foreign = std::path::Path::new(&windows).join("win.ini");
+        assert!(windows_path_trust::verify_owner(&foreign).is_err());
+        std::fs::write(&lock, "").unwrap();
+        assert!(windows_path_trust::verify_owner(&lock).is_ok());
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_store_that_stays_busy_restarts_the_app_three_times_and_then_asks() {
+        let temp = tempfile::tempdir().unwrap();
+        let record = temp.path().join("logs").join("busy-store-restarts");
+        let mut now = SystemTime::now();
+        // One round is what the app does: ask, restart, find it busy again.
+        let mut rounds = |now: &mut SystemTime| {
+            let mut restarts = 0;
+            while let Some(count) = busy_store_restarts_before_another(&[], Some(&record), *now) {
+                record_busy_store_restarts(&record, count + 1, *now).unwrap();
+                restarts += 1;
+                assert!(restarts <= 20, "the app restarts for ever");
+                *now += Duration::from_secs(40);
+            }
+            restarts
+        };
+        assert_eq!(rounds(&mut now), 3);
+        // Trying again by hand soon after does not start the series anew.
+        assert_eq!(rounds(&mut now), 0);
+        // Another time it does.
+        now += BUSY_STORE_RESTART_WINDOW;
+        assert_eq!(rounds(&mut now), 3);
+        // What cannot be counted must not happen by itself.
+        assert_eq!(busy_store_restarts_before_another(&[], None, now), None);
+        let blocked = temp.path().join("file");
+        std::fs::write(&blocked, "").unwrap();
+        assert_eq!(
+            busy_store_restarts_before_another(&[], Some(&blocked.join("record")), now),
+            None
+        );
+        // An old empty lock that this start could not clear, because a living
+        // process holds the guard, does not become free by starting again.
+        let store = temp.path().join("profiles.json");
+        let lock = store.with_extension("json.lock");
+        std::fs::write(&lock, "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let locks = [lock.clone()];
+        let later = now + BUSY_STORE_RESTART_WINDOW;
+        assert_eq!(
+            busy_store_restarts_before_another(&locks, Some(&record), later),
+            Some(0),
+            "a young one is waited for"
+        );
+        std::fs::File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(SystemTime::now() - PROFILE_LOCK_STALE_AFTER)
+            .unwrap();
+        let birth = |_| Ok(Some("mine".to_string()));
+        let record_bytes = || profile_lock_record_bytes("mine");
+        let guard = profile_reclaim_guard_path(&lock).unwrap();
+        assert!(create_profile_lock_file(&guard, &record_bytes)
+            .unwrap()
+            .is_some());
+        let start = || {
+            lock_station_profiles_with_record_within(
+                &store,
+                &record_bytes,
+                &birth,
+                Duration::from_millis(30),
+                Duration::from_millis(10),
+            )
+        };
+        assert_eq!(start().err().as_deref(), Some(PROFILE_STORE_BUSY));
+        assert_eq!(
+            busy_store_restarts_before_another(&locks, Some(&record), later),
+            None
+        );
+        std::fs::remove_file(&guard).unwrap();
+        assert!(start().is_ok(), "without the guard a start clears it");
+        assert!(!lock_that_stays(&lock), "this one is our own");
+        let message = busy_store_message(false, true, Some(&lock));
+        assert!(
+            message.contains(&lock.display().to_string())
+                && message.contains("Delete this one empty file")
+        );
+        assert!(busy_store_message(true, false, None).contains("by itself"));
+        assert!(!busy_store_message(false, false, None).contains("by itself"));
+
+        // Only a wait that surely ends says how long it can take.
+        assert!(busy_store_message(true, true, None).contains("about a minute"));
+        assert!(!busy_store_message(true, false, None).contains("a minute"));
+        assert!(!busy_store_message(false, true, None).contains("a minute"));
+        let empty = temp.path().join("empty.json.lock");
+        let named = temp.path().join("named.json.lock");
+        let gone = temp.path().join("gone.json.lock");
+        std::fs::write(&empty, "").unwrap();
+        std::fs::write(&named, "{}").unwrap();
+        assert!(only_empty_locks_block(&[empty.clone(), gone.clone()]));
+        assert!(!only_empty_locks_block(&[empty, named]));
+        assert!(!only_empty_locks_block(&[gone]));
+    }
+
+    /// An earlier version made its lock, the computer slept for an hour, and
+    /// then that process goes on. Its lock must stay, however old it is.
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_waiting_app_clears_an_empty_lock_only_after_looking_while_awake() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = temp.path().join("profiles.json");
+        std::fs::write(&store, EMPTY_STATION_PROFILE_STORE).unwrap();
+        let lock = store.with_extension("json.lock");
+        let age = |by: Duration| {
+            std::fs::File::options()
+                .write(true)
+                .open(&lock)
+                .unwrap()
+                .set_modified(SystemTime::now() - by)
+                .unwrap();
+        };
+        let lay = |by: Duration| {
+            std::fs::write(&lock, "").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o600)).unwrap();
+            }
+            age(by);
+        };
+        let record_bytes = || profile_lock_record_bytes("mine");
+        let birth = |_| Ok(Some("mine".to_string()));
+        let look = |watch: &mut EmptyLockWatch| {
+            look_at_waiting_lock(&lock, watch, &record_bytes, &birth).unwrap()
+        };
+        let hour = Duration::from_secs(60 * 60);
+
+        // It wakes, and names itself before the last look.
+        lay(hour);
+        let mut watch = EmptyLockWatch::default();
+        for _ in 1..EMPTY_LOCK_LOOKS {
+            assert!(!look(&mut watch));
+        }
+        let record = record_bytes().unwrap();
+        std::fs::write(&lock, &record).unwrap();
+        age(hour);
+        for _ in 0..EMPTY_LOCK_LOOKS * 2 {
+            assert!(!look(&mut watch), "a named owner that lives keeps its lock");
+        }
+        assert_eq!(std::fs::read(&lock).unwrap(), record);
+
+        // A young one stays, and so does one that is new since the last look.
+        lay(Duration::from_secs(5));
+        let mut watch = EmptyLockWatch::default();
+        for _ in 0..EMPTY_LOCK_LOOKS * 2 {
+            assert!(!look(&mut watch));
+        }
+        age(hour);
+        assert!(!look(&mut watch), "a changed lock is looked at anew");
+
+        // Nobody comes back for it: gone at the fifth look, the list untouched.
+        lay(EMPTY_LOCK_LEFT_AFTER + Duration::from_secs(1));
+        let mut watch = EmptyLockWatch::default();
+        for _ in 1..EMPTY_LOCK_LOOKS {
+            assert!(!look(&mut watch));
+        }
+        assert!(look(&mut watch));
+        assert!(profile_lock_no_longer_blocks(&lock));
+        assert_eq!(
+            std::fs::read_to_string(&store).unwrap(),
+            EMPTY_STATION_PROFILE_STORE
+        );
+
+        // Everybody but the waiting app keeps the five minutes.
+        lay(EMPTY_LOCK_LEFT_AFTER * 2);
+        assert!(!reclaim_stale_profile_lock(&lock, &record_bytes, &birth).unwrap());
+        assert!(lock.exists());
+    }
+
+    /// The lock is lost while the list is being written: nothing is published
+    /// over what the other saved, its lock stays, and the same change goes
+    /// through when it is made again on the newer list.
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_write_that_lost_its_lock_begins_again_and_loses_nothing() {
+        let (_directory, path, authority, pending, mut host, current) =
+            writer_with_stored_pending_profile();
+        let lock = path.with_extension("json.lock");
+        let mut theirs = current.clone();
+        theirs.revision = 4;
+        theirs.default_profile = None;
+        let theirs = serde_json::to_string(&theirs).unwrap();
+        host.other_writer = Some(theirs.clone());
+
+        let without_two = |store: &CredentialProfileStore| {
+            let mut next = store.clone();
+            next.revision += 1;
+            next.profiles.retain(|profile| profile.name != "two");
+            serde_json::to_string(&next).unwrap()
+        };
+        let write = |host: &WriterTestHost, store: &CredentialProfileStore| {
+            station_profile_store_write_with_host(
+                host,
+                &authority,
+                &pending,
+                without_two(store),
+                store.revision,
+                None,
+            )
+        };
+        let error = write(&host, &current).unwrap_err();
+        assert!(
+            error.starts_with("saved Station revision conflict:"),
+            "{error}"
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
+        assert_eq!(std::fs::read_to_string(&lock).unwrap(), "{}");
+        assert!(!names_below(path.parent().unwrap())
+            .iter()
+            .any(|name| name.ends_with(".tmp")));
+
+        std::fs::remove_file(&lock).unwrap();
+        host.other_writer = None;
+        let live = parse_station_profile_store(&theirs).unwrap();
+        write(&host, &live).unwrap();
+        let written =
+            parse_station_profile_store(&read_station_profile_store(&path).unwrap()).unwrap();
+        assert_eq!(written.revision, 5);
+        assert_eq!(written.default_profile, None, "what the other saved");
+        assert_eq!(written.profiles.len(), 2);
+        assert!(!lock.exists());
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn a_busy_store_waits_and_an_unknown_answer_does_not_blame_the_folder() {
+        let answer = |code: &str| {
+            registry_bridge_error(
+                &serde_json::from_value(
+                    serde_json::json!({ "ok": false, "error": { "code": code } }),
+                )
+                .unwrap(),
+            )
+        };
+        assert_eq!(
+            answer("PROFILE_STORE_BUSY"),
+            RegistryBridgeFailure::StoreBusy
+        );
+        let unknown = answer("OPERATION_FAILED");
+        assert_eq!(unknown, RegistryBridgeFailure::Protocol);
+        let (title, message) =
+            desktop_home_preparation_failure_copy(runtime_bridge_failure_detail(&unknown));
+        assert_eq!(title, "Station couldn’t start its helper");
+        assert!(!message.contains("folder"));
+
+        let temp = tempfile::tempdir().unwrap();
+        let lock = temp.path().join("profiles.json.lock");
+        assert!(profile_lock_no_longer_blocks(&lock));
+        std::fs::write(&lock, "").unwrap();
+        assert!(!profile_lock_no_longer_blocks(&lock));
+        let old = SystemTime::now() - PROFILE_LOCK_STALE_AFTER;
+        std::fs::File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        assert!(profile_lock_no_longer_blocks(&lock));
+        // A named owner may still be at work after any time.
+        std::fs::write(&lock, "{}").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        assert!(!profile_lock_no_longer_blocks(&lock));
     }
 
     #[cfg(not(mobile))]

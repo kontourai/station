@@ -5,8 +5,6 @@
  * view shows. The OIDC endpoints are a local stub; nothing is installed.
  */
 import { rmSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import {
@@ -17,6 +15,8 @@ import {
 import { managedRuntimeCommand } from '@kontourai/station-contracts/managed-engine-install';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { installationsFixture } from '../../../__test-utils__/installations-fixture.js';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { BUILTIN_ACP_ENGINES } from '../../../providers/llm/builtin-acp-engines.js';
 import {
@@ -123,13 +123,7 @@ async function fixture() {
 
   const home = join(root, 'home');
   // A free local port stands in for Kiro's allowlisted callback ports.
-  const callbackPort = await new Promise<number>((resolve) => {
-    const probe = createServer();
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
+  const callbackPort = await freeTestPort();
   const hostAuth = new EngineHostAuthService({
     homeDir: home,
     policy: () => 'allowed',
@@ -145,6 +139,8 @@ async function fixture() {
   });
   registerEngineHostAuth(hostAuth);
   const fetches: string[] = [];
+  const network = { fail: () => {} };
+  const installations = installationsFixture(home);
   const installer = new ManagedInstaller(home, [KAS_INSTALL_DEFINITION], {
     ...defaultManagedInstallDeps(),
     platform: 'darwin',
@@ -152,7 +148,9 @@ async function fixture() {
     // Nothing is downloaded: the install stays in progress.
     fetch: ((url: string) => {
       fetches.push(String(url));
-      return new Promise(() => undefined);
+      return new Promise((_resolve, reject) => {
+        network.fail = () => reject(new Error('no network'));
+      });
     }) as typeof fetch,
   });
   registerManagedInstaller(installer);
@@ -197,6 +195,7 @@ async function fixture() {
         } as never,
       },
       service: new EngineSignInService({ terminal: null }),
+      installations,
     }),
   );
   const call = async (
@@ -231,6 +230,8 @@ async function fixture() {
     stub,
     hostAuth,
     installer,
+    installations,
+    network,
     fetches,
     callbackPort,
   };
@@ -262,6 +263,7 @@ describe.runIf(process.platform !== 'win32')(
           installId: 'kiro-kas',
           version: '0.66.104',
           state: { kind: 'not-installed' },
+          number: 'fixture.1',
         },
         allowed: { install: true },
       });
@@ -396,32 +398,93 @@ describe.runIf(process.platform !== 'win32')(
         },
       );
       expect(noConsent.status).toBe(400);
+      expect(noConsent.body.code).toBe('engine-sign-in-refused');
       expect(f.fetches).toEqual([]);
-      const started = await f.call(
-        f.operator.credential,
-        'POST',
-        'kiro-kas-bundle/managed-install',
-        {
+      // Nothing holds the place, and the number is still the present one.
+      expect(await f.installations.read()).toEqual({
+        state: 'none',
+        number: 'fixture.1',
+      });
+      const install = (engine: string, number?: string) =>
+        f.call(f.operator.credential, 'POST', `${engine}/managed-install`, {
           consent: true,
-        },
-      );
+          ...(number ? { number } : {}),
+        });
+      // From a page that was open before an update, or an older answer.
+      for (const number of [undefined, 'fixture.0']) {
+        const old = await install('kiro-kas-bundle', number);
+        expect(old.status).toBe(409);
+        expect(old.body.code).toBe('installation-changed');
+      }
+      expect(f.fetches).toEqual([]);
+      const started = await install('kiro-kas-bundle', 'fixture.1');
       expect(started.status).toBe(200);
       expect(started.body.data).toMatchObject({
         kind: 'installing',
         receivedBytes: 0,
       });
+      expect(await f.installations.read()).toMatchObject({
+        state: 'running',
+        tool: { id: 'kiro-kas-bundle', name: 'Kiro (KAS, no CLI)' },
+      });
+      // Pressed once more: how far it is, and no second download.
+      const again = await install('kiro-kas-bundle', 'fixture.1');
+      expect(again.status).toBe(200);
+      expect(again.body.data).toMatchObject({ kind: 'installing' });
+      expect(await f.installations.read()).toMatchObject({ state: 'running' });
       expect(f.fetches).toEqual([
         'https://kas.crew.kiro.dev/kas/0.66.104/manifest.json',
       ]);
-      const cli = await f.call(
+      expect((await install('kiro', 'fixture.2')).status).toBe(409);
+      // It fails: the place is free again, and says why it is over.
+      f.network.fail();
+      await vi.waitFor(async () =>
+        expect(await f.installations.read()).toMatchObject({
+          state: 'ended',
+          result: { exitCode: null, reason: expect.any(String) },
+        }),
+      );
+    });
+
+    test('while something else is installed it starts nothing and says what, to those who may install', async () => {
+      const f = await fixture();
+      let done = () => {};
+      await f.installations.download('fixture.1', {
+        tool: { id: 'goose', name: 'Goose' },
+        allowed: () => true,
+        run: () =>
+          new Promise((resolve) => {
+            done = () => resolve({ exitCode: 0 });
+          }),
+      });
+      const refused = await f.call(
         f.operator.credential,
         'POST',
-        'kiro/managed-install',
-        {
-          consent: true,
-        },
+        'kiro-kas-bundle/managed-install',
+        { consent: true, number: 'fixture.2' },
       );
-      expect(cli.status).toBe(409);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({
+        code: 'installation-running',
+        error: 'Goose is being installed. Wait for it to finish.',
+      });
+      expect(f.fetches).toEqual([]);
+      const view = async (credential: string) =>
+        (await f.call(credential, 'GET', 'kiro-kas-bundle/sign-in')).body.data
+          .hostAuth.install;
+      expect(await view(f.operator.credential)).toMatchObject({
+        number: 'fixture.2',
+        other: 'Goose',
+      });
+      const reader = f.pair('Reader');
+      f.setScope(reader.device.id, PAIRING_SCOPE_PRESETS['read-only']);
+      const seen = await view(reader.credential);
+      expect(seen).not.toHaveProperty('number');
+      expect(seen).not.toHaveProperty('other');
+      done();
+      await vi.waitFor(async () =>
+        expect(await view(f.operator.credential)).not.toHaveProperty('other'),
+      );
     });
 
     /** A browser on this computer: a loopback socket that addressed loopback. */

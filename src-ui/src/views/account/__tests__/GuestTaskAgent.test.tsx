@@ -1,7 +1,4 @@
-/**
- * @vitest-environment jsdom
- * @vitest-environment-options {"url":"https://review.example.test/"}
- */
+/** @vitest-environment jsdom */
 import { createHash, webcrypto } from 'node:crypto';
 import {
   PROJECT_SHARED_TASK_VERSION,
@@ -1268,7 +1265,7 @@ test('clipboard refusal exposes only the member link for manual copying', async 
   copy.focus();
   fireEvent.click(copy);
   const input = await screen.findByRole('textbox', {
-    name: 'Copy link manually',
+    name: 'Copy link manually · This computer only',
   });
   expect(input).toHaveProperty('readOnly', true);
   expect(input).toHaveProperty(
@@ -1713,7 +1710,7 @@ test('preview names the selected revision and omits the original answer', async 
   fireEvent.click(await button('Comments · 1'));
   await chooseReply();
   const dialog = screen.getByRole('dialog');
-  fireEvent.click(within(dialog).getByText('Task brief and selected answer'));
+  fireEvent.click(within(dialog).getByText('Plan and selected answer'));
   const details = within(dialog).getByText('Updated answer').closest('details');
   expect(details?.open).toBe(true);
   const sources = within(dialog).getAllByRole('figure');
@@ -1723,7 +1720,7 @@ test('preview names the selected revision and omits the original answer', async 
       figure.querySelector('pre')?.textContent,
     ]),
   ).toEqual([
-    ['Task brief', brief.text],
+    ['Plan', brief.text],
     ['Selected answer', 'Updated answer'],
   ]);
   expect(within(sources[0]!).getByText(brief.title)).toBeTruthy();
@@ -1960,9 +1957,7 @@ test('turning off the last model keeps the selected discussion and ordinary repl
       name: /Ask agent|Accept this answer|Refine|Add comment|Reply to thread|Resolve|Select feedback|Send to agent/,
     }),
   ).toBeNull();
-  expect(
-    screen.queryByText('Task brief · Shared with contributors'),
-  ).toBeNull();
+  expect(screen.queryByText('Plan · Shared with contributors')).toBeNull();
   fireEvent.click(await button('Reply'));
   expect(
     await screen.findByDisplayValue('Discuss this with the team'),

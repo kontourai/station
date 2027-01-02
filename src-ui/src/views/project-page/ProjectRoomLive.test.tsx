@@ -15,6 +15,23 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const previews = vi.hoisted(() => new Set<string>());
+// Drafts belong to a confirmed person (`personalDraft.ts`).
+vi.mock(
+  '../../contexts/AuthorityPersistenceContext',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../../contexts/AuthorityPersistenceContext')
+    >()),
+    useAuthorityPersistence: () => ({
+      status: 'verified',
+      namespace: 'ns',
+      observation: {
+        environmentId: 'env-1',
+        principal: { kind: 'human', id: 'human:deployment:ada' },
+      },
+    }),
+  }),
+);
 vi.mock('../../contexts/NavigationContext', async (original) => ({
   ...(await original<typeof import('../../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate: vi.fn() }),
@@ -65,6 +82,7 @@ const scope = {
 const at = '2026-11-15T12:00:00.000Z';
 let catalog: Record<string, unknown>;
 let messages: Array<Record<string, unknown>>;
+let runsAgents: boolean;
 let members: Array<typeof ada>;
 let writes: Array<Record<string, unknown>>;
 let typing: Array<Record<string, unknown>>;
@@ -101,6 +119,7 @@ beforeEach(() => {
   sessionStorage.clear();
   catalog = { success: true, data: [{ slug: 'writer', name: 'Writer' }] };
   messages = [];
+  runsAgents = true;
   members = [ada, lin];
   writes = [];
   typing = [];
@@ -242,7 +261,12 @@ beforeEach(() => {
         roomId,
         actor: ada,
         presence: [],
-        capabilities: { view: true, discuss: true, edit: true, execute: true },
+        capabilities: {
+          view: true,
+          discuss: true,
+          edit: true,
+          execute: runsAgents,
+        },
         checkpoint: { roomId, lastSeq: messages.length },
         note: null,
       });
@@ -349,6 +373,28 @@ test('a person picked from @ is sent as a structured mention; a name typed by ha
     expect.arrayContaining([true, false]),
   );
   expect(typing.at(-1)?.typing).toBe(false);
+});
+
+test('whoever can’t run an Agent is offered people only, and a message that names one goes out whole', async () => {
+  runsAgents = false;
+  await mount();
+  const composer = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message the project',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Mention a person' }));
+  await screen.findByRole('option', { name: /Lin/ });
+  expect(screen.queryByRole('option', { name: /Agent/ })).toBeNull();
+  // The list of Agents isn't even asked for.
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.some(([url]) => String(url).endsWith('/api/agents')),
+  ).toBe(false);
+  const text = '@Writer which limit is right?';
+  fireEvent.change(composer, { target: { value: text } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]?.text).toBe(text);
 });
 
 test('"is typing" follows the stream and clears when it does', async () => {

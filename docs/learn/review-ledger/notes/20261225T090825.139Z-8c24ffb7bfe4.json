@@ -1,0 +1,7 @@
+{
+  "revision": "31408faf7e1ec845ac306244857ccdb81a489abb",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The settings page takes the same sentence about jj from another file; nothing a person sees or does there changed, so the page still holds.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/WorkspaceSection.tsx"]}
+  ]
+}

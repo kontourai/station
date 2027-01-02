@@ -61,6 +61,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   usePendingPairingApproval: () => pendingApprovalRecord,
 }));
 
+vi.mock('../hooks/useSavedCopies', () => ({ useSavedCopies: () => false }));
+
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   // #4519: the connected Station has no managed policy.
@@ -101,18 +103,19 @@ vi.mock('../platform/useBundledServerStatus', () => ({
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
-  NotificationHistory: () => null,
+  default: () => null,
 }));
 
-vi.mock('../components/header/HelpMenu', () => ({
-  HelpMenu: () => null,
+vi.mock('../components/header/HelpMenuController', () => ({
+  default: () => null,
 }));
 
 vi.mock('../components/header/OverflowMenu', () => ({
-  OverflowMenu: () => null,
+  default: () => null,
 }));
 
 import { HeaderActions } from '../components/header/HeaderActions';
+import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
   consumePendingConnectionsModal,
@@ -382,6 +385,35 @@ describe('HeaderActions attention badge', () => {
     ).toBeTruthy();
   });
 
+  test.each([
+    ['approval', 'calm', 'count-pill--attention', 'Inbox, 1 needs you'],
+    [
+      'session-failed',
+      'red, and says so,',
+      'count-pill--danger',
+      'Inbox, 1 needs you, including a failure',
+    ],
+  ])('with a waiting %s the number is %s', (kind, _look, look, name) => {
+    pendingCount = 3;
+    const time = '2026-12-27T08:00:00.000Z';
+    attentionItems = [
+      {
+        id: `${kind}:one`,
+        kind,
+        title: 'One entry',
+        createdAt: time,
+        updatedAt: time,
+        source: { threadId: 'one', notificationId: 'one' },
+        actions: [],
+      } as unknown as AttentionItem,
+    ];
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name }).querySelector('.count-pill')
+        ?.className,
+    ).toBe(`count-pill ${look}`);
+  });
+
   test('does not render a badge when no session needs attention', () => {
     renderHeader();
 
@@ -497,6 +529,36 @@ describe('HeaderActions — self-describing connection surface', () => {
     );
   });
 
+  test('a Station notice is named on the button and marked again on its Review row', async () => {
+    const button = renderConnButton();
+    try {
+      act(() => {
+        bannerStore.present({
+          id: BANNER_IDS.homeRecovery,
+          priority: 80,
+          tone: 'warning',
+          message: 'Home could not be loaded.',
+        });
+      });
+      expect
+        .soft(button.getAttribute('aria-label'))
+        .toBe('Default, needs a look, Station menu');
+      const mark = button.querySelector('.app-toolbar__conn-notice path');
+      expect(mark).not.toBeNull();
+      fireEvent.click(button);
+      const review = await screen.findByRole('button', {
+        name: 'Review 1 Station notice',
+      });
+      expect(review.querySelector('path')?.getAttribute('d')).toBe(
+        mark?.getAttribute('d'),
+      );
+    } finally {
+      act(() => bannerStore.dismiss(BANNER_IDS.homeRecovery));
+    }
+    expect(button.getAttribute('aria-label')).toBe('Default, Station menu');
+    expect(screen.queryByText('Review 1 Station notice')).toBeNull();
+  });
+
   test('a second known Station keeps the active saved profile visible in the compact chip', () => {
     savedConnections = [
       SAVED_STATION,
@@ -533,10 +595,10 @@ describe('HeaderActions — self-describing connection surface', () => {
     ['error', 'authentication-failed', 'Needs access'],
     // archive#4512: an identity mismatch is a host that answered, not one
     // that stopped answering — it gets its own remedy word, not the generic
-    // "Can't connect" a genuinely unreachable host produces.
+    // "Offline" a genuinely unreachable host produces.
     ['error', 'identity-mismatch', 'Station changed'],
     // station#2327: a Station answering slowly is not an unreachable one.
-    ['error', 'busy', 'Station is busy'],
+    ['error', 'busy', 'Busy'],
   ] as const)(
     'the visible label for %s/%s is inside the accessible name',
     (status, reason, visible) => {
@@ -566,6 +628,33 @@ describe('HeaderActions — self-describing connection surface', () => {
     );
   });
 
+  // A phone draws the word only with this class (control-surfaces.css). A
+  // colour alone says nothing to somebody who does not see it, and a stall that
+  // is over at once should not flash a word.
+  test.each([
+    ['busy', 2, false],
+    ['busy', 3, true],
+    ['busy', 7, true],
+    ['unreachable', 3, true],
+    ['authentication-failed', 1, false],
+  ] as const)(
+    'a phone says %s in words after %d failed tries: %s',
+    (reason, streak, said) => {
+      connectionStatus = 'error';
+      connectionReason = reason;
+      connectionFailureStreak = streak;
+      try {
+        renderHeader();
+        const state = document.querySelector('.app-toolbar__conn-state');
+        expect(state?.classList.contains('app-toolbar__conn-state--said')).toBe(
+          said,
+        );
+      } finally {
+        connectionFailureStreak = 0;
+      }
+    },
+  );
+
   // station#2327: the header hands the coordinator's streak to the
   // indicator, so a Station that has stayed busy for about a minute stops
   // reading as merely busy.
@@ -578,7 +667,7 @@ describe('HeaderActions — self-describing connection surface', () => {
       const state = document.querySelector(
         '.app-toolbar__conn .app-toolbar__conn-state',
       );
-      expect(state?.textContent).toBe("Can't connect");
+      expect(state?.textContent).toBe('Offline');
     } finally {
       connectionFailureStreak = 0;
     }
@@ -656,11 +745,12 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     ).toBeNull();
   });
 
-  test('re-probes on tap for a recoverable failure, and never for a blocked credential', () => {
+  test('re-probes on tap for a recoverable failure, and never for a blocked credential', async () => {
     connectionStatus = 'error';
     connectionReason = 'unreachable';
     renderHeader();
     fireEvent.click(screen.getByRole('button', { name: /Station menu$/ }));
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).toHaveBeenCalledTimes(1);
 
     recheck.mockClear();
@@ -668,13 +758,14 @@ describe('HeaderActions — a rejected credential is distinguishable without hov
     connectionReason = 'authentication-failed';
     renderHeader();
     fireEvent.click(screen.getByRole('button', { name: /, Needs access, / }));
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).not.toHaveBeenCalled();
   });
 });
 
 /**
  * archive#4512 — a pending access request against a REACHABLE host used to
- * read as "Can't connect" (red): the device has no credential yet, so every
+ * read as "Offline" (red): the device has no credential yet, so every
  * health probe 401s exactly like a dead host's would. The chip now consumes
  * the same locally-tracked pending-exchange fact `ConnectionBannerSource`
  * already reads for the banner layer (`usePendingPairingApproval`).
@@ -690,13 +781,13 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     recheck.mockClear();
   });
 
-  test('shows Awaiting approval, not Can’t connect, while a request is open', () => {
+  test('shows Awaiting approval, not Offline, while a request is open', () => {
     renderHeader();
     const button = document.querySelector<HTMLElement>('.app-toolbar__conn');
     expect(button, '.app-toolbar__conn not rendered').not.toBeNull();
     expect(button!.className).toContain('app-toolbar__conn--awaiting-approval');
     expect(button!.textContent).toContain('Awaiting approval');
-    expect(button!.textContent).not.toContain("Can't connect");
+    expect(button!.textContent).not.toContain('Offline');
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'awaiting-approval',
     );
@@ -715,13 +806,14 @@ describe('HeaderActions — a pending access request reads as waiting, not broke
     expect(button.textContent).not.toContain('Station changed');
   });
 
-  test('re-probes on tap: a pending request can genuinely resolve on a check', () => {
+  test('re-probes on tap: a pending request can genuinely resolve on a check', async () => {
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
         name: /Awaiting approval, Station menu$/,
       }),
     );
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).toHaveBeenCalledTimes(1);
   });
 
@@ -767,13 +859,14 @@ describe('HeaderActions — an identity mismatch is distinguished from a dead ho
     );
   });
 
-  test('never recheck-taps a mismatch — retrying the same address proves nothing new', () => {
+  test('never recheck-taps a mismatch — retrying the same address proves nothing new', async () => {
     renderHeader();
     fireEvent.click(
       screen.getByRole('button', {
         name: /Station changed, Station menu$/,
       }),
     );
+    await screen.findByRole('menu', { name: 'Choose Station' });
     expect(recheck).not.toHaveBeenCalled();
   });
 });
@@ -876,7 +969,7 @@ describe('HeaderActions — connection state precedence', () => {
   test('error outranks idle even with no saved Station', () => {
     connectionStatus = 'error';
     const button = renderConnButton();
-    expect(button.textContent).toContain("Can't connect");
+    expect(button.textContent).toContain('Offline');
     expect(button.className).toContain('app-toolbar__conn--error');
   });
 
@@ -901,4 +994,31 @@ describe('HeaderActions — connection state precedence', () => {
     // supervised local server that was stopped, not a device with no Station.
     expect(button.title).toBe('No Station, Station menu');
   });
+});
+
+test('the search stands between the Station button and the bell', () => {
+  render(
+    <HeaderActions
+      search={<button type="button">Search</button>}
+      showHelp={false}
+      showNotifications={false}
+      showOverflow={false}
+      userInitials="ST"
+      onCloseHelp={vi.fn()}
+      onCloseNotifications={vi.fn()}
+      onCloseOverflow={vi.fn()}
+      onOpenConnections={vi.fn()}
+      onOpenStation={vi.fn()}
+      onOpenProfile={vi.fn()}
+      onOpenHelp={vi.fn()}
+      onOpenNotifications={vi.fn()}
+      onToggleOverflow={vi.fn()}
+      onViewAllNotifications={vi.fn()}
+    />,
+    { wrapper: KeyboardShortcutsProvider },
+  );
+  const [station, search, bell] = screen.getAllByRole('button');
+  expect(station).toBe(screen.getByTestId('app-toolbar-connection'));
+  expect(search.textContent).toBe('Search');
+  expect(bell.getAttribute('aria-label')).toMatch(/^Inbox/);
 });

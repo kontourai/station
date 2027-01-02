@@ -27,6 +27,7 @@ import {
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { wireNotificationDelivery } from '../notification-delivery-wiring.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const captured = vi.hoisted(() => ({
   options: undefined as
@@ -148,7 +149,7 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
@@ -343,7 +344,7 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
     });
   }
 
-  test('a focused local-grant desktop with a live stream gets no OS alert for a turn ending, quiets the owner phone, not a family member', async () => {
+  test('a focused local-grant desktop with a live stream gets no OS alert for a turn ending and quiets the owner phone; a family member gets nothing of the owner’s chat', async () => {
     const { app, homeDir, pairing, focus, liveness } = await setup();
     const desktop = pairDevice(pairing, 'desktop app', { localGrant: true });
     const phone = pairDevice(pairing, 'owner phone');
@@ -412,7 +413,10 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
       logger: { warn: vi.fn() },
       devicePairing: pairing,
       webPushService: { send },
-      canUserReadSession: () => true,
+      // The watched chat is the operator's: only the operator, and the
+      // operator's own devices, may read it.
+      canUserReadSession: (_sessionId: string, authority: { userId: string }) =>
+        authority.userId === LOCAL_OPERATOR_PRINCIPAL_ID,
       getNotification: (id) => notifications.get(id),
       focus,
       inAppLiveness: liveness,
@@ -461,12 +465,13 @@ describe('configureRuntimeRoutes: focus and in-app liveness reach delivery', () 
     expect(producerWarn).not.toHaveBeenCalled();
     expect(await notifications.list()).toHaveLength(1);
 
-    // The family member's phone is its own person: it is interrupted.
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    expect(send.mock.calls[0]![0]).toMatchObject({
-      endpoint: `https://push.example.test/${family.device.id}`,
-    });
-    // Neither the watched desktop's own feed nor the owner's phone is.
+    // The family member's phone is another person's, and the chat is the
+    // owner's, so it gets nothing. The owner's phone is quieted by the
+    // desktop's focus.
+    await notifications.drainAsyncDispatch();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(send).not.toHaveBeenCalled();
+    // Neither is the watched desktop's own feed.
     expect(delivery.desktopHostChannel!.read(surface, 0).entries).toEqual([]);
     await notifications.shutdown();
     delivery.router.stop();

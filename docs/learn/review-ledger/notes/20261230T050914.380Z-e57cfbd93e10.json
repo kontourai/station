@@ -1,0 +1,11 @@
+{
+  "revision": "e579219cdf7b4d4f49a6dc3b5b049db37b505480",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the testing guide's worker policy and the scripts README and contributor guidance against the resource manifest. Moving the Gallery theme suite to the UI TypeScript project changes its path only. Vitest still discovers it once in the process-heavy group, and the focused Chromium tests exercise the same six cases. No worker limits, capture rules or child process classifications change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the testing guide's worker policy and the scripts README and contributor guidance against the resource manifest. Moving the Gallery theme suite to the UI TypeScript project changes its path only. Vitest still discovers it once in the process-heavy group, and the focused Chromium tests exercise the same six cases. No worker limits, capture rules or child process classifications change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Checked the testing guide's worker policy and the scripts README and contributor guidance against the resource manifest. Moving the Gallery theme suite to the UI TypeScript project changes its path only. Vitest still discovers it once in the process-heavy group, and the focused Chromium tests exercise the same six cases. No worker limits, capture rules or child process classifications change.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

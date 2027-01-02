@@ -11,10 +11,11 @@ import {
   curatedModelIdentityFor,
   modelRouteFamilyFor,
 } from '@kontourai/station-contracts/model-inventory';
-import type {
-  AgentConnectionView,
-  ConnectionConfig,
-  ModelOption,
+import {
+  type AgentConnectionView,
+  type ConnectionConfig,
+  connectionMayTryAgain,
+  type ModelOption,
 } from '@kontourai/station-contracts/tool';
 import type {
   LLMExecutionIdentity,
@@ -24,6 +25,8 @@ import { visibleRuntimeCatalogModels } from './connection-service-helpers.js';
 
 export interface ModelConnectionInventorySource {
   connection: ConnectionConfig & { kind: 'model' };
+  /** Absent when the provider said nothing in the time it had. */
+  answered?: true;
   execution: LLMExecutionIdentity | null;
   catalog: {
     source: ModelInventoryFreshness | 'unavailable';
@@ -133,12 +136,12 @@ function diagnostic(
 }
 
 function unavailableDiagnostic(
-  connection: Pick<ConnectionConfig, 'id' | 'enabled' | 'status'>,
+  connection: Pick<ConnectionConfig, 'id' | 'enabled' | 'status' | 'config'>,
 ): ModelInventoryDiagnostic | null {
   if (!connection.enabled || connection.status === 'disabled') {
     return diagnostic(connection.id, 'disabled', 'Connection is disabled.');
   }
-  if (connection.status !== 'ready') {
+  if (connection.status !== 'ready' && !connectionMayTryAgain(connection)) {
     return diagnostic(
       connection.id,
       'not-ready',

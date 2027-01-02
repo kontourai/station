@@ -82,6 +82,20 @@ describe('splitMarkdownBlocks', () => {
     expect(second[1]).toMatchObject({ startLine: 1, text: '\nbeta' });
   });
 
+  test('keeps an empty list marker separate from the following blank run', () => {
+    const source = 'intro\r\n- \r\n\t\r\n \r\n| name | result |\r\n| --';
+    expect(splitMarkdownBlocks(source)).toMatchObject([
+      { startLine: 0, endLine: 0, text: 'intro\r\n', kind: 'settled' },
+      { startLine: 1, endLine: 1, text: '- \r\n', kind: 'settled' },
+      {
+        startLine: 2,
+        endLine: 5,
+        text: '\t\r\n \r\n| name | result |\r\n| --',
+        provisionalReason: 'incomplete-table',
+      },
+    ]);
+  });
+
   test('holds an incomplete table until its delimiter row lands', () => {
     expect(splitMarkdownBlocks('| name | result |')[0]).toMatchObject({
       flavor: 'table',

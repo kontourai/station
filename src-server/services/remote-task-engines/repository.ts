@@ -6,6 +6,7 @@
  */
 import { execFile } from 'node:child_process';
 import type { RemoteTaskRepository } from '@kontourai/station-contracts/remote-task-engine';
+import { gitCommand } from '@kontourai/station-shared/git';
 
 const PART = /^[A-Za-z0-9_.-]{1,100}$/;
 
@@ -40,7 +41,7 @@ export function resolveRemoteTaskRepository(
   if (!cwd) return Promise.resolve(undefined);
   return new Promise((resolve) => {
     execFile(
-      'git',
+      gitCommand(),
       ['-C', cwd, 'remote', 'get-url', 'origin'],
       { timeout: 5_000, windowsHide: true },
       (error, stdout) => {

@@ -219,6 +219,10 @@ function matches(record: KitRecord, expected: CreateInput): boolean {
   );
 }
 
+/** Where the originals of imports are kept until nobody needs them. */
+export const importsDirectory = (home: string) =>
+  join(home, 'knowledge-document-imports');
+
 /** Originals and exact intent precede record publication. Unknown effects require explicit retry. */
 export class KnowledgeDocumentImportService {
   private readonly directory: string;
@@ -226,7 +230,7 @@ export class KnowledgeDocumentImportService {
     homeDir: string,
     private readonly store: KnowledgeStoreProvider,
   ) {
-    this.directory = join(homeDir, 'knowledge-document-imports');
+    this.directory = importsDirectory(homeDir);
   }
   private receiptFile(id: string) {
     z.string().uuid().parse(id);

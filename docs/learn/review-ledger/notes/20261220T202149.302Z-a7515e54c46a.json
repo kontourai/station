@@ -1,0 +1,11 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Rechecked against the api.md edits (person binding approval, deviceOwner, Project brief/delete roles, preferences and person feed for operator-bound devices, monitoring rows, task code review owner, Boards); this page's references to the API reference remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Rechecked against the api.md edits (person binding approval, deviceOwner, Project brief/delete roles, preferences and person feed for operator-bound devices, monitoring rows, task code review owner, Boards); this page's references to the API reference remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked against the api.md edits (person binding approval, deviceOwner, Project brief/delete roles, preferences and person feed for operator-bound devices, monitoring rows, task code review owner, Boards); this page's references to the API reference remain accurate.","inputs":["docs/reference/api.md"]}
+  ]
+}

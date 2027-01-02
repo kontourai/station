@@ -34,25 +34,47 @@
  * and joined another owner's lane, would wait on an owner waiting for its own
  * slot until one bounded wait failed.
  *
+ * ## A push keeps its place
+ *
+ * One pre-push hook runs several slotted checks. Each used to join the back of
+ * the queue, so on a busy host a push waited its full turn three times. The
+ * hook exports `STATION_HEAVY_CHECK_QUEUED_AT`, and every check of that push
+ * queues with that one arrival. The hook sets it `PUSH_HEAD_START_MS` before it
+ * started, so a push also goes ahead of checks that arrived in the last few
+ * minutes. A check that has waited longer than that stays ahead of every new
+ * push, so pushes cannot starve it.
+ *
+ * No slot is held between a push's checks, and a killed push leaves only a
+ * ticket whose dead pid the next reader removes. Worktrees on an older
+ * version sort the same ticket names, so both versions agree on the order.
+ *
  * Hosted CI (`GITHUB_ACTIONS=true`) takes no slot: each runner is a single
  * tenant, and a pool there would only serialize one job's own steps. `CI`
  * alone does not exempt a run, because local tools set it too.
  */
 import {
   availableParallelism,
+  loadavg,
   tmpdir as osTmpdir,
   totalmem as osTotalmem,
 } from 'node:os';
 import { join } from 'node:path';
+import { execFileSyncBounded } from './bounded-capture.mjs';
 import {
   acquireTypecheckSlot,
   liveSlotClaim,
+  prepareSlotDirectory,
 } from './typecheck-host-slots.mjs';
 
 export const HEAVY_CHECK_HELD_ENV = 'STATION_HEAVY_CHECK_SLOT_HELD';
+const LOAD_ENV = 'STATION_HEAVY_CHECK_MAX_LOAD';
 const COUNT_ENV = 'STATION_HEAVY_CHECK_SLOTS';
 const WAIT_ENV = 'STATION_HEAVY_CHECK_SLOT_WAIT_MS';
 const DIR_ENV = 'STATION_HEAVY_CHECK_SLOT_DIR';
+export const QUEUED_AT_ENV = 'STATION_HEAVY_CHECK_QUEUED_AT';
+export const PUSH_HEAD_START_MS = 10 * 60_000;
+/** An older arrival is a leaked variable, not a push still running. */
+const MAX_QUEUED_MS = 3 * 60 * 60_000;
 
 const HEAVY_CHECK_POOL = Object.freeze({
   tag: 'heavy-check-slots',
@@ -124,6 +146,63 @@ function resolveHeavyCheckSlotDirectory({
   return `/tmp/station-heavy-check-slots-${uid}`;
 }
 
+// The default and named sibling queues coordinate starts, even when they
+// have different caps. Private fixture directories form independent pools.
+function startPacing(dir, host) {
+  if ((host?.platform ?? process.platform) !== 'darwin') return undefined;
+  const base = host?.sharedRoot ?? resolveHeavyCheckSlotDirectory({ env: {} });
+  if (dir !== base && !dir.startsWith(`${base}-`)) return undefined;
+  prepareSlotDirectory(base, { pool: HEAVY_CHECK_POOL });
+  return { dir: join(base, 'starts'), gapMs: 20_000 };
+}
+
+// macOS reports NORMAL=1, WARN=2 and CRITICAL=4. Free bytes alone
+// cannot distinguish reclaimable caches from actual memory pressure.
+function macMemoryPressure() {
+  try {
+    return Number(
+      execFileSyncBounded(
+        '/usr/sbin/sysctl',
+        ['-n', 'kern.memorystatus_vm_pressure_level'],
+        {
+          encoding: 'utf8',
+          timeout: 1000,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        },
+      ).trim(),
+    );
+  } catch {
+    return NaN;
+  }
+}
+
+function pressureCheck(
+  env,
+  {
+    platform = process.platform,
+    cpus = availableParallelism(),
+    load = () => loadavg()[0],
+    memoryPressure = macMemoryPressure,
+  } = {},
+) {
+  const mac = platform === 'darwin';
+  const raw = env[LOAD_ENV];
+  if (!mac && (platform !== 'linux' || !raw)) return undefined;
+  const limit = raw ? Number(raw) : 3 * cpus;
+  if (!Number.isFinite(limit) || limit <= 0)
+    throw new Error(`${LOAD_ENV} must be a positive one-minute load limit`);
+  return () => {
+    const current = load();
+    if (!Number.isFinite(current)) return 'one-minute load unavailable';
+    if (current >= limit)
+      return `one-minute load ${current.toFixed(2)} must be below ${limit}`;
+    if (!mac) return null;
+    const level = memoryPressure();
+    if (level === 1) return null;
+    return `macOS memory pressure must be normal (now ${level === 2 ? 'warning' : level === 4 ? 'critical' : 'unknown'})`;
+  };
+}
+
 function resolveWaitMs(env) {
   const raw = env[WAIT_ENV];
   if (raw === undefined || raw === '') return DEFAULT_WAIT_MS;
@@ -133,6 +212,21 @@ function resolveWaitMs(env) {
       `${WAIT_ENV}=${JSON.stringify(raw)} is not a non-negative integer (milliseconds)`,
     );
   return parsed;
+}
+
+/**
+ * The arrival a push's checks share, or undefined to queue from now. Anything
+ * but a recent past time is ignored: a bad value may cost a place, never a check.
+ *
+ * @param {NodeJS.ProcessEnv} env
+ */
+export function resolveArrival(env, now = Date.now()) {
+  const arrival = Number(env[QUEUED_AT_ENV] || Number.NaN);
+  return Number.isSafeInteger(arrival) &&
+    arrival <= now &&
+    arrival >= now - MAX_QUEUED_MS
+    ? arrival
+    : undefined;
 }
 
 /**
@@ -322,6 +416,7 @@ function admittedWithoutSlot({
  *   lookupBirth?: (pid: number) => string | null,
  *   log?: (message: string) => void,
  *   announceBypass?: boolean,
+ *   host?: { platform?: NodeJS.Platform, sharedRoot?: string, cpus?: number, load?: () => number, memoryPressure?: () => number },
  * } & Record<string, unknown>} [options] Remaining options pass through to `acquireTypecheckSlot` (test seams).
  * @returns {Promise<{ index: number, dir: string, slots: number, reentrant: boolean, skipped: boolean, release: () => void }>}
  */
@@ -334,6 +429,7 @@ export async function acquireHeavyCheckSlot({
   // tsc-slot's stderr is read as compiler diagnostics, so it stays silent
   // when no slot is needed; waiting and refusal still report.
   announceBypass = true,
+  host,
   ...seams
 } = {}) {
   const dir = resolveHeavyCheckSlotDirectory({ env });
@@ -365,7 +461,11 @@ export async function acquireHeavyCheckSlot({
     slots: resolveHeavyCheckSlotCount({ env }),
     waitMs: resolveWaitMs(env),
     pool: HEAVY_CHECK_POOL,
+    observeAtLeast: MAX_DEFAULT_SLOTS,
+    admissionBlock: pressureCheck(env, host),
+    pacing: startPacing(dir, host),
     fifo: true,
+    arrival: resolveArrival(env),
     log,
     ...liveness,
     ...seams,

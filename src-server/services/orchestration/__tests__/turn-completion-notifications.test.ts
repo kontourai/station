@@ -2,12 +2,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { turnFilesChanged } from '@kontourai/station-contracts/notification';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { turnCompletionNotificationOps } from '../../../telemetry/metrics.js';
 import { agentActivityPhaseFor } from '../../notifications/agent-activity-card.js';
-import { isCardAlerted } from '../../notifications/delivery/card-alerted-categories.js';
+import { ON_ACTIVITY_CARD_METADATA_KEY } from '../../notifications/delivery/card-alerted-categories.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import {
   createSqliteCoordinatorStore,
@@ -250,6 +251,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
   /** #5072: the Project a session recorded at its start. */
   let projectOf: (threadId: string) => string | undefined;
   let chatTitleOf: (threadId: string) => string | undefined;
+  let filesChangedIn: (threadId: string, turnId: string) => number | undefined;
   let logger: {
     warn: ReturnType<
       typeof vi.fn<(message: string, meta?: Record<string, unknown>) => void>
@@ -265,6 +267,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       orchestrationStreamPresenceSubjectForSession('owner-1');
     projectOf = () => undefined;
     chatTitleOf = () => undefined;
+    filesChangedIn = () => undefined;
     logger = {
       warn: vi.fn<(message: string, meta?: Record<string, unknown>) => void>(),
     };
@@ -288,6 +291,8 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
         setTimer: timers.setTimer,
         resolveProjectId: (threadId) => projectOf(threadId),
         resolveChatTitle: (threadId) => chatTitleOf(threadId),
+        readTurnFilesChanged: (threadId, turnId) =>
+          filesChangedIn(threadId, turnId),
       },
     );
     await notificationService.start();
@@ -380,7 +385,7 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       false,
     ],
   ])(
-    '%s on %s is left to the card: %s',
+    '%s on %s is marked as on the card: %s',
     async (_label, threadId, overrides, onCard) => {
       ephemeralThreads.add('thread-e');
       await emit('orchestration:event', {
@@ -392,7 +397,9 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
         sessionId: threadId,
         sessionKind: 'runtime',
       });
-      expect(isCardAlerted(notification!)).toBe(onCard);
+      expect(
+        notification?.metadata?.[ON_ACTIVITY_CARD_METADATA_KEY] === true,
+      ).toBe(onCard);
     },
   );
 
@@ -543,6 +550,39 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
       }),
       expect.anything(),
     );
+  });
+
+  describe('how many files the finished turn changed', () => {
+    const finish = async () => {
+      await emit('orchestration:event', {
+        event: baseEvent({ method: 'turn.started' }),
+      });
+      await emit('orchestration:event', { event: baseEvent() });
+      return notificationService.list();
+    };
+
+    test.each([6, 0])('%i is stored for exactly that turn', async (count) => {
+      filesChangedIn = (threadId, turnId) =>
+        threadId === 'thread-1' && turnId === 'turn-1' ? count : 99;
+      const [record] = await finish();
+      expect(turnFilesChanged(record)).toBe(count);
+    });
+
+    test('an engine that said nothing leaves the count out, never zero', async () => {
+      const [record] = await finish();
+      expect(record.metadata).not.toHaveProperty('filesChanged');
+      expect(turnFilesChanged(record)).toBeUndefined();
+    });
+
+    test('a count that cannot be read still announces the finish', async () => {
+      filesChangedIn = () => {
+        throw new Error('store closed');
+      };
+      const records = await finish();
+      expect(records).toHaveLength(1);
+      expect(records[0].category).toBe('turn-completed');
+      expect(turnFilesChanged(records[0])).toBeUndefined();
+    });
   });
 
   describe('#2324 (D1): a turn the engine opened on its own', () => {
@@ -752,6 +792,25 @@ describe('wireTurnCompletionNotifications (station#1225)', () => {
         },
       },
     });
+  });
+
+  test('a refused sign-in is told apart from other failures', async () => {
+    await emit('orchestration:event', {
+      event: baseEvent({
+        method: 'runtime.error',
+        severity: 'error',
+        code: 'engine-sign-in-required',
+        message: 'OAuth session has expired',
+      }),
+    });
+    expect(await notificationService.list()).toMatchObject([
+      {
+        category: 'turn-failed',
+        title: 'Your agent needs a new sign-in',
+        body: expect.stringContaining('to sign in and go on'),
+        metadata: { failureCode: 'engine-sign-in-required' },
+      },
+    ]);
   });
 
   test('station#3442 round 2 (HIGH-1): a codex runtime.error with retriable=true schedules NO notification — the high-priority alarm this fix was blocking', async () => {

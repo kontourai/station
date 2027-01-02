@@ -67,6 +67,10 @@ vi.mock('../contexts/ProjectsContext', () => ({
     isConfirmedLoaded: true,
   }),
 }));
+vi.mock('../hooks/useWaitingChats', () => ({
+  useWaitingChats: () => new Set<string>(),
+}));
+
 vi.mock('../hooks/useScheduler', () => ({
   useSchedulerJobs: (weekStart?: string) => ({
     data: store.jobs.map((entry) => ({
@@ -122,6 +126,8 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => runMutation,
   useToggleJob: () => inert,
   useDeleteJob: () => inert,
+  useEditJob: () => ({ ...inert, reset: vi.fn(), error: null }),
+  useScheduledConversationTargetCapability: () => ({ data: true }),
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
     mutate: vi.fn(),
@@ -231,7 +237,9 @@ describe('Run now from the automation list', () => {
       requestKey: expect.any(String),
       jobId: 'job-id-1',
     });
-    expect(toast.showToast).toHaveBeenCalledWith("Started a run of 'digest'.");
+    expect(toast.showToast).toHaveBeenCalledWith("Started a run of 'digest'.", {
+      tone: 'success',
+    });
   });
 
   test('when the outcome is unknown the row reads Couldn’t confirm · Check, and Run now stays off', async () => {

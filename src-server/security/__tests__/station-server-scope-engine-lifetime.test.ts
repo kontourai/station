@@ -27,6 +27,7 @@ import {
   continuityRegistry,
   TerminalHandoffAdapter,
 } from '../../__test-utils__/scripted-continuity-adapter.js';
+import { testUsesOwnerIds } from '../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { configureRuntimeHttp } from '../../runtime/bootstrap/runtime-http.js';
 import { resolveStationControlCallerForRequest } from '../../runtime/mcp/station-control-caller.js';
@@ -49,6 +50,8 @@ import {
 
 type Outcome = { success?: boolean; code?: string };
 const OWNER = 'account-a';
+// The person whose route starts the session is the Station's owner.
+testUsesOwnerIds(OWNER);
 const makeTempDir = trackTempDirs();
 let server: ReturnType<typeof serve>;
 

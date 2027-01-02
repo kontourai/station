@@ -1,3 +1,4 @@
+import { normalize } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   mergeRuntimeACPConnections,
@@ -82,6 +83,24 @@ describe('startRuntimeACPConnections', () => {
       '[Runtime] ACP connections established',
     );
     expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  test('does not reload Agents after a start with no connected engine', async () => {
+    const { logger, acpBridge } = harness();
+    acpBridge.isConnected.mockReturnValue(false);
+    const onReady = vi.fn();
+    startRuntimeACPConnections({
+      loadACPConfig: async () => ({ connections: [] }),
+      acpBridge: acpBridge as any,
+      logger: logger as any,
+      listProvidersFn: (() => []) as any,
+      onReady,
+    });
+    await vi.waitFor(() =>
+      expect(acpBridge.isConnected).toHaveBeenCalledOnce(),
+    );
+    expect(acpBridge.startAll).toHaveBeenCalledWith([], 'background');
+    expect(onReady).not.toHaveBeenCalled();
   });
 
   test('reports ACP-ready reconciliation failure without relabeling startup as failed', async () => {
@@ -266,7 +285,9 @@ describe('scheduleRuntimePluginUpdateCheck', () => {
     expect(timers).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(5000);
 
-    expect(checkForUpdates).toHaveBeenCalledWith('/fake/home/plugins');
+    expect(checkForUpdates).toHaveBeenCalledWith(
+      normalize('/fake/home/plugins'),
+    );
     expect(eventBus.emit).toHaveBeenCalledWith('plugins:updates-available', {
       count: 1,
       updates: [{ name: 'plugin-1' }],

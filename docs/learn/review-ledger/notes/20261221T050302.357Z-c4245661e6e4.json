@@ -1,0 +1,11 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Rechecked against the api.md edits (operator-only offers, device owner answer, Task board list, 403 answers, peer principal spelling, context ownership); this page's references to the API reference remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Rechecked against the api.md edits (operator-only offers, device owner answer, Task board list, 403 answers, peer principal spelling, context ownership); this page's references to the API reference remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked against the api.md edits (operator-only offers, device owner answer, Task board list, 403 answers, peer principal spelling, context ownership); this page's references to the API reference remain accurate.","inputs":["docs/reference/api.md"]}
+  ]
+}

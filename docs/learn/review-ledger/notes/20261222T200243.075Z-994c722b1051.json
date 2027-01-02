@@ -1,0 +1,9 @@
+{
+  "revision": "06a9be4269b8f83ebd9e56fbd3027508553dc380",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Checked its install-smoke statements: Windows leg, triggers and advisory standing are unchanged. The change adds a second Linux leg on a newer Ubuntu to install-prebuilt-archive.","inputs":["docs/plans/2675-slice-w-install-ps1.md",".github/workflows/install-smoke.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked the prebuilt install smoke description against the workflow and script: the Linux steps and the systemd service path are unchanged and now also run on a newer Ubuntu.","inputs":["packaging/manifest/README.md",".github/workflows/install-smoke.yml"]}
+  ]
+}

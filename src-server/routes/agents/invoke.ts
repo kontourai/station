@@ -4,6 +4,7 @@ import { jsonSchema } from 'ai';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { resolveMaxSteps } from '../../constants.js';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
+import { waitForAgentConfiguration } from '../../runtime/plugins/agent-configuration-ready.js';
 import {
   captureRuntimeConfigurationLease,
   requireCurrentRuntimeConfiguration,
@@ -20,11 +21,16 @@ import {
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { getAgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import {
   FeaturePreviewDisabledError,
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  SOMEBODY_ELSES_PART_APPROVAL_COPY,
+  SomebodyElsesPartError,
+} from '../../services/orchestration/somebody-elses-part.js';
 import { chatRequests } from '../../telemetry/metrics.js';
 import {
   errorMessage,
@@ -136,6 +142,7 @@ export function createInvokeRoutes(
           model,
           toolNames,
           schema,
+          c.req.raw.signal,
         );
         return response;
       } catch (error: unknown) {
@@ -154,7 +161,14 @@ export function createInvokeRoutes(
     try {
       const slug = param(c, 'slug');
       const toolName = param(c, 'toolName');
+      const deadline = startDeadline();
       const toolArgs = await c.req.json();
+      await waitForAgentConfiguration(
+        ctx,
+        runtimeAgentKey(slug),
+        c.req.raw.signal,
+        deadline,
+      );
       return await invokeAgentTool(ctx, slug, toolName, toolArgs, startTime, {
         userId: getCachedUser().alias,
       });
@@ -180,6 +194,14 @@ export function createInvokeRoutes(
           schema: schemaJson,
         } = getBody(c);
         chatRequests.add(1, { op: 'invoke_stream' });
+        const deadline = startDeadline();
+        await waitForAgentConfiguration(
+          ctx,
+          runtimeSlug,
+          c.req.raw.signal,
+          deadline,
+          { waitForTools: true },
+        );
         const configurationLease = captureRuntimeConfigurationLease(ctx);
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
         const appConfig = ctx.appConfig;
@@ -195,7 +217,6 @@ export function createInvokeRoutes(
             : requestedMaxSteps === undefined
               ? resolveMaxSteps({
                   specMaxSteps: authoredCap,
-                  defaultMaxTurns: appConfig.defaultMaxTurns,
                 })
               : Math.min(requestedMaxSteps, authoredCap ?? requestedMaxSteps);
         const options: Record<string, unknown> & {
@@ -374,11 +395,19 @@ export function createInvokeRoutes(
           approved,
         });
 
+        // A caller whose principal cannot be resolved answers nothing, and
+        // is told what anyone is told about an approval they may not answer.
+        let authority: SessionReadAuthority | undefined;
+        try {
+          authority = options.readAuthorityForRequest?.(c.req.raw);
+        } catch {
+          authority = undefined;
+        }
         if (
           ctx.approvalRegistry.resolveAuthorized(
             approvalId,
             approved,
-            options.readAuthorityForRequest?.(c.req.raw),
+            authority,
             resolveClientOriginForRequest(c.req.raw),
           )
         ) {
@@ -393,6 +422,15 @@ export function createInvokeRoutes(
           404,
         );
       } catch (error: unknown) {
+        if (error instanceof SomebodyElsesPartError)
+          return c.json(
+            {
+              success: false,
+              code: error.code,
+              error: SOMEBODY_ELSES_PART_APPROVAL_COPY,
+            },
+            403,
+          );
         ctx.logger.error('Approval response error', { error });
         return c.json({ success: false, error: errorMessage(error) }, 500);
       }
@@ -449,6 +487,7 @@ export function createInvokeRoutes(
             );
           chatRequests.add(1, { op: 'invoke_visual' });
           const response = await invokeGlobalPrompt(ctx, {
+            signal: c.req.raw.signal,
             prompt,
             schema: undefined,
             maxSteps: 1,
@@ -463,6 +502,7 @@ export function createInvokeRoutes(
         }
         chatRequests.add(1, { op: 'invoke_global' });
         const response = await invokeGlobalPrompt(ctx, {
+          signal: c.req.raw.signal,
           prompt,
           schema,
           tools: toolIds,

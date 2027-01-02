@@ -9,19 +9,23 @@ import {
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry } from '@kontourai/station-sdk';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
-import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import {
-  useApiBase,
-  useHostRequestAuthorityScope,
-} from '../../contexts/ApiBaseContext';
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
+import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
-import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { recordStationUse } from '../../lib/recentStations';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
@@ -33,15 +37,18 @@ import {
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
-import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
-import { Count } from '../Count';
-import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  type PartAction,
+} from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
+import { HeaderBell } from './HeaderBell';
 import { HeaderUsageStatus } from './HeaderUsageStatus';
 import { HelpMenuSurface } from './HelpMenuSurface';
 
@@ -64,29 +71,26 @@ import { HelpMenuSurface } from './HelpMenuSurface';
  * still keeping the chunk out of the entry graph, which is where the saving
  * actually comes from.
  */
-const loadStationSwitcher = () =>
-  import('./StationSwitcherMenu').then((module) => ({
-    default: module.StationSwitcherMenu,
-  }));
+const loadStationSwitcher = () => import('./StationSwitcherMenu');
 
 const loadNotificationHistory = () =>
-  import('../notifications/NotificationHistory').then((m) => ({
-    default: m.NotificationHistory,
-  }));
+  import('../notifications/NotificationHistory');
 
-const loadAccountAvatar = () =>
-  import('./AccountIdentity').then(({ AccountAvatar }) => ({
-    default: AccountAvatar,
-  }));
-const loadOverflowMenu = () =>
-  import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
+const loadAccountAvatar = () => import('./AccountIdentity');
+// Names the account button until the lazy avatar brings its own label.
+const accountPending = (
+  <span role="img" aria-label="Account and settings">
+    ⋯
+  </span>
+);
+const loadOverflowMenu = () => import('./OverflowMenu');
 
 // Home's composer shares these dependencies with Help.
 const helpLaunch = {
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
-    outcome: 'no-target' | 'launched' | 'send-failed',
+    outcome: 'no-target' | 'draft-opened' | 'launched' | 'send-failed',
     projectScoped: boolean,
   ) =>
     telemetry.track('ui.chat.entry', {
@@ -97,6 +101,9 @@ const helpLaunch = {
 };
 interface HeaderActionsProps {
   currentView?: NavigationView;
+  /** The search. The Station button stands before it, so that a word such as
+   *  "Offline" grows into the free room and moves neither search nor bell. */
+  search?: ReactNode;
   showHelp: boolean;
   /** Where focus goes when Help closes and its opener is gone. */
   helpOpener?: HTMLElement | null;
@@ -165,25 +172,41 @@ function HelpMenuPending() {
   );
 }
 
+/** A header menu whose code did not load, where the menu would have opened. */
+function HeaderLoadFailure({
+  onClose,
+  ...failure
+}: { onClose: () => void } & ComponentProps<typeof LazyBoundaryError>) {
+  const panel = useMenuFocus<HTMLDivElement>(true, onClose, undefined, {
+    dismissOnOutsidePress: true,
+  });
+  return (
+    <div ref={panel} tabIndex={-1} className="app-toolbar__load-failure">
+      <LazyBoundaryError {...failure} onClose={onClose} />
+    </div>
+  );
+}
+
 function HelpMenuLoadFailure({
   isOpen,
   failedWhileClosed,
   onClose,
-  onRetry,
+  action,
   returnFocusTarget,
 }: {
   isOpen: boolean;
   failedWhileClosed: boolean;
   onClose: () => void;
-  onRetry: () => void;
+  action: PartAction;
   returnFocusTarget: HTMLElement | null;
 }) {
   const retried = useRef(false);
+  const { again } = action;
   useEffect(() => {
     if (!isOpen || !failedWhileClosed || retried.current) return;
     retried.current = true;
-    onRetry();
-  }, [isOpen, onRetry, failedWhileClosed]);
+    again();
+  }, [isOpen, again, failedWhileClosed]);
 
   if (!isOpen) return null;
   if (failedWhileClosed) return <HelpMenuPending />;
@@ -195,9 +218,12 @@ function HelpMenuLoadFailure({
       }}
     >
       <LazyBoundaryError
-        onRetry={() => {
-          retried.current = true;
-          onRetry();
+        action={{
+          ...action,
+          onClick: () => {
+            retried.current = !action.needs;
+            action.onClick();
+          },
         }}
       />
     </HelpMenuSurface>
@@ -220,6 +246,7 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
 
 export function HeaderActions({
   currentView,
+  search,
   showHelp,
   helpOpener,
   showNotifications,
@@ -244,7 +271,6 @@ export function HeaderActions({
   }, [showHelp]);
   const [helpMenu] = useState(() =>
     retryableUiChunk(
-      'HelpMenuController',
       () => import('./HelpMenuController'),
       () => helpIsOpen.current,
     ),
@@ -285,7 +311,7 @@ export function HeaderActions({
   // archive#4512 — the same locally-tracked pending-request fact
   // `ConnectionBannerSource` already reads for the banner layer, so a pending
   // access request against a REACHABLE host reads as "Awaiting approval"
-  // here too instead of the generic "Can't connect" a device with no
+  // here too instead of the generic "Offline" a device with no
   // credential yet otherwise produces (every probe 401s until it is
   // approved). The hook decides its own tick from whether a
   // pending record exists, not from `connStatus`.
@@ -298,16 +324,6 @@ export function HeaderActions({
     pendingApproval: pendingApproval !== null,
     failureStreak: connFailureStreak,
   });
-  const authority = useHostRequestAuthorityScope();
-  const { attention } = useScopedAttention(authority);
-  const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
-  if (!notificationDestination) {
-    throw new Error('Notifications destination is not registered');
-  }
-  const notificationLabel = notificationDestination.label();
-  const notificationBadge = notificationDestination.badge?.({
-    attentionCount: needsYouAttentionTotal(attention),
-  });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.
   const [hasOpenedNotifications, setHasOpenedNotifications] = useState(false);
@@ -315,38 +331,8 @@ export function HeaderActions({
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
 
-  /**
-   * #2081. A plain toggle on `onClick` could not close this
-   * popover: the press that reaches it is a `mousedown` outside the panel, and
-   * the panel's own `useClickOutside` shuts it on exactly that, so the toggle
-   * ran against an already-false state and re-opened what the user pressed to
-   * dismiss.
-   *
-   * The trigger takes an OPEN and a CLOSE rather than the toggle this prop
-   * used to be: the hook calls one or the other from the press-time state, and
-   * a toggle on the open path would shut a popover that a hotkey or deep link
-   * had opened in the meantime.
-   *
-   * The overflow menu in this row is NOT wired this way, and that is a
-   * finding rather than an omission — see #2081. It renders a full-viewport
-   * dismiss backdrop one layer under itself (`OverflowMenu.tsx`, at
-   * `--layer-navigation - 1` = 9349; the sidebar's account menu,
-   * `ProfileMenu.tsx`, carries the same backdrop) while
-   * this toolbar sits at `--layer-sticky` (100) on mobile and at no layer at
-   * all otherwise, so while either menu is open its backdrop covers its own
-   * trigger and the press lands on the backdrop, which closes it. The
-   * stylesheet states the same invariant for the dock's More menu
-   * (`index.css:1944-1950`). This popover is the one with no backdrop.
-   *
-   * That invariant is stated and not tested: nothing pins that a backdrop
-   * outranks its own trigger, so raising this toolbar's layer would give four
-   * menus this defect back silently. Filed as #2112.
-   */
-  const notificationTrigger = useMenuTriggerToggle(
-    showNotifications,
-    onOpenNotifications,
-    onCloseNotifications,
-  );
+  // The notification tray opens anchored to the bell (#6215).
+  const bellRef = useRef<HTMLButtonElement>(null);
 
   // archive#3311: the connection surface is self-describing — status dot +
   // state as visible text + labeled identity — instead of an unlabeled name
@@ -394,15 +380,15 @@ export function HeaderActions({
       idle: 'No Station',
       connected: 'Connected',
       connecting: 'Reconnecting…',
-      error: "Can't connect",
-      'needs-credential': 'Needs access',
-      // Unreachable in practice — `connectionIndicatorActionLabel` never
-      // returns null for these two — kept only so this map stays total over
-      // `ConnectionIndicatorState` rather than an unsafe cast.
-      'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Station changed',
-      busy: 'Station is busy',
-    }[connState];
+      error: 'Offline',
+      busy: 'Busy',
+    }[
+      // The other states always have an action label.
+      connState as Exclude<
+        ConnectionIndicatorState,
+        'needs-credential' | 'awaiting-approval' | 'needs-repair'
+      >
+    ];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
   // naming one beside it contradicts the very sentence next to it.
   const isIdle = connState === 'idle';
@@ -417,10 +403,14 @@ export function HeaderActions({
       : 'Station';
   // The chip is the Station menu's button: dot, the Station's name, then a
   // state word only when the Station is not connected, then a chevron. A
-  // phone shows the dot and chevron alone, so the accessible name carries the
+  // phone shows the word only for `connSaid`, so the accessible name carries the
   // name and the state (WCAG 2.5.3: it contains every word the chip shows).
   // With no Station there is no name to show, so the label names the state.
   const compactConn = connState === 'connected';
+  // What a phone says in words too. A short stall is over before the third
+  // failed try, so its word does not come and go.
+  const connSaid =
+    connState === 'error' || (connState === 'busy' && connFailureStreak >= 3);
   const connChipLabel = isIdle ? connStateLabel : connDisplayLabel;
   const connAccessibleName = [
     connChipLabel,
@@ -428,6 +418,7 @@ export function HeaderActions({
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
+    stationConditions.length > 0 ? 'needs a look' : undefined,
     'Station menu',
   ]
     .filter(Boolean)
@@ -490,15 +481,18 @@ export function HeaderActions({
         title={connAccessibleName}
         aria-label={connAccessibleName}
       >
-        <ConnectionStatusDot status={connState} size={7} />
-        {stationConditions.length > 0 && (
+        {/* One mark: a green dot beside a warning would say "fine" and
+            "look here" at once. */}
+        {stationConditions.length > 0 ? (
           <span
-            className="app-toolbar__conn-notice"
+            className={`app-toolbar__conn-notice${connSaid ? '' : ' app-toolbar__conn-notice--alone'}${connState === 'error' ? ' app-toolbar__conn-notice--danger' : ''}`}
             role="img"
             aria-label={`${stationConditions.length} Station notices`}
           >
-            !
+            <WarningGlyph />
           </span>
+        ) : (
+          <ConnectionStatusDot status={connState} size={7} />
         )}
         <span className="app-toolbar__conn-label">{connChipLabel}</span>
         <HeaderUsageStatus warningId={`${connectionHintId}-allowance`} />
@@ -507,6 +501,8 @@ export function HeaderActions({
             {' '}
             <span
               className={`app-toolbar__conn-state${
+                connSaid ? ' app-toolbar__conn-state--said' : ''
+              }${
                 connState === 'needs-credential' || connState === 'needs-repair'
                   ? ' app-toolbar__conn-state--alert'
                   : connState === 'error'
@@ -557,6 +553,12 @@ export function HeaderActions({
               : undefined,
           }}
           pending={null}
+          unavailable={(action) => (
+            <HeaderLoadFailure
+              onClose={() => setConnectionMenuOpen(false)}
+              action={action}
+            />
+          )}
         />
       )}
       {connectionNameAnchor && (
@@ -569,58 +571,56 @@ export function HeaderActions({
         />
       )}
 
-      <div style={{ position: 'relative' }}>
-        <button
-          type="button"
-          className="app-toolbar__icon-btn"
-          {...notificationTrigger}
-          title={notificationLabel}
-          // A comma, not parentheses: the visible count must be a word of
-          // the name for label-in-name (WCAG 2.5.3), and "(3" is not "3".
-          aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}`}
-        >
-          {/* #1552 D1: the shared `Glyph` family, not a hand-rolled `strokeWidth:
-              2` SVG. This row's three glyphs were drawn at three weights (2 here
-              and on the retired help button, 1.5 on the region control, 1.8 in
-              `Glyph`); routing them through the one factory is what makes the
-              weight a single decision rather than three. */}
-          <BellGlyph />
-          {notificationBadge && (
-            // The two-character cap bounds the toolbar width (#1132).
-            // The enclosing button names the exact count.
-            <Count
-              tone="danger"
-              aria-hidden
-              value={
-                notificationBadge.count > 9 ? '9+' : notificationBadge.count
-              }
-            />
-          )}
-        </button>
-        {(showNotifications || hasOpenedNotifications) && (
-          <LazyBoundary
-            load={loadNotificationHistory}
-            componentProps={{
-              isOpen: showNotifications,
-              onClose: onCloseNotifications,
-              onViewAll: onViewAllNotifications,
-            }}
-            pending={null}
-          />
-        )}
-      </div>
+      {search}
+
+      <HeaderBell
+        buttonRef={bellRef}
+        showNotifications={showNotifications}
+        onOpenNotifications={onOpenNotifications}
+        onCloseNotifications={onCloseNotifications}
+      />
+      {(showNotifications || hasOpenedNotifications) && (
+        <LazyBoundary
+          load={loadNotificationHistory}
+          componentProps={{
+            isOpen: showNotifications,
+            onClose: onCloseNotifications,
+            onViewAll: onViewAllNotifications,
+            severalStations: connections.length > 1,
+            anchorRef: bellRef,
+          }}
+          pending={null}
+          // Kept mounted after closing, so a failure shows only while open.
+          unavailable={(action) =>
+            showNotifications ? (
+              <HeaderLoadFailure
+                onClose={onCloseNotifications}
+                action={action}
+                surface={{ id: 'inbox', label: 'the inbox' }}
+              />
+            ) : null
+          }
+        />
+      )}
 
       {(showHelp || keepHelpMounted) && (
         <LazyBoundary
           load={helpMenu.load}
-          unavailable={(onRetry) => (
+          unavailable={(action) => (
             <HelpMenuLoadFailure
               isOpen={showHelp}
               failedWhileClosed={helpMenu.failedWhileClosed()}
               onClose={onCloseHelp}
-              onRetry={() => {
-                helpMenu.resetFailure();
-                onRetry();
+              action={{
+                ...action,
+                onClick: () => {
+                  helpMenu.resetFailure();
+                  action.onClick();
+                },
+                again: () => {
+                  helpMenu.resetFailure();
+                  action.again();
+                },
               }}
               returnFocusTarget={helpOpener ?? null}
             />
@@ -641,36 +641,39 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-label={preview ? undefined : 'More actions'}
           aria-expanded={showOverflow}
         >
           {preview ? (
             <LazyBoundary
               load={loadAccountAvatar}
-              pending="⋯"
-              unavailable={() => '⋯'}
+              pending={accountPending}
+              unavailable={() => accountPending}
               componentProps={{}}
             />
           ) : (
             '⋯'
           )}
         </button>
-        {showOverflow && (
-          <LazyBoundary
-            load={loadOverflowMenu}
-            componentProps={{
-              isOpen: showOverflow,
-              connStatus,
-              userInitials,
-              onClose: onCloseOverflow,
-              onOpenConnections,
-              onOpenHelp,
-              onOpenProfile,
-            }}
-            pending={null}
-          />
-        )}
       </div>
+      {showOverflow && (
+        <LazyBoundary
+          load={loadOverflowMenu}
+          componentProps={{
+            isOpen: showOverflow,
+            connStatus,
+            userInitials,
+            onClose: onCloseOverflow,
+            onOpenConnections,
+            onOpenHelp,
+            onOpenProfile,
+          }}
+          pending={null}
+          unavailable={(action) => (
+            <HeaderLoadFailure onClose={onCloseOverflow} action={action} />
+          )}
+        />
+      )}
 
       {/* No phone-only Settings gear: Settings is the "Open settings" row of
           the account menu in the sidebar drawer's footer

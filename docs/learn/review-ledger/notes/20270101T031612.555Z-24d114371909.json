@@ -1,0 +1,11 @@
+{
+  "revision": "67e8f7e9abeaf74bbddc6d9f03dc537fd65346d0",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the config/reviews path against the backed-up config root, the local reader and the offline copy test. The reader also checks the package parent directories. The standard pin still points into examples/registry.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","src-server/services/plugins/distribution-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the changed route tests for a previously unknown author and an order-only local copy. Attribution follows the verified manifest. The projection, owner check and nullable response are unchanged.","inputs":["docs/reference/api.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the Suggested by disclosure to the package name and digest in WorkReview and reviewed the desktop and narrow managed assertions. This is a source review only.","inputs":["docs/user/getting-started.md","tests/work-follow-up.spec.ts"]}
+  ]
+}

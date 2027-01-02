@@ -1,0 +1,15 @@
+{
+  "revision": "c64ef3a43d5f5de86a53168d942b6646620bc026",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Traced access requests from both dialogs through the pairing reconciler. They now share pending and terminal transitions. A mismatch stays in the waiting dialog and cancelling still clears only its own request. Desktop reconnect remains a separate deliberate action.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The desktop callback loads the existing local service helper on use. The native command still decides whether this profile may be provisioned, and no new capability or browser command is exposed.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the saved Station flow with the pending, refused and retry states. The request label, cancel action and reconnect steps are unchanged. No new recovery option is introduced.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The desktop reconnect regression uses a simulated native command to exercise refusal and user retry. Boot provisioning and the recorded physical and native verification requirements are unchanged.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Onboarding still refreshes status on successful pairing. Consolidating the pending request and moving desktop reconnect off startup leave the usage disclosure, preference and delivery behavior unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

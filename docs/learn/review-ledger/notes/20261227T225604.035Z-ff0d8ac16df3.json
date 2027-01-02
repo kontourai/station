@@ -1,0 +1,67 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Train 9 join: #5784 gives a process-level error its own terminal sequence on the session summary; train 8's orchestration changes kept; these pages' claims hold.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

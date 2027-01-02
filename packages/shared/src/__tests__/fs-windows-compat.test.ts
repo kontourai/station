@@ -8,8 +8,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, test, vi } from 'vitest';
-import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
+import {
+  removeTempDirs,
+  trackTempDirs,
+} from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   fsyncDirectorySync,
   fsyncFileSync,
@@ -122,6 +126,76 @@ describe('fsyncDirectorySync', () => {
 });
 
 describe('rmDirSyncRetrying', () => {
+  test.runIf(process.platform === 'win32')(
+    'test cleanup retries a real SQLite lock until the handle closes',
+    () => {
+      const dir = makeTempDir('station-cleanup-lock-');
+      const database = new DatabaseSync(join(dir, 'held.sqlite'));
+      // Release on the first refusal so success cannot come from an unlocked
+      // first attempt. Use the same remover as the afterEach hook.
+      const wait = vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => {
+        database.close();
+        return 'ok' as const;
+      });
+      try {
+        removeTempDirs([dir]);
+        expect(wait).toHaveBeenCalledOnce();
+        expect(existsSync(dir)).toBe(false);
+      } finally {
+        wait.mockRestore();
+        if (database.isOpen) database.close();
+      }
+    },
+  );
+
+  test.runIf(process.platform === 'win32')(
+    'a persistent SQLite lock fails after three bounded waits and siblings are removed',
+    () => {
+      const dir = makeTempDir('station-cleanup-stuck-');
+      const sibling = makeTempDir('station-cleanup-sibling-');
+      const database = new DatabaseSync(join(dir, 'held.sqlite'));
+      const wait = vi.spyOn(Atomics, 'wait');
+      try {
+        expect(() => removeTempDirs([dir, sibling])).toThrow(
+          expect.objectContaining({
+            code: expect.stringMatching(/^(EPERM|EBUSY|EACCES)$/),
+          }),
+        );
+        expect(wait.mock.calls.map((call) => call[3])).toEqual([100, 100, 100]);
+        expect(existsSync(dir)).toBe(true);
+        expect(existsSync(sibling)).toBe(false);
+      } finally {
+        wait.mockRestore();
+        database.close();
+      }
+    },
+  );
+
+  test.runIf(process.platform === 'win32')(
+    'keeps the original Windows refusal when a retry finds the path gone',
+    () => {
+      const dir = makeTempDir('station-cleanup-refusal-');
+      const database = new DatabaseSync(join(dir, 'held.sqlite'));
+      const wait = vi.spyOn(Atomics, 'wait').mockImplementationOnce(() => {
+        database.close();
+        rmDirSyncRetrying(dir, { maxRetries: 0 });
+        return 'ok' as const;
+      });
+      try {
+        expect(() => rmDirSyncRetrying(dir, { force: false })).toThrow(
+          expect.objectContaining({
+            code: expect.stringMatching(/^(EPERM|EBUSY|EACCES)$/),
+          }),
+        );
+        expect(wait).toHaveBeenCalledOnce();
+        expect(existsSync(dir)).toBe(false);
+      } finally {
+        wait.mockRestore();
+        if (database.isOpen) database.close();
+      }
+    },
+  );
+
   test('removes a populated directory tree', () => {
     const dir = makeTempDir('fs-windows-compat-rm-');
     mkdirSync(join(dir, 'nested'), { recursive: true });

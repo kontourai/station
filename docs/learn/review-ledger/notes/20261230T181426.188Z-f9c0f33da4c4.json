@@ -1,0 +1,15 @@
+{
+  "revision": "d25d817a3b6572cfa359b2535be85986195d63f1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler module map, SQLite recovery, automation delivery and restart behavior, and Starter receipts. The new partial index is built after the ledger integrity check and uses the same guarded interruption predicate and newest-first limit as the read. It changes neither stored attempts nor chat continuation, replay rules or receipt identity.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the scheduler module map, SQLite recovery, automation delivery and restart behavior, and Starter receipts. The new partial index is built after the ledger integrity check and uses the same guarded interruption predicate and newest-first limit as the read. It changes neither stored attempts nor chat continuation, replay rules or receipt identity.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Checked the scheduler module map, SQLite recovery, automation delivery and restart behavior, and Starter receipts. The new partial index is built after the ledger integrity check and uses the same guarded interruption predicate and newest-first limit as the read. It changes neither stored attempts nor chat continuation, replay rules or receipt identity.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the scheduler module map, SQLite recovery, automation delivery and restart behavior, and Starter receipts. The new partial index is built after the ledger integrity check and uses the same guarded interruption predicate and newest-first limit as the read. It changes neither stored attempts nor chat continuation, replay rules or receipt identity.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked the scheduler module map, SQLite recovery, automation delivery and restart behavior, and Starter receipts. The new partial index is built after the ledger integrity check and uses the same guarded interruption predicate and newest-first limit as the read. It changes neither stored attempts nor chat continuation, replay rules or receipt identity.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]}
+  ]
+}

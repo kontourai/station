@@ -124,17 +124,11 @@
 
     "packages/connect/package.json#/name",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1",
 
     "src-ui/src/__tests__/has-invalidation-scope.test.ts",
 
-    "src-ui/src/lib/settled-height.ts",
-
-    "src-ui/src/views/page-layout.css",
-
-    "src-ui/src/__tests__/scroll-browser-fixture.ts",
-
-    "src-ui/src/__tests__/page-section.browser.test.tsx"
+    "src-ui/src/lib/settled-height.ts"
   ],
 
   "checks": [

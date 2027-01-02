@@ -37,6 +37,8 @@ const HOSTED_ENDPOINT = 'https://station.kontourai.io';
 const HOSTED_NAME = 'station.kontourai.io';
 
 export interface SetupCommandDependencies {
+  /** Asks about the data folder, the usual one when none is given. */
+  askAbout?: (home?: string) => void;
   credentialStore?: ProfileCredentialStore;
   installLocalService: (
     serviceArgs: string[],
@@ -126,6 +128,7 @@ export async function runSetupCommand(
   const stdout = dependencies.stdout ?? console.log;
   const { flags, positionals } = parse(args);
   const [kind, ...values] = positionals;
+  if (kind !== 'local') dependencies.askAbout?.();
 
   if (kind === 'local') {
     assertFlags(flags, ['name', 'base', 'port', 'ui-port', 'instance', 'host']);
@@ -135,14 +138,6 @@ export async function runSetupCommand(
       );
     const name = valueFlag(flags, 'name', 'kontour')!;
     assertValidProfileName(name);
-    // Fail before mutating the host service for predictable metadata errors.
-    // The install receipt below still compensates races and I/O failures that
-    // can occur after this preflight.
-    readProfileStore();
-    // The local service materializes its selected runtime home. Publish the
-    // shared profile genesis before that side effect, so a true first install
-    // cannot look like a cutover with an unexpectedly missing profiles.json.
-    ensureProfileStoreGenesis();
     const port = valueFlag(flags, 'port', String(DEFAULT_SERVER_PORT))!;
     if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
       throw new Error('--port must be an integer from 1 to 65535.');
@@ -155,6 +150,15 @@ export async function runSetupCommand(
     const baseDir = resolveLifecycleHomeTarget({
       baseDir: valueFlag(flags, 'base'),
     }).projectHome;
+    dependencies.askAbout?.(baseDir);
+    // Fail before mutating the host service for predictable metadata errors.
+    // The install receipt below still compensates races and I/O failures that
+    // can occur after this preflight.
+    readProfileStore();
+    // The local service materializes its selected runtime home. Publish the
+    // shared profile genesis before that side effect, so a true first install
+    // cannot look like a cutover with an unexpectedly missing profiles.json.
+    ensureProfileStoreGenesis();
     const uiPort = valueFlag(flags, 'ui-port', String(DEFAULT_UI_PORT))!;
     const serviceArgs = [
       ...[...flags.entries()]

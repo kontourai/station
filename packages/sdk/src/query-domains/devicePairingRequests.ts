@@ -1,12 +1,15 @@
 import {
+  type LoginOwnerAnswer,
   MATCH_NUMBER_PATTERN,
   type PairedDevice,
 } from '@kontourai/station-contracts/environment-security';
 import { useCallback, useMemo, useRef } from 'react';
+import { envelopeError } from '../client/api-error-message';
 import {
   authenticatedFetch,
   type ClientRequestOptions,
   getJson,
+  readJsonBody,
   StationHttpError,
 } from '../client/http';
 import { rethrowDeadline } from '../client/request-deadline';
@@ -19,7 +22,9 @@ import {
 import { StationStepUpRequiredError } from './stationPeople';
 
 interface PairedDevicesResponse {
-  devices?: PairedDevice[];
+  devices: PairedDevice[];
+  loginAnswers?: LoginOwnerAnswer[];
+  stationLogin?: string | null;
 }
 
 /** Read the current inbound paired-device registry from its canonical route. */
@@ -27,14 +32,22 @@ export async function fetchPairedDevices(
   apiBase?: string,
   options?: ClientRequestOptions,
 ): Promise<PairedDevice[]> {
+  return (await fetchInventory(apiBase, options)).devices;
+}
+
+async function fetchInventory(
+  apiBase?: string,
+  options?: ClientRequestOptions,
+): Promise<PairedDevicesResponse> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await getJson(
     `${resolvedApiBase}/api/pairing/devices`,
     options,
   );
   if (!response.ok) {
-    throw new StationHttpError(
-      response.status,
+    throw envelopeError(
+      response,
+      await readJsonBody(response),
       `Paired devices request failed (HTTP ${response.status})`,
     );
   }
@@ -42,7 +55,15 @@ export async function fetchPairedDevices(
   if (!Array.isArray(body.devices)) {
     throw new Error('Paired devices response is missing its device list');
   }
-  return body.devices;
+  return {
+    devices: body.devices,
+    ...(body.stationLogin !== undefined
+      ? { stationLogin: body.stationLogin }
+      : {}),
+    ...(Array.isArray(body.loginAnswers)
+      ? { loginAnswers: body.loginAnswers }
+      : {}),
+  };
 }
 
 /** Where an allowed address came from: only `added` ones can be removed. */
@@ -134,6 +155,32 @@ export function usePairedDevicesQuery(
     requireRequestScope?: boolean;
   },
 ) {
+  return useDeviceList(apiBase, config, fetchPairedDevices);
+}
+
+/** The full device list and any sign-in answers this reader may change. */
+export function usePairedDeviceInventoryQuery(
+  requestScope: NonNullable<ClientRequestOptions['requestScope']>,
+) {
+  return useDeviceList(
+    requestScope.apiBase,
+    { requestScope, requireRequestScope: true, refetchOnMount: 'always' },
+    fetchInventory,
+    'inventory',
+  );
+}
+
+function useDeviceList<T>(
+  apiBase: string | undefined,
+  config:
+    | (QueryConfig<T> & {
+        requestScope?: ClientRequestOptions['requestScope'];
+        requireRequestScope?: boolean;
+      })
+    | undefined,
+  read: (apiBase?: string, options?: ClientRequestOptions) => Promise<T>,
+  view?: 'inventory',
+) {
   const query = pairedDeviceQueries.list(apiBase);
   const scope = config?.requestScope;
   const key = scope
@@ -141,14 +188,15 @@ export function usePairedDevicesQuery(
     : config?.requireRequestScope
       ? ['paired-devices', 'scope-unavailable']
       : query.queryKey;
-  const activityKey = JSON.stringify(key);
+  const queryKey = view ? [...key, view] : key;
+  const activityKey = JSON.stringify(queryKey);
   const lastActivityKey = useRef<string | undefined>(undefined);
   const result = useApiQuery(
-    key,
+    queryKey,
     (signal) => {
       const userInitiated = lastActivityKey.current !== activityKey;
       lastActivityKey.current = activityKey;
-      return fetchPairedDevices(scope?.apiBase ?? apiBase, {
+      return read(scope?.apiBase ?? apiBase, {
         requestScope: scope,
         signal,
         headers: userInitiated
@@ -245,15 +293,26 @@ type ConfirmDevicePairingRequestInput = {
   requestId: string;
   scope?: string;
 } & (
-  | { matchNumber: string; stage?: never }
-  | { stage: true; matchNumber?: never }
+  | {
+      matchNumber: string;
+      bindVerifiedIdentity?: boolean;
+      /** Only for a request that carries `offersLoadSharing`. */
+      shareMachineLoad?: true;
+      stage?: never;
+    }
+  | {
+      stage: true;
+      matchNumber?: never;
+      shareMachineLoad?: never;
+      bindVerifiedIdentity?: never;
+    }
 );
 
 export async function confirmDevicePairingRequest(
   input: ConfirmDevicePairingRequestInput,
   apiBase?: string,
 ): Promise<void> {
-  const { requestId, scope, matchNumber, stage } = input;
+  const { requestId, scope, matchNumber, stage, shareMachineLoad } = input;
   if (
     stage === true
       ? matchNumber !== undefined
@@ -273,7 +332,16 @@ export async function confirmDevicePairingRequest(
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(stage === true ? { scope } : { scope, matchNumber }),
+      body: JSON.stringify(
+        stage === true
+          ? { scope }
+          : {
+              scope,
+              matchNumber,
+              bindVerifiedIdentity: input.bindVerifiedIdentity,
+              ...(shareMachineLoad ? { shareMachineLoad } : {}),
+            },
+      ),
     },
   );
   if (response.status === 202) {

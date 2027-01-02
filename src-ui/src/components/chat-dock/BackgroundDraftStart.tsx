@@ -49,6 +49,7 @@ export function useDockChatInput({
   | 'onAuthError'
   | 'onSessionMigrate'
   | 'onOpenNewChat'
+  | 'chatDetailsCommands'
   | 'isChatVisible'
   | 'showSendFailureToast'
 > & {
@@ -67,6 +68,7 @@ export function useDockChatInput({
     imageAttachmentRefusal,
     modelSupportsAttachments,
     modelsStale,
+    modelsUnchecked,
     sessionDisplayCwd,
   } = chat;
   const attachmentCapabilities = useMemo(
@@ -97,6 +99,7 @@ export function useDockChatInput({
     runtimeConnection: chatEngineConnection,
     availableModels: effectiveModels,
     modelsStale,
+    modelsUnchecked,
     attachmentCapabilities,
     workingDirectory: sessionDisplayCwd,
     mentionRequestScope: connection
@@ -275,7 +278,6 @@ export function BackgroundDraftStart({
   const chat = useChatDockViewModel({
     ...view,
     activeSessionId: request.sessionId,
-    readSessionGit: false,
   });
   const session = chat.activeSessionForHook;
   const connection = chat.conversationConnection;

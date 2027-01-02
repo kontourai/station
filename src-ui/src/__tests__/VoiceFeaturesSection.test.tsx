@@ -34,32 +34,46 @@ vi.mock('../hooks/useFeatureSettings', () => ({
 }));
 
 const selectSpeech = vi.fn();
+const selectPlayback = vi.fn();
+const speech = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+const browser = { id: 'browser', name: 'Browser', isSupported: true };
+const ready = {
+  availableSTT: [
+    browser,
+    { id: 'cloud', name: 'Cloud words', isSupported: true },
+    { id: 'missing', name: 'Offline', isSupported: false },
+  ],
+  availableTTS: [browser],
+  activeSTT: browser,
+  activeTTS: browser,
+  dictationStatus: 'ready',
+  dictationChoice: 'browser',
+  playbackChoice: '',
+  localSpeech: 'off',
+  stationName: 'Studio',
+  setSTTProvider: selectSpeech,
+  setTTSProvider: selectPlayback,
+};
 vi.mock('../contexts/VoiceProviderContext', () => ({
-  useVoiceProviderContext: () => ({
-    availableSTT: [
-      { id: 'browser', name: 'Browser', isSupported: true },
-      { id: 'local', name: 'Station (local)', isSupported: true },
-      { id: 'missing', name: 'Offline', isSupported: false },
-    ],
-    availableTTS: [],
-    activeSTT: { id: 'browser' },
-    activeTTS: null,
-    setSTTProvider: selectSpeech,
-    setTTSProvider: vi.fn(),
-  }),
+  useVoiceProviderContext: () => speech.value,
+  useOptionalVoiceProviderContext: () => speech.value,
 }));
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
 const contextProvider = {
-  id: 'provider-1',
-  name: 'Open files',
+  id: 'coding-files',
+  name: 'Attached files',
   enabled: false,
-  description: 'Currently open files in the editor',
+  description: 'Includes files attached to the next message.',
 };
 const toggleProvider = vi.fn();
 
 vi.mock('../contexts/MessageContextContext', () => ({
   useMessageContextContext: () => ({
-    providers: [contextProvider],
+    providers: [
+      contextProvider,
+      { id: 'timezone', name: 'Time zone', enabled: true },
+    ],
     toggleProvider,
   }),
 }));
@@ -72,6 +86,9 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
 
+import { MessageContextSettings } from '../views/settings/MessageContextSettings';
+import { SettingsSection } from '../views/settings/SettingsSection';
+import { SETTINGS_CATALOG } from '../views/settings/settings-catalog';
 import {
   NotificationsSection,
   VoiceFeaturesSection,
@@ -81,6 +98,7 @@ function renderRows() {
   render(
     <>
       <VoiceFeaturesSection />
+      <MessageContextSettings />
       <NotificationsSection />
     </>,
   );
@@ -116,11 +134,6 @@ const ROWS: Array<{
     spy: () => toggleFeature,
   },
   {
-    label: 'message-context provider row',
-    name: /open files/i,
-    spy: () => toggleProvider,
-  },
-  {
     label: 'push-notifications row',
     name: /push notifications/i,
     spy: () => toggleFeature,
@@ -131,22 +144,126 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
   beforeEach(() => {
     toggleFeature.mockClear();
     toggleProvider.mockClear();
+    selectSpeech.mockClear();
+    selectPlayback.mockClear();
+    speech.value = ready;
   });
 
-  test('only available voice services can be selected and changes reach the correct provider', () => {
+  test('Dictation and Read aloud are chosen apart, and each has an Off', () => {
     renderRows();
-    const input = screen.getByRole('combobox', {
-      name: 'Speech-to-text (microphone input)',
+    const input = screen.getByRole('button', { name: /^Transcribe with, / });
+    const output = screen.getByRole('button', { name: /^Read with, / });
+    fireEvent.click(input);
+    const offline = screen.getByRole('menuitemradio', { name: 'Offline' });
+    expect(offline.getAttribute('aria-disabled')).toBe('true');
+    expect(offline.textContent).toContain('Not available');
+    fireEvent.click(offline);
+    expect(selectSpeech).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Cloud words' }));
+    expect(selectSpeech).toHaveBeenLastCalledWith('cloud');
+    fireEvent.click(output);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Off' }));
+    expect(selectPlayback).toHaveBeenCalledExactlyOnceWith('station:off');
+    expect(selectSpeech).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toMatch(/speech-to-|\bSTT\b|\bTTS\b/);
+  });
+
+  test('names the Station while checking and then describes who receives audio', () => {
+    speech.value = { ...ready, activeSTT: null, dictationStatus: 'checking' };
+    const view = render(<VoiceFeaturesSection />);
+    const checking = screen.getByRole('status', {
+      name: 'Checking speech on Studio',
     });
-    expect(input).toHaveProperty('value', 'browser');
+    const input = screen.getByRole('button', {
+      name: /^Transcribe with, /,
+      description: 'Checking speech on Studio',
+    });
+    speech.value = ready;
+    view.rerender(<VoiceFeaturesSection />);
+    expect(checking.isConnected).toBe(false);
     expect(
-      screen.getByRole('option', { name: 'Offline (not available)' }),
-    ).toHaveProperty('disabled', true);
+      screen.getByRole('button', { description: /decides where audio goes/ }),
+    ).toBe(input);
+    expect(selectSpeech).not.toHaveBeenCalled();
+  });
+
+  test('a saved service that is gone is named, not replaced', () => {
+    speech.value = {
+      ...ready,
+      activeSTT: null,
+      dictationStatus: 'unavailable',
+      dictationChoice: 'speaches-session-input',
+    };
+    renderRows();
     expect(
-      screen.getByRole('combobox', { name: 'Text-to-speech service' }),
-    ).toHaveProperty('disabled', true);
-    fireEvent.change(input, { target: { value: 'local' } });
-    expect(selectSpeech).toHaveBeenCalledWith('local');
+      screen.getByRole('button', {
+        name: 'Transcribe with, Speaches (disconnected), unavailable',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Your saved service isn’t connected/)).toBeTruthy();
+    expect(selectSpeech).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [false, 'on', true, 'which is off'],
+    [true, 'on', true, 'You review your words before sending'],
+    [false, 'off', false, 'which is off'],
+  ])(
+    'with Station Voice %s and Local speech %s, Talk and Manage follow their own switch',
+    (stationVoice, localSpeech, manages, talk) => {
+      speech.value = { ...ready, localSpeech };
+      render(<VoiceFeaturesSection stationVoice={stationVoice} />);
+      expect(
+        screen.queryAllByRole('link', { name: 'Manage speech services' }),
+      ).toHaveLength(manages ? 1 : 0);
+      expect(document.querySelector('#talk')?.textContent).toContain(talk);
+      expect(screen.queryByLabelText('Playback speed')).toBeNull();
+    },
+  );
+
+  test('Message context has one trailing switch per provider and keeps its Chat search target', () => {
+    const chat = (id: string) => (
+      <SettingsSection
+        title="Chat"
+        icon={null}
+        matches={SETTINGS_CATALOG.filter((entry) => entry.id === id)}
+      >
+        <MessageContextSettings />
+      </SettingsSection>
+    );
+    const view = render(chat('message-context'));
+    const heading = screen.getByRole('heading', { name: 'Message context' });
+    expect(heading.id).toBe('message-context');
+    expect(heading.tabIndex).toBe(-1);
+    const toggle = screen.getByRole('switch', {
+      name: contextProvider.name,
+      description: contextProvider.description,
+      checked: false,
+    });
+    expect(toggle.matches('button[type="button"]')).toBe(true);
+    expect(toggle.tabIndex).toBe(0);
+    expect(toggle.closest('.page-row__control')).toBeTruthy();
+    expect(toggle.closest('.page-row')).toBe(heading.nextElementSibling);
+    expect(toggle.parentElement?.closest('button, [role="switch"]')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    const timezone = screen.getByRole('switch', {
+      name: 'Time zone',
+      checked: true,
+    });
+    expect(timezone.hasAttribute('aria-describedby')).toBe(false);
+    fireEvent.click(screen.getByText(contextProvider.name));
+    fireEvent.click(screen.getByText(contextProvider.description));
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByText('Time zone'));
+    expect(toggleProvider.mock.calls).toEqual([
+      [contextProvider.id],
+      [contextProvider.id],
+      [contextProvider.id],
+      ['timezone'],
+    ]);
+    view.rerender(chat('confirm-conversation-delete'));
+    expect(screen.queryByText('Message context')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   for (const { label, name, spy } of ROWS) {

@@ -1,0 +1,9 @@
+{
+  "revision": "8717a09c06860cb16bd8440f951946953a99967a",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Verified that the dialog uses the original created_at, updated_at and observedAt strings of the source-only observation for exact inspection while formatting them locally in the summary. No SDK fields, reads or grants changed.","inputs":["docs/reference/sdk.md","src-ui/src/views/learning-review/LearningSourceDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced Inspect a learning source through the personal record action and dialog. The local times and selectable Exact timestamps and digest disclosure require an observed source. Refresh, pairing restrictions and withdrawal on replacement still use the same authority-bound query.","inputs":["docs/user/getting-started.md","src-ui/src/views/learning-review/LearningSourceDialog.tsx"]}
+  ]
+}

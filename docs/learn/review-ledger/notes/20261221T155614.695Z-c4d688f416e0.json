@@ -1,0 +1,15 @@
+{
+  "revision": "1443a231d7634452bfb8d3b3d2ffdc86cfc91dac",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reproduced the macOS alias refusal and checked that physical root resolution now precedes local Git reads. Rehearsals retain the configured path and local runs bind the resolved folder. The service still refuses stale grants.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/open-factory-run-routes.test.ts","src-server/services/open-factory/open-factory-run-preview.ts","src-server/services/open-factory/open-factory-run-service.ts","src-server/services/projects/project-open-factory.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the operation matrix against inspection, the read-only host, private Ollama turns, Task admission, reviewed benchmark export and pinned replay. Followed Station’s example to a completed Task with a simulated local endpoint. The two upstream proposals remain separate from current support.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the new support matrix against the preview lifecycle, Agent configuration and shared Task channel guidance. It describes personal Station roles without adding a guest capability or changing a preview default.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the new support matrix against the preview lifecycle, Agent configuration and shared Task channel guidance. It describes personal Station roles without adding a guest capability or changing a preview default.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the new support matrix against the preview lifecycle, Agent configuration and shared Task channel guidance. It describes personal Station roles without adding a guest capability or changing a preview default.","inputs":["docs/user/settings.md"]}
+  ]
+}

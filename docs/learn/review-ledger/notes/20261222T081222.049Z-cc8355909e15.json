@@ -1,0 +1,7 @@
+{
+  "revision": "21a4fdde58d1f22e3c1baccc90feb6e2e6c2d8ab",
+
+  "notes": [
+    {"path":"examples/fieldwork-review/README.md","note":"Opening a review no longer waits for the run list, and Close review is available while the review is shown. The README's open, close, cleanup and output statements still match the plugin.","inputs":["examples/fieldwork-review/README.md","examples/fieldwork-review/src/components.tsx","examples/fieldwork-review/src/hooks.ts"]}
+  ]
+}

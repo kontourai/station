@@ -51,9 +51,6 @@ vi.mock('../../hooks/useRecoveryConfig', () => ({
   useRecoveryConfig: () => ({ data: undefined }),
   recoveryConfigKey: (...parts: unknown[]) => parts,
 }));
-vi.mock('../../components/UsageTelemetryDisclosure', () => ({
-  UsageTelemetryDisclosure: () => null,
-}));
 vi.mock('../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }));
@@ -61,7 +58,7 @@ vi.mock('../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate, pathname: '/' }),
 }));
 vi.mock('../../components/PendingPairingReconciler', () => ({
-  PendingPairingReconciler: () => null,
+  default: () => null,
 }));
 vi.mock('../../lib/serverHealth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/serverHealth')>()),

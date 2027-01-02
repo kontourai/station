@@ -10,6 +10,7 @@
  */
 import { useEffect } from 'react';
 import { useToast } from '../contexts/ToastContext';
+import { pageIsUsed } from '../lib/startup-wait';
 import { nativePlatformPromise } from '../platform/native';
 import {
   describeFailedAction,
@@ -38,6 +39,8 @@ export function useShareReceiver({
         if (disposed) return;
         const subscription = nativePlatform.subscribeToShare(
           (event) => {
+            // It stands in the message box, and nobody pressed anything here.
+            pageIsUsed();
             onShare(event.text);
           },
           (error) => {
@@ -46,6 +49,7 @@ export function useShareReceiver({
                 "Couldn't receive the shared item.",
                 describeStationFailure(error),
               ),
+              { tone: 'error' },
             );
           },
         );
@@ -53,7 +57,9 @@ export function useShareReceiver({
       })
       .catch(() => {
         if (!disposed)
-          showToast('Station could not initialize native sharing.');
+          showToast('Station could not initialize native sharing.', {
+            tone: 'error',
+          });
       });
     return () => {
       disposed = true;

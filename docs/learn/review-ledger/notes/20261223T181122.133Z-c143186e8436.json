@@ -1,0 +1,21 @@
+{
+  "revision": "fa5aa136f65bc57907aa755dcb9bd8071baa66f9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Re-read the start composer passage against the final change: what an Agent someone made shows, when the model and effort leave the control, and that the line below names both.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "bbbe43528aecfe5d726e5ea832ea7b2d42a41eb8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the staged directory replacement and rollback against the module map, runtime lock ownership, Agent Plugins reference and starter integration setup. Only Windows moves the old directory between synchronous reads, with at most two brief waits. The sorted locks, separate package projections, disabled starter definitions, grants and recovery path are unchanged. Two Windows publication cases passed. This does not establish availability under a persistent external lock.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the staged directory replacement and rollback against the module map, runtime lock ownership, Agent Plugins reference and starter integration setup. Only Windows moves the old directory between synchronous reads, with at most two brief waits. The sorted locks, separate package projections, disabled starter definitions, grants and recovery path are unchanged. Two Windows publication cases passed. This does not establish availability under a persistent external lock.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the staged directory replacement and rollback against the module map, runtime lock ownership, Agent Plugins reference and starter integration setup. Only Windows moves the old directory between synchronous reads, with at most two brief waits. The sorted locks, separate package projections, disabled starter definitions, grants and recovery path are unchanged. Two Windows publication cases passed. This does not establish availability under a persistent external lock.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the staged directory replacement and rollback against the module map, runtime lock ownership, Agent Plugins reference and starter integration setup. Only Windows moves the old directory between synchronous reads, with at most two brief waits. The sorted locks, separate package projections, disabled starter definitions, grants and recovery path are unchanged. Two Windows publication cases passed. This does not establish availability under a persistent external lock.","inputs":["src-server/domain/config-loader-storage.ts"]}
+  ]
+}

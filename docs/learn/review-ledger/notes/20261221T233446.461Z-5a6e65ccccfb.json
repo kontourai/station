@@ -1,0 +1,17 @@
+{
+  "revision": "e3fed022277f0d0204579f73088ee757a2812ffc",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Verified that the meter rule in control-recipes.css retains the shared space token and hit target rules. Only the internal grid rows of a native meter change. No component introduces a second style owner.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared style guidance against the context and allowance meters. Both retain native values and labels, share the same root geometry, and keep their feature colors in light and dark modes.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the desktop update dialog and server status against the Updates sources. This screen uses no native meter. The internal meter grid rule leaves the captured controls and spacing unchanged.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the narrow update sheet and update actions against the Updates sources. This screen uses no native meter. The internal meter grid rule leaves the captured controls and spacing unchanged.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the expanded release history and version selector against the Updates sources. This screen uses no native meter. The internal meter grid rule leaves the captured controls and spacing unchanged.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the post-update notes and Done action against the Updates sources. This screen uses no native meter. The internal meter grid rule leaves the captured controls and spacing unchanged.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
+  ]
+}

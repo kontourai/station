@@ -31,6 +31,13 @@ clips its projected expiry. Revoking either grant or provider session invalidate
 witness; missing provider currentness or trusted native facts fail closed. Capturing or
 checking a witness does not consume another request proof.
 
+An open live stream asks the witness before each frame, so signing somebody out ends
+their streams at the next record. With a provider that has no witness, a stream of one
+of its sessions ends itself within five minutes and the app reconnects from where it
+was, asking the provider afresh: after signing somebody out there, it can take up to
+five minutes. The planned end is announced with a last `station:reconnect` frame
+(`{ "afterMs": n }`), which the SDK's `fetchSSE` treats as no failure.
+
 Task relationship routes compose current transport authority with a live local-account
 session or supported account-bound Device standing witness. Account members may read
 only individually shared Task incarnations in a currently readable Project; a shared
@@ -106,40 +113,78 @@ on in **Settings → Advanced → System → Project sharing with local accounts
 Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
 (`project-sharing-setting`), also available in **Settings → Advanced →
-Feature previews**. Select a sign-in address and choose **Review change**,
-then **Open review** to confirm the restart separately. While the preview is off
+Feature previews**. Select a sign-in address and choose **Review change**.
+The native app opens the system dialog. In a browser, choose **Open review**
+to confirm the restart on the separate page. While the preview is off
 the route refuses with `feature_preview_disabled`, but a saved choice stays in
 force, so turning the preview off never signs invited people out.
 
 - **Who and confirmation.** The operator can request a change with an operator
   credential or a home-possession Device. A paired Device with `access:manage`
   alone or a Project administrator cannot request one. App-origin scripts
-  with the host browser session can request a review but cannot decide it. Open the
+  with the host browser session can request a review but cannot decide it. In a browser, open the
   separate confirmation page and approve the displayed choice. On the same
   machine, the browser's transaction-bound consent session permits that review;
   the page's one-use nonce and origin keep app-origin scripts from deciding it.
   The listener and browser must be able to use the consent session on its host.
+  In the native app, the confirmation action instead opens the existing OS
+  consent dialog over the authenticated Station connection. It does not require
+  exposing the separate consent port to the phone. Browser review over Tailscale
+  still requires a separate HTTPS consent mapping, selected through the
+  dynamic publication preview or legacy `STATION_TRUSTED_CONSENT_ORIGIN`; see
+  [reaching the consent origin](deployment.md#reaching-the-consent-origin-over-https).
   This is not a passkey or proof that a person is present: a local script with
   the operator credential can automate the review and decision. A device-bound
   operator passkey session is not accepted by this setting yet.
 - **Sign-in address.** You choose the public origin from addresses this Station
   knows serves the UI: its UI listener, Tailscale Serve mappings to that
   listener, and allowed origins witnessed at the UI proxy. The API listener is
-  not offered. The sharing picker requires HTTPS and excludes loopback and
-  wildcard listener addresses. The API must admit the browser origin, either a configured
+  not offered. An address is selectable only when it is HTTPS (or HTTP
+  loopback) and the API's one browser-origin policy admits it: a configured
   origin, or this Station's own Tailscale Serve origin (its MagicDNS name,
   every handler proxying to Station, Funnel off), which needs no
   `ALLOWED_ORIGINS` entry. For any other proxy address, add it to
   `ALLOWED_ORIGINS` and open Settings through that UI ingress. This is
   configuration and ingress evidence, not proof another device can reach it.
-  An existing local-only configuration can still be turned off or changed.
+  The localhost choice works only on this computer. When it is the only
+  address offered, Settings selects none and says so: a reachable address
+  comes only from Tailscale Serve (**Reachable from Connect a device**) or an
+  HTTPS entry of `ALLOWED_ORIGINS`.
 - **Applying.** Confirmation stages the change in
   `<STATION_HOME>/config/account-sharing.json` and asks the
   [process supervisor](../design/process-supervisor.md) to hand off to a new
   generation. A staged choice is not eligible for boot until the handoff
-  starts draining. Open requests drain and clients reconnect. A Station started
+  starts draining. Open requests drain and clients reconnect. Running agent
+  turns stop, as in any restart, and the review says so. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
-  sidecar) refuses the change instead of applying half of it.
+  sidecar) refuses the change instead of applying half of it. On such a
+  Station Settings keeps the switch off and locked and says why on the row.
+  In a browser it names the two starts that go through the supervisor,
+  `station start` and `station service run`. The desktop app's built-in
+  server is such a sidecar, and the app ships no `station` command and does
+  not install the service itself yet, so inside the app the row says that it
+  is not possible in the app yet and that a Station installed as a service
+  can do it.
+  When the active choice matches an armed pending change, Settings shows
+  **Saving**. If the new process has yet to commit it after 30 seconds, the
+  row says **Still checking** and refreshes every 15 seconds while visible.
+  If a review fails before anything can be decided, Settings says why and keeps
+  the draft. If Station stops responding, Settings checks automatically and
+  clears the connection notice when it can read the setting again. An app
+  connected at a different hostname from the configured approval origin is
+  told which address to use.
+  If a reply is lost or a restart takes time, Settings checks the active
+  choice and the last recorded outcome. After a minute it restores the draft
+  and continues checking every 15 seconds while the page is visible. These
+  checks never submit a change. Starting another review first checks whether
+  the change already took effect or a restart is still pending.
+  An unused confirmation expires at its deadline. If the review was opened,
+  Settings keeps checking because a decision may already be on its way.
+  If the app closes during review, the device can restore the proposed
+  setting for the same operator and Station until the request expires.
+  Settings checks the current choice and offered addresses before showing
+  the draft. **Review change** requests a new dialog. The app never saves a
+  decision or the review secret with the draft.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for
   example, an account store whose authority secret is missing), Station starts
@@ -147,8 +192,10 @@ force, so turning the preview off never signs invited people out.
   the next start discards the change and uses the previous one. A refused or
   unanswered restart attempts to withdraw the unarmed change. If withdrawal
   cannot be confirmed, the pending state remains visible; an unarmed choice is
-  never adopted. A published arm whose directory sync fails has an uncertain
-  durability outcome, so check the setting after restart.
+  never adopted. Settings checks every 15 seconds while a change is waiting
+  to start. If it never starts, select the change and choose **Review change**
+  again. If Station cannot confirm that it saved the change, Settings
+  checks the outcome after restart.
 - **File custody.** On POSIX, the `config` directory and the setting file must
   be owned by the current user and private; symlinks, hard-linked files and
   special files are refused. Existing nonprivate directories need operator
@@ -191,19 +238,11 @@ Other callers see an explanation without disclosure of the sharing state. The ow
 chooses a role and creates a single-use invitation link. Share the link manually;
 no email is sent. The default link may be accepted by any authenticated person
 who possesses it, once, before its expiry. Cancel a pending link from that same
-section.
+section. An optional email restriction requires provider-verified contact
+evidence; a local username alone cannot satisfy it.
 
-| Invitation | How to join |
-| --- | --- |
-| Single-use link | Sign in or choose **Create an account**. A local username and password work without email. |
-| **Require a verified email address** | Use an account whose provider verified the displayed address. On a username-based Station, available external sign-in choices appear first. Use **Other sign-in methods** for an existing password or passkey. A new local username or passkey cannot verify an email address, so this link skips local registration. |
-| Signed in with a different address | Select **Sign out** and sign in with the invited account. The invitation stays open. |
-
-Choose **Accept invitation** to join. The server checks the invitation and
-verified contacts again. Signing in alone grants no membership. Browser
-approval remains a separate step.
-
-Local accounts use Better Auth's maintained
+The recipient opens the link, creates a username/password account, signs in and
+explicitly accepts the invitation. Local accounts use Better Auth's maintained
 username/password and session implementation. Passwords never enter Project
 records or SDK responses. Account subjects are opaque persisted IDs, qualified by
 this Station's issuer. Better Auth's required internal email column uses a
@@ -230,21 +269,25 @@ Invited people can use passkeys instead of, or as well as, a password
 **Member passkeys** Station-wide Feature Preview, off by default: turn it on in
 Settings → Feature previews. With it on:
 
-- **Join with an unrestricted link.** Choose **Create an account**, enter a username and select
+- **Join.** Choose **Create an account**, enter a username and select
   **Passkey**. Station checks the invitation when the passkey request starts
   and again before it creates the account.
 - **Sign in.** Choose **Passkey**. You can leave the username blank.
-- **Manage.** Under **Passkeys**, choose **Add** or **Remove**. Adding
-  one needs a sign-in from the last 15 minutes, so someone holding an old
-  session cannot quietly add a credential. The same session must still be
+- **Manage.** In a shared Project, expand **Account** beside your name to
+  find **Passkeys** and **Sign out**. Under **Passkeys**, choose **Add** or
+  **Remove**. To add a passkey, you must have signed in within the last
+  15 minutes. This prevents someone with an old session from quietly
+  adding a credential. The same session must still be
   current when the credential is saved: signing out or revoking that session
   during the ceremony prevents the addition. Sign in again before retrying.
   Station refuses to remove a passkey-only account's last passkey.
 - **Recover.** Open the operator's recovery link and choose **Passkey**
   beside **Update password**. The link is the same single-use, 20-minute token,
   so whichever path completes first uses it. Like a password reset, it ends the
-  account's other sessions. Existing passkeys stay; the member can remove the
-  lost one after signing in.
+  account's other sessions. Existing passkeys stay. To remove a lost passkey,
+  compare the **Added** date and local time under **Passkeys**. Check the same
+  details in the confirmation before selecting **Remove passkey**. If you
+  cannot tell the keys apart, choose **Cancel**.
 
 Every passkey must verify the person (PIN or biometric). Station uses Better
 Auth's maintained passkey plugin for the WebAuthn ceremony and stores public
@@ -257,7 +300,7 @@ sign in with a passkey. Disabling an account, or signing it out everywhere, ends
 sessions that started with a passkey, including the live-session checks Station
 makes before committing a change. It also stops personal access tokens made
 before then (#3586). Removing a passkey stops it from signing in but does not
-sign out existing sessions; use **Revoke sessions** for that.
+sign out existing sessions; use **Sign out all sessions** for that.
 
 If an authentication transaction is active, account disable/enable and session
 revocation return `503 account_operation_unavailable` without applying or queuing
@@ -442,7 +485,8 @@ below.
 
 `GET /api/account-auth` returns the provider descriptor, including its version.
 `GET /api/account-auth/session` authenticates and returns the current person,
-issuer, expiry and verified contacts. It exposes neither a session token nor
+issuer, expiry, verified contacts and the Station's name, if one was set. It
+exposes neither a session token nor
 the private session record ID. With no adapter configured, these routes return
 501. A missing/invalid account returns 401; provider unavailability returns 503.
 
@@ -454,13 +498,8 @@ exact Project revision and checks the current invitation and inviter authority.
 It returns no filesystem path, member inventory or private work. Keep the token
 in the request body; never put it in an HTTP path or query string.
 
-`POST /api/account-auth/accept-invitation` takes a single invitation `token`.
-The browser also sends the displayed account’s principal ID as `expectedActor`.
-Station compares it with the authenticated account before consuming the link.
-A mismatch returns 403 and leaves the invitation pending. The page refreshes
-the account and asks the recipient to review it before choosing again.
-Native and relay clients may still send just the token. The authenticated
-account always determines membership. Email-restricted invitations additionally
+`POST /api/account-auth/accept-invitation` accepts a single invitation token
+using the current authenticated account. Email-restricted invitations additionally
 require matching verified contact evidence. When Project
 sharing is configured, its membership owner checks the current Project and
 inviter authority, then consumes the invitation with the membership write.
@@ -474,15 +513,59 @@ Unknown operations return 404. Bodies are limited to 32 KiB, responses use
 budget before adapter invocation. The adapter must also enforce its account-
 and operation-specific abuse controls.
 
-Each account request reserves one of 120 attempts per peer per minute.
-A successful session read moves its charge to a separate allowance of
-240 reads per minute for the verified person on that peer. Within that
-allowance, a teammate's successful Brief and Chat checks leave attempts
-available for others. Failed, excess and pending checks stay charged to
-the peer. Enough of those can temporarily block everyone using the same
-address. A 429 response includes `Retry-After` in seconds.
+Each address has 120 account requests a minute, and only one read is free:
 
-Opening a shared Task checks the account for Chat, Brief and reply access.
+| Request | Charged to |
+| --- | --- |
+| `GET /api/account-auth`, the description the sign-in page loads | Nothing |
+| `GET /api/account-auth/session` that verifies | The person at that address, 240 a minute |
+| The same read when it fails, is still pending, or exceeds those 240 | The address |
+| Everything else, including any other `GET` such as a provider callback | The address |
+
+Over the limit the answer is 429, with `Retry-After` in seconds. Two things
+still work: the description, so the sign-in page loads, and a session read that
+verifies, so someone already signed in stays signed in. Signing in does not:
+enough failed attempts from one address make everyone there wait for the minute
+to end.
+
+On protected routes Station verifies an account session before it holds
+anything against the address. After ten invalid sessions in a minute, further
+invalid ones from that address get 429. A session that verifies is admitted.
+
+Station also bounds how many checks each caller has with the adapter:
+
+| Session | At once | Shared by |
+| --- | --- | --- |
+| Verified and not yet expired | 64 | That session only |
+| Any other | 8 | Its address |
+
+- A verified session is remembered until it expires (at most a day), so someone
+  returning after a break keeps their own places. Each person has their own
+  share of what is remembered, and the total is bounded too.
+- One address cannot use another's places. In every limit here, IPv6 callers
+  count by their /64. Private,
+  link-local and loopback addresses count one by one, because unrelated devices
+  share a /64 there, as on a tailnet.
+- A session read that cannot be checked because the provider is unavailable
+  answers 503 even when the address is over its limit, so the account page keeps
+  retrying rather than reading the limit as a refusal.
+- A place is held until the adapter answers, even if the caller has gone. An
+  adapter should honor the request's `signal`; one that never answers keeps the
+  place for a minute.
+- After ten invalid sessions in a minute an address is slowed: each further
+  invalid check keeps its place for four times as long as it took, up to a
+  second. A slow adapter then gets a few calls a second from that address, and a
+  fast one is hardly slowed. The address is not refused, because the next
+  session may be valid.
+- A check that cannot start within five seconds, or finds 64 already waiting,
+  returns 503. That is not counted as an invalid session.
+
+The address is the direct connection's. For people using Station's own page it
+is the one that page's server saw. Station ignores forwarding headers from any
+other proxy, so everyone behind such a proxy shares one address here.
+
+Opening a shared Task checks whether the account can read **Plan** and
+**Chat** and send replies.
 Checks queued together for the same Station and person share one request.
 Once that request starts, later checks need a fresh response. This lets
 the browser discard protected results if the account changed during a read.
@@ -522,6 +605,24 @@ the signed-in account and paired Device. This returns only `bootRequested`
 and `canManage`. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
 does not admit personal tokens for this check, plugin inventory, or writes
 to recovery settings. The Device still needs the ordinary read scope.
+
+#### A page's write is for one person
+
+Every tab of a browser shares one account sign-in. So that nobody's words go out
+under the next person's name, a page on the Station's own address names the
+person its Station last confirmed on each write, in `X-Station-Written-For`.
+
+- If somebody else is signed in by then, Station answers 409
+  `written_for_somebody_else` before any route has done anything. The page asks
+  who is there, and the words stay with their writer. The exception is a Task's
+  document: what was typed there in the last seconds is lost if the page starts
+  over for somebody else.
+- The owner's own login or device that became the owner's is the same person.
+- Signing in and out, public requests and the operator's passkey session are not
+  held to it. Without the header, as from the `station` command, the app and
+  connected Stations, nothing changes.
+- The name is a guard against a mix-up. It never decides who is asking or what
+  they may do. An open terminal or voice connection stays with who opened it.
 
 ### Account-bound collaborator Devices
 
@@ -616,19 +717,26 @@ and unsharing stay operator-only. Protected reads set
 portable Project incarnation. Membership is rechecked before delivery and each
 streamed chunk. The audited administration endpoints below and the scoped
 [Project agent and tool-library routes](../reference/api.md#project-tool-library)
-are additional Project mutations admitted here. Admins and Owners may author
-constrained agents and request permitted tool sources; only Owners change
-Project tool policy. Exact Project Room leaves separately admit discussion,
+let authorized members request permitted tool sources. On a personal Station,
+only the Station owner can create or change Agents, change Project tool policy
+or discover tool sources. The same routes let a member read the
+[maintainers](agent-configuration.md#name-a-maintainer) and saved teams of Agents
+they can see, and accept or decline an Agent offered to them. A maintainer can
+also suspend, resume and hand over that Agent without being an Admin. Only
+Admins and Owners change saved teams. Exact Project Room leaves separately admit discussion,
 presence, typing (`discuss`), the member directory and the one live stream for
-a Project's channels (`view`, #4798), note edits, channel create/rename/topic/archive (`edit`) and explicit
-Agent requests under their current membership actions and transport permission;
-each channel serves the same per-room leaves under `/channels/:channelId`. A Room Agent request also requires Project
-`view`, host execution permission and a verified Project execution root; its Task
+a Project's channels (`view`, #4798), note edits and channel creation, renaming,
+topic changes and archiving (`edit`). Each channel serves the same per-room
+leaves under `/channels/:channelId`. Only the Station owner can make a Room
+Agent request. A member's role or a device's `coding:exec` never allows it.
+The request also requires
+Project `view`, host execution permission and a verified Project execution root; its Task
 context contains only already-shared summaries, even for an operator. Direct
 Agent/orchestration HTTP member turns remain refused. Unrelated personal configuration,
 plugin, terminal, coding, secret and orchestration surfaces remain denied even
-if the Device scope is broader. Existing unbound local/operator Devices retain
-their prior behavior. Existing Tailnet person bindings remain a separate
+if the Device scope is broader. Existing unbound Devices are the operator's
+(on a Station with another person, once the operator confirms them in
+Devices); without owner standing they never act as the operator in person. Existing Tailnet person bindings remain a separate
 personal-device mechanism; they do not become Project membership through this
 account contract.
 
@@ -717,6 +825,13 @@ origin. A Project role never grants it. `GET .../access/enablement` reports
 which of these applies to the caller.
 Stale revisions and replaced Project scopes refuse rather than overwrite.
 
+When you remove a member, **People and access** offers to cancel open links
+that name no recipient and open invitations that member sent. The box starts
+checked. To cancel them in the same API request, send `cancelInvitations: true`
+with `status: "revoked"`. Leaving links open does not let the removed person
+rejoin with an old link. Invitations they sent work again only if they regain
+the access needed to invite.
+
 Administration views and invitation tokens recheck current account, Device,
 Project incarnation, and management permission before delivery and each queued
 body chunk. A committed mutation is not retried if its response becomes
@@ -754,7 +869,7 @@ projections rather than pretending they contain full configuration. Unknown
 versions, extra fields and malformed member views fail validation.
 
 Shared Task list/history/document/publication reads are implemented separately from that
-restricted base Project projection. Collaborative Brief editing, general
+restricted base Project projection. Collaborative editing of the Task plan, general
 host tool and compute-offer access, and two-person browser/native qualification remain
 separate work discussed in [#483](https://github.com/kontourai/station/issues/483),
 [#488](https://github.com/kontourai/station/issues/488) and
@@ -763,14 +878,15 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 
 ## Invite and manage people from a Project
 
-For feedback on a brief, open **Share** on the Task. If Project sharing
+For feedback on a Task’s **Plan**, open **Share** on the Task. If Project sharing
 is off, an authorized operator can choose **Enable sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
 the Task private.
 
-Check the brief and messages for sensitive text. **Share Task** publishes
-the title, status, brief and past and future messages from people to everyone
-who can view the Project. People who join later can read them too. Private
+Check the plan and messages for sensitive text. The sharing dialog calls
+the contents of **Plan** the “brief”. **Share Task** publishes the title,
+status, plan and all past and future messages from people to everyone who
+can view the Project. People who join later can read them too. Private
 Sessions, tool events and attachment details stay hidden.
 
 With the **Task collaboration** preview on, choose **Review audience** first.
@@ -781,7 +897,7 @@ grant access once accepted. You need access to the Project member list.
 Choose **Share Task** to confirm. Station checks the title, acting account,
 membership revisions and pending invitations again. If it cannot confirm
 sharing, check the current state and reopen the review. An older host may
-need an update. The review does not freeze the brief, history or future
+need an update. The review does not freeze the plan, history or future
 membership.
 
 After publishing, choose **Invite**. Expand the published Tasks
@@ -822,15 +938,16 @@ Choose the link based on who will open the Task.
 | --- | --- | --- |
 | Already has access | **Shared → Copy link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
 | Needs access | **Shared → Invite** | Offers a Project role. Review every published Task before sending. |
-| You, returning to your own workspace | **Task actions → Copy personal Task link** | Copies your workspace address. It cannot enroll a guest. |
+| You, returning to your own workspace | **Task actions → Copy link** | Copies your workspace address. It cannot enroll a guest. |
 
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
-access fails, select and copy the address in the dialog. If you see **This
-computer only** or **HTTPS required**, choose **Sign-in address**. Station opens **Accounts and
-sign-in** in **Settings → Advanced → System**. Select **Show setup** if available. A deployment
-can fix the address in server configuration. Verify that the teammate can
-reach the chosen address before sending a fresh link.
+access fails, select and copy the address in the dialog. If you see **This computer only**,
+choose **Feature previews** and turn on **Project sharing setting**.
+When that preview is already on, choose **Sign-in address** to open
+**Settings → Advanced → System**. The deployment may control this value.
+Verify that the teammate can reach
+the chosen address before sending a fresh link.
 
 For an accepted answer, **Copy decision link** uses the address open in
 the participating browser. Check that your teammate can reach it. The
@@ -842,59 +959,33 @@ that version is unavailable, Station leaves the answer closed.
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
-Below the invitation, choose **Sharing setup** to open **Accounts and sign-in**
-in **Settings → Advanced → System**. Opening either shortcut leaves settings unchanged.
-**Show setup** enables the setup preview. Applying the change requires separate
-operator confirmation.
+When **Project sharing setting** is off, choose **Feature previews** to enable
+it. Once enabled, **Sharing setup** opens **Settings → Advanced → System**
+to configure account sign-in. Opening either shortcut leaves settings unchanged.
 
-The invitation form starts with the configured HTTPS address. LAN and VPN addresses
-work when the recipient can reach them and trusts the certificate. With only
-a loopback or wildcard address, Station replaces link creation and member
-copying with address setup. Guest admins see a request to contact the operator.
-Members can still manage existing access where their role allows it. Discussion
-links are available only in a browser using a shareable HTTPS address.
+The invitation form shows the configured sign-in address. Loopback addresses
+are marked as usable only on the same computer; choose an address the recipient
+can reach before sending a link elsewhere. An address or a generated link is
+not proof of network reachability, TLS setup or public hosting.
 
-The [address check](../../packages/contracts/src/station-routes.ts) uses the same
-host rules as device pairing. It does not probe the network, publish Station or
-change the server API for local development.
-
-### Choose an address for one invitation
-
-With [Station routes](../design/station-routes.md) or **Dynamic HTTPS routes**
-enabled, an operator can choose **Guest sign-in address**. From a Task, open
-**Link settings** first. For example, choose an office address for a teammate
-on the LAN or a private VPN address for someone working remotely. **Invite
-another** starts again at the default. The choice leaves the Station settings,
-your connection and existing links alone.
-
-The picker appears only when there is an eligible alternative. For built-in
-accounts, serve the Station UI at a second HTTPS origin, allow that exact
-origin in both `STATION_AUTHENTICATION_BROWSER_ORIGINS` and `ALLOWED_ORIGINS`,
-and restart. Keep the original browser host when proxying to the Station UI.
-Use a route advertised by this Station or add it under **Settings → Devices →
-Routes** for the same saved Station. Adding a pairing address alone does not enable sign-in.
-Use the default address for verified email, provider sign-in or passkeys.
-Alternates support username and password.
-
-Before creating the link, Station checks the chosen alternate again and reads
-its public handshake, guest page and password sign-in options. If it cannot confirm the same Station, choose a different
-route or retry. The guest still needs network access and a trusted certificate.
-
-### Share the invitation
+With **Dynamic HTTPS routes** on, an operator using local accounts can
+choose a **Guest sign-in address** for one link. From a Task, open **Link
+settings** first. The default must use HTTPS. Alternatives must already be in
+`STATION_AUTHENTICATION_BROWSER_ORIGINS` and allowed by the Station's browser
+origin policy. Station checks that the address serves this Station, the guest
+page and its password provider before creating the link. If the check fails,
+try again or choose **Use default**. Use the default for verified email,
+external sign-in and passkeys. The choice leaves the Station's settings and
+the next invitation unchanged. With the preview off, only the default is used.
 
 Choose the Project role and create the invitation. **Share this invitation**
 shows its actual expiry and **Copy link**, with the link available behind
 a disclosure for manual selection. Send it privately. In **People and access**,
 **Invite another** hides that link and starts a fresh Viewer invitation.
 It leaves the first invitation active. The recipient signs in
-and explicitly accepts, then requests browser access.
-
-In **People and access**, **Review** opens the one pending browser request
-you can decide. If there are several, it opens the Inbox. The count
-covers the entire Station. Check which guest is waiting before approving.
-You can also open the Inbox through **Browser requests** when the
-shortcut is absent.
-Select **Use …’s Project access** for the intended account. Browser
+and explicitly accepts, then requests browser access. The Station operator
+uses **Browser requests** to open the Inbox and review the request.
+Check the account name and select **Use …’s Project access**. Browser
 approval requires an [owner passkey](operator-passkeys.md). Enter the number
 from the guest's screen on the consent page. If the Station has no trusted
 consent origin, use the command shown in the review dialog on the Station
@@ -908,14 +999,30 @@ Confirm the intended browser and account before entering the number. The
 browser starts read-only even for a Commenter. See [reply access](#browser-invitation-entry)
 below. Account sign-in and Project membership alone do not approve a Device.
 
-**Pending invitations** lists the links expiring soonest first. Choose
-**Cancel** beside a link to revoke it. Open **Invitation history** to see
-accepted, expired and revoked links. Use **Project members** to change
-roles or revoke membership. Account recovery and session
+**Pending invitations** lists links in order of expiry, soonest first. Choose
+**Cancel invitation** to withdraw a link. Open **Invitation history** to see
+accepted, expired and cancelled links. Use **Project members** to change roles
+or revoke membership. Account recovery and session
 revocation remain in **Settings → Advanced → System**. A guest Project admin needs
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
+
+When someone accepts an invitation, Station sends one silent Inbox notice
+to each Project owner and to the person who sent the link, provided they
+still have access to the Project. An owner who sent the link gets one notice.
+The new member gets none.
+
+To stop sharing a Project, revoke each person's access and cancel every open
+invitation. The Project still shows as shared, and the messages in its channels
+stay for you to read. Tasks that are still shared would be visible to anybody
+you invite later.
+
+**Revoke access** names the invitation links that are still open and, unless
+you choose otherwise, cancels them too. An invitation made before the removal
+no longer lets that person in. To bring them back, choose **Restore access** or
+send a new invitation. A link without an address works for whoever has it, so
+cancel every one you no longer need.
 
 ## Browser invitation entry
 
@@ -939,6 +1046,13 @@ declares passkey operations and the browser supports WebAuthn, the same page
 offers passkey registration, sign-in, recovery and management. A passkey
 registration or recovery signs the person in directly.
 
+When you open a saved Project, Task or discussion link and sign in through
+an external provider, Station returns you to that selection. This tab remembers
+it for ten minutes, including when you cancel sign-in and try again. Opening
+another link replaces the selection. If the tab cannot use session storage or
+the return expires, open the link again after signing in. Station checks your
+access when it opens the shared work.
+
 A new invitation fragment received in an already open tab replaces the current
 entry and clears its form state. An earlier acceptance finishing afterward clears
 only its own saved continuation, never the newly received invitation.
@@ -948,22 +1062,28 @@ if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
-If the invitation names an email address, sign in with an account verified
-for that address. For an unrestricted link on a Station with local accounts,
-choose **Existing account** or **Create an account**. To register, choose
-**Create account** or **Passkey** if offered. Check the account, Project and
+If you were invited and open the Station's plain address, choose **Were you
+invited?** and sign in. If you're already signed in, your own page opens.
+
+On a local username and password invitation, choose **Existing account** or
+**Create an account**. Choose **Create account** to sign in with the new
+username, or **Passkey** if offered. Check the signed-in account, Project and
 role before choosing **Accept invitation**. If you see the wrong name, choose
-**Sign out** and use the invited account. For invitations, Station asks the
-provider for a fresh sign-in without sending it the invited address. If the
-provider still picks the same account, switch accounts there and reopen the
-invitation. Returning through a saved member link uses normal provider sign-in.
-If another tab changes the account during acceptance, check the new name
-before accepting again.
+**Sign out** and use the invited account. Email verification and external
+sign-in follow the provider's own steps.
+
+If the invitation names an email address, sign in with an account verified for
+that address. A new local username cannot verify an email address. When Station
+offers a provider first, use **Other sign-in methods** for an existing password
+or passkey. If you're signed in with a different address, choose **Sign out**.
+The invitation stays in this tab while you switch accounts.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
-only with the Station owner. Opening the form sends no request. Once
-approved, a Project link opens that Project. A Task link opens its Brief.
+only with the person who runs the Station. Opening the form sends no request.
+You can reload or come back in the same browser while you wait: the page shows
+the same number until the request expires, then offers **Ask again**. Once
+approved, a Project link opens that Project. A Task link opens its **Plan**.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
@@ -985,7 +1105,7 @@ The link grants no access and opening it sends no message or Agent request.
 
 Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
-opens on Brief, including when you return from the list. When a Task
+opens on **Plan**, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
 Tasks** beside the Project name to see what remains available.
 
@@ -1013,10 +1133,9 @@ Under **Devices with access**, the operator matches the approved account
 and browser, chooses **Change access**, selects **Participate in shared
 Projects** and chooses **Save**. This applies to every shared Project on
 that browser. Each Project role still limits what the person can do.
-A guest browser shows **Standard** only if it already has that grant.
-Guests cannot use its terminal permission. Choose **Participate in shared
-Projects** to remove that permission and any extra grants. Choose
-**Cancel** to discard an edit or reopen **Change access** to check the result.
+**Standard** adds a terminal permission to the Device. A guest account
+still cannot open a terminal. Choose **Cancel** to discard an edit or
+reopen **Change access** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check access** to check immediately.
@@ -1032,7 +1151,7 @@ the same reply without posting a second copy. Reloading the page or losing
 access to the Task clears the draft.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
-current Project and exact publication again. A saved Brief edit appears
+current Project and exact publication again. Saved changes to **Plan** appear
 without a page reload. When the operator revokes sharing, Station closes
 the publication stream and connected guests lose the open view. Publishing
 the same Task again requires choosing its new entry or following a new link.
@@ -1044,11 +1163,11 @@ rechecks the exact signed-in principal around each read, removes stale query
 authority when the Station or account changes, and returns to Device approval
 when that grant is revoked. It never mounts the personal Station provider tree
 or treats a personal Device receipt as guest access. Selecting a Project also
-opens a bounded list of published Tasks, their Brief and Chat, and the
-separately authorized Project access view. Shared content requires current
+opens a bounded list of published Tasks, each with **Plan** and **Chat**,
+and the separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
 base Project metadata alone grants neither. Guest entry does not grant editing
-rights to the published Brief or general access to host tools, files or
+rights to the published plan or general access to host tools, files or
 terminals. Optional native opening, compatible
 platform downloads and installation continuation are required follow-up
 acceptance discussed in [#488](https://github.com/kontourai/station/issues/488) and
@@ -1284,15 +1403,6 @@ setting does not encrypt every account field or the database as a whole;
 other stored identity material relies on the private-file access controls.
 The public descriptor exposes only the configured display choice, availability
 and Station login endpoint. It exposes no client secret or provider token.
-
-When a signed-out member follows a saved Project, Task or discussion link,
-Station keeps the destination in that tab for up to ten minutes. A matching
-return from the provider restores the selection, including after a canceled
-sign-in so the member can retry. Station sends no Project or Task selection
-to the provider. Opening a different link replaces the selection. If the tab
-cannot use session storage or the return expires, open the link again after
-signing in. The link grants no access. Station checks the signed-in account,
-approved browser and current sharing permissions again.
 
 The browser starts a declared POST login operation. Station chooses the callback
 and return destination; request-supplied redirect URLs or OAuth parameters are

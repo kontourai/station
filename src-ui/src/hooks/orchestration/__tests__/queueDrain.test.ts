@@ -561,6 +561,55 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     }
   });
 
+  test.each([
+    ['engine_no_answer', 'The engine has not answered.'],
+    ['agents_refreshing', 'Your agents aren’t ready yet.'],
+  ])(
+    'a queued message waits in its place on %s and goes out by itself',
+    async (code, words) => {
+      const drainAgain = async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await vi.advanceTimersByTimeAsync(100);
+        await vi.dynamicImportSettled();
+      };
+      sendExecutionMessageMock.mockRejectedValue(
+        new ChatHttpError(400, 'Not yet. Nothing was sent.', code),
+      );
+      try {
+        activeChatsStore.updateChat(threadId, { queuedMessages: ['later'] });
+        drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
+        await vi.advanceTimersByTimeAsync(100);
+        await vi.dynamicImportSettled();
+        const waiting = activeChatsStore.getSnapshot()[threadId];
+        expect(waiting.queuedMessages).toEqual(['later']);
+        expect(waiting.status).not.toBe('error');
+        expect(waiting.ephemeralMessages ?? []).toEqual([]);
+
+        for (let attempt = 0; attempt < 10; attempt++) await drainAgain();
+        expect(activeChatsStore.getSnapshot()[threadId]).toMatchObject({
+          queuedMessages: ['later'],
+          queuedMessageFailure: {
+            code,
+            message: `${words} Your message is still queued; retry to send it.`,
+          },
+        });
+
+        sendExecutionMessageMock.mockReset();
+        sendExecutionMessageMock.mockResolvedValue({ conversationId: 'c' });
+        drainQueuedMessageOnTurnCompleted('http://api.test', threadId);
+        await vi.advanceTimersByTimeAsync(100);
+        await vi.dynamicImportSettled();
+        expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+        expect(activeChatsStore.getSnapshot()[threadId].queuedMessages).toEqual(
+          [],
+        );
+      } finally {
+        sendExecutionMessageMock.mockReset();
+        sendExecutionMessageMock.mockResolvedValue(undefined);
+      }
+    },
+  );
+
   test('a terminal event before dispatch acknowledgement still releases the next queued message', async () => {
     let acknowledge!: (receipt: unknown) => void;
     sendExecutionMessageMock.mockImplementationOnce(
@@ -1401,6 +1450,9 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     'resource_engine_start_capacity',
     // #2300: a Muse send refused while the previous process was exiting.
     'muse_turn_slot_releasing',
+    'written_for_somebody_else',
+    // The engine is there but can't run: it is signed in, and sent then.
+    'engine_not_ready',
   ]) {
     test(`a 400 carrying server-retryable code '${retryableCode}' is requeued, not dropped`, async () => {
       activeChatsStore.updateChat(threadId, {

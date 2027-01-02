@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import {
   chmodSync,
   existsSync,
@@ -9,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -16,19 +18,23 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   readInstanceRegistry,
+  removeInstance,
   resolveInstanceRegistryPath,
   upsertInstance,
 } from '@kontourai/station-shared/instance-registry';
 import { acquireFileMutationLock } from '@kontourai/station-shared/lifecycle-events';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import { createStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-archive';
+import { keptHomeDataDirectory } from '@kontourai/station-shared/station-home-kept-data';
 import {
   acquireStationHomeMaintenanceLease,
   acquireStationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
 import {
+  ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
   STATION_HOME_SCHEMA_VERSION,
 } from '@kontourai/station-shared/station-home-schema';
@@ -71,7 +77,8 @@ function legacyFixture(
       label: 'default',
       nodePath: '',
       platform: 'darwin',
-      repoPath: '/tmp/station-service',
+      // Absolute on the machine the test runs on, or it is no such file.
+      repoPath: resolve('/tmp/station-service'),
       serverPort: 3141,
       uiPort: 3000,
       unitPath: '',
@@ -443,6 +450,11 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
       root: stationRoot,
     });
     expect(heldProfile.status).toBe(1);
+    // Its own code, so the app can wait instead of blaming the data folder.
+    expect(JSON.parse(heldProfile.stdout)).toEqual({
+      ok: false,
+      error: { code: 'PROFILE_STORE_BUSY' },
+    });
     const registry = acquireFileMutationLock(
       `${resolveInstanceRegistryPath(fixture.home)}.mutation`,
     );
@@ -850,24 +862,38 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
     );
   });
 
-  test('refuses symlinks and loose modes without moving the source', async () => {
+  // Windows has no such file rights: chmod only sets the read-only mark there,
+  // so nothing would be loose.
+  test.skipIf(process.platform === 'win32')(
+    'refuses loose modes without moving the source',
+    async () => {
+      const stationRoot = root();
+      const fixture = legacyFixture(stationRoot);
+      chmodSync(fixture.manifest, 0o644);
+      await expect(prepareRuntime(fixture.home, stationRoot)).resolves.toEqual({
+        kind: 'refused',
+      });
+      expect(existsSync(fixture.manifest)).toBe(true);
+    },
+  );
+
+  test('refuses a linked service folder without moving the source', async () => {
     const stationRoot = root();
     const fixture = legacyFixture(stationRoot);
-    chmodSync(fixture.manifest, 0o644);
-    await expect(prepareRuntime(fixture.home, stationRoot)).resolves.toEqual({
-      kind: 'refused',
-    });
-    chmodSync(fixture.manifest, 0o600);
     const outside = join(stationRoot, 'outside');
     mkdirSync(outside, { mode: 0o700 });
     renameSync(
       join(fixture.home, 'service'),
       join(fixture.home, 'service-real'),
     );
-    symlinkSync(outside, join(fixture.home, 'service'));
+    // A junction needs no special right on Windows; elsewhere it is a symlink.
+    symlinkSync(outside, join(fixture.home, 'service'), 'junction');
     await expect(prepareRuntime(fixture.home, stationRoot)).resolves.toEqual({
       kind: 'refused',
     });
+    expect(existsSync(join(fixture.home, 'service-real', 'default.json'))).toBe(
+      true,
+    );
   });
 
   test('refuses a source swap immediately before rename', async () => {
@@ -1899,6 +1925,164 @@ test('home-schema incompatibility is specific and path-free across the native br
 });
 
 /**
+ * A failed update whose earlier data was not put back. The record is one a
+ * launcher installed before this check existed leaves behind.
+ */
+describe('a home whose failed update is unsettled', () => {
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  function unsettled(update: object = {}) {
+    const stationRoot = realpathSync(root());
+    const home = join(stationRoot, 'instances', 'stable');
+    const installRoot = join(stationRoot, 'installs', 'stable');
+    mkdirSync(join(home, 'service'), { recursive: true, mode: 0o700 });
+    mkdirSync(join(installRoot, 'runtime', 'update-backups', id), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(home, 'service', 'stable.json'),
+      JSON.stringify({
+        platform: process.platform,
+        instanceId: 'stable',
+        kind: 'archive',
+        baseDir: home,
+        installRoot,
+      }),
+      { mode: 0o600 },
+    );
+    writeFileSync(
+      join(installRoot, 'runtime', 'service-state.json'),
+      JSON.stringify({
+        protocol: 1,
+        activeVersion: '1.0.0',
+        update: {
+          id,
+          fromVersion: '1.0.0',
+          targetVersion: '1.1.0',
+          status: 'needs-operator',
+          attempts: 1,
+          restoreAttempts: 3,
+          ...update,
+        },
+      }),
+    );
+    return { home, stationRoot };
+  }
+  const liveService = (home: string) =>
+    upsertInstance(
+      'stable',
+      {
+        port: 3242,
+        type: 'service',
+        pid: process.ppid,
+        birth: lookupProcessBirthFingerprint(process.ppid)!,
+      },
+      home,
+    );
+  const operations = (home: string, stationRoot: string) =>
+    [
+      ['ensureHomeSchema', { home }],
+      ['ensureHomeSchemaAndIdentity', { home }],
+      ['prepareDesktopRuntime', { home, root: stationRoot }],
+      [
+        'claimSidecar',
+        {
+          home,
+          id: 'desktop-sidecar-1',
+          instance: { type: 'sidecar', status: 'starting', port: 0 },
+        },
+      ],
+    ] as const;
+
+  test('refuses every step of the desktop start, names no path and claims nothing', () => {
+    const { home, stationRoot } = unsettled();
+    for (const [operation, input] of operations(home, stationRoot)) {
+      const result = bridgeChild(operation, input);
+      expect(result.status, operation).toBe(1);
+      expect(JSON.parse(result.stdout), operation).toEqual({
+        ok: false,
+        error: { code: 'HOME_UPDATE_UNFINISHED' },
+      });
+      expect(result.stdout + result.stderr).not.toContain(home);
+    }
+    // Ensuring the schema would have created or migrated it.
+    expect(existsSync(join(home, STATION_HOME_SCHEMA_FILE))).toBe(false);
+    expect(readInstanceRegistry(home).instances).toEqual({});
+  });
+
+  test('refuses between restore attempts, once no launcher holds the home', () => {
+    const { home, stationRoot } = unsettled({
+      status: 'pending',
+      phase: 'restoring',
+      restoreAttempts: 1,
+    });
+    const refused = bridgeChild('prepareDesktopRuntime', {
+      home,
+      root: stationRoot,
+    });
+    expect(JSON.parse(refused.stdout).error).toEqual({
+      code: 'HOME_UPDATE_UNFINISHED',
+    });
+    // While its launcher lives the update is under way, not undecided.
+    liveService(home);
+    const underWay = bridgeChild('prepareDesktopRuntime', {
+      home,
+      root: stationRoot,
+    });
+    expect(JSON.parse(underWay.stdout)).toEqual({
+      ok: true,
+      kind: 'service-owned',
+    });
+  });
+
+  test('finishes a choice that was cut off before its last step', () => {
+    const { home, stationRoot } = unsettled();
+    // The home was one before it had a service.
+    const fresh = join(root(), 'fresh');
+    ensureStationHomeSchemaSync(fresh);
+    renameSync(
+      join(fresh, STATION_HOME_SCHEMA_FILE),
+      join(home, STATION_HOME_SCHEMA_FILE),
+    );
+    const runtime = join(stationRoot, 'installs', 'stable', 'runtime');
+    const backupDir = join(runtime, 'update-backups', id);
+    rmSync(backupDir, { recursive: true });
+    createStationHomeUpdateBackup({ homeDir: home, backupDir });
+    const kept = keptHomeDataDirectory(home, backupDir);
+    mkdirSync(kept, { recursive: true, mode: 0o700 });
+    renameSync(backupDir, join(kept, 'earlier'));
+    const path = join(runtime, 'service-state.json');
+    const { protocol: _, ...state } = JSON.parse(readFileSync(path, 'utf8'));
+    writeFileSync(
+      path,
+      JSON.stringify({ ...state, protocol: 0, settling: 'current' }),
+    );
+    const refused = bridgeChild('ensureHomeSchema', { home });
+    expect(JSON.parse(refused.stdout).error).toEqual({
+      code: 'HOME_UPDATE_UNFINISHED',
+    });
+    const read = bridgeChild('readUpdateChoices', { home });
+    expect(JSON.parse(read.stdout)).toEqual({ ok: true, settled: true });
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({
+      protocol: 1,
+      update: { status: 'failed', reason: 'current-data-chosen' },
+    });
+    expect(bridgeChild('ensureHomeSchema', { home }).status).toBe(0);
+  });
+
+  test('a launcher that gave up is a decision even while it still runs', () => {
+    const { home, stationRoot } = unsettled();
+    liveService(home);
+    const result = bridgeChild('prepareDesktopRuntime', {
+      home,
+      root: stationRoot,
+    });
+    expect(JSON.parse(result.stdout).error).toEqual({
+      code: 'HOME_UPDATE_UNFINISHED',
+    });
+  });
+});
+
+/**
  * #2961 (ADR 0020 D4): the native bridge's sidecar operations all go through
  * the one host-owner claim and owner-checked release. These drive the real
  * bridge entry point; its parent (this test process) plays the desktop.
@@ -1939,6 +2123,53 @@ describe('desktop sidecar host claim through the native bridge (#2961)', () => {
     expect(Object.keys(readInstanceRegistry(home).instances)).toEqual([
       'default',
     ]);
+  });
+
+  test('claim refuses beside a Station that `station start` runs, reports it, and writes nothing', async () => {
+    const home = root();
+    upsertInstance(
+      'default',
+      { port: 3242, type: 'inline', ...liveRecord(process.ppid) },
+      home,
+    );
+    const before = readFileSync(join(home, 'instances.json'), 'utf8');
+    const holder = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import { lockHome } from ${JSON.stringify(import.meta.resolve('@kontourai/station-supervisor/home-lock'))};
+         const lock = lockHome(process.argv[1]); console.log('holds');
+         setInterval(() => lock?.intact(), 1000);`,
+        home,
+      ],
+      { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
+    );
+    const claim = () =>
+      JSON.parse(
+        bridgeChild('claimSidecar', {
+          home,
+          id: 'desktop-sidecar-1',
+          instance: { type: 'sidecar', status: 'starting', port: 0 },
+        }).stdout,
+      );
+    try {
+      await once(holder.stdout, 'data');
+      expect(claim()).toEqual({
+        ok: true,
+        claimed: false,
+        owners: [{ id: 'default', type: 'service', port: 3242 }],
+      });
+      expect(readFileSync(join(home, 'instances.json'), 'utf8')).toBe(before);
+    } finally {
+      holder.kill('SIGKILL');
+      await once(holder, 'exit');
+    }
+    // One from before the lock holds none, and is there all the same.
+    expect(claim()).toMatchObject({ claimed: false });
+    expect(readFileSync(join(home, 'instances.json'), 'utf8')).toBe(before);
+    removeInstance('default', home);
+    expect(claim()).toMatchObject({ claimed: true });
   });
 
   test('claim records the desktop itself; only a sidecar type is accepted', () => {

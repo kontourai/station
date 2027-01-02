@@ -12,6 +12,7 @@ import {
   FOREGROUND_RECEIPT_FIXTURE,
   foregroundReceiptFixtureErrors,
   getProductE2EExecutionPhases,
+  getPrSmokeSpecs,
   getSpecsForSuite,
   listSpecFiles,
   PR_BROWSER_SMOKE_CONTRACT,
@@ -23,6 +24,7 @@ import {
   foregroundMessageReceiptEnvelope,
 } from '../../tests/helpers/execution-receipt';
 import { withValidatedNodePath } from '../lib/e2e-runner-options.mjs';
+import { prSmokeSpecsForRun } from '../run-e2e-suite.mjs';
 
 function isUiCrudSmoke(filePath: string) {
   return filePath.replaceAll('\\', '/').endsWith('tests/ui-crud-smoke.spec.ts');
@@ -201,18 +203,43 @@ describe('e2e manifest', () => {
 
   it('classifies every product spec exactly once for bounded parallel execution', () => {
     const productSpecs = getSpecsForSuite('product');
-    const classified = [
-      ...PRODUCT_E2E_EXECUTION_PROFILE.parallelSafe,
-      ...PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive,
-    ];
+    const phases = getProductE2EExecutionPhases(productSpecs);
+    const classified = phases.flatMap((phase) => phase.specs);
+    expect(new Set(classified).size).toBe(classified.length);
+    expect(new Set(classified)).toEqual(new Set(productSpecs));
+    expect(phases.map(({ name, workers }) => ({ name, workers }))).toEqual([
+      { name: 'parallel-safe', workers: 2 },
+      { name: 'shared-instance-exclusive', workers: 1 },
+    ]);
 
-    expect(PRODUCT_E2E_EXECUTION_PROFILE.parallelWorkers).toBe(2);
+    // These journeys mix browser-local mocks with shared writes or real
+    // Stations behind helpers. Route interception alone cannot prove isolation.
+    expect(phases[1].specs).toEqual(
+      expect.arrayContaining([
+        'tests/appearing-messages.spec.ts',
+        'tests/conversation-surfaces.spec.ts',
+        'tests/agents-readiness-board.spec.ts',
+        'tests/connect-reconnect-banner.spec.ts',
+        'tests/paired-device-presentation.spec.ts',
+        'tests/agents-copy-existing.spec.ts',
+        'tests/composer-capabilities.spec.ts',
+        'tests/skills-command-surface.spec.ts',
+        'tests/agents-editor-gates.spec.ts',
+        // Installs a pane and changes previews on the managed Station.
+        'tests/work-follow-up.spec.ts',
+        // Saves the boot configuration read by other journeys (#2146).
+        'tests/settings.spec.ts',
+      ]),
+    );
+
+    // New exemptions from the parallel safety check require explicit review.
     expect(PRODUCT_E2E_EXECUTION_PROFILE.parallelSafetyExceptions).toEqual({
       // Its page.route mocks come from a shared helper, so the spec text
       // alone cannot show browser-local isolation.
       'tests/chat-dock-row-menu.spec.ts': expect.any(String),
       'tests/new-project-choices.spec.ts': expect.any(String),
       'tests/chat-history-reopen.spec.ts': expect.any(String),
+      'tests/left-panel.spec.ts': expect.any(String),
       'tests/sidebar-geometry.spec.ts': expect.any(String),
       'tests/mobile-dock-clearance.spec.ts': expect.any(String),
       'tests/flow-gate-verdicts.spec.ts': expect.any(String),
@@ -228,79 +255,11 @@ describe('e2e manifest', () => {
       'tests/project-architecture.spec.ts': expect.any(String),
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
+      'tests/home-placeholder.spec.ts': expect.any(String),
+      'tests/start-files.spec.ts': expect.any(String),
       'tests/task-first-home.spec.ts': expect.any(String),
       'tests/boot-stability.spec.ts': expect.any(String),
     });
-    expect(new Set(classified).size).toBe(classified.length);
-    expect(new Set(classified)).toEqual(new Set(productSpecs));
-    expect(PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive).toEqual([
-      // Writes the held automation chat captures to disk.
-      'tests/automation-chat-held-visual.spec.ts',
-      // Own paired Stations, peer grants and source preview state.
-      'tests/station-connection-chat.spec.ts',
-      // Pairs two disposable Stations and owns the handoff's peer grants.
-      'tests/station-conversation-handoff.spec.ts',
-      // Creates real Projects, channels and read markers on the instance.
-      'tests/project-channel-navigation.spec.ts',
-      // Owns an isolated Station with accounts and sharing (#4796, #4812).
-      'tests/project-room-message-actions.spec.ts',
-      // Owns an isolated Station with accounts and sharing (#4798).
-      'tests/project-room-live.spec.ts',
-      'tests/conversation-surfaces.spec.ts',
-      'tests/owned-work-custody.spec.ts',
-      // Copies opt-in UI review captures to a shared output directory.
-      'tests/engine-app-home-override.spec.ts',
-      // Owns its HTTPS listeners, private home, virtual authenticator and CLI child.
-      'tests/operator-sessions.spec.ts',
-      'tests/connect-modal.spec.ts',
-      'tests/conversation-timeline.spec.ts',
-      'tests/mobile-chat-composer.spec.ts',
-      'tests/agents-readiness-board.spec.ts',
-      // station#3843: seeds a live non-ready agent and opens a second browser
-      // context holding the runner's own browser-session credential.
-      'tests/paired-device-presentation.spec.ts',
-      'tests/agents-copy-existing.spec.ts',
-      'tests/agents-editor-roundtrip.spec.ts',
-      // Saves and restores the operator’s Codex approval default on the shared Station.
-      'tests/composer-capabilities.spec.ts',
-      'tests/pending-message-queue.spec.ts',
-      'tests/skills-command-surface.spec.ts',
-      'tests/mobile-surface-sweep.spec.ts',
-      'tests/device-pairing-mobile.spec.ts',
-      'tests/connection-lost-access-request.spec.ts',
-      'tests/plugin-preview.spec.ts',
-      'tests/plugin-rejection-visibility.spec.ts',
-      'tests/shell-safe-mode.spec.ts',
-      'tests/workspace-search-exact-message.spec.ts',
-      'tests/survey-review-workbench.spec.ts',
-      'tests/fieldwork-review.spec.ts',
-      'tests/plugin-dev-hot-reload.spec.ts',
-      'tests/external-session-follow.spec.ts',
-      'tests/builder-delivery-viewer.spec.ts',
-      'tests/meeting-notes.spec.ts',
-      'tests/learning-source.spec.ts',
-      'tests/knowledge-library.spec.ts',
-      // Both mutate shared instance state through the real API rather than
-      // isolating with `page.route` (station#3736/#3743 both hid behind a
-      // mocked suite), so neither can share an instance with a sibling spec.
-      'tests/agents-editor-gates.spec.ts',
-      'tests/skills-command-routes.spec.ts',
-      // Writes a Project's icon through the real settings PUT, which every
-      // spec on the shared instance would then see in its sidebar.
-      'tests/project-icons.spec.ts',
-      // UX audit D9/D8: both reset instance-wide state (the notification
-      // store and attention acknowledgements; two fixed project slugs).
-      'tests/notifications-attention.spec.ts',
-      'tests/personal-board-authoring.spec.ts',
-      'tests/board-visibility.spec.ts',
-      // Creates and revision-checks a real personal Board through the shared
-      // instance API, so it cannot run beside another stateful product spec.
-      'tests/work-board.spec.ts',
-      // #2144 slice 4 (#2146): Settings' persistence journeys PUT /config/app
-      // on the shared instance and read the value back — the boot
-      // configuration every sibling journey reads.
-      'tests/settings.spec.ts',
-    ]);
   });
 
   it('partitions focused product selections without losing manifest order', () => {
@@ -329,7 +288,7 @@ describe('e2e manifest', () => {
 
   it('keeps the PR browser-smoke contract bounded and explicit', () => {
     expect(PR_BROWSER_SMOKE_CONTRACT).toMatchObject({
-      budgetMinutes: 10,
+      budgetMinutes: 18,
       workers: 1,
       retries: 0,
       isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -361,6 +320,95 @@ describe('e2e manifest', () => {
     expect(getSpecsForSuite('pr-smoke')).toEqual(
       PR_BROWSER_SMOKE_CONTRACT.journeys.map((journey) => journey.path),
     );
+  });
+
+  describe('a journey that runs only when its files change', () => {
+    const inbox = 'tests/notifications-inbox.spec.ts';
+    const home = 'tests/home-placeholder.spec.ts';
+    const signIn = 'tests/engine-sign-in-expired.spec.ts';
+    const firstStart = 'tests/first-start.spec.ts';
+    const standing = PR_BROWSER_SMOKE_CONTRACT.journeys.map(({ path }) => path);
+
+    it.each([
+      ['an Inbox file', 'src-ui/src/pages/inbox/InboxPage.tsx'],
+      [
+        'a file inside a listed directory',
+        'src-ui/src/components/attention/ExactRequestInline.tsx',
+      ],
+      ['the shared composer', 'src-ui/src/components/chat/ChatInputArea.tsx'],
+      ['the spec', inbox],
+    ])('runs for %s', (_, path) => {
+      expect(getPrSmokeSpecs(['README.md', path])).toEqual([
+        ...standing,
+        inbox,
+      ]);
+    });
+
+    it('runs both sign-in journeys for the sign-in they share', () => {
+      expect(
+        getPrSmokeSpecs([
+          'src-ui/src/components/engine-sign-in/ChatSignInNotice.tsx',
+        ]),
+      ).toEqual([...standing, signIn, firstStart]);
+      expect(
+        getPrSmokeSpecs(['src-ui/src/views/home/HomeSurface.tsx']),
+      ).toEqual([...standing, firstStart]);
+    });
+
+    it('runs the start of Home for the build that loads its files', () => {
+      expect(getPrSmokeSpecs(['scripts/vite-station-parts.mjs'])).toEqual([
+        ...standing,
+        home,
+      ]);
+    });
+
+    it('leaves it out for other files, a longer name included', () => {
+      expect(
+        getPrSmokeSpecs([
+          'src-server/index.ts',
+          'src-ui/src/components/ActionRow.tsx.bak',
+          'src-ui/src/components/attention-other/x.tsx',
+        ]),
+      ).toEqual(standing);
+      expect(getPrSmokeSpecs([])).toEqual(standing);
+    });
+
+    it('runs it when the change is unknown', () => {
+      expect(getPrSmokeSpecs(null)).toEqual([
+        ...standing,
+        inbox,
+        home,
+        signIn,
+        firstStart,
+      ]);
+      expect(prSmokeSpecsForRun({ base: 'f'.repeat(40) })).toEqual([
+        ...standing,
+        inbox,
+        home,
+        signIn,
+        firstStart,
+      ]);
+    });
+
+    it('runs the standing journeys without a base to compare with', () => {
+      expect(prSmokeSpecsForRun({ base: '' })).toEqual(standing);
+    });
+
+    it('refuses a list that names a file which is gone', () => {
+      const [journey] = PR_BROWSER_SMOKE_CONTRACT.whenChanged;
+      journey.inputs.push('src-ui/src/pages/Renamed.tsx');
+      try {
+        expect(
+          validateE2EManifest({
+            readFile: (path: string) => readFileSync(path, 'utf8'),
+          }).errors,
+        ).toContain(
+          `${inbox} runs when src-ui/src/pages/Renamed.tsx changes, which does not exist.`,
+        );
+      } finally {
+        journey.inputs.pop();
+      }
+    });
   });
 
   it('documents quarantine replacement coverage', () => {

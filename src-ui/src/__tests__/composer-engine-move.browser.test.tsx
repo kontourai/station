@@ -14,7 +14,7 @@ const controls = (fullToolbar = false): Plugin => ({
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
     };
     const names = [
       'ComposerIconAction',
@@ -32,6 +32,8 @@ const controls = (fullToolbar = false): Plugin => ({
       names.push('ComposerActionsMenu', 'VoiceOrb', 'FileAttachmentInput');
     }
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     // The shared Agent & model picker formats the context window with it.
     modules.SessionModelPicker +=
       ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';

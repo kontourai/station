@@ -27,6 +27,7 @@ function isStationCondition(item: BannerItem) {
     item.id.startsWith('chrome:connection:') ||
     item.id.startsWith('chrome:onboarding:') ||
     item.id === BANNER_IDS.homeRecovery ||
+    item.id === BANNER_IDS.dataFolder ||
     item.id.startsWith(`${BANNER_IDS.deferredCapability}:`)
   );
 }
@@ -50,6 +51,12 @@ function Condition({
       <p>{item.message}</p>
       {item.detail && (
         <p className="station-condition__detail">{item.detail}</p>
+      )}
+      {item.more && (
+        <details className="station-condition__detail">
+          <summary>Details</summary>
+          <span className="station-condition__more">{item.more}</span>
+        </details>
       )}
       {item.actions?.length ? (
         <div className="station-condition__actions">
@@ -143,7 +150,7 @@ export function StationDetailsHost() {
 }
 
 /** Explain a restriction where it affects work; details and repair stay in the Station control. */
-export function WorkspaceStationState() {
+export function WorkspaceStationState({ fallback }: { fallback?: string }) {
   const conditions = useStationConditions();
   const condition = conditions.find(
     (item) =>
@@ -153,10 +160,10 @@ export function WorkspaceStationState() {
       (item.priority >= BANNER_PRIORITY.connectionBlocking &&
         item.tone !== 'info'),
   );
-  if (!condition) return null;
+  if (!condition && !fallback) return null;
   return (
     <div className="workspace-station-state" role="status">
-      <span>{condition.message}</span>
+      <span>{condition?.message ?? fallback}</span>
       <Button size="sm" onClick={openStationDetails}>
         Review Station
       </Button>

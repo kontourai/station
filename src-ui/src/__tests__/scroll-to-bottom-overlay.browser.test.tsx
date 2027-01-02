@@ -880,7 +880,11 @@ async function rowControlAt(
 // column ends short of that gutter.
 test.each([
   ['390 touch dock', PHONE, { touch: true }],
-  ['390 touch chat workspace', PHONE, { touch: true, chatWorkspace: true }],
+  [
+    '390 touch chat workspace',
+    PHONE,
+    { touch: true, chatWorkspace: true, reducedMotion: 'no-preference' },
+  ],
 ] as const)(
   '(%s) it rises above a control of the transcript under its corner, still offered, and settles once that control has scrolled clear',
   async (_name, viewport, options) => {
@@ -924,7 +928,14 @@ test.each([
       await expect
         .poll(async () => (await box(page, '.chat-scroll-to-bottom')).y)
         .toBeLessThanOrEqual(copy.y - place.height);
+      await button(page).evaluate(async (element) => {
+        await Promise.all(
+          element.getAnimations().map((motion) => motion.finished),
+        );
+      });
       const risen = await box(page, '.chat-scroll-to-bottom');
+      await frames(page, 6);
+      expect(await box(page, '.chat-scroll-to-bottom')).toEqual(risen);
       expect(risen.x, 'it rises straight up').toBe(place.x);
       expect(overlaps(copy, risen), 'it has left the control').toBe(false);
       // The whole of the control's target is its own.

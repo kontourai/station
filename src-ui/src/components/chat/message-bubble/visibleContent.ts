@@ -1,15 +1,16 @@
+import { interruptionLine } from '@kontourai/station-contracts/session-attention';
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
-  FORCED_STOP_REASON,
-  STALL_FORCED_STOP_REASON,
+  interruptedWorkOf,
+  SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+  stoppedTurnReason,
   TURN_ENGINE_ENDED_CONTINUE_PROMPT,
-  TURN_ENGINE_ENDED_MESSAGE,
-  TURN_INTERRUPTED_MESSAGE,
   turnInterruptedContinueBoundaryId,
 } from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatMessage } from '../../../types';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
+import { oncePerMessage } from '../oncePerMessage';
 import {
   isToolCallPart,
   type RunBlock,
@@ -105,64 +106,21 @@ export function endedTurnMarker(
   return outcome === 'completed' ? 'No reply' : undefined;
 }
 
-/** A stop with no reason worth showing: the person's own Stop. */
-const PLAIN_STOP_REASONS = new Set([
-  'interrupted',
-  'stopped',
-  'cancelled',
-  'canceled',
-]);
-
-/** Short lines for the stop reasons engines and Station write as tokens. */
-const STOP_REASON_LINES: Record<string, string> = {
-  'engine-restarted': 'The agent restarted',
-  'engine-ended-before-start': 'The agent exited before starting',
-  superseded: 'Replaced by a newer message',
-  [TURN_INTERRUPTED_MESSAGE]: 'Station restarted mid-turn',
-};
-
-/**
- * Who stopped the turn: Station's record, or, for a forced Stop from before
- * that record existed, the reason the forced Stop wrote (the plain one is
- * only ever the person's).
- */
-function stoppedBy(
-  msg: Pick<ChatMessage, 'turnStoppedBy'>,
-  reason: string | undefined,
-): ChatMessage['turnStoppedBy'] {
-  if (msg.turnStoppedBy) return msg.turnStoppedBy;
-  if (reason === FORCED_STOP_REASON) return 'person';
-  if (reason === STALL_FORCED_STOP_REASON) return 'stall';
-  return undefined;
-}
-
 /**
  * Why a stopped turn with nothing to show stopped, when it was not the
- * person's own Stop: a second line under "Stopped". Station's own record of
- * who stopped it wins; otherwise the engine's reason, as a known short line
- * or as written, cut to one line (its full text is the tooltip).
+ * person's own Stop: a second line under "Canceled", in the words the
+ * transcript uses when a stopped turn has text (`stoppedTurnReason`).
  */
 export function endedTurnStopDetail(
   msg: Pick<ChatMessage, 'turnEnded' | 'turnEndedReason' | 'turnStoppedBy'>,
 ): { text: string; title?: string } | undefined {
   if (msg.turnEnded !== 'aborted') return;
-  const reason = msg.turnEndedReason?.trim();
-  const by = stoppedBy(msg, reason);
-  if (by === 'person') return;
-  const text =
-    by === 'stall'
-      ? 'No progress for too long'
-      : by === 'restart'
-        ? 'Station restarted mid-turn'
-        : reason && !PLAIN_STOP_REASONS.has(reason)
-          ? (STOP_REASON_LINES[reason] ?? reason)
-          : undefined;
+  const text = stoppedTurnReason(msg.turnEndedReason, msg.turnStoppedBy);
   if (!text) return;
-  // A reason with no short line of its own is the tooltip, in full.
-  return reason &&
-    reason !== text &&
-    !PLAIN_STOP_REASONS.has(reason) &&
-    !(reason in STOP_REASON_LINES)
+  // A sentence that a short line stands for is the tooltip, in full, unless
+  // the line already says all of it.
+  const reason = msg.turnEndedReason?.trim();
+  return reason?.includes(' ') && reason !== text && !interruptedWorkOf(reason)
     ? { text, title: reason }
     : { text };
 }
@@ -181,12 +139,10 @@ export function interruptionNoticeReason(
 
 /**
  * What the transcript's marker says for an interruption notice, from the
- * reason recovery stored. The two reasons Station writes each get a short
- * label for what happened: its own restart (boot recovery settles a turn
- * whose Station process ended), or the engine ending under a Station that
- * kept running. Any other stored reason is not restated as either: the
- * marker says only that the work was interrupted and keeps the stored text
- * as its folded detail.
+ * reason recovery stored: the words the Inbox, Home and the phone use
+ * (`INTERRUPTION_SENTENCES`). A reason Station does not write is not restated
+ * as one of them: the marker says only that the work was interrupted and keeps
+ * the stored text as its folded detail.
  */
 export function interruptionMarker(reason: string | undefined): {
   label: string;
@@ -194,14 +150,12 @@ export function interruptionMarker(reason: string | undefined): {
   detail?: string;
 } {
   const stored = reason?.trim();
-  if (!stored || stored === TURN_INTERRUPTED_MESSAGE)
-    return { label: 'Interrupted when Station restarted' };
-  if (stored === TURN_ENGINE_ENDED_MESSAGE)
-    return {
-      label: 'Interrupted when the agent exited',
-      note: 'Nothing is running now.',
-    };
-  return { label: 'Interrupted', detail: stored };
+  const work = stored ? interruptedWorkOf(stored) : 'working';
+  if (!work) return { label: 'Interrupted', detail: stored };
+  return {
+    label: interruptionLine(work),
+    ...(work.startsWith('agent') ? { note: 'Nothing is running now.' } : {}),
+  };
 }
 
 /**
@@ -231,7 +185,7 @@ function interruptedContinuationNote(
     // The engine-ended prompt is sent when Station kept running.
     label:
       msg.content?.trim() === TURN_ENGINE_ENDED_CONTINUE_PROMPT
-        ? 'Continued after the agent exited'
+        ? 'Continued after the agent stopped'
         : 'Continued after restart',
     // Station wrote the prompt either way. It says so, and says when it
     // also pressed Continue itself (#4512).
@@ -240,6 +194,12 @@ function interruptedContinuationNote(
       : 'Station asked the agent to check its work first',
   };
 }
+
+/** The prompt Continue sends after a sign-in; only its text tells it. */
+const continuesAfterSignIn = oncePerMessage(
+  (msg: Pick<ChatMessage, 'content'>) =>
+    msg.content?.trim() === SIGNED_IN_AGAIN_CONTINUE_PROMPT,
+);
 
 /**
  * The marker for a message Station sent into the chat itself, or undefined
@@ -264,6 +224,12 @@ export function stationSentNote(
   const continued = interruptedContinuationNote(msg);
   if (continued) return { kind: 'continued', ...continued };
   if (msg.role !== 'user') return;
+  if (continuesAfterSignIn(msg))
+    return {
+      kind: 'continued',
+      label: 'Continued after signing in',
+      summary: 'Station asked the agent to check its work first',
+    };
   if (msg.stationMemoryContinuation)
     return {
       kind: 'continued',
@@ -321,7 +287,7 @@ export function isStationMarkerRow(
 /**
  * Drops the restart notice recovery writes after a turn Station's restart
  * cut off (`[SYSTEM_EVENT] [TURN_INTERRUPTED] …`) when the row just above it
- * already says so: an empty row reads "Stopped / Station restarted mid-turn",
+ * already says so: an empty row reads "Canceled" with the same words below,
  * or a legacy row contains the notice text. Partial answers retain their
  * separate notice without appending recovery text to the answer. A dropped
  * notice's interrupted-turn boundary moves to the row that now says it, so
@@ -330,7 +296,7 @@ export function isStationMarkerRow(
  * The notice is also dropped when the recorded turn right after it is its
  * own continuation: that row's marker ("Continued after restart") states
  * both facts, so the transcript shows one marker, not two. Only a notice
- * with one of Station's two known reasons folds this way; any other stored
+ * with one of Station's own reasons folds this way; any other stored
  * reason keeps its own row.
  */
 export function withoutRepeatedRestartNotice<
@@ -365,7 +331,8 @@ export function withoutRepeatedRestartNotice<
     const repeated =
       notice !== undefined &&
       previous?.role === 'assistant' &&
-      (endedTurnStopDetail(previous)?.text === 'Station restarted mid-turn' ||
+      (endedTurnStopDetail(previous)?.text ===
+        interruptionMarker(notice).label ||
         Boolean(notice.trim() && previous.content?.includes(notice.trim())));
     if (!repeated) {
       kept.push(message);

@@ -1,0 +1,7 @@
+{
+  "revision": "28d2a5f52c215e861926ec7b777ba89dccd5585e",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Library limits paragraph: checked the 503 codes (library-filesystem-unsupported with fsType, library-proc-unavailable, library-coarse-timestamps) and the warning log against respondError and ProjectLibraryUnavailableError reasons, and the route test.","inputs":["docs/reference/api.md"]}
+  ]
+}

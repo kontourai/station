@@ -49,19 +49,15 @@ function renderPicker(
   agentConnections = [managed, ready, unready],
 ) {
   const setForm = vi.fn<Dispatch<SetStateAction<AgentFormData>>>();
-  const onEngineKindChange = vi.fn();
   render(
     <AgentEditorEngineSelection
       form={form}
       setForm={setForm}
       locked={false}
       agentConnections={agentConnections}
-      engineKind={form.execution.agentConnectionId ? 'cli' : 'model'}
-      onEngineKindChange={onEngineKindChange}
-      stationConnectionId={managed.id}
     />,
   );
-  return { setForm, onEngineKindChange };
+  return { setForm };
 }
 
 function enginePicker() {
@@ -125,11 +121,11 @@ describe('Agent engine selection', () => {
   });
 
   test.each([
-    [unready.id, ready.id, 'cli'],
-    [ready.id, '', 'model'],
+    [unready.id, ready.id],
+    [ready.id, ''],
   ])(
     'switching from %s to %s preserves the Agent’s authored settings',
-    (from, to, kind) => {
+    (from, to) => {
       const authored = formFromAgent({
         slug: 'writer',
         name: 'Writer',
@@ -142,10 +138,9 @@ describe('Agent engine selection', () => {
           runtimeOptions: { previous: true },
         },
       });
-      const { setForm, onEngineKindChange } = renderPicker(authored);
+      const { setForm } = renderPicker(authored);
       fireEvent.change(enginePicker(), { target: { value: to } });
 
-      expect(onEngineKindChange).toHaveBeenCalledExactlyOnceWith(kind);
       expect(setForm).toHaveBeenCalledTimes(1);
       const update = setForm.mock.calls[0]?.[0];
       if (typeof update !== 'function')

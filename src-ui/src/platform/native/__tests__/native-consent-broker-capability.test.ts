@@ -84,6 +84,31 @@ describe('native consent broker host capability', () => {
     ).toEqual([]);
   });
 
+  it("keeps the host's refusal code and message instead of stringifying the object", async () => {
+    const adapter = new TauriNativePlatformAdapter({
+      invoke: async (command) => {
+        if (command === 'native_capability_report')
+          return {
+            platform: 'macos',
+            capabilities: BROKER_REPORT.capabilities,
+          } as never;
+        throw {
+          code: 'consent_review_in_progress',
+          message: 'another approval is already open; finish it first',
+        };
+      },
+      listen: async () => () => {},
+    });
+    await adapter.getCapabilityReport();
+
+    await expect(adapter.reviewConsentNatively('txn-1')).resolves.toEqual({
+      status: 'error',
+      command: 'review-consent-natively',
+      code: 'consent_review_in_progress',
+      message: 'another approval is already open; finish it first',
+    });
+  });
+
   it('reports an error rather than a settled status when the host returns an unexpected shape', async () => {
     const calls: Array<{ command: string; args?: unknown }> = [];
     const adapter = adapterFor(BROKER_REPORT, calls, { notAStatus: true });

@@ -1,0 +1,47 @@
+{
+  "revision": "c848f857c8c2cf70036ca1a5ee9f68a1dd337db3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Re-read the first load paragraph against ConversationBody and ChatEmptyState after adding the failed check sentence. Resync, Retry, Start new chat and the pending draft rules are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/StartStationMenu.css","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The only change passes showInvitation to the empty state: false while the open check has failed. Ownership of the body, relay and connection handling, troubleshooting entry points, visual replies and view requests is unchanged. The composer guide now says the empty transcript does not invite a message until a check succeeds.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added cases for a failed open: no invitation, the invitation returns after a successful check, messages already on screen stay, and the offer to connect a model stays. These match the composer guide's loading and failed check paragraph.","inputs":["src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Create project and Manage fleet now share one action row class. The Project form, cancel behavior, fleet handoff and destination rules described in the composer guide are unchanged.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Changes only the Project and Station menus' action row and the filter's inline padding. Opened both New chat captures: neither shows a menu, so the before frame stays historical and the after frame still matches the phone draft.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Changes only the Project and Station menus' action row and the filter's inline padding. Opened both New chat captures: neither shows a menu, so the before frame stays historical and the after frame still matches the phone draft.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Changes only the Project and Station menus' action row and the filter's inline padding. Opened both New chat captures: neither shows a menu, so the before frame stays historical and the after frame still matches the phone draft.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the Send again rationale changed: its model stream now fails after the turn is admitted instead of answering HTTP 500. Buckets, selections, spec ownership and the pull request smoke set are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Only the Send again rationale changed: its model stream now fails after the turn is admitted instead of answering HTTP 500. Buckets, selections, spec ownership and the pull request smoke set are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Only the Send again rationale changed: its model stream now fails after the turn is admitted instead of answering HTTP 500. Buckets, selections, spec ownership and the pull request smoke set are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only the Send again rationale changed: its model stream now fails after the turn is admitted instead of answering HTTP 500. Buckets, selections, spec ownership and the pull request smoke set are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Only the Send again rationale changed: its model stream now fails after the turn is admitted instead of answering HTTP 500. Buckets, selections, spec ownership and the pull request smoke set are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Added a way for a held stream to end with an error frame. The local HTTP fixture and the pull request smoke chat's normal reply path are unchanged.","inputs":["tests/helpers/ollama-fixture.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Chat press now uses the shared Agent page helper. Coverage, account requirement and lane are unchanged. This spec was not run here because it needs a signed-in CLI.","inputs":["tests/agents-new-cli-turn.spec.ts"]}
+  ]
+}

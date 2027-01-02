@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'vitest';
+import type { OrchestrationSessionSummary } from '../orchestration.js';
 import type { ProviderSession } from '../provider.js';
 import {
+  ENGINE_ERROR_LEAD,
+  failureCause,
+  orchestrationLifecycleLabel,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
+  sessionLadderWord,
 } from '../session-attention.js';
 import { SESSION_LIFECYCLE_STATES } from '../session-lifecycle.js';
 
@@ -42,6 +47,121 @@ function* allSubjects(): Generator<SessionAttentionSubject> {
 }
 
 describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
+  test.each([true, false])(
+    'a current loss stays Blocked across transport closure (answerable %s)',
+    (answerable) => {
+      const observedAt = '2026-12-20T00:00:00.000Z';
+      const session: OrchestrationSessionSummary = {
+        threadId: 'session',
+        provider: 'claude',
+        controlMode: 'station-owned',
+        createdAt: observedAt,
+        updatedAt: observedAt,
+        isLoaded: false,
+        isPersisted: true,
+        eventCount: 3,
+        lifecycleState: 'blocked',
+        status: 'closed',
+        answerability: answerable
+          ? { answerable: true }
+          : {
+              answerable: false,
+              qualification: 'provider_absent',
+              observedBy: 'station',
+              observedAt,
+            },
+        turnObservationLost: {
+          boundaryId: 'b',
+          providerTurnId: 't',
+          invocationId: 'i',
+        },
+      };
+      expect(sessionAttentionDisposition(session)).toEqual({
+        state: 'awaiting',
+        via: 'blocked',
+      });
+      expect(orchestrationLifecycleLabel(session)).toBe('Needs attention');
+      expect(sessionLadderWord(session)).toBe('Blocked');
+      expect(
+        orchestrationLifecycleLabel({
+          ...session,
+          turnObservationLost: undefined,
+          pendingReview: true,
+        }),
+      ).toBe('Completed');
+      expect(
+        orchestrationLifecycleLabel({
+          ...session,
+          turnObservationLost: undefined,
+          lifecycleState: 'idle',
+        }),
+      ).toBe('Completed');
+    },
+  );
+
+  // Only recovery writes this triple. An orderly Station stop also closes the
+  // connection, which used to file the cut-off work under finished.
+  describe('work recovery recorded as cut off', () => {
+    const cutOff = {
+      lifecycleState: 'needs_input',
+      transitionReason: 'runtime_exit',
+      transitionSource: 'system_recovery',
+      threadId: 'session',
+    } as const;
+
+    test.each(['ready', 'closed'] as const)(
+      'still needs the person when the connection is %s',
+      (status) => {
+        const at = '2026-12-23T00:00:00.000Z';
+        const session: OrchestrationSessionSummary = {
+          ...cutOff,
+          status,
+          provider: 'acp',
+          controlMode: 'station-owned',
+          createdAt: at,
+          updatedAt: at,
+          isLoaded: false,
+          isPersisted: true,
+          eventCount: 3,
+          answerability: { answerable: true },
+        };
+        expect(sessionAttentionDisposition(session)).toEqual({
+          state: 'awaiting',
+          via: 'needs_input',
+        });
+        expect(orchestrationLifecycleLabel(session)).toBe('Needs attention');
+        expect(sessionLadderWord(session)).toBe('Interrupted');
+      },
+    );
+
+    test('is dealt with once a newer session carries the chat on', () => {
+      for (const status of ['ready', 'closed'] as const)
+        expect(
+          sessionAttentionDisposition({
+            ...cutOff,
+            status,
+            currentSessionId: 'session:next',
+          }),
+        ).toEqual({ state: 'finished' });
+    });
+
+    test('is not read into a session that finished, was stopped or waited for an answer', () => {
+      for (const other of [
+        { ...cutOff, lifecycleState: 'idle' as const },
+        {
+          ...cutOff,
+          lifecycleState: 'canceled' as const,
+          transitionSource: 'runtime' as const,
+        },
+        { ...cutOff, transitionSource: 'runtime' as const },
+        { ...cutOff, transitionReason: 'input_requested' as const },
+      ])
+        expect(
+          sessionAttentionDisposition({ ...other, status: 'closed' }),
+        ).toEqual({ state: 'finished' });
+    });
+  });
+
   test('`failed` outranks everything — including a closed transport status and a sticky pendingReview (#1296)', () => {
     for (const subject of allSubjects()) {
       if (subject.lifecycleState !== 'failed') continue;
@@ -127,5 +247,44 @@ describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
         state: 'active',
       });
     }
+  });
+});
+
+test('a list gets the cause of a failure without the words every one begins with', () => {
+  expect(failureCause(`${ENGINE_ERROR_LEAD}rate limit`)).toBe('Rate limit');
+  expect(failureCause('The engine exited with code 1.')).toBe(
+    'The engine exited with code 1.',
+  );
+  expect(failureCause(ENGINE_ERROR_LEAD)).toBe(ENGINE_ERROR_LEAD);
+});
+
+describe('a queue waiting for a model', () => {
+  const held = (patch: Partial<OrchestrationSessionSummary>) =>
+    orchestrationLifecycleLabel({
+      threadId: 'session',
+      lifecycleState: 'idle',
+      answerability: { answerable: true },
+      heldQueue: { model: 'opus' },
+      provider: 'claude',
+      controlMode: 'station-owned',
+      status: 'ready',
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 3,
+      createdAt: '2026-08-30T00:00:00.000Z',
+      updatedAt: '2026-08-30T00:00:00.000Z',
+      ...patch,
+    });
+
+  test('needs the person once no turn runs, and never hides a failure', () => {
+    expect(held({})).toBe('Needs attention');
+    expect(held({ lifecycleState: 'running', hasActiveTurn: false })).toBe(
+      'Needs attention',
+    );
+    expect(held({ lifecycleState: 'running', hasActiveTurn: true })).toBe(
+      'Running',
+    );
+    expect(held({ lifecycleState: 'failed' })).toBe('Failed');
+    expect(held({ heldQueue: undefined })).toBe('Completed');
   });
 });

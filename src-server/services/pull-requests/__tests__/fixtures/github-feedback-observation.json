@@ -123,20 +123,24 @@
                   {
                     "databaseId": 9001,
                     "author": {
+                      "__typename": "User",
                       "login": "alice"
                     },
                     "body": "The null check is missing here.",
                     "url": "https://github.com/acme/widgets/pull/42#discussion_r9001",
-                    "createdAt": "2026-11-10T10:00:00Z"
+                    "createdAt": "2026-11-10T10:00:00Z",
+                    "authorAssociation": "MEMBER"
                   },
                   {
                     "databaseId": 9002,
                     "author": {
+                      "__typename": "User",
                       "login": "bob"
                     },
                     "body": "Agreed, please add it.",
                     "url": "https://github.com/acme/widgets/pull/42#discussion_r9002",
-                    "createdAt": "2026-11-10T11:00:00Z"
+                    "createdAt": "2026-11-10T11:00:00Z",
+                    "authorAssociation": "MEMBER"
                   }
                 ]
               }
@@ -154,11 +158,13 @@
                   {
                     "databaseId": 9003,
                     "author": {
+                      "__typename": "User",
                       "login": "alice"
                     },
                     "body": "Fixed already.",
                     "url": "https://github.com/acme/widgets/pull/42#discussion_r9003",
-                    "createdAt": "2026-11-10T10:05:00Z"
+                    "createdAt": "2026-11-10T10:05:00Z",
+                    "authorAssociation": "MEMBER"
                   }
                 ]
               }
@@ -176,11 +182,13 @@
                   {
                     "databaseId": 9004,
                     "author": {
+                      "__typename": "User",
                       "login": "alice"
                     },
                     "body": "Old line.",
                     "url": "https://github.com/acme/widgets/pull/42#discussion_r9004",
-                    "createdAt": "2026-11-10T10:06:00Z"
+                    "createdAt": "2026-11-10T10:06:00Z",
+                    "authorAssociation": "MEMBER"
                   }
                 ]
               }
@@ -198,11 +206,13 @@
                   {
                     "databaseId": 9005,
                     "author": {
+                      "__typename": "User",
                       "login": "bob"
                     },
                     "body": "Mention the backoff.",
                     "url": "https://github.com/acme/widgets/pull/42#discussion_r9005",
-                    "createdAt": "2026-11-10T10:07:00Z"
+                    "createdAt": "2026-11-10T10:07:00Z",
+                    "authorAssociation": "MEMBER"
                   }
                 ]
               }
@@ -214,15 +224,18 @@
             {
               "databaseId": 7001,
               "author": {
+                "__typename": "User",
                 "login": "alice"
               },
               "state": "CHANGES_REQUESTED",
               "submittedAt": "2026-11-10T10:08:00Z",
               "url": "https://github.com/acme/widgets/pull/42#pullrequestreview-7001",
-              "body": "Please add the null check before merging."
+              "body": "Please add the null check before merging.",
+              "authorAssociation": "MEMBER"
             }
           ]
-        }
+        },
+        "isCrossRepository": false
       }
     }
   }

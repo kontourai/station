@@ -91,10 +91,14 @@ function isolatedEnv(
 }
 
 describe('verifyEnrolment against the real engine CLIs', () => {
-  for (const [engine, binary] of [
-    ['claude', 'claude'],
-    ['codex', 'codex'],
-  ] as ReadonlyArray<[EnrolmentEngine, string]>) {
+  for (const [engine, binary, inheritedLogins] of [
+    [
+      'claude',
+      'claude',
+      ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN'],
+    ],
+    ['codex', 'codex', ['CODEX_ACCESS_TOKEN']],
+  ] as ReadonlyArray<[EnrolmentEngine, string, string[]]>) {
     test(`${engine}: an empty config home reads as unauthenticated, not unknown`, async ({
       skip,
     }) => {
@@ -114,7 +118,17 @@ describe('verifyEnrolment against the real engine CLIs', () => {
       let statusEnv: NodeJS.ProcessEnv | undefined;
       const result = await verifyEnrolment(engine, home, {
         ...defaultDeps,
-        env: fixtureEnv,
+        // #6857: a login Station inherited is not this account's. Either
+        // program would otherwise answer "signed in" on it.
+        env: {
+          ...fixtureEnv,
+          ...Object.fromEntries(
+            inheritedLogins.map((name) => [
+              name,
+              'fixture-only-synthetic-value',
+            ]),
+          ),
+        },
         execFile: (command, args, options) => {
           statusEnv = options.env;
           return defaultDeps.execFile(command, args, options);
@@ -131,8 +145,9 @@ describe('verifyEnrolment against the real engine CLIs', () => {
         )?.[1],
       );
       expect(
-        Object.keys(statusEnv ?? {}).filter((name) =>
-          /(?:API.?KEY|TOKEN|SECRET|CREDENTIAL|AUTH)/i.test(name),
+        Object.entries(statusEnv ?? {}).filter(
+          ([name, value]) =>
+            value && /(?:API.?KEY|TOKEN|SECRET|CREDENTIAL|AUTH)/i.test(name),
         ),
       ).toEqual([]);
       expect(

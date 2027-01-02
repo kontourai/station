@@ -1,4 +1,39 @@
 import { expect, type Page } from '@playwright/test';
+import { rejectUnexpectedFixtureRequest } from './fixture-audit';
+import { CODING_LAYOUT } from './orchestration';
+
+/**
+ * Answers the mocked `dev` Project's layout list and its `code` layout with
+ * the same declared stack, Chat in its centre. Built-in Coding links redirect
+ * to Chat; a declared stack still owns the rail, the phone tool picker and its
+ * drill-ins. Call it after `seedOrchestrationRoutes`, whose built-in Coding
+ * records it replaces, and name drill-ins by descriptor ids that the seeded
+ * pane catalog issues.
+ */
+export async function seedDeclaredDevStack(
+  page: Page,
+  drillIns: readonly string[],
+) {
+  const layout = {
+    ...CODING_LAYOUT,
+    type: 'dev-stack',
+    // Names the stack's landmark, which `codingNavigation` looks up.
+    name: 'Coding',
+    primary: 'chat',
+    presentation: 'stack',
+    drillIns,
+  };
+  for (const [path, data] of [
+    ['layouts', [layout]],
+    ['layouts/code', layout],
+  ] as const) {
+    await page.route(`**/api/projects/dev/${path}`, (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({ json: { success: true, data } });
+    });
+  }
+}
 
 /**
  * The Coding layout lands on its Chat page; every pane is a drill-in picked
@@ -83,11 +118,18 @@ export async function selectCodingPane(page: Page, name: string | RegExp) {
   if (mobile) await picker.click();
   const item = codingViewItem(page, name).first();
   await expect(item).toBeVisible({ timeout: 20_000 });
-  const label = mobile ? await item.locator('span').first().innerText() : '';
+  const label = mobile
+    ? await item.locator('.coding-workbench__tool-label').innerText()
+    : '';
   await item.click();
   if (mobile) {
     await expect(page.getByRole('dialog', { name: 'Tools' })).toBeHidden();
-    await expect(picker).toContainText(label);
+    // The picker is the pane's glyph and a caret: its name says the pane,
+    // and the head's title shows it.
+    await expect(picker).toHaveAccessibleName(`Switch tool, current: ${label}`);
+    await expect(
+      page.getByRole('heading', { name: label, exact: true }),
+    ).toBeVisible();
     await expect(
       page.locator('.coding-workbench__page--drill-in'),
     ).toHaveAttribute('data-active', 'true');

@@ -22,12 +22,14 @@ import type {
   AutomationJobAdmission,
   AutomationTargetAdmission,
   JobProposalApproval,
+  JobTakeOver,
 } from '../../routes/operations/scheduler.js';
 import {
   type AgentScheduleActor,
   type AgentSchedulePerson,
   type AgentScheduleRoutesDeps,
   createJobProposalApproval,
+  personMayEnd,
 } from '../../routes/orchestration/agent-schedule.js';
 import type {
   AutomationProposalOperator,
@@ -37,6 +39,7 @@ import {
   isOperatorAtHostNotAgent,
   requestMayBeAnAgent,
 } from '../../security/coding-authority.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import {
   type AutomationProposalStore,
@@ -44,16 +47,21 @@ import {
   automationProposalForSurface,
 } from '../../services/automation/automation-proposals.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
-import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import { isOperatorOwner } from '../../services/identity/operator-owner.js';
 import {
   type AgentScheduleStore,
   AgentWakeUpDelivery,
   type WakeUpRecord,
 } from '../../services/orchestration/agent-schedule.js';
 import type { SessionReadScope } from '../../services/orchestration/orchestration-service.js';
+import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+} from '../../services/orchestration/somebody-elses-part.js';
 import type { ThreadInboxDelivery } from '../../services/orchestration/thread-inbox.js';
 import type { ProjectPrincipalAction } from '../../services/projects/project-principal-permission.js';
 import { stationControlScopeRefusal } from '../../tools/station-control-policy.js';
+import { callerActsForRecordedOwner } from '../../tools/station-control-shared.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type {
   StationControlDispatchScope,
@@ -70,6 +78,17 @@ export interface AgentScheduleOrchestrationReads {
     threadId: string,
     userId: string | undefined,
     tenant: TenantExecutionContext | undefined,
+    narrowed: boolean,
+  ): boolean;
+  canUserEndSession(
+    threadId: string,
+    userId: string | undefined,
+    tenant: TenantExecutionContext | undefined,
+    narrowed: boolean,
+  ): boolean;
+  ownerWritesInSomebodyElses(
+    threadId: string,
+    userId: string | undefined,
   ): boolean;
   currentConversationSessionId(conversationId: string): string;
   readUsageLimitRecovery(threadId: string): Promise<
@@ -85,6 +104,14 @@ export interface AgentScheduleOrchestrationReads {
 
 export interface AgentScheduleCompositionDeps {
   readonly store: AgentScheduleStore | undefined;
+  /**
+   * Whether a stored principal id is the operator's: the operator, a device
+   * of theirs, or a removed one (`isOperatorOwnerId`). A job one of the
+   * operator's devices made stays the operator's. Absent: ids compare exactly.
+   */
+  readonly isOperatorOwnerId?: (principalId: string) => boolean;
+  /** The Agent that answers in a chat, by its public id, if Station knows. */
+  agentOfConversation?(conversationId: string): Promise<string | undefined>;
   /** Absent (hosted, or it could not start): check-backs are unavailable. */
   readonly threadInbox: Pick<ThreadInboxDelivery, 'submit'> | undefined;
   readonly scope: StationControlDispatchScope | undefined;
@@ -152,7 +179,11 @@ export interface AutomationProposalCompositionDeps {
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
   /** #5869: whether the `automation-steps` preview is on; absent means off. */
   stepsEnabled?(): boolean;
+  observationsPreview?: AutomationProposalRoutesDeps['observationsPreview'];
+  actionsPreview?: AutomationProposalRoutesDeps['actionsPreview'];
   newItemsPreview?: AutomationProposalRoutesDeps['newItemsPreview'];
+  conversationSessionIds?: AutomationProposalRoutesDeps['conversationSessionIds'];
+  ruleChatRefusal?: AutomationProposalRoutesDeps['ruleChatRefusal'];
   /** #5869: whether a rule's Agent runs on an engine that may run steps. */
   steppedEngine?: SteppedEngineCheck;
 }
@@ -174,6 +205,11 @@ export interface AgentScheduleComposition {
   /** #2377 slice D: who an untargeted job created by this request runs as. */
   readonly jobOwner: (c: Context) => SchedulerAutomationCreator | undefined;
   maySetProjectJob(projectId: string, creatorId: string): boolean;
+  /** Whether a request acts for the Station's owner: they, or their Agent. */
+  readonly actsForOwner: (c: Context) => boolean;
+  /** The owner in person takes over a job that won't run. */
+  readonly mayTakeOver: (c: Context) => boolean;
+  readonly takeOver: JobTakeOver;
   /** The scheduler routes' rule for acting on a job with a stored target. */
   readonly admitAutomationJob: AutomationJobAdmission;
   readonly mayReadAutomationRun: (
@@ -271,6 +307,16 @@ function admitAutomationTargetFor(
       };
     if (
       target.kind === 'conversation' &&
+      requester.writesInSomebodyElses?.(target.conversationId)
+    )
+      return {
+        ok: false,
+        status: 403,
+        code: SOMEBODY_ELSES_PART_CODE,
+        error: SOMEBODY_ELSES_PART_COPY,
+      };
+    if (
+      target.kind === 'conversation' &&
       !requester.mayMutate(target.conversationId)
     )
       return {
@@ -279,7 +325,16 @@ function admitAutomationTargetFor(
         code: 'automation_target_not_found',
         error: 'Conversation not found.',
       };
-    return { ok: true, createdBy: { userId: requester.userId } };
+    return {
+      ok: true,
+      createdBy: {
+        userId: requester.userId,
+        // RD-1: runs keep the standing of the device that created them.
+        ...(isNarrowedDeviceRequest(c.req.raw)
+          ? { standing: 'narrowed' as const }
+          : {}),
+      },
+    };
   };
 }
 
@@ -306,7 +361,15 @@ function jobOwnerFor(
       };
     }
     const requester = person(c);
-    return requester ? { userId: requester.userId } : undefined;
+    return requester
+      ? {
+          userId: requester.userId,
+          // RD-1: runs keep the standing of the device that created them.
+          ...(isNarrowedDeviceRequest(c.req.raw)
+            ? { standing: 'narrowed' as const }
+            : {}),
+        }
+      : undefined;
   };
 }
 
@@ -318,14 +381,16 @@ function jobOwnerFor(
  *
  * - An agent: only an automation targeting its own conversation (never a
  *   dedicated one, which is a person's).
- * - A person: one who may send to the target conversation now; for a
- *   dedicated target whose conversation has not started yet, only its
+ * - A person: one who may send to the target conversation now, or, to pause
+ *   or delete it, one who may end what goes there; for a dedicated target whose conversation has not started yet, only its
  *   creator.
  */
 function admitAutomationJobFor(
   person: (c: Context) => AgentSchedulePerson | undefined,
+  sameOwner: SameOwner,
+  isOwner: (principalId: string) => boolean,
 ): AutomationJobAdmission {
-  return (c, job) => {
+  return (c, job, ending = false) => {
     const conversationId = job.target?.conversationId;
     const owner = job.createdBy?.userId;
     if (requestMayBeAnAgent(c.req.raw)) {
@@ -334,7 +399,8 @@ function admitAutomationJobFor(
       // #2377 slice D: an untargeted job's runs act as its owner, so only
       // an agent acting for that same person may change or run it.
       if (!job.target)
-        return owner !== undefined && authority.caller.principal?.id === owner
+        return owner !== undefined &&
+          sameOwner(authority.caller.principal?.id, owner)
           ? { ok: true }
           : TARGET_OUT_OF_SCOPE;
       const own = authority.caller.conversationId ?? authority.caller.sessionId;
@@ -350,21 +416,26 @@ function admitAutomationJobFor(
         code: 'automation_target_person_required',
         error: 'Sign in again to change this automation.',
       };
+    // One that won't run is the owner's to sort out, wherever it was to land.
+    if (job.wontRun && isOwner(requester.userId))
+      return { ok: true, operatorOverride: true };
     // #2377 slice D, owner decision 2026-11-16: the operator in person (the
     // operator credential or home-possession, never an agent, never an owner
     // device) may manage ANY owned untargeted job. Its runs still act as the
     // job's recorded owner, never as the operator.
     if (
       conversationId === undefined &&
-      requester.userId !== job.createdBy?.userId &&
+      !sameOwner(requester.userId, job.createdBy?.userId) &&
       !job.target &&
       isOperatorAtHostNotAgent(c.req.raw)
     )
       return { ok: true, operatorOverride: true };
     const allowed =
       conversationId !== undefined
-        ? requester.mayMutate(conversationId)
-        : requester.userId === owner;
+        ? ending
+          ? personMayEnd(requester, conversationId)
+          : requester.mayMutate(conversationId)
+        : sameOwner(requester.userId, owner);
     return allowed
       ? { ok: true }
       : {
@@ -376,9 +447,24 @@ function admitAutomationJobFor(
   };
 }
 
+/** Whether two stored principal ids are the same owner. */
+type SameOwner = (a: string | undefined, b: string | undefined) => boolean;
+
 export function composeAgentSchedule(
   deps: AgentScheduleCompositionDeps,
 ): AgentScheduleComposition {
+  // RD-2: the operator's devices, current or removed, are the operator; a
+  // person's id matches only itself.
+  const sameOwner: SameOwner = (a, b) =>
+    a !== undefined &&
+    b !== undefined &&
+    (a === b ||
+      (deps.isOperatorOwnerId?.(a) === true &&
+        deps.isOperatorOwnerId?.(b) === true));
+  // A recorded id, not request authority: the shared answer for whose it is.
+  const isOwner = (principalId: string) =>
+    isOperatorOwner(principalId) ||
+    deps.isOperatorOwnerId?.(principalId) === true;
   const person = (c: Context): AgentSchedulePerson | undefined => {
     if (!deps.isRequestPrincipalCurrent(c.req.raw)) return undefined;
     const userId = deps.requestUserId(c);
@@ -391,13 +477,53 @@ export function composeAgentSchedule(
       // lineage must be readable.
       mayRead: (conversationId) =>
         service.canUserReadConversation(conversationId, readAuthority),
+      writesInSomebodyElses: (conversationId) =>
+        service.ownerWritesInSomebodyElses(conversationId, userId),
       mayMutate: (conversationId) =>
         service.canUserMutateSession(
           service.currentConversationSessionId(conversationId),
           userId,
           tenant,
+          isNarrowedDeviceRequest(c.req.raw),
+        ),
+      mayEnd: (conversationId) =>
+        service.canUserEndSession(
+          service.currentConversationSessionId(conversationId),
+          userId,
+          tenant,
+          isNarrowedDeviceRequest(c.req.raw),
         ),
     };
+  };
+  const jobOwner = jobOwnerFor(deps, person);
+  const actsForOwner = (c: Context) => {
+    const actor = jobOwner(c);
+    return actor !== undefined && isOwner(actor.userId);
+  };
+  const takeOverOwner = (c: Context) => {
+    if (requestMayBeAnAgent(c.req.raw) || isNarrowedDeviceRequest(c.req.raw))
+      return undefined;
+    const requester = person(c);
+    return requester && isOwner(requester.userId) ? requester : undefined;
+  };
+  const takeOver: JobTakeOver = async (c, job) => {
+    const requester = takeOverOwner(c);
+    if (!requester) return { refused: 'not-the-owner' };
+    const owner = { userId: requester.userId };
+    const target = job.target;
+    if (!target) return { owner };
+    // Its own chat was somebody else's too, so it gets a new one.
+    if (target.kind === 'dedicated') {
+      const { conversationId: _theirs, ...fresh } = target;
+      return { owner, runTarget: fresh };
+    }
+    if (requester.mayMutate(target.conversationId)) return { owner };
+    const agent = await deps
+      .agentOfConversation?.(target.conversationId)
+      .catch(() => undefined);
+    return agent
+      ? { owner, runTarget: { kind: 'dedicated', agent } }
+      : { refused: 'agent-unknown' };
   };
   const maySetProjectJob = (projectId: string, creatorId: string) =>
     deps.projectExists?.(projectId) === true &&
@@ -503,7 +629,7 @@ export function composeAgentSchedule(
     initialize,
   ) => {
     if (!proposals) return undefined;
-    const ownerId = caller.principal?.elevationEligible
+    const ownerId = callerActsForRecordedOwner(caller.principal)
       ? caller.principal.id
       : undefined;
     const projectSlug = proposals.projectSlugForId(projectId);
@@ -556,7 +682,15 @@ export function composeAgentSchedule(
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
+    observationsPreview: proposals?.observationsPreview,
+    actionsPreview: proposals?.actionsPreview,
     newItemsPreview: proposals?.newItemsPreview,
+    ...(proposals?.conversationSessionIds
+      ? { conversationSessionIds: proposals.conversationSessionIds }
+      : {}),
+    ...(proposals?.ruleChatRefusal
+      ? { ruleChatRefusal: proposals.ruleChatRefusal }
+      : {}),
     ...(proposals?.steppedEngine
       ? { steppedEngine: proposals.steppedEngine }
       : {}),
@@ -644,9 +778,12 @@ export function composeAgentSchedule(
     automationProposalRouteDeps,
     person,
     admitAutomationTarget: admitAutomationTargetFor(deps, person),
-    jobOwner: jobOwnerFor(deps, person),
+    jobOwner,
+    actsForOwner,
+    mayTakeOver: (c) => takeOverOwner(c) !== undefined,
+    takeOver,
     maySetProjectJob,
-    admitAutomationJob: admitAutomationJobFor(person),
+    admitAutomationJob: admitAutomationJobFor(person, sameOwner, isOwner),
     mayReadAutomationJob: (c, job) => {
       if (job.projectId) return mayViewProjectJob(c, job.projectId);
       if (requestMayBeAnAgent(c.req.raw)) {
@@ -660,10 +797,19 @@ export function composeAgentSchedule(
       }
       const requester = person(c);
       if (!requester) return false;
-      if (!job.target) return true;
+      // What it would do, so that they can decide about it. Its runs, and the
+      // chat they went to, stay with whoever may read those.
+      if (job.wontRun && isOwner(requester.userId)) return true;
+      // RD-7: an untargeted job is its owner's, and the operator's to
+      // manage; another person never reads it.
+      if (!job.target)
+        return (
+          sameOwner(requester.userId, job.createdBy?.userId) ||
+          isOwner(requester.userId)
+        );
       return job.target.conversationId
         ? requester.mayRead(job.target.conversationId)
-        : requester.userId === job.createdBy?.userId;
+        : sameOwner(requester.userId, job.createdBy?.userId);
     },
     mayReadAutomationRun: (c, job, run) => {
       if (run.jobId && run.jobId !== job.unattendedPrincipal?.jobId)
@@ -671,20 +817,21 @@ export function composeAgentSchedule(
       if (job.projectId && !mayViewProjectJob(c, job.projectId)) return false;
       const isAgent = requestMayBeAnAgent(c.req.raw);
       const requester = isAgent ? undefined : person(c);
-      if (run.runTarget === undefined) {
+      const byThem =
+        !!requester && sameOwner(requester.userId, job.createdBy?.userId);
+      // It went to no chat but to a file, or was skipped before it could: its
+      // output and its error are for who set it up, and for the owner.
+      if (
+        run.runTarget === null ||
+        (run.runTarget === undefined && !job.target)
+      )
+        return byThem || (!!requester && isOwner(requester.userId));
+      if (run.runTarget === undefined)
         return (
-          !!requester &&
-          (requester.userId === job.createdBy?.userId ||
-            (!job.createdBy &&
-              !job.target &&
-              requester.userId === LOCAL_OPERATOR_PRINCIPAL_ID)) &&
-          (!job.target ||
-            (job.target.conversationId
-              ? requester.mayRead(job.target.conversationId)
-              : requester.userId === job.createdBy?.userId))
+          byThem &&
+          (!job.target?.conversationId ||
+            requester.mayRead(job.target.conversationId))
         );
-      }
-      if (run.runTarget === null) return !!requester;
       const target = run.runTarget;
       if (target.kind !== 'conversation' && target.kind !== 'dedicated')
         return false;
@@ -701,7 +848,7 @@ export function composeAgentSchedule(
         !!requester &&
         (target.conversationId
           ? requester.mayRead(target.conversationId)
-          : requester.userId === job.createdBy?.userId)
+          : sameOwner(requester.userId, job.createdBy?.userId))
       );
     },
     scheduleRunReadFilter: (c, jobs) => (run) =>

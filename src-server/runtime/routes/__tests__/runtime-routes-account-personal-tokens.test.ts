@@ -20,6 +20,7 @@ import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenti
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { usageExportOwnerIds } from '../../../analytics/usage-export-reader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { installRequestAccountSignedIn } from '../../../security/runtime-request-security.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
@@ -41,6 +42,7 @@ import {
   INTERNAL_INGRESS_IDENTITY_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -225,7 +227,7 @@ describe('account-tied personal access tokens over the production composition', 
         ) => usageExportOwnerIds(authority, scope, () => undefined),
       }),
       eventBus,
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     const result = configureRuntimeRoutesProduction(
       context as unknown as Parameters<
@@ -663,14 +665,21 @@ describe('account-tied personal access tokens over the production composition', 
       expect(response.headers.get('cache-control')).toBe('no-store');
       return (await readJson<{ data: Array<{ id: string }> }>(response)).data;
     };
-    expect(
-      await list(
-        alice.device(),
-        `?principalId=${encodeURIComponent(bob.principalId)}`,
-      ),
-    ).toEqual([aliceNotice]);
+    // Naming another person is refused before anything is read; without it,
+    // a person reads only their own.
+    const named = await h.request(
+      `/api/me/notifications?principalId=${encodeURIComponent(bob.principalId)}`,
+      alice.device(),
+    );
+    expect(named.status, await named.clone().text()).toBe(403);
+    expect(await list(alice.device())).toEqual([aliceNotice]);
     expect(await list(bob.device())).toEqual([bobNotice]);
-    expect(await list(h.ownerOperator())).toEqual([ownerNotice]);
+    // At the computer the owner's credential is the owner: the
+    // view shows the owner's notices, not those of a local account signed in
+    // beside it. That account on its own device reads its own.
+    // (This line expected the account's notice in the owner's view before.)
+    expect(await list(h.ownerOperator())).not.toContainEqual(ownerNotice);
+    expect(await list(h.owner.device())).toEqual([ownerNotice]);
     const minted = await h.mintToken(alice.device, GRANT);
     expect(minted.status, await minted.clone().text()).toBe(201);
     const token = h.bearer((await readJson<{ secret: string }>(minted)).secret);
@@ -839,7 +848,10 @@ describe('account-tied personal access tokens over the production composition', 
     expect((await h.request(base, alice.device())).status).toBe(401);
   });
 
-  test('sharing bootstrap refuses a mixed account and operator but succeeds as operator alone', async () => {
+  // The operator's credential is the operator whatever account is
+  // signed in alongside. (This test expected the mixed request refused as an
+  // identity conflict before.)
+  test('sharing bootstrap succeeds as the operator, with an account signed in alongside or alone', async () => {
     const h = await setup();
     const account = await h.person('operatorfixture');
     const project = await h.projectService.createProject({
@@ -859,10 +871,7 @@ describe('account-tied personal access tokens over the production composition', 
       '/api/projects/owner-control/access/enable',
       h.operator(input),
     );
-    expect(mixed.status, await mixed.clone().text()).toBe(403);
-    expect(await mixed.json()).toEqual({
-      error: { code: 'account_identity_conflict' },
-    });
+    expect(mixed.status, await mixed.clone().text()).toBe(200);
     const operator = await h.request(
       '/api/projects/owner-control/access/enable',
       h.operator({
@@ -1270,5 +1279,129 @@ describe('account-tied personal access tokens over the production composition', 
     });
     const stale = await h.request('/api/projects', token());
     expect(stale.status, await stale.clone().text()).toBe(401);
+  });
+  describe("tokens on the owner's phone with somebody else's account signed in", () => {
+    /** One of the owner's own phones: paired by the owner, tied to nobody. */
+    const pairOwnerPhone = (h: Awaited<ReturnType<typeof setup>>) => {
+      const pairing = h.security.devicePairing;
+      const offer = pairing.createOffer({ endpoint: ORIGIN, scope: GRANT });
+      const pending = pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Owner phone',
+        requesterPosition: 'unproven',
+        source: 'same-origin',
+      });
+      pairing.confirmRequest(
+        pending.requestId,
+        { ...operatorApproval },
+        undefined,
+        {
+          matchNumber: pending.matchNumber,
+          mayDeny: true,
+        },
+      );
+      const credential = pairing.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: pending.requestId,
+      }).credential;
+      expect(pairing.identifyDevice(credential)?.principalBinding).toBe(
+        undefined,
+      );
+      return credential;
+    };
+    const tokenIds = (h: Awaited<ReturnType<typeof setup>>) =>
+      h.security.devicePairing.listPersonalTokens().map((token) => token.id);
+
+    test('the phone alone makes, lists and revokes the owner’s tokens as before', async () => {
+      const h = await setup();
+      const phone = h.withHeaders({
+        Authorization: `Bearer ${pairOwnerPhone(h)}`,
+        Origin: ORIGIN,
+      });
+      const minted = await h.mintToken(phone);
+      expect(minted.status, await minted.clone().text()).toBe(201);
+      const { token } = await readJson<{ token: { id: string } }>(minted);
+      const listed = await h.request('/api/access/tokens', phone());
+      expect(listed.status, await listed.clone().text()).toBe(200);
+      expect(
+        (await readJson<{ tokens: { id: string }[] }>(listed)).tokens.map(
+          (entry) => entry.id,
+        ),
+      ).toEqual([token.id]);
+      const revoked = await h.request(
+        `/api/access/tokens/${token.id}`,
+        phone({ method: 'DELETE' }),
+      );
+      expect(revoked.status, await revoked.clone().text()).toBe(200);
+    });
+
+    test('a signed-in person neither sees, makes nor revokes the owner’s tokens', async () => {
+      const h = await setup();
+      const credential = pairOwnerPhone(h);
+      const phone = h.withHeaders({
+        Authorization: `Bearer ${credential}`,
+        Origin: ORIGIN,
+      });
+      const ownerMinted = await h.mintToken(phone);
+      expect(ownerMinted.status, await ownerMinted.clone().text()).toBe(201);
+      const owners = await readJson<{ token: { id: string }; secret: string }>(
+        ownerMinted,
+      );
+      const guest = await h.person('guest');
+      const guestOnPhone = h.withHeaders({
+        Authorization: `Bearer ${credential}`,
+        Cookie: guest.cookie,
+        Origin: ORIGIN,
+      });
+
+      const listed = await h.request('/api/access/tokens', guestOnPhone());
+      expect(listed.status, await listed.clone().text()).toBe(403);
+      expect(await listed.clone().text()).not.toContain(owners.token.id);
+
+      const made = await h.mintToken(guestOnPhone);
+      expect(made.status, await made.clone().text()).toBe(403);
+      expect(tokenIds(h)).toEqual([owners.token.id]);
+
+      const revoked = await h.request(
+        `/api/access/tokens/${owners.token.id}`,
+        guestOnPhone({ method: 'DELETE' }),
+      );
+      expect(revoked.status, await revoked.clone().text()).toBe(403);
+      expect(tokenIds(h)).toEqual([owners.token.id]);
+      const stillWorks = await h.request(
+        '/api/auth/authority',
+        h.bearer(owners.secret)(),
+      );
+      expect(stillWorks.status, await stillWorks.clone().text()).toBe(200);
+    });
+
+    test('an account that signs in while the token is being made gets none', async () => {
+      const h = await setup();
+      const phone = h.withHeaders({
+        Authorization: `Bearer ${pairOwnerPhone(h)}`,
+        Origin: ORIGIN,
+      });
+      let signedIn = false;
+      installRequestAccountSignedIn(() => signedIn);
+      const pairing = h.security.devicePairing;
+      const mint = pairing.mintPersonalToken.bind(pairing);
+      const spy = vi
+        .spyOn(pairing, 'mintPersonalToken')
+        .mockImplementation(async (...args) => {
+          // The first check has answered; the account signs in before storing.
+          signedIn = true;
+          return mint(...args);
+        });
+      try {
+        const made = await h.mintToken(phone);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(made.status, await made.clone().text()).not.toBe(201);
+        expect(tokenIds(h)).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 });

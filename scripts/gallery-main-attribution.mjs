@@ -10,20 +10,24 @@
 //
 // `plan` judges the composed capture and prints `screens=<a,b>`: the failing
 // screens to capture again on the bare base. It prints
-// `unattributable=<reason>` when that cannot settle it: a capture that is
-// missing any of the requested screens or has unexpected screens, no
-// screen-level failure (a crash, or a test-level assertion), a failing
-// screen main does not have, or more than --max failing screens (default 40,
-// about four minutes of capture). The plan file also lists the screens that
-// rendered and passed, so the workflow can still run the comparison's
-// integrity checks over them.
+// `unattributable=<reason>` when that cannot settle it: no screen-level
+// failure (a test-level assertion), or a failing screen main does not have.
+// Of more than --max failing screens (default 100, about nine of the step's
+// 15 minutes) it names a sample; the plan file lists the others as `uncompared`.
+// A capture that is missing any of the requested screens or has unexpected
+// ones is an input error (below), said before anything in it is judged:
+// nothing tells whose fault the screens it never reached are. The plan file
+// also lists the screens that rendered and passed, so the workflow can still
+// run the comparison's integrity checks over them.
 //
 // `compare` judges the base's targeted capture of exactly those screens and
 // prints `verdict=main` only when every composed failure also fails on the
 // base the same way. When the failures main does not have are all lazy chunk
 // downloads (chunkLoadFailure), it prints `verdict=infrastructure`: the job
 // stays red, but names chunk delivery rather than the pull request's layout.
-// Anything else is `verdict=pr`. "The same way" is the
+// With screens left uncompared neither of the two can be said: a sample that
+// main also fails is `verdict=sample`, lost chunks are `verdict=unattributed`,
+// and both stay red. Anything else is `verdict=pr`. "The same way" is the
 // screen plus the finding identity, and for a screen that did not render or
 // whose audit threw (identities `capture-failed`, `audit-error`,
 // `audit-missing`, which are constants) also its normalised error text; see
@@ -42,7 +46,7 @@ import { dirname, join, resolve } from 'node:path';
 import { judge, readAllowlist } from './gallery-ui-findings.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
-export const DEFAULT_MAX_SCREENS = 40;
+export const DEFAULT_MAX_SCREENS = 100;
 const SCREEN_MAP = 'tests/gallery-screen-sources.json';
 const ALLOWLIST = 'tests/gallery-ui-findings.allowlist.json';
 const SHA = /^[0-9a-f]{40}$/;
@@ -231,13 +235,19 @@ function exactSelection(capture, requested) {
 }
 
 function incompleteCapture(capture, requested, known) {
-  if (requested)
+  if (requested) {
+    const missing = requested.filter(
+      (name) => !capture.screens.some((screen) => screen.name === name),
+    );
+    if (missing.length > 0)
+      return `the capture recorded ${requested.length - missing.length} of ${requested.length} requested screens`;
     return exactSelection(capture, requested) &&
       requested.every((name) => Object.hasOwn(known, name)) &&
       Number.isInteger(capture.expected) &&
       capture.expected >= requested.length
       ? null
       : 'the capture does not match the requested Gallery screens';
+  }
   return incompleteFullCapture(capture);
 }
 
@@ -255,6 +265,29 @@ function incompleteFullCapture(capture) {
 }
 
 /**
+ * `max` of the failing screens. One for each different failure comes first, so
+ * that a failure only the pull request has is likely to be among them; the rest
+ * is spread evenly. The same failures always give the same sample.
+ */
+function sampleScreens(failures, screens, max) {
+  const byFailure = new Map();
+  for (const { screen, identity, signature } of failures) {
+    const kind = `${identity}\u0000${signature ?? ''}`;
+    byFailure.set(kind, [...(byFailure.get(kind) ?? []), screen]);
+  }
+  const sample = new Set();
+  for (const [first] of [...byFailure.values()].sort(
+    (a, b) => a.length - b.length,
+  ))
+    if (sample.size < max) sample.add(first);
+  const rest = screens.filter((name) => !sample.has(name));
+  const free = max - sample.size;
+  for (let index = 0; index < free; index++)
+    sample.add(rest[Math.floor((index * rest.length) / free)]);
+  return [...sample].sort();
+}
+
+/**
  * What to capture again on the base, from the composed capture's verdict.
  * Pure: `baseScreens` is the base's declared screen list.
  */
@@ -269,11 +302,12 @@ export function planAttribution(failures, baseScreens, max) {
   const absent = screens.filter((name) => !known.has(name));
   if (absent.length > 0)
     return { reason: `main has no screen named ${absent.join(', ')}` };
-  if (screens.length > max)
-    return {
-      reason: `${screens.length} failing screens exceed the attribution bound of ${max}`,
-    };
-  return { screens };
+  if (screens.length <= max) return { screens, uncompared: [] };
+  const sample = sampleScreens(failures, screens, max);
+  return {
+    screens: sample,
+    uncompared: screens.filter((name) => !sample.includes(name)),
+  };
 }
 
 /**
@@ -353,13 +387,6 @@ function describeIntroduced(failure, baseFailures) {
 
 function runPlan(options) {
   const capture = readCapture(options.gallery);
-  const verdict = judge(
-    capture,
-    readAllowlist(options.allowlist),
-    options.screens,
-  );
-  const root = resolve(dirname(options.gallery));
-  const failures = verdict.failures.map((failure) => failureKey(failure, root));
   const map = JSON.parse(
     readFileSync(join(options['base-root'], SCREEN_MAP), 'utf8'),
   );
@@ -368,9 +395,19 @@ function runPlan(options) {
     options.screens,
     map?.screens ?? {},
   );
-  const plan = incomplete
-    ? { reason: incomplete }
-    : planAttribution(failures, Object.keys(map?.screens ?? {}), options.max);
+  if (incomplete) throw new Error(incomplete);
+  const verdict = judge(
+    capture,
+    readAllowlist(options.allowlist),
+    options.screens,
+  );
+  const root = resolve(dirname(options.gallery));
+  const failures = verdict.failures.map((failure) => failureKey(failure, root));
+  const plan = planAttribution(
+    failures,
+    Object.keys(map?.screens ?? {}),
+    options.max,
+  );
   const failing = new Set(failures.map(({ screen }) => screen));
   const passing = capture.screens
     .map(({ name }) => name)
@@ -378,13 +415,49 @@ function runPlan(options) {
     .sort();
   writeFileSync(
     options.out,
-    `${JSON.stringify({ failures, screens: plan.screens ?? null, passing }, null, 2)}\n`,
+    `${JSON.stringify({ failures, screens: plan.screens ?? null, uncompared: plan.uncompared ?? [], passing }, null, 2)}\n`,
   );
   console.log(
     plan.screens
       ? `screens=${plan.screens.join(',')}`
       : `unattributable=${plan.reason}`,
   );
+  return 0;
+}
+
+/** The failures of the screens a sample left out, one line each. */
+const notCompared = ({ failures, uncompared }) => {
+  const open = new Set(uncompared);
+  return listFailures(failures.filter(({ screen }) => open.has(screen))).map(
+    (line) => `NOT COMPARED ${line}`,
+  );
+};
+
+/** A sample never excuses anything: it says what was compared, and stays red. */
+function reportSample(options, { verdict, alsoOnMain, introduced }, plan) {
+  const main = `main at ${options['base-sha']}`;
+  const others = `The other ${plan.uncompared.length} failing screen(s) were not compared and stay open.`;
+  const said =
+    verdict === 'main'
+      ? `All ${alsoOnMain.length} failure(s) on the ${plan.screens.length} screens compared also occur on ${main}. ${others} What to do: review the lines NOT COMPARED, also for changes that many screens share, such as styles or loading, and capture the relevant screens on both revisions. The Gallery alone does not block merging under the current rules.`
+      : `The capture lost lazy chunks, and ${main} did not reproduce these download failures (CHUNK LOAD below). ${others} So nothing says whether this pull request caused the failures. What to do: run this check again. If the same chunk fails again, suspect this pull request's change to it.`;
+  const lines = [
+    ...listFailures(introduced).map((line) => `CHUNK LOAD ${line}`),
+    ...notCompared(plan),
+    ...listFailures(alsoOnMain).map((line) => `ALSO ON MAIN ${line}`),
+  ];
+  const title =
+    verdict === 'main'
+      ? 'Gallery fails on main too'
+      : 'Gallery not compared with main';
+  console.log(`::error title=${title}::${said}`);
+  for (const line of lines) console.log(line);
+  if (options.summary)
+    appendFileSync(
+      options.summary,
+      `\n### ${title}\n\n${said}\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`,
+    );
+  console.log(`verdict=${verdict === 'main' ? 'sample' : 'unattributed'}`);
   return 0;
 }
 
@@ -408,8 +481,15 @@ function runCompare(options) {
   const baseFailures = baseVerdict.failures.map((failure) =>
     failureKey(failure, root),
   );
-  const result = compareAttribution(plan.failures, baseFailures);
+  const uncompared = plan.uncompared ?? [];
+  const compared = new Set(plan.screens);
+  const result = compareAttribution(
+    plan.failures.filter(({ screen }) => compared.has(screen)),
+    baseFailures,
+  );
   const sha = options['base-sha'];
+  if (uncompared.length > 0 && result.verdict !== 'pr')
+    return reportSample(options, result, plan);
   const lines =
     result.verdict === 'infrastructure'
       ? [
@@ -429,11 +509,14 @@ function runCompare(options) {
             ),
           ]
         : [
-            `This pull request, merged into main at ${sha}, introduces ${result.introduced.length} Gallery failure(s) that main does not have.`,
+            uncompared.length > 0
+              ? `This pull request, merged into main at ${sha}, introduces at least ${result.introduced.length} Gallery failure(s) that main does not have, on the ${plan.screens.length} screens compared. The other ${uncompared.length} failing screen(s) were not compared.`
+              : `This pull request, merged into main at ${sha}, introduces ${result.introduced.length} Gallery failure(s) that main does not have.`,
             ...result.introduced.map(
               (failure) =>
                 `INTRODUCED ${describeIntroduced(failure, baseFailures)}`,
             ),
+            ...notCompared({ failures: plan.failures, uncompared }),
             ...listFailures(result.alsoOnMain).map(
               (line) => `ALSO ON MAIN ${line}`,
             ),

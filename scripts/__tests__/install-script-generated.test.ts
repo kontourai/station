@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { CHANNEL_PORTS, RELEASE_RINGS } from '../channel-ports.mjs';
@@ -377,7 +377,11 @@ function generatorModuleClosure(): string[] {
       throw new Error(`the generator's import ${file} does not exist`);
     seen.add(file);
     for (const [, target] of readFileSync(absolute, 'utf8').matchAll(specifier))
-      pending.push(relative(root, resolve(dirname(absolute), target)));
+      pending.push(
+        relative(root, resolve(dirname(absolute), target))
+          .split(sep)
+          .join('/'),
+      );
   }
   return [...seen].sort();
 }
@@ -462,9 +466,11 @@ describe('install-script:check as a process', () => {
       'packages/shared/src/release-rings.generated.mjs',
       'packages/shared/src/channel-ports.generated.ts',
       'packages/shared/src/release-manifest-keys.generated.ts',
+      'packages/shared/src/station-home-place.ts',
       'packages/shared/src/windows-path-trust.ts',
       'packages/shared/src/windows-system-utility.mjs',
       'packages/shared/src/fs-windows-compat.ts',
+      'packages/shared/src/object-record.ts',
       'packages/shared/src/service-launcher-protocol.ts',
       'packages/shared/src/prebuilt-archive.ts',
       'packages/shared/src/accepted-release.mjs',

@@ -54,6 +54,8 @@ interface StationMessageSearchSource {
   ):
     | readonly AuthorizedMessageSearchMatch[]
     | Promise<readonly AuthorizedMessageSearchMatch[]>;
+  /** Older answers are still being added: one can be missing. */
+  olderRepliesPending?(): boolean;
 }
 
 type StationMessageSearchAuthority =
@@ -117,11 +119,18 @@ function taskSnippet(description: string, query: string): string {
   return `${truncateUtf8(excerpt, UNIFIED_SEARCH_LIMITS.snippetBytes - 3)}…`;
 }
 
-function taskCandidate(
+interface TaskMatch {
+  task: TaskRecord;
+  fields: UnifiedSearchMatchedField[];
+  relevance: number;
+  currentness: UnifiedSearchCandidate['currentness'];
+}
+
+function matchTask(
   task: TaskRecord,
   query: string,
   now: () => string,
-): UnifiedSearchCandidate | null {
+): TaskMatch | null {
   const normalized = query.toLowerCase();
   const fields: UnifiedSearchMatchedField[] = [];
   if (task.id.toLowerCase().includes(normalized)) fields.push('id');
@@ -140,6 +149,13 @@ function taskCandidate(
         : fields.includes('description')
           ? 0.7
           : 0.6;
+  return { task, fields, relevance, currentness: current(now) };
+}
+
+function taskCandidate(
+  { task, fields, relevance, currentness }: TaskMatch,
+  query: string,
+): UnifiedSearchCandidate {
   const snippet = taskSnippet(task.description, query);
   return {
     id: task.id,
@@ -148,7 +164,7 @@ function taskCandidate(
     title: truncateUtf8(task.title, UNIFIED_SEARCH_LIMITS.titleBytes),
     ...(snippet ? { snippet } : {}),
     matchedFields: fields,
-    currentness: current(now),
+    currentness,
     relevance,
     openIntent: {
       kind: 'task',
@@ -184,16 +200,23 @@ export function createPersonalTaskSearchProvider(input: {
       const {
         projectId,
         projectRefs = projectId ? [projectId] : undefined,
+        taskRefs,
         taskId,
       } = request.filters ?? {};
-      if (!queryMatchesFilter(request, 'task') || projectRefs?.length === 0) {
+      if (
+        !queryMatchesFilter(request, 'task') ||
+        projectRefs?.length === 0 ||
+        taskRefs?.length === 0
+      ) {
         return { version: UNIFIED_SEARCH_V1, state: 'available', results: [] };
       }
+      const only = taskRefs && new Set(taskRefs);
       const scoped = input.source
         .listAuthorizedTasks()
         .filter(
           (task) =>
             (!projectRefs || taskBelongsToProject(task, projectRefs)) &&
+            (!only || only.has(task.id)) &&
             (!taskId || task.id === taskId),
         );
       // The owner already bounds the canonical file. Select by cheap identity
@@ -209,16 +232,18 @@ export function createPersonalTaskSearchProvider(input: {
               .slice(0, TASK_SCAN_LIMIT - 1),
           ]
         : scoped.slice(0, TASK_SCAN_LIMIT);
-      const candidates = scanned
-        .map((task) => taskCandidate(task, request.query, now))
-        .filter((candidate): candidate is UnifiedSearchCandidate => !!candidate)
+      const matches = scanned
+        .map((task) => matchTask(task, request.query, now))
+        .filter((match) => match !== null)
         .sort((left, right) => right.relevance - left.relevance);
       const partial =
-        scoped.length > TASK_SCAN_LIMIT || candidates.length > request.limit;
+        scoped.length > TASK_SCAN_LIMIT || matches.length > request.limit;
       return {
         version: UNIFIED_SEARCH_V1,
         state: partial ? 'partial' : 'available',
-        results: candidates.slice(0, request.limit),
+        results: matches
+          .slice(0, request.limit)
+          .map((match) => taskCandidate(match, request.query)),
         ...(partial ? { reason: 'result-window' } : {}),
       };
     },
@@ -276,7 +301,8 @@ export function createStationMessageSearchProvider(input: {
           reason: 'source-unavailable',
         };
       }
-      const partial = matches.length > request.limit;
+      const filling = input.source.olderRepliesPending?.() === true;
+      const partial = filling || matches.length > request.limit;
       const results = matches.slice(0, request.limit).map((match) => ({
         id: JSON.stringify([
           match.conversationId,
@@ -312,7 +338,10 @@ export function createStationMessageSearchProvider(input: {
         version: UNIFIED_SEARCH_V1,
         state: partial ? 'partial' : 'available',
         results,
-        ...(partial ? { reason: 'result-window' } : {}),
+        // Nobody can guess that answers are missing; more results they can.
+        ...(partial
+          ? { reason: filling ? 'source-partial' : 'result-window' }
+          : {}),
       };
     },
   };

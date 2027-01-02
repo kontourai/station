@@ -12,7 +12,9 @@ import {
   evaluateCriticalBrowserEvidence,
   sourceIdentity,
 } from './critical-browser-reporter.mjs';
+import { isPrivateSpec } from './e2e-public-failures.mjs';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const browsers = ['chromium', 'webkit'];
@@ -100,6 +102,23 @@ export function evaluateJourney(suite, browser, report, identity) {
   };
 }
 
+/** The kept report is public: it does not say which private test is red. */
+export function publicReport(report) {
+  const shown = (test) =>
+    isPrivateSpec(test.file ?? test.path) &&
+    !test.results?.every((status) => status === 'passed')
+      ? { ...test, title: 'details with the owner' }
+      : test;
+  return Object.fromEntries(
+    Object.entries(report).map(([key, value]) => [
+      key,
+      ['incomplete', 'observations', 'wrongBrowser'].includes(key)
+        ? value.map(shown)
+        : value,
+    ]),
+  );
+}
+
 function run(suite, browser, dir, before) {
   const { journeys, requiredObservations } = journeyContract(suite);
   const path = join(dir, `${suite}.json`);
@@ -115,7 +134,10 @@ function run(suite, browser, dir, before) {
       stdio: 'inherit',
       windowsHide: true,
       env: {
-        ...process.env,
+        ...isolatedRunnerEnv([
+          'PLAYWRIGHT_BROWSERS_PATH',
+          'STATION_E2E_STARTUP_DEADLINE_MS',
+        ]),
         STATION_UI_JOURNEY_BROWSER: browser,
         STATION_UI_JOURNEY_RESULTS: path,
         PW_REPORTER: 'list,./scripts/ui-journeys.mjs',
@@ -138,13 +160,13 @@ function run(suite, browser, dir, before) {
   writeFileSync(
     path,
     `${JSON.stringify(
-      {
+      publicReport({
         browser,
         suite,
         identity,
         ...verdict,
         observations: report.observations,
-      },
+      }),
       null,
       2,
     )}\n`,

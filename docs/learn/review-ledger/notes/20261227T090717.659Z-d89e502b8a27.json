@@ -1,0 +1,23 @@
+{
+  "revision": "fa16f27a0b80a17d5404af9eb25c5fcf7bce408e",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Since my last review only the passage on where a new Project goes gained `usual` and the empty parent, and the connections guide the way back to ~/Station. The links from this page go to other sections, which are unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Since my last review only the passage on where a new Project goes gained `usual` and the empty parent, and the connections guide the way back to ~/Station. The links from this page go to other sections, which are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Since my last review only the passage on where a new Project goes gained `usual` and the empty parent, and the connections guide the way back to ~/Station. The links from this page go to other sections, which are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Since my last review only the passage on where a new Project goes gained `usual` and the empty parent, and the connections guide the way back to ~/Station. The links from this page go to other sections, which are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Since my last review only the passage on where a new Project goes gained `usual` and the empty parent, and the connections guide the way back to ~/Station. The links from this page go to other sections, which are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/api.md","note":"Edited: `usual` and an empty `parent` in the answer about a new folder, compared with ProjectPlaces.propose and read from a running Station.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"NewProjectFolder gained the optional `usual`; the row names the type without its fields and still holds.","inputs":["docs/reference/contracts.md","packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"NewProjectFolder gained the optional `usual`. The lines on projectIconProblem that cite this file are unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/project.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"NewProjectFolder gained the optional `usual`. Read step 4 against the new form: the line under Name and Change are as described; the choices now come first for all three, and the step names no order.","inputs":["docs/user/getting-started.md","packages/contracts/src/project.ts"]}
+  ]
+}

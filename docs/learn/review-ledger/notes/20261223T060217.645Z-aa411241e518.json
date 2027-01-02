@@ -1,0 +1,13 @@
+{
+  "revision": "fbf3e90019677d6d69c21cc7d387d0d5ce2e7aad",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Review-bar entry now says the icons are 44px boxes on their own and the head's controls in the Coding workbench, and that the bar and review share one centred 60rem column. theming.md, backend.md and frontend.md only link the file; their claims are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Review-bar entry now says the icons are 44px boxes on their own and the head's controls in the Coding workbench, and that the bar and review share one centred 60rem column. theming.md, backend.md and frontend.md only link the file; their claims are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Review-bar entry now says the icons are 44px boxes on their own and the head's controls in the Coding workbench, and that the bar and review share one centred 60rem column. theming.md, backend.md and frontend.md only link the file; their claims are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Review-bar entry now says the icons are 44px boxes on their own and the head's controls in the Coding workbench, and that the bar and review share one centred 60rem column. theming.md, backend.md and frontend.md only link the file; their claims are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

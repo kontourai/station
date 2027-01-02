@@ -18,33 +18,19 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
+import {
+  accountConflict,
+  otherPersonsDevice,
+  signedInOwnerDevice,
+} from '../../../../../tests/helpers/account-replies';
 import { AccessSection } from '../AccessSection';
 
 const host = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
   authorityKey: 'device-one',
-}));
-const preview = vi.hoisted(() => ({ stationRoutes: false }));
-vi.mock('../../../hooks/useDeveloperFeatures', () => ({
-  useDeveloperFeatures: () => ({ stationRoutes: preview.stationRoutes }),
-}));
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set<string>(),
-}));
-vi.mock('@kontourai/station-connect', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
-  useConnections: () => ({
-    activeConnection: {
-      environmentId: 'station-one',
-      endpoints: [
-        { url: 'https://lan.example' },
-        { url: 'https://saved-only.example' },
-      ],
-    },
-  }),
 }));
 const navigation = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock('../../../contexts/NavigationContext', () => ({
@@ -56,29 +42,6 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('../../../hooks/useUnsavedGuard', () => ({
   useUnsavedGuard: () => ({ DiscardModal: () => null }),
-}));
-vi.mock('../../../components/modals/ConfirmModal', () => ({
-  ConfirmModal: ({
-    isOpen,
-    title,
-    onConfirm,
-    onCancel,
-  }: {
-    isOpen: boolean;
-    title: string;
-    onConfirm: () => void;
-    onCancel: () => void;
-  }) =>
-    isOpen ? (
-      <div role="dialog" aria-label={title}>
-        <button type="button" onClick={onConfirm}>
-          Confirm change
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel change
-        </button>
-      </div>
-    ) : null,
 }));
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
 const person = humanPrincipal('deployment', 'person', 'Collaborator');
@@ -119,7 +82,6 @@ function view(): ProjectAccessAdministrationView {
 }
 const clients: QueryClient[] = [];
 beforeEach(() => {
-  preview.stationRoutes = false;
   navigation.navigate.mockClear();
   host.authorityKey = 'device-one';
   setClientCredentialResolver(() => ({
@@ -197,12 +159,145 @@ describe('Project access administration UI through SDK queries and mutations', (
     );
     fireEvent.click(revoke);
     expect(writes).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm change' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toMatchObject({
       principalId: person.id,
       status: 'revoked',
       revision: 2,
+    });
+  });
+
+  describe('links that would still let somebody in after a removal', () => {
+    const invitation = (
+      id: string,
+      change: Partial<ProjectAccessAdministrationView['invitations'][number]>,
+    ): ProjectAccessAdministrationView['invitations'][number] => ({
+      id,
+      recipientEmail: null,
+      role: 'viewer',
+      actions: [...PROJECT_MEMBER_ROLES.viewer],
+      invitedBy: owner,
+      status: 'pending',
+      expiresAt: '2026-09-19T12:00:00.000Z',
+      createdAt: '2026-09-12T12:00:00.000Z',
+      ...change,
+    });
+    async function ask(
+      invitations: ProjectAccessAdministrationView['invitations'],
+    ) {
+      const writes: unknown[] = [];
+      vi.mocked(fetch).mockImplementation(async (_url, init) => {
+        if (init?.method === 'POST') {
+          writes.push(JSON.parse(String(init.body)));
+          return reply({ changed: true });
+        }
+        return reply({ ...view(), invitations });
+      });
+      mount();
+      const revoke = await screen.findByRole('button', {
+        name: 'Revoke access',
+      });
+      await waitFor(() =>
+        expect((revoke as HTMLButtonElement).disabled).toBe(false),
+      );
+      fireEvent.click(revoke);
+      return { writes, dialog: screen.getByRole('dialog') };
+    }
+    const open = [
+      invitation('open', {}),
+      invitation('theirs', {
+        recipientEmail: 'friend@example.test',
+        invitedBy: person,
+      }),
+    ];
+    const untouched = [
+      invitation('tom', { recipientEmail: 'tom@example.test' }),
+      invitation('used', { status: 'accepted' }),
+      invitation('old', { status: 'expired' }),
+    ];
+
+    const cancelLinks = 'Cancel these links too';
+    const revokeOnly = {
+      scope: view().scope,
+      principalId: person.id,
+      revision: 2,
+      role: 'viewer',
+      status: 'revoked',
+    };
+
+    test('are named in the question and canceled by default on revoke', async () => {
+      const { writes, dialog } = await ask([...open, ...untouched]);
+      expect(dialog.textContent).toContain(
+        '2 invitation links are still open. Collaborator can’t use them, but others can.',
+      );
+      expect(dialog.textContent).toContain('For whoever has the link');
+      expect(dialog.textContent).toContain('For friend@example.test');
+      expect(dialog.textContent).toContain('Sent by Collaborator');
+      expect(dialog.textContent).toContain(
+        'Works again only with their access',
+      );
+      expect(dialog.textContent).not.toContain('tom@example.test');
+      expect(
+        within(dialog).getByRole('checkbox', {
+          name: cancelLinks,
+          checked: true,
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Revoke access' }),
+      );
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toEqual({ ...revokeOnly, cancelInvitations: true });
+    });
+
+    test('say so when one is left, and when only the removed person sent them', async () => {
+      const first = await ask([open[0]!]);
+      expect(first.dialog.textContent).toContain(
+        '1 invitation link is still open. Collaborator can’t use it, but others can.',
+      );
+      expect(first.dialog.textContent).not.toContain('Works again');
+      cleanup();
+      const second = await ask([open[1]!]);
+      expect(second.dialog.textContent).toContain(
+        '1 invitation link is still open. Nobody can use it until Collaborator has access again.',
+      );
+    });
+
+    test('stay open when the owner only revokes access', async () => {
+      const { writes, dialog } = await ask(open);
+      fireEvent.click(
+        within(dialog).getByRole('checkbox', { name: cancelLinks }),
+      );
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Revoke access' }),
+      );
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toEqual(revokeOnly);
+    });
+
+    test('Keep access sends nothing and reopening starts with cancellation checked', async () => {
+      const { writes, dialog } = await ask(open);
+      fireEvent.click(
+        within(dialog).getByRole('checkbox', { name: cancelLinks }),
+      );
+      await act(async () => {
+        fireEvent.click(
+          within(dialog).getByRole('button', { name: 'Keep access' }),
+        );
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(writes).toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Revoke access' }));
+      expect(
+        screen.getByRole('checkbox', { name: cancelLinks, checked: true }),
+      ).toBeTruthy();
+    });
+
+    test('are not asked about when there are none', async () => {
+      const { dialog } = await ask(untouched);
+      expect(dialog.textContent).not.toContain('still open');
+      expect(within(dialog).queryByRole('checkbox')).toBeNull();
     });
   });
 
@@ -244,34 +339,45 @@ describe('Project access administration UI through SDK queries and mutations', (
         return Response.json({ success: true });
       }
       if (init?.method === 'POST' && signedIn)
-        return Response.json(
-          { error: { code: 'account_identity_conflict' } },
-          { status: 403 },
-        );
+        return Response.json(accountConflict.body, {
+          status: accountConflict.status,
+        });
       return reply(view());
     });
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Create link' }));
     expect(
-      await screen.findByText(/This browser is signed in to a Station account/),
+      await screen.findByText('An account is signed in here'),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Sign out of account' }),
+      screen.getByRole('button', { name: 'Sign out on this device' }),
     );
     await waitFor(() => expect(logout).toHaveBeenCalledOnce());
     expect(await screen.findByText('Collaborator')).toBeTruthy();
   });
 
-  test('a conflict on the access read offers account sign-out instead of enabling sharing', async () => {
-    vi.mocked(fetch).mockResolvedValue(
-      Response.json(
-        { error: { code: 'account_identity_conflict' } },
-        { status: 403 },
-      ),
+  test('a device connected for someone else is not offered owner recovery', async () => {
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json(otherPersonsDevice.body, {
+        status: otherPersonsDevice.status,
+      }),
     );
     mount();
     expect(
-      await screen.findByRole('button', { name: 'Sign out of account' }),
+      await screen.findByText('Project access is unavailable'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Sign out on this device' }),
+    ).toBeNull();
+  });
+
+  test('a conflict on the access read offers account sign-out instead of enabling sharing', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json(accountConflict.body, { status: accountConflict.status }),
+    );
+    mount();
+    expect(
+      await screen.findByRole('button', { name: 'Sign out on this device' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
   });
@@ -365,13 +471,18 @@ describe('Project access administration UI through SDK queries and mutations', (
     delete current.invitationOrigin;
     vi.mocked(fetch).mockResolvedValue(reply(current));
     mount();
-    await screen.findByRole('button', { name: 'Sign-in address' });
-    expect(screen.getByText('Set up sharing')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
     expect(
-      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
-    ).toBe(false);
+      (
+        (await screen.findByRole('button', {
+          name: 'Create link',
+        })) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText(
+        'Configure account sign-in on this Station before creating a link.',
+      ),
+    ).toBeTruthy();
   });
 });
 
@@ -482,10 +593,9 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     route(
       reply({ enable: 'operator-passkey' }),
       [],
-      Response.json(
-        { error: { code: 'account_identity_conflict' } },
-        { status: 403 },
-      ),
+      Response.json(signedInOwnerDevice.body, {
+        status: signedInOwnerDevice.status,
+      }),
     );
     const close = vi.fn();
     const replace = vi.fn();
@@ -498,7 +608,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
       await screen.findByRole('button', { name: 'Enable sharing' }),
     );
     expect(
-      await screen.findByRole('button', { name: 'Sign out of account' }),
+      await screen.findByRole('button', { name: 'Sign out on this device' }),
     ).toBeTruthy();
     expect(close).toHaveBeenCalledOnce();
     expect(replace).not.toHaveBeenCalled();
@@ -560,24 +670,39 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
   });
 });
 
-test('sharing setup opens Accounts and sign-in without a separate preview lookup', async () => {
-  const paths: string[] = [];
-  vi.mocked(fetch).mockImplementation(async (url) => {
-    paths.push(new URL(String(url)).pathname);
-    return reply(view());
-  });
-  mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Sharing setup' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
-    view: 'system',
-    highlight: 'local-accounts',
-  });
-  expect(paths).not.toContain('/api/feature-previews');
-  fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
-});
+test.each([true, false])(
+  'shows only the next setup step and browser requests (preview enabled=%s)',
+  async (enabled) => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).endsWith('/api/feature-previews')
+        ? reply([{ id: 'project-sharing-setting', enabled }])
+        : reply(view()),
+    );
+    mount();
+    const action = await screen.findByRole('button', {
+      name: enabled ? 'Sharing setup' : 'Feature previews',
+    });
+    await waitFor(() =>
+      expect((action as HTMLButtonElement).disabled).toBe(false),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: enabled ? 'Feature previews' : 'Sharing setup',
+      }),
+    ).toBeNull();
+    fireEvent.click(action);
+    expect(navigation.navigate).toHaveBeenLastCalledWith(
+      '/settings',
+      enabled
+        ? { view: 'system' }
+        : { view: 'feature-previews', highlight: 'feature-previews' },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
+  },
+);
 
-test('unconfigured sharing keeps Accounts and sign-in and refresh reachable', async () => {
+test('unconfigured sharing keeps System and refresh reachable if previews cannot load', async () => {
   vi.mocked(fetch).mockImplementation(async () =>
     Response.json(
       { error: { code: 'project_sharing_disabled' } },
@@ -595,7 +720,6 @@ test('unconfigured sharing keeps Accounts and sign-in and refresh reachable', as
   fireEvent.click(setup);
   expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
     view: 'system',
-    highlight: 'local-accounts',
   });
   vi.mocked(fetch).mockImplementation(async () => reply(view()));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh access' }));
@@ -624,33 +748,36 @@ function publication(
   };
 }
 
-test('local invitations link to the sign-in address without reading or changing previews', async () => {
-  const paths: string[] = [];
-  vi.mocked(fetch).mockImplementation(async (url, init) => {
-    const path = new URL(String(url)).pathname;
-    paths.push(`${init?.method ?? 'GET'} ${path}`);
-    if (path.endsWith('/access'))
-      return reply({ ...view(), invitationOrigin: 'http://localhost:45678' });
-    if (path.endsWith('/shared-work')) return reply([publication()]);
-    throw new Error(`Unexpected request to ${path}`);
-  });
-  mount(share);
-  await screen.findByText('This computer only');
-  expect(screen.queryByText(/localhost/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
-  expect(screen.queryByRole('radio')).toBeNull();
-  expect(paths.some((path) => path.endsWith('/shared-work'))).toBe(false);
-  const action = await screen.findByRole('button', {
-    name: 'Sign-in address',
-  });
-  fireEvent.click(action);
-  expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
-    view: 'system',
-    highlight: 'local-accounts',
-  });
-  expect(paths).not.toContain('GET /api/feature-previews');
-  expect(paths.every((path) => path.startsWith('GET '))).toBe(true);
-});
+test.each([true, false])(
+  'local invitation names the limitation and links to the right settings when the sharing preview is enabled=%s',
+  async (enabled) => {
+    const paths: string[] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      paths.push(`${init?.method ?? 'GET'} ${path}`);
+      if (path.endsWith('/access'))
+        return reply({ ...view(), invitationOrigin: 'http://localhost:45678' });
+      if (path.endsWith('/shared-work')) return reply([publication()]);
+      if (path === '/api/feature-previews')
+        return reply([{ id: 'project-sharing-setting', enabled }]);
+      throw new Error(`Unexpected request to ${path}`);
+    });
+    mount(share);
+    await screen.findByText('This computer only');
+    const action = await screen.findByRole('button', {
+      name: enabled ? 'Sign-in address' : 'Feature previews',
+    });
+    fireEvent.click(action);
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      '/settings',
+      enabled
+        ? { view: 'system' }
+        : { view: 'feature-previews', highlight: 'feature-previews' },
+    );
+    expect(paths).toContain('GET /api/feature-previews');
+    expect(paths.every((path) => path.startsWith('GET '))).toBe(true);
+  },
+);
 
 test('closing an invitation during the final publication check cancels submission', async () => {
   let finish!: (value: Response) => void;
@@ -789,19 +916,75 @@ test('a Task invitation requires the original publication and shows only current
   );
 });
 
-function inviteViaRoutes() {
-  preview.stationRoutes = true;
+test('pending links sort by expiry ahead of members and finished links stay in history', async () => {
+  const invitation = {
+    recipientEmail: 'later@example.com',
+    role: 'viewer',
+    actions: ['view'],
+    invitedBy: owner,
+    createdAt: '2026-09-12T12:00:00.000Z',
+    expiresAt: '2027-02-12T12:00:00.000Z',
+    status: 'pending',
+    id: 'later',
+  };
+  vi.mocked(fetch).mockImplementation(async () =>
+    reply({
+      ...view(),
+      invitations: [
+        {
+          ...invitation,
+          status: 'accepted',
+          recipientEmail: 'finished@example.com',
+          id: 'used',
+        },
+        invitation,
+        {
+          ...invitation,
+          expiresAt: '2027-01-12T12:00:00.000Z',
+          recipientEmail: 'first@example.com',
+          id: 'soon',
+        },
+      ],
+    }),
+  );
+  mount();
+  const first = await screen.findByText('first@example.com');
+  expect(
+    first.compareDocumentPosition(screen.getByText('later@example.com')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    first.compareDocumentPosition(screen.getByText('Project members')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText('finished@example.com')).toBeNull();
+  const history = screen.getByRole('button', {
+    name: /Invitation history · 1/,
+  });
+  fireEvent.click(history);
+  expect(screen.getByText('finished@example.com')).toBeTruthy();
+  expect(screen.getByText('accepted')).toBeTruthy();
+  expect(screen.getAllByText(/Expires/)).toHaveLength(2);
+  expect(
+    screen.getAllByRole('button', { name: 'Cancel invitation' }),
+  ).toHaveLength(2);
+  fireEvent.click(history);
+  expect(screen.queryByText('finished@example.com')).toBeNull();
+});
+
+function inviteViaRoutes(enabled = true) {
   const state = {
     environmentId: 'station-one',
     origins: [
       'https://lan.example',
       'https://tail.example',
-      'https://not-saved.example',
+      'http://plain.example',
       'https://127.0.0.1',
     ],
     outcome: 'same-station',
     includePolicy: true,
     routeStatus: 200,
+    reads: 0,
     checks: [] as string[],
     invites: [] as Record<string, unknown>[],
   };
@@ -809,12 +992,15 @@ function inviteViaRoutes() {
     const target = new URL(String(url));
     if (target.origin !== host.apiBase)
       throw new Error('Unexpected cross-origin request');
+    if (target.pathname === '/api/feature-previews')
+      return reply([{ id: 'dynamic-route-publications', enabled }]);
     if (target.pathname.endsWith('/access')) return reply(view());
     if (target.pathname.endsWith('/shared-work')) return reply([publication()]);
     if (
       target.pathname === '/api/system/routes' &&
       target.search === '?purpose=invitation'
     ) {
+      state.reads++;
       if (state.routeStatus !== 200)
         return new Response(null, { status: state.routeStatus });
       return Response.json({
@@ -880,15 +1066,18 @@ test.each([undefined, share])(
       [...picker.querySelectorAll('option')].map((option) => option.value),
     ).toEqual([host.apiBase, 'https://lan.example', 'https://tail.example']);
     fireEvent.change(picker, { target: { value: 'https://lan.example' } });
-    expect(screen.getByText('Password only')).toBeTruthy();
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Guest sign-in address',
+        description: 'Guests must be able to reach this address. Password only',
+      }),
+    ).toBe(picker);
     fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
     const link = (await screen.findByLabelText(
       'Invitation link',
     )) as HTMLInputElement;
     expect(link.value).toBe(
-      'https://lan.example/account/join#invitation=' +
-        'x'.repeat(43) +
-        (id ? `&share=${id}` : ''),
+      `https://lan.example/account/join#invitation=${'x'.repeat(43)}${id ? `&share=${id}` : ''}`,
     );
     expect(state.checks).toEqual(['https://lan.example']);
     expect(state.invites).toHaveLength(1);
@@ -1069,108 +1258,46 @@ test('switching to a password route preserves an email restriction and requires 
   expect(create).toHaveProperty('disabled', false);
 });
 
-test('only actionable account-bound browser requests interrupt the invitation flow', async () => {
-  const request = {
-    kind: 'device-pairing',
-    viewerCanDecide: true,
-    requiresAccountBinding: true,
-    source: { requestId: 'guest' },
-  };
-  const items = [
-    request,
-    { ...request, viewerCanDecide: false },
-    { ...request, viewerCanApprove: false, viewerCanDeny: false },
-    { ...request, requiresAccountBinding: false },
-    { ...request, requestKind: 'delegation' },
-  ];
-  vi.mocked(fetch).mockImplementation(async (url) =>
-    new URL(String(url)).pathname === '/api/attention'
-      ? reply({ items })
-      : reply(view()),
-  );
+test('Dynamic HTTPS routes off keeps the configured invitation address and makes no route requests', async () => {
+  const state = inviteViaRoutes(false);
   mount();
-  const review = await screen.findByRole('button', { name: 'Review' });
-  expect(screen.getByText('1 browser request')).toBeTruthy();
-  expect(screen.getByText('Across this Station')).toBeTruthy();
-  expect(
-    review.compareDocumentPosition(screen.getByLabelText('Project role')) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  fireEvent.click(review);
-  expect(consumePendingConnectionsModal()).toEqual({
-    mode: 'pair-host',
-    focusRequestId: 'guest',
-  });
-  const refresh = () =>
-    act(async () => {
-      await clients[0].invalidateQueries({ queryKey: ['attention'] });
-    });
-  items.push({ ...request, source: { requestId: 'second' } });
-  await refresh();
-  await screen.findByText('2 browser requests');
-  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-  expect(navigation.navigate).toHaveBeenCalledWith('/inbox');
-  items.length = 0;
-  await refresh();
-  await screen.findByRole('button', { name: 'Browser requests' });
-  expect(screen.queryByRole('button', { name: 'Review' })).toBeNull();
-  expect(
-    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
-  ).toBe(false);
+  const create = await screen.findByRole('button', { name: 'Create link' });
+  await waitFor(() => expect(clients[0]!.isFetching()).toBe(0));
+  expect(screen.queryByLabelText('Guest sign-in address')).toBeNull();
+  fireEvent.click(create);
+  expect(await screen.findByLabelText('Invitation link')).toHaveProperty(
+    'value',
+    `${host.apiBase}/account/join#invitation=${'x'.repeat(43)}`,
+  );
+  expect(state.reads).toBe(0);
+  expect(state.checks).toEqual([]);
+  expect(state.invites).toHaveLength(1);
 });
 
-test('pending links sort by expiry ahead of members and finished links stay in history', async () => {
-  const invitation = {
-    recipientEmail: 'later@example.com',
-    role: 'viewer',
-    actions: ['view'],
-    invitedBy: owner,
-    createdAt: '2026-09-12T12:00:00.000Z',
-    expiresAt: '2027-02-12T12:00:00.000Z',
-    status: 'pending',
-    id: 'later',
-  };
-  vi.mocked(fetch).mockImplementation(async () =>
-    reply({
-      ...view(),
-      invitations: [
-        {
-          ...invitation,
-          status: 'accepted',
-          recipientEmail: 'finished@example.com',
-          id: 'used',
-        },
-        invitation,
-        {
-          ...invitation,
-          expiresAt: '2027-01-12T12:00:00.000Z',
-          recipientEmail: 'first@example.com',
-          id: 'soon',
-        },
-      ],
-    }),
-  );
+test('turning off Dynamic HTTPS routes clears a selected address without losing the role', async () => {
+  const state = inviteViaRoutes();
   mount();
-  const first = await screen.findByText('first@example.com');
-  expect(
-    first.compareDocumentPosition(screen.getByText('later@example.com')) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    first.compareDocumentPosition(screen.getByText('Project members')) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(screen.queryByText('finished@example.com')).toBeNull();
-  const history = screen.getByRole('button', {
-    name: /Invitation history · 1/,
+  const picker = await screen.findByRole('combobox', {
+    name: 'Guest sign-in address',
   });
-  fireEvent.click(history);
-  expect(screen.getByText('finished@example.com')).toBeTruthy();
-  expect(screen.getByText('accepted')).toBeTruthy();
-  expect(screen.getAllByText(/Expires/)).toHaveLength(2);
-  expect(
-    screen.getAllByRole('button', { name: 'Cancel invitation' }),
-  ).toHaveLength(2);
-  fireEvent.click(history);
-  expect(screen.queryByText('finished@example.com')).toBeNull();
+  fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+  fireEvent.change(screen.getByLabelText('Project role'), {
+    target: { value: 'commenter' },
+  });
+  act(() => {
+    clients[0]!.setQueryData(
+      ['feature-previews', host.apiBase, host.authorityKey],
+      [{ id: 'dynamic-route-publications', enabled: false }],
+    );
+  });
+  await waitFor(() =>
+    expect(screen.queryByLabelText('Guest sign-in address')).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+  expect(await screen.findByLabelText('Invitation link')).toHaveProperty(
+    'value',
+    `${host.apiBase}/account/join#invitation=${'x'.repeat(43)}`,
+  );
+  expect(state.checks).toEqual([]);
+  expect(state.invites).toMatchObject([{ role: 'commenter' }]);
 });

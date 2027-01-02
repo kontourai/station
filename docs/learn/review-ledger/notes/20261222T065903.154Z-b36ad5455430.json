@@ -1,0 +1,11 @@
+{
+  "revision": "9696bea1a11b4fb0d1ba6ba07c972e7cd3ff3d28",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ReviewLayout now binds a bulk decision to the proposed changes counted when the confirmation opened, pauses decisions while the list is unread, and reports writes Station cannot confirm. Checked this page's Review, approval and gate statements against that behaviour: ownership, vocabulary and receipt meaning are unchanged.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"ReviewLayout now binds a bulk decision to the proposed changes counted when the confirmation opened, pauses decisions while the list is unread, and reports writes Station cannot confirm. Checked this page's Review, approval and gate statements against that behaviour: ownership, vocabulary and receipt meaning are unchanged.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"ReviewLayout now binds a bulk decision to the proposed changes counted when the confirmation opened, pauses decisions while the list is unread, and reports writes Station cannot confirm. Checked this page's Review, approval and gate statements against that behaviour: ownership, vocabulary and receipt meaning are unchanged.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]}
+  ]
+}

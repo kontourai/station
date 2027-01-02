@@ -19,9 +19,9 @@ interface UnsentMessagesProps {
  * and whose optimistic bubble was rolled back — this surface is the only
  * durable place it still exists, so every affordance here is about getting the
  * text back out, never about resending it: the refusal was permanent for this
- * conversation, and a Retry would re-offer the exact send that was refused.
+ * conversation, and a Send now would re-offer the exact send that was refused.
  *
- * Rows leave only by the user's own Dismiss, keyed on the record's `id`.
+ * Rows leave only by the user's own Discard, keyed on the record's `id`.
  */
 export function UnsentMessages({ sessionId, messages }: UnsentMessagesProps) {
   const station = useOptionalConversationConnection()?.station;
@@ -33,7 +33,7 @@ export function UnsentMessages({ sessionId, messages }: UnsentMessagesProps) {
   // timestamp, not an identity — archive#3706).
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const dismiss = (id: string) => {
+  const discard = (id: string) => {
     if (station && !station.isCurrent()) return;
     const chat = activeChatsStore.getSnapshot()[sessionId];
     activeChatsStore.updateChat(sessionId, {
@@ -87,10 +87,10 @@ export function UnsentMessages({ sessionId, messages }: UnsentMessagesProps) {
               <button
                 type="button"
                 className="unsent-message__action"
-                onClick={() => dismiss(record.id)}
-                aria-label="Dismiss unsent message"
+                onClick={() => discard(record.id)}
+                aria-label="Discard unsent message"
               >
-                Dismiss
+                Discard
               </button>
             </div>
           </div>

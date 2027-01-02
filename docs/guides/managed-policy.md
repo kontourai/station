@@ -38,8 +38,8 @@ manage settings:
   "organization": "Example Corp",
   "supportUrl": "https://help.example.com/station",
   "settings": {
-    "defaultMaxTurns": { "value": 40, "locked": true },
-    "checkoutStaleAfterDays": { "value": 9, "locked": false }
+    "terminalHistoryMaxAgeDays": { "value": 40, "locked": true },
+    "terminalHistoryMaxTerminalMiB": { "value": 9, "locked": false }
   }
 }
 ```
@@ -64,7 +64,7 @@ Do not put credentials in the policy. Every user on the machine can read it.
 ## Settings
 
 Each key under `settings` is a Station setting key, the name `station config
-get` and `station config set` use (for example `defaultMaxTurns`). Each entry
+get` and `station config set` use (for example `terminalHistoryMaxAgeDays`). Each entry
 has exactly two keys:
 
 - `"locked": true` fixes the Station-level value and project overrides
@@ -106,8 +106,6 @@ use limits: for approvals, [`limits.maxApprovalMode`](#approval-mode-ceiling) is
 | `defaultLLMProvider` | An Agent's own provider and the one a person picks for a chat still apply. |
 | `invokeModel` | An invoke request that names its own model still uses it. |
 | `structureModel` | `approvalGuardian`'s own model, `reviewGuideModel` for review guides, and an invoke request that names a structure model still apply first. |
-| `defaultMaxTurns` | On VoltAgent, an Agent's own `maxSteps` still applies first. |
-| `defaultMaxOutputTokens` | An Agent's own `guardrails.maxTokens` still applies first. |
 | `defaultWorkspaceIsolation` | Task runs, Station delegations and adopted attached sessions always use the shared checkout, and a continued conversation keeps the isolation it started in. |
 | `defaultChatFontSize` | A person's own Chat font size (an account setting) still applies first. |
 | `usageLimitAutoResume` | A person's "Resume" or "Don't resume" choice on one usage-limit stop decides that stop. |

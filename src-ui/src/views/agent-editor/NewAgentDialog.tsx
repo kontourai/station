@@ -1,5 +1,5 @@
 import { Input, Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { PageRow } from '../../components/PageRow';
@@ -8,7 +8,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { AgentRunsOnFields } from './AgentRunsOnFields';
 import type { AgentEditorFormProps } from './types';
-import { buildSystemPromptPrompt, slugify } from './utils';
+import { slugify } from './utils';
 import '../../components/Segmented.css';
 import './AgentPage.css';
 
@@ -17,10 +17,8 @@ type Props = Pick<
   | 'form'
   | 'setForm'
   | 'engineKind'
-  | 'onEngineKindChange'
-  | 'stationConnectionId'
   | 'appConfig'
-  | 'enrich'
+  | 'draftInstructions'
   | 'isEnriching'
   | 'validationErrors'
 > & {
@@ -33,6 +31,8 @@ type Props = Pick<
   runsOn: string;
   error: string | null;
   saving: boolean;
+  refreshInventory: () => void;
+  refreshingInventory: boolean;
 };
 
 export function NewAgentDialog({
@@ -47,7 +47,9 @@ export function NewAgentDialog({
   runsOn,
   error,
   saving,
-  enrich,
+  refreshInventory,
+  refreshingInventory,
+  draftInstructions,
   isEnriching,
   validationErrors,
   ...runtime
@@ -59,6 +61,18 @@ export function NewAgentDialog({
   const [changing, setChanging] = useState(false);
   const [draftHint, setDraftHint] = useState(false);
   const nameError = validationErrors.name;
+  const refusal = useRef<HTMLDivElement>(null);
+  const refreshButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (validationErrors.engine) setChanging(true);
+  }, [validationErrors]);
+  useEffect(() => {
+    if (!changing || !validationErrors.engine || !error) return;
+    // Refresh is disabled while providers load and cannot take focus, which is
+    // also what scrolls the refusal into view.
+    const refresh = refreshButton.current;
+    (refresh && !refresh.disabled ? refresh : refusal.current)?.focus();
+  }, [changing, validationErrors, error]);
   return (
     <Dialog
       title="New agent"
@@ -101,6 +115,7 @@ export function NewAgentDialog({
           <Input
             id={nameId}
             name="name"
+            disabled={saving}
             value={form.name}
             required
             maxLength={100}
@@ -136,17 +151,12 @@ export function NewAgentDialog({
               variant="ghost"
               size="sm"
               disabled={isEnriching || saving}
-              onClick={async () => {
+              onClick={() => {
                 if (!form.name.trim()) {
                   setDraftHint(true);
                   return;
                 }
-                const generated = await enrich(buildSystemPromptPrompt(form));
-                if (generated)
-                  setForm((current) => ({
-                    ...current,
-                    prompt: generated.trim(),
-                  }));
+                void draftInstructions();
               }}
             >
               {isEnriching ? 'Drafting…' : 'Draft it for me'}
@@ -160,6 +170,7 @@ export function NewAgentDialog({
           <textarea
             id={`${formId}-prompt`}
             name="prompt"
+            disabled={saving}
             className="editor-textarea"
             rows={4}
             value={form.prompt}
@@ -191,12 +202,36 @@ export function NewAgentDialog({
             isLocked={false}
           />
         )}
+        {error && (
+          <div ref={refusal} tabIndex={-1}>
+            <ErrorState
+              variant="compact"
+              mark="glyph"
+              title={error}
+              action={
+                changing && validationErrors.engine ? (
+                  <Button
+                    ref={refreshButton}
+                    onClick={refreshInventory}
+                    disabled={saving || refreshingInventory}
+                    pending={refreshingInventory}
+                  >
+                    {runtime.engineKind === 'model'
+                      ? 'Refresh providers'
+                      : 'Refresh engines'}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
+        )}
         <fieldset className="agent-create__start editor-field">
           <legend className="editor-label">Start from</legend>
           <div className="segmented">
             <button
               type="button"
               className="segmented__option"
+              disabled={saving}
               aria-pressed={!copying}
               onClick={() => {
                 setCopying(false);
@@ -208,6 +243,7 @@ export function NewAgentDialog({
             <button
               type="button"
               className="segmented__option"
+              disabled={saving}
               aria-pressed={copying}
               onClick={() => setCopying(true)}
             >
@@ -217,6 +253,7 @@ export function NewAgentDialog({
           {copying && (
             <Select
               aria-label="Agent to copy"
+              disabled={saving}
               value={copySource?.slug ?? ''}
               onChange={(event) => {
                 const source = agents.find(
@@ -240,7 +277,6 @@ export function NewAgentDialog({
             Knowledge, Docs).
           </p>
         )}
-        {error && <ErrorState variant="compact" mark="glyph" title={error} />}
       </form>
     </Dialog>
   );

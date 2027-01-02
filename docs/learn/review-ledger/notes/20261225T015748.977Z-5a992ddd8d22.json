@@ -1,0 +1,39 @@
+{
+  "revision": "c5793be2d2249dc8e8d4bb461bdcde8b1b787a81",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Edited: a Project chosen in the box moves a written draft and its kept text; only a change of page holds it. Corrected the older sentence that a pick does not move kept text: the chip rebinds the dock, so it does.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the statements on the dock's Project binding and on New chat. The binding and who owns the choice are unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the statement that Project choice belongs to the start composer and the dock header has no picker. That holds, and the chip is the only choice this change follows.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited: says that choosing another Project in the box moves it there. Compared with the chip and the draft tests.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Searched for statements about New chat, the start composer, its Project chip and the dock's Project. None says what a written box does when its Project is chosen; the links to the changed files still hold.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Looked at the picture: an empty New chat box on a phone, for no Project. The change concerns a written box whose Project is chosen, which it does not show.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Looked at the picture: an empty New chat box on a phone, for no Project. The change concerns a written box whose Project is chosen, which it does not show.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

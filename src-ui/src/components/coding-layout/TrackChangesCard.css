@@ -1,0 +1,14 @@
+.track-changes__steps {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding-inline-start: var(--k-space-4);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.track-changes__names {
+  display: block;
+  max-block-size: 12rem;
+  overflow-y: auto;
+}

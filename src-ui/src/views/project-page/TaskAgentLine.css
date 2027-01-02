@@ -1,0 +1,4 @@
+.task-agent-line__updated {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

@@ -1,5 +1,6 @@
 import { useWorkObservation } from '../../contexts/work-observation';
 import type { HomeWorkItem } from './home-view-model';
+import { memoryOf } from './remembered-state';
 import type { WorkFacts } from './work-facts';
 import { type WorkStatus, workStatus } from './work-status';
 
@@ -33,8 +34,9 @@ export function useOptionalObservedWorkStatus(
     item,
     now,
     facts,
-    item.kind !== 'remote-session' &&
-      item.kind !== 'task' &&
-      Boolean(observation?.unavailable(id)),
+    memoryOf(item) === 'unavailable' ||
+      (item.kind !== 'remote-session' &&
+        item.kind !== 'task' &&
+        Boolean(observation?.unavailable(id))),
   );
 }

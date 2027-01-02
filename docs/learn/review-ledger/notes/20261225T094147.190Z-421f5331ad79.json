@@ -1,0 +1,11 @@
+{
+  "revision": "9b2105f455d172cb637ef8e2eab960fb63c6e717",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"The retry paragraph now also names a required check GitHub has not created yet, as verifyRequiredChecks in merge-queue-dequeue.mjs does. Attempts, waits and opt-outs are unchanged.","inputs":["docs/guides/development.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Says that a missing required summary check does not stop the retry and that the new merge group needs every required check. Checked against merge-queue-dequeue.mjs and its tests.","inputs":["docs/guides/mobile-release.md"]},
+
+    {"path":"docs/guides/releasing.md","note":"Read the dequeue paragraphs: serialization, the enqueue actor and app-armed pull requests are unchanged. The page doesn't list which states of other checks allow a retry.","inputs":["docs/guides/releasing.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]}
+  ]
+}

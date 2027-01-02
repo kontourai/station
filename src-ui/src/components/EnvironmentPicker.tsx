@@ -7,12 +7,13 @@ import {
   useSshEnvironmentsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
-import { selectablePeerStations } from '../utils/peerEnvironmentOptions';
+import { executionRoutes } from '../utils/executionPlacement';
+import {
+  AMBIGUOUS_SSH_NOTICE,
+  ENVIRONMENTS_UNAVAILABLE_NOTICE,
+  MISSING_ENVIRONMENT_NOTICE,
+} from '../utils/executionPlacementNotices';
 
-export const MISSING_ENVIRONMENT_NOTICE =
-  "This project's saved environment is not available in the current list. Its selection is preserved; choose another environment or repair the connection.";
-export const ENVIRONMENTS_UNAVAILABLE_NOTICE =
-  'Saved environments are unavailable right now. The configured environment is preserved until the inventory can be loaded.';
 const PEER_ENVIRONMENTS_UNAVAILABLE_NOTICE =
   'Paired Stations are unavailable right now. A saved paired default is preserved until the inventory can be loaded.';
 /**
@@ -46,11 +47,12 @@ export function EnvironmentPicker({
   // peer inventory here. The portable delegation launcher keeps its own
   // authorized peer options through the same shared derivation.
   const peerCredentialsQuery = usePeerCredentialsQuery();
-  const peerStations = useMemo(
-    () => selectablePeerStations(peerCredentialsQuery.data, environments),
+  const { ambiguous, peerStations } = useMemo(
+    () => executionRoutes(environments, peerCredentialsQuery.data),
     [environments, peerCredentialsQuery.data],
   );
   const savedId = value.kind === 'saved' ? value.id : null;
+  const conflict = Boolean(savedId && ambiguous.has(savedId));
   const sshListed = environments?.some(
     (item) => item.profile.environmentId === savedId,
   );
@@ -60,10 +62,10 @@ export function EnvironmentPicker({
   // The saved fallback option renders for everything that is not a listed
   // SSH environment — including a preserved peer default, which must stay
   // visible even though it is no longer offered as a new selection.
-  const sshOptionListed = sshListed ?? false;
+  const sshOptionListed = sshListed && !conflict;
   // `??` would be wrong here: a loaded-but-not-matching SSH list is `false`,
   // not unknown, and must still fall through to the peer list.
-  const listed = sshOptionListed || savedIdIsPeer;
+  const listed = sshListed || savedIdIsPeer;
   const dangling = Boolean(
     isSuccess && peerCredentialsQuery.isSuccess && savedId && !listed,
   );
@@ -105,13 +107,25 @@ export function EnvironmentPicker({
           </option>
         )}
         {(environments ?? [])
-          .filter((item) => item.profile.environmentId)
+          .filter(
+            (item) =>
+              item.profile.environmentId &&
+              !ambiguous.has(item.profile.environmentId),
+          )
           .map((item) => (
             <option key={item.profile.id} value={item.profile.environmentId!}>
               {item.profile.name}
             </option>
           ))}
       </select>
+      {conflict && (
+        <p
+          className="editor-field-hint environment-picker__notice"
+          role="status"
+        >
+          {AMBIGUOUS_SSH_NOTICE}
+        </p>
+      )}
       {savedIdIsPeer && (
         <p
           className="editor-field-hint environment-picker__notice"

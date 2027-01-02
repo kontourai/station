@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { classifyInstallFailure } from '../install-failure.js';
+import {
+  classifyInstallFailure,
+  downloadFailure,
+  endsWithQuestion,
+} from '../install-failure.js';
 
 /**
  * What installers printed when they failed. Each sample says how it was
@@ -212,5 +216,67 @@ describe('classifyInstallFailure', () => {
         }),
       ).toEqual({ kind: 'permissions', exitCode: 1 });
     });
+  });
+});
+
+describe('an installer that waits for an answer', () => {
+  // The last lines of vendors' installers on GitHub's machines, 2026-12-24.
+  test.each([
+    'Start Codex now? [y/N] ',
+    'Would you like to add it to ~/.profile? [y/N] ',
+    'Do you agree to all the source agreements terms?\r\n[Y] Yes  [N] No: ',
+    'Installation failed.\r\nPress Enter to exit: ',
+    '  \u001b[36my   \u001b[0m \u001b[32mInstall Pi\u001b[0m\r\n  \u001b[36mn   \u001b[0m \u001b[2mDo nothing\u001b[0m\r\n\r\n',
+    '\u001b[2K  Log in\r\n↑↓ select · ↵ confirm · esc cancel\u001b[?25l',
+    '[sudo] password for fixture: ',
+    'Choice [Y/w/n]\r\nEnter a number: ',
+    'Choice [1/3]: ',
+  ])('reads %j as a question', (output) => {
+    expect(endsWithQuestion(output)).toBe(true);
+    expect(classifyInstallFailure({ exitCode: null, output })).toEqual({
+      kind: 'needs-answer',
+      exitCode: null,
+    });
+  });
+
+  test.each([
+    '',
+    'Downloading fixture 1.0.0 (120 MB)\r\n',
+    'Resolving dependencies:\r\n',
+    'Continue? [y/N] y\r\nInstalling fixture\r\n',
+    'Run it with: fixture\r\n',
+    '######################  61.2%\r',
+    // Steps are counted like this, and a slow one prints nothing for a while.
+    'Downloading fixture [1/3]',
+    'Unpacking [2/3]:\r\n',
+  ])('does not read %j as one', (output) => {
+    expect(endsWithQuestion(output)).toBe(false);
+  });
+
+  test('an installer that ended by itself is not one that waited', () => {
+    expect(
+      classifyInstallFailure({ exitCode: 1, output: 'Press Enter to exit: ' }),
+    ).toEqual({ kind: 'stopped', exitCode: 1 });
+  });
+
+  test('the question wins over an earlier message it went on from', () => {
+    expect(
+      classifyInstallFailure({
+        exitCode: null,
+        output: 'curl: (28) timed out, trying again\nStart it now? [Y/n] ',
+      }).kind,
+    ).toBe('needs-answer');
+  });
+});
+
+describe('a download that never came, behind a good exit code', () => {
+  test.each([
+    ['curl: (6) Could not resolve host: example.test\n', 'network'],
+    ['\r\nsh: 1: curl: not found\r\n', 'missing-tool'],
+    ['', undefined],
+    ['Installing fixture\ncurl: (28) timed out\nDone\n', undefined],
+    ['curl: (22) The requested URL returned error: 404\n', undefined],
+  ])('reads %j as %s', (output, kind) => {
+    expect(downloadFailure(output)?.kind).toBe(kind);
   });
 });

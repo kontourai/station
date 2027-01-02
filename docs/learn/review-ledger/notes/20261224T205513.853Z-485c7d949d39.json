@@ -1,0 +1,7 @@
+{
+  "revision": "ab326c98b12eb884bfc3da7cf07f98ce3c34a240",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"One exception left the scan for plugin names: the preview of a deletion answers counts only, from project-deletion-preview.ts, and the scan no longer flags it. What the page says about who sees plugin names is the same.","inputs":["scripts/plugin-identity-enumeration-scan.mjs"]}
+  ]
+}

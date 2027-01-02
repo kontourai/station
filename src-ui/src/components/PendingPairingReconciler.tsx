@@ -14,7 +14,7 @@ import { checkHostCompatibility } from '../lib/compatibilityLoader';
  * open: an exchange that pauses for UI state leaves an approved request
  * unclaimed until the person happens to close a dialog.
  */
-export function PendingPairingReconciler({
+export default function PendingPairingReconciler({
   pending,
   onCompleted,
   onTerminalFailure,

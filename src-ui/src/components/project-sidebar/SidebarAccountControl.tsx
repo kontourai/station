@@ -1,3 +1,4 @@
+import { appSignInWait } from '@kontourai/station-contracts/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { useAuth } from '../../contexts/AuthContext';
@@ -35,7 +36,8 @@ export function SidebarAccountControl({
   onDismissDrawer,
 }: SidebarAccountControlProps) {
   const preview = useAccountPreview();
-  const { user } = useAuth();
+  const { user, status, provider } = useAuth();
+  const waiting = appSignInWait({ status, provider });
   const userInitials = getInitials(user?.name || user?.alias || 'User');
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -45,12 +47,8 @@ export function SidebarAccountControl({
   const view = resolveViewFromPath(activePath);
   return (
     <>
-      {preview && (
-        <LazyBoundary
-          load={loadWorkspaceControls}
-          pending={null}
-          componentProps={{ dismiss: onDismissDrawer }}
-        />
+      {preview && !onDismissDrawer && (
+        <LazyBoundary load={loadWorkspaceControls} quiet componentProps={{}} />
       )}
       <button
         ref={triggerRef}
@@ -60,8 +58,8 @@ export function SidebarAccountControl({
             ? ' sidebar__footer-action--active'
             : ''
         }`}
-        aria-label={`Profile and settings: ${userInitials}`}
-        title="Profile and settings"
+        aria-label={`Profile and settings: ${waiting ?? userInitials}`}
+        title={waiting ?? 'Profile and settings'}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
@@ -71,7 +69,11 @@ export function SidebarAccountControl({
       {open && (
         <LazyBoundary
           load={loadProfileMenu}
-          pending={null}
+          opens={{
+            title: 'Your menu',
+            closeLabel: 'Close',
+            anchor: triggerRef.current,
+          }}
           componentProps={{
             anchor: triggerRef.current,
             viewType: view.type,

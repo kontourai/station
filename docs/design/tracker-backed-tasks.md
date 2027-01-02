@@ -22,8 +22,8 @@ The two systems divide the work as follows:
 | --- | --- |
 | What to do, priority, labels, open/closed | The tracker |
 | How the work is going: summary, decisions, questions, dead ends, Sessions, branch | The Station Task |
-| A closed issue | The merged PR's `Closes #N` |
-| A human-readable progress note on the issue | An Agent, at milestones, following the `tracker-hygiene` skill |
+| Whether to publish an update or close an item | A person with authority on the tracker |
+| A draft for review or a private handoff | The person's [optional Skill](../user/skills.md#draft-a-task-update) |
 
 Status changes do not propagate automatically. The Jira and Linear preview
 can propose a mapped move for the owner to confirm. For GitHub, Station
@@ -111,9 +111,11 @@ and backs off for 15 minutes (a restart tries again).
   behind a running turn, a new turn when idle, never a steer. Its text is a
   fixed line saying the quoted lines were written on GitHub and are data,
   then each item's kind, GitHub id, ref, login, class and time, then its
-  text quoted and cut to about 1,000 characters.
+  text quoted and cut to about 1,000 characters. If any item comes from outside
+  the `member` class, including a failing check, Station marks the whole
+  message as outside text. It cannot use the chat's full access.
   - Bots, other authors and passing checks never wake. Neither do comments
-    made with the GitHub account Station's `gh` uses (agents post with it), so
+    made with the GitHub account Station's `gh` uses, so
     on a single-user Station a person's own GitHub comments are recorded but
     do not wake the lead; steer it in Station. When GitHub reports no account
     for the poll, only failing checks wake.
@@ -144,8 +146,8 @@ and backs off for 15 minutes (a restart tries again).
   canonical form.
 - A Task may have **any number of secondary** items, stored as typed
   `external` references: an epic's sub-issues, a bug found along the way, a
-  related item. They are displayed and linked from the PR with `Closes #N`
-  where appropriate. They are never claimed and never seed the Task.
+  related item. They are displayed, never claimed, and never seed the Task.
+  A reference alone says nothing about which items a pull request resolves.
 - Issue hierarchy (sub-issues, Linear projects, Jira epics) stays in the
   tracker. Station does not copy it.
 - Size is the person's choice. One bug or a whole epic can each be one Task.
@@ -218,7 +220,7 @@ what is risky.
 - An open question on a Task that is not done or canceled puts the Task in
   **Needs you**. The Tasks list carries `openQuestionCount`, and the existing
   Task fold on Home and in the inbox reads it: the Task's word becomes
-  "Task · Needs input" in the Needs you lane until the question is answered.
+  "Task · Question" in the Needs you lane until the question is answered.
 
 Agents cannot change a Task's status, and memory writes never touch it or the
 Task document. Status changes remain person-only, and close-on-merge is
@@ -245,8 +247,8 @@ document, with agents appending entries. Two findings replaced it.
   record and the claim. The brief derives that layer from the event store
   instead, and Task memory keeps only what no record holds: judgment.
 
-The Task document stays the person-authored brief that Start Task seeds from
-the issue. Nothing parses memory out of it.
+The Task's Plan stays the text people write, which Start Task fills from the
+issue. Nothing parses memory out of it.
 
 ## Session brief
 
@@ -254,9 +256,11 @@ When a Session is dispatched for a Task, it receives a Task brief before its
 first turn. The brief is a snapshot pinned to a digest, composed in this
 order:
 
-1. the Task (title, id, document revision, goal), its linked work item
-   re-read at dispatch, the [tracker follow-ups](#tracker-follow-ups)
-   recorded so far (when any were), and the Task document as written;
+1. the Task (title, id, Plan revision), its linked work item re-read at
+   dispatch, the [tracker follow-ups](#tracker-follow-ups) recorded so far
+   (when any were), and the Plan as written. While the Plan is empty, the
+   description the Task was made with stands in its place as the goal; the
+   two are never sent together;
 2. the Task summary, in full, with its revision and author;
 3. standing decisions and answers a person chose to keep in future briefs;
 4. open questions, each with who asked;
@@ -268,9 +272,9 @@ order:
    `claim_work` while the claim is active (its work item and paths, and when
    it expires);
 7. what was left out, each line naming the call that fetches it;
+8. rules for quoted data, Task memory and safe handling of linked items.
 
-followed by the rules and, for a Task with a tracker item, the tracker
-guidance. With the **Task answer handoff** preview enabled, a person can
+With the **Task answer handoff** preview enabled, a person can
 select **Include this answer in new Task sessions** when answering a question.
 The question and answer then compete for space alongside standing decisions.
 With the preview on, a Task conversation switching engines reads the current
@@ -283,8 +287,8 @@ appear as counts. The full record remains available through `all_records`.
 **Quoted data.** Everything that agents, people or a public tracker wrote is
 rendered as quoted lines, each prefixed `> `, under a line that says who
 wrote it: "agents and people on this Task" or "people outside Station
-(public tracker content)". That covers the Task's title and goal, the Task
-document, the summary, each record's text, a Session's last request, and
+(public tracker content)". That covers the Task's title and goal, the Plan,
+the summary, each record's text, a Session's last request, and
 the tracker item's title, labels and comments, and the text of each
 tracker follow-up. Every line terminator JS and
 Unicode recognise splits a line, so no quoted line can equal one of
@@ -328,7 +332,7 @@ above:
   rises from 4000 to 4000 + 1 + the brief bound for this reason.
 - **The bound** is the existing 16,000-character Task-room bound, applied to
   the whole rendered brief. Each fixed part has its own cap: goal 1,000, the
-  Task document 2,500 (800 once a summary exists, since the summary then
+  Plan 3,500 (1,800 once a summary exists, since the summary then
   carries what is true now), five tracker comments of 400, and a 400-character
   labels line. The summary is shown whole; its cap is a refusal at write
   time. Quoting adds two characters a line, so a quoted summary may run to
@@ -336,26 +340,25 @@ above:
   with a note naming `include: "summary_history"`. Quoting makes every fixed
   part longer, so the caps alone no longer leave room for a record when
   every part is at its worst. The newest standing record's line is reserved
-  instead: when the fixed parts leave too little, what the Task document
-  shows shrinks first, then what the summary shows. The document is cut with
-  a note, or left out with a note saying the Task document has it, and is
+  instead: when the fixed parts leave too little, what the Plan
+  shows shrinks first, then what the summary shows. The Plan is cut with
+  a note, or left out with a note saying the Plan has it, and is
   never replaced by a note longer than itself; the summary shrinks no
   further than a `(cut)` marker. In the worst case every part allows, the
   newest record fits. Records
   fill the space newest first, starting with the kind of the newest record
   and then taking in turn from each kind, followed by Session lines (at
   most eight, newest activity first). Everything left out is counted.
-- **Tracker guidance** goes in the brief whenever the Task has a
-  `workItemRef`. It is the `tracker-hygiene` text, embedded as a server
-  constant, because Station cannot ship a built-in skill and Codex has no
-  skill channel.
-- **Rules follow the link.** Every brief carries the quoted-data rule and
-  the two memory rules:
-  update the summary with `task_summary_update` at milestones and before
-  stopping, and record decisions, questions and dead ends with
-  `task_record`. The two tracker rules (post only at a milestone; never close
-  the item) are added only when the Task has a `workItemRef`. A Station-only
-  Task's brief has no tracker wording at all.
+- **Memory and safety.** Every brief explains how to interpret quoted data,
+  update the summary with `task_summary_update` and its `baseRevision`, and
+  record decisions, questions and dead ends with `task_record`. A linked
+  brief adds a privacy warning and requires separate authorization and
+  confirmation for external writes. Linking never requests publication,
+  assumes a closing pull request or selects a Skill. The
+  [renderer](../../src-server/services/projects/task-brief.ts) applies these
+  rules even if the item cannot be read. Previously recorded snapshots
+  and engine transcripts retain their original text. Ask for
+  `get_task_brief` to read the current version.
 - **"Comments newer than the last revision the Task recorded".** A Task
   records no tracker revision. It records `TaskRecord.workItemObservedAt`,
   the time of the last tracker read that counted. Start Task sets it. A
@@ -592,11 +595,10 @@ is in another Project, the answer is only its id and Project
 
 GitHub reads go through the host's existing authenticated CLI (`gh`),
 following the same exact-identity discipline as the pull request provider.
-Station stores no GitHub token here. Agents comment on GitHub with that same
-host login, so the Station operator's tracker identity is the author.
-Unattended Sessions follow the same rule, by the
-[agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
-decision.
+Station stores no GitHub token here. An external engine with shell access
+may have its own access to the host login. Station's reviewed update path
+does not intercept arbitrary shell commands. See the
+[agent-authored tracker updates decision](../decisions/agent-authored-tracker-updates.md).
 
 The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
 binds the published Flow Agents adapters to the personal operator and Project.

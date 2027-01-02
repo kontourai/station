@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { useComposerAttachments } from '../../hooks/useComposerAttachments';
 import { clientOriginSurfaceForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
@@ -24,7 +25,6 @@ import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
 } from '../../types';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import {
@@ -39,6 +39,7 @@ import {
 import { LazyBoundary } from '../LazyBoundary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import type { ChildInstructionForm } from './ChatInputArea';
+import { ChildParentBar, type ParentActions } from './ChildParentBar';
 import {
   type ChildTranscriptInstruction,
   type ChildTranscriptInstructions,
@@ -150,6 +151,7 @@ export function ChildWorkInstructionPanel({
    * it sent are drawn in the transcript beside it (`onInstructions`).
    */
   composer?: {
+    parent?: ParentActions;
     run: ChildReplyRun;
     result?: { label: string; text: string };
     canContinue: boolean;
@@ -164,6 +166,7 @@ export function ChildWorkInstructionPanel({
   name: string;
   historyAvailable: boolean;
 }) {
+  const modelName = useModelName();
   const editorId = useId();
   const authority = useAuthorityPersistence();
   const host = useHostRequestAuthorityScope();
@@ -664,7 +667,7 @@ export function ChildWorkInstructionPanel({
     composer &&
     [
       composer.run.engineLabel,
-      composer.run.model && modelIdentityLabel(composer.run.model),
+      composer.run.model && modelName(composer.run.model),
     ]
       .filter(Boolean)
       .join(' · ');
@@ -748,7 +751,7 @@ export function ChildWorkInstructionPanel({
     >
       {composer ? (
         <>
-          {running && !writable && identity && (
+          {running && !writable && !composer.parent && identity && (
             <span className="child-instructions__identity">{identity}</span>
           )}
           {/* Sent instructions are the transcript's messages; only a failed
@@ -786,6 +789,18 @@ export function ChildWorkInstructionPanel({
           variant="inline"
           state={submitting ? 'sending' : 'unconfirmed'}
           port={pendingPort}
+        />
+      ) : composer?.parent &&
+        (!running || !turnId || !canOperate || !mayContinue) ? (
+        <ChildParentBar
+          parent={composer.parent}
+          name={name}
+          identity={identity}
+          status={statusLabel ?? 'View only'}
+          draft={[text, ...files.map((file) => file.name)]
+            .filter(Boolean)
+            .join(' · ')}
+          disabledReason={running && !mayContinue ? 'View only' : undefined}
         />
       ) : !running ? (
         <p className="child-instructions__outcome">

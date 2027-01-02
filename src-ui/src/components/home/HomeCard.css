@@ -1,17 +1,24 @@
-/* The one card under Home's composer. */
+/* The one card under Home's composer. Only the title shares its line with the
+   icon and the ×: the text and the choices use the card's whole width. */
 .home-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "icon main action dismiss"
-    "below below below below";
+    "icon title dismiss"
+    ". main main";
   align-items: start;
-  gap: var(--k-space-3);
+  gap: var(--k-space-2) var(--k-space-3);
   margin: var(--k-space-4) 0;
   padding: var(--k-space-3) var(--k-space-4);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
+}
+.home-card--action {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "icon title action dismiss"
+    ". main action .";
 }
 .home-card__icon {
   grid-area: icon;
@@ -24,7 +31,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
 }
 .home-card__main > p {
   margin: 0;
@@ -32,6 +39,7 @@
   font-size: var(--k-text-sm);
 }
 .home-card__title {
+  grid-area: title;
   margin: 0;
   font-size: var(--k-text-md);
   font-weight: var(--weight-semibold);
@@ -46,14 +54,19 @@
   grid-area: dismiss;
   /* The shared touch floor, in both dimensions (the icon is 30px otherwise). */
   --icon-button-size: max(30px, var(--touch-target-min, 0px));
+  /* Taller than the title's line: it reaches past it, not the line to it. */
+  margin-block: calc(var(--k-space-3) * -0.5);
+  /* Its glyph, not its padding, ends where the text ends. */
+  margin-inline-end: calc(var(--k-space-2) * -1);
 }
 .home-card__action > * {
   /* The control height on desktop, lifted to the touch floor on a phone. */
   min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
 }
-/* Full width under the header: choices that need the room. */
+/* As wide as the text above it: choices that need the room. */
 .home-card__below {
-  grid-area: below;
+  /* A line of its own, and none where a card has nothing here. */
+  grid-column: 2 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
@@ -76,26 +89,13 @@
   padding-inline: 0;
 }
 
-/* The tip about apps draws its glyph in the accent colour, in a tinted square. */
-.home-card__icon--accent {
-  padding: var(--k-space-1);
-  border-radius: var(--k-radius-sm);
-  background: color-mix(in srgb, var(--k-brand) 12%, var(--k-panel));
-  color: var(--k-brand);
+/* The question about usage numbers: two answers of the same weight. */
+.usage-numbers-card__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
 }
-
-/* What "See exactly what is sent" opens reads at the card's small size. */
-.home-card__below .usage-telemetry-disclosure__included-content {
-  margin-top: 0;
-  font-size: var(--k-text-sm);
-}
-.home-card__below .usage-telemetry-disclosure__included-content h3 {
-  font-size: var(--k-text-md);
-  margin: 0;
-}
-.home-card__below .usage-telemetry-disclosure__included-content p {
-  margin: 0;
-}
-.home-card__below .usage-telemetry-disclosure__technical > summary {
-  font-size: var(--k-text-sm);
+.usage-numbers-card__contents {
+  display: grid;
+  gap: var(--k-space-2);
 }

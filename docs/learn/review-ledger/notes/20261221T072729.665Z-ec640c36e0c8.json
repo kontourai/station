@@ -1,0 +1,23 @@
+{
+  "revision": "c8d3af57a167b1b083d1514a6f6eaee67819e3a9",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The matching line comes from the returned excerpt. The original excerpt remains available and View source still reads the record. File selection preserves the existing callbacks and leaves index ownership unchanged.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the Ask caller and tests. It still retrieves excerpts and opens the source with a fresh read. The preview quotes one line of the returned text without generating an answer.","inputs":["docs/design/knowledge-foundation.md","examples/meeting-notes/src/AskPane.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the submitted search phrase, literal single-line match, full context, ambiguous matches and fresh source action against AskPane and its tests. The shared file checkbox preserves the selection and removal actions.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx","examples/meeting-notes/src/meeting-notes.css","src-ui/src/views/project-page/ProjectKnowledgeDocGroup.tsx"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"The result disclosure reuses the submitted query and the existing response. Document selection still calls the group and row callbacks. Search scope, source access, persistence and plan status are unchanged.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Compared the Ask instructions with the result component and browser checks. A unique matching line opens to the unchanged excerpt. Multiple or absent matching lines keep the full text visible. Reading the source remains a separate action.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/AskPane.tsx","examples/meeting-notes/src/__tests__/AskPane.test.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The Project document group now reuses Checkbox. The new selector centers that shared control inside its file selection cell. It changes no other Project layout or ownership.","inputs":["docs/architecture/abstraction-review.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The changed Project rule applies only to file selection checkboxes. It does not affect Starter Task creation or the coordinator handoff.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Project stylesheet change only stretches the checkbox within each document selection cell. The repository graph, walkthrough navigation and Project back links retain their existing layout.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the selector against its two callers in the document group. It leaves first-run setup, saved answers and file mentions unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.css"]}
+  ]
+}

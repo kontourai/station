@@ -1,5 +1,4 @@
 import type { HomeWorkItem } from '../views/home/home-view-model';
-import { clearSnooze, readSnoozes } from './activity-snooze-store';
 import { isRecord } from './isRecord';
 import {
   moveWorkItemEntries,
@@ -12,7 +11,7 @@ const storageKey = (namespace?: string | null) =>
   namespace ? JSON.stringify([STORAGE_KEY, namespace]) : STORAGE_KEY;
 
 type Pin = { pinnedAt: number };
-type InboxPins = Record<string, Pin>;
+export type InboxPins = Record<string, Pin>;
 type PinItem = Pick<HomeWorkItem, 'id' | 'environmentId'>;
 const snapshots = new Map<string, { pins: InboxPins; pending: boolean }>();
 const listeners = new Set<() => void>();
@@ -48,7 +47,7 @@ export function inboxPinsVersion() {
   return version;
 }
 
-function keyFor(item: PinItem) {
+export function inboxPinKey(item: PinItem) {
   return item.environmentId
     ? JSON.stringify([item.environmentId, item.id])
     : item.id;
@@ -88,30 +87,24 @@ export function readInboxPins(namespace?: string | null): InboxPins {
 }
 
 export function isInboxPinned(item: PinItem, pins: InboxPins): boolean {
-  return Object.hasOwn(pins, keyFor(item));
+  return Object.hasOwn(pins, inboxPinKey(item));
 }
 
 export function pinInboxItem(item: PinItem, namespace?: string | null) {
-  const now = Date.now();
-  if (Object.hasOwn(readSnoozes(now, namespace), item.id))
-    clearSnooze(item.id, now, namespace);
   const pins = readInboxPins(namespace);
   if (!isInboxPinned(item, pins)) {
-    write({ [keyFor(item)]: { pinnedAt: now }, ...pins }, namespace);
+    write(
+      { [inboxPinKey(item)]: { pinnedAt: Date.now() }, ...pins },
+      namespace,
+    );
   }
 }
 
 export function unpinInboxItem(item: PinItem, namespace?: string | null) {
   const pins = readInboxPins(namespace);
   if (!isInboxPinned(item, pins)) return;
-  delete pins[keyFor(item)];
+  delete pins[inboxPinKey(item)];
   write(pins, namespace);
-}
-
-export function toggleInboxPin(item: PinItem, namespace?: string | null) {
-  if (isInboxPinned(item, readInboxPins(namespace)))
-    unpinInboxItem(item, namespace);
-  else pinInboxItem(item, namespace);
 }
 
 export function migrateInboxPins(

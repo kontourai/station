@@ -1,0 +1,19 @@
+{
+  "revision": "75553d805f144052d0fce385a2dd4236fae09bd5",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/freefall/README.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The Customize banner now joins engine names through the shared listNames helper. The sentences for one, two and more engines read the same as before, so no claim on this page changes.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

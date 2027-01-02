@@ -14,19 +14,7 @@ import {
   LOCAL_UI_SESSION_IDENTITY_DEADLINES_MS,
 } from '../lib/local-ui-session-retry';
 import { PlatformBootstrap } from '../platform/PlatformProfileContext';
-
-vi.mock('../components/GuidedConnect', () => ({
-  // Renders the notice the gate hands it: the real screen covers the
-  // viewport, so the gate's only visible channel for "why" is this prop.
-  GuidedConnect: ({ notice }: { notice?: string }) => (
-    <>
-      {notice && <p role="alert">{notice}</p>}
-      <button type="button" onClick={() => {}}>
-        Complete pairing
-      </button>
-    </>
-  ),
-}));
+import { accessRequests } from './accessRequests';
 
 /**
  * #1654 and #1661, through the gate.
@@ -175,10 +163,6 @@ function renderGate(children: ReactNode) {
   );
 }
 
-function requestedUrls(fetchMock: { mock: { calls: unknown[][] } }): string[] {
-  return fetchMock.mock.calls.map(([url]) => String(url));
-}
-
 /** Long enough for the whole ladder plus scheduling, and no longer. */
 const PAST_THE_LADDER_MS = LOCAL_UI_SESSION_HOST_RETRY_TOTAL_DELAY_MS + 750;
 
@@ -188,9 +172,11 @@ function settleForLongerThanTheLadder(): Promise<void> {
   });
 }
 
-/** The pairing screen, by the control the access-required branch mounts. */
+/** The pairing screen, by the real Connect screen heading. */
 function pairingOffered(): boolean {
-  return screen.queryByRole('button', { name: 'Complete pairing' }) !== null;
+  return (
+    screen.queryByRole('heading', { name: 'Connect to your Station' }) !== null
+  );
 }
 
 afterEach(() => {
@@ -257,13 +243,13 @@ describe('the UI proxy’s timeout answer is the host being away (#1654)', () =>
 
     renderGate(<div>Protected application mounted</div>);
 
-    await screen.findByRole('button', { name: 'Complete pairing' });
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
     expect(
       screen.queryByRole('heading', { name: 'Reconnecting to this Station' }),
     ).toBeNull();
 
     await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
   });
 
   test.each([
@@ -282,12 +268,12 @@ describe('the UI proxy’s timeout answer is the host being away (#1654)', () =>
 
       renderGate(<div>Protected application mounted</div>);
 
-      await screen.findByRole('button', { name: 'Complete pairing' });
+      await screen.findByRole('heading', { name: 'Connect to your Station' });
       expect(
         screen.queryByRole('heading', { name: 'Reconnecting to this Station' }),
       ).toBeNull();
       await settleForLongerThanTheLadder();
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(accessRequests(fetchMock)).toHaveLength(1);
     },
   );
 
@@ -304,12 +290,12 @@ describe('the UI proxy’s timeout answer is the host being away (#1654)', () =>
 
     renderGate(<div>Protected application mounted</div>);
 
-    await screen.findByRole('button', { name: 'Complete pairing' });
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
     expect(
       screen.queryByRole('heading', { name: 'Reconnecting to this Station' }),
     ).toBeNull();
     await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
   });
 
   test('a response torn down mid-body is the host being away, not a browser without access', async () => {
@@ -505,38 +491,45 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
 
     renderGate(<div>Protected application mounted</div>);
 
-    await screen.findByRole('button', { name: 'Complete pairing' });
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
     // The COUNT is the property, not the screen: a refusal that were retried
     // would still land here, having spent this browser's auth rate limit on
     // answers that cannot change. Waited past the whole ladder first, so a
     // second request has had its chance to be made.
     await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(requestedUrls(fetchMock)).toEqual([IDENTITY_URL]);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
+    expect(accessRequests(fetchMock)).toEqual([IDENTITY_URL]);
   });
 
-  test('a refused launcher token reaches pairing with its own sentence, and is exchanged exactly once', async () => {
-    window.location.hash = `#station-ui-bootstrap=${'b'.repeat(43)}`;
-    const fetchMock = vi
-      .fn()
-      .mockImplementation(() =>
-        Promise.resolve(new Response('{}', { status: 403 })),
-      );
-    vi.stubGlobal('fetch', fetchMock);
+  test.each([
+    [403, 'already used or replaced'],
+    [429, 'Too many sign-ins right now. Try this link again shortly'],
+  ] as const)(
+    'launcher HTTP %i reaches Connect with its own reason after exactly one exchange',
+    async (status, reason) => {
+      window.location.hash = `#station-ui-bootstrap=${'b'.repeat(43)}`;
+      const fetchMock = vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(new Response('{}', { status })),
+        );
+      vi.stubGlobal('fetch', fetchMock);
 
-    renderGate(<div>Protected application mounted</div>);
+      renderGate(<div>Protected application mounted</div>);
 
-    await screen.findByRole('button', { name: 'Complete pairing' });
-    expect(screen.getByRole('alert').textContent).toContain(
-      'already used or replaced',
-    );
-    expect(screen.getByRole('alert').textContent).toContain('(403)');
-    // Never retried, and never followed by an identity read on this resolution:
-    // the refusal is terminal. The count is the assertion.
-    await settleForLongerThanTheLadder();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(requestedUrls(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
-  });
+      await screen.findByRole('heading', { name: 'Connect to your Station' });
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent).toContain(reason);
+      expect(alert.textContent).toContain(`(${status})`);
+      if (status === 429)
+        expect(alert.textContent).not.toContain('already used');
+      // Never retried, and never followed by an identity read on this resolution:
+      // the refusal is terminal. The count is the assertion.
+      await settleForLongerThanTheLadder();
+      expect(accessRequests(fetchMock)).toHaveLength(1);
+      expect(accessRequests(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
+    },
+  );
 
   test('a transport failure on the identity read is the host being away, not a browser without access', async () => {
     // Offline, no route, connection refused. Before the fix this shared one
@@ -583,7 +576,7 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
     // way out, so nothing here can re-present it and the ladder cannot help. The
     // reload the recovery screen offers is what tries again.
     await settleForLongerThanTheLadder();
-    expect(requestedUrls(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
+    expect(accessRequests(fetchMock)).toEqual([UI_BOOTSTRAP_URL]);
   });
 
   test('a genuine refusal still reaches pairing when the host answered slowly first', async () => {
@@ -623,7 +616,7 @@ describe('a refusal and an unreachable host are different answers (#1654)', () =
             LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS[1],
         );
       });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(accessRequests(fetchMock)).toHaveLength(2);
     } finally {
       vi.useRealTimers();
     }

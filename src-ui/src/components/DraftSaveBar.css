@@ -5,17 +5,44 @@
   gap: var(--k-space-2);
 }
 
-.draft-save-bar--sticky {
-  position: sticky;
-  inset-block-end: var(--dock-bottom-clearance, 0px);
-  z-index: 1;
-  padding: var(--k-space-3) 0;
+/* Follows the host's scroll area, so it never covers a field. The state sits
+   beside the actions at every width and text size: one row leaves a short
+   screen the most room. */
+.draft-save-bar--footer {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--k-space-3) var(--k-space-4);
   background: var(--k-bg);
   border-top: 1px solid var(--k-line);
 }
 
-/* The shell scrollport already ends above the collapsed dock. */
-.app__main:has(> .chat-dock.is-collapsed:not([data-keyboard-hidden]))
-  .draft-save-bar--sticky {
-  inset-block-end: 0;
+.draft-save-bar--footer > :is(.status-pill, .write-outcome) {
+  grid-column: 1;
+  justify-self: start;
+}
+
+/* A narrow row breaks the words instead of moving the actions down. */
+.draft-save-bar--footer > .status-pill {
+  height: auto;
+  padding-block: calc((var(--st-chip-h) - 1em) / 2);
+  white-space: normal;
+}
+
+.draft-save-bar--footer > .action-row {
+  grid-area: 1 / 2;
+}
+
+.draft-save-bar--footer > .write-outcome ~ .action-row {
+  grid-row-end: span 2;
+  align-self: start;
+}
+
+.draft-save-bar--footer > .editor-hint {
+  grid-column: 1 / -1;
+  margin-block-start: 0;
+}
+
+.draft-save-bar--footer > .editor-hint > button {
+  min-block-size: var(--touch-target-min, 44px);
 }

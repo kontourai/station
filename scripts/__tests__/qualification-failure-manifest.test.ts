@@ -1025,7 +1025,7 @@ process.exit(1);
   }
 
   const identity = {
-    jobLabel: 'Process-heavy corpus 3 of 3',
+    jobLabel: 'Process-heavy corpus 3 of 5',
     sourceSha: 'a'.repeat(40),
     runId: '7',
     runAttempt: '1',
@@ -1164,7 +1164,7 @@ process.exit(1);
 
 describe('the job manifest is always written', () => {
   const identity = {
-    jobLabel: 'Process-heavy corpus 3 of 3',
+    jobLabel: 'Process-heavy corpus 3 of 5',
     sourceSha: 'a'.repeat(40),
     runId: '7',
     runAttempt: '1',
@@ -1240,14 +1240,14 @@ describe('the job manifest is always written', () => {
         'test-full-shared-output',
         'verify-static',
       ],
-      processHeavyShard: '3/3',
+      processHeavyShard: '3/5',
     });
     expect(
       Object.fromEntries(plan.map((step) => [step.id, step.corpusGroups])),
     ).toEqual({
       'verify-static': undefined,
       'test-full-ordinary-7-of-8': ['ordinary-7-of-8'],
-      'test-full-process-heavy': ['process-heavy-3-of-3'],
+      'test-full-process-heavy': ['process-heavy-3-of-5'],
       'test-full-process-exclusive': ['process-exclusive'],
       'test-full-shared-output': ['shared-output'],
     });

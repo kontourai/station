@@ -25,6 +25,7 @@ export interface ConversationHistoryPage {
 }
 
 interface HistoryInput {
+  includeExecutionFlags?: boolean;
   authority: SessionReadAuthority;
   limit: number;
   cursor?: string;
@@ -166,11 +167,11 @@ export class ConversationHistoryReadService {
         input.signal,
       );
       const current = () =>
-        eventStore.historyCurrent(ranked.revision, input.signal) &&
+        eventStore.historyCurrent(ranked, input.signal) &&
         JSON.stringify(query) === JSON.stringify(this.query(input));
       if (!current()) continue;
-      // Provider rows are covered by the revision. Only the live model
-      // and authority must be looked up again after an await.
+      // `current` covers the provider rows. Only the live model and
+      // authority must be looked up again after an await.
       const persisted = new Map<string, ProviderSession>();
       const page = this.authorize(input, ranked.page, persisted);
       if (!page.records.length)
@@ -187,7 +188,7 @@ export class ConversationHistoryReadService {
         { records, cold },
         input.signal,
       );
-      if (!current() || facts.revision !== ranked.revision) continue;
+      if (!current()) continue;
       if (
         activityProjection &&
         cold.length &&
@@ -275,7 +276,7 @@ export class ConversationHistoryReadService {
         { records: [], cold: pending },
         signal,
       );
-      if (!current() || batch.revision !== facts.revision) return false;
+      if (!current()) return false;
     }
   }
 
@@ -309,11 +310,17 @@ export class ConversationHistoryReadService {
         summary.controlMode !== (session.controlMode ?? 'station-owned')
       )
         return undefined;
-      const delegationTitle = derivedConversationTitle(summary.delegationTitle);
+      const delegationTitle =
+        record.titleSource === 'user'
+          ? undefined
+          : derivedConversationTitle(summary.delegationTitle);
       const owned = ownedWorkByThread.get(record.threadId);
       const item: ConversationListItem = {
         id: record.conversationId,
         source: 'runtime',
+        ...(input.includeExecutionFlags
+          ? { archived: summary.archived, delegated: summary.delegated }
+          : {}),
         // A personal pre-agent record is authorized before it reaches this
         // projection; Station is its explicit compatibility presentation.
         agentSlug: publicAgentIdFromRuntimeKey(record.agentSlug ?? 'station'),

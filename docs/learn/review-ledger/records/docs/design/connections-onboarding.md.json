@@ -88,7 +88,17 @@
 
     "src-ui/src/components/home/FoundEngines.tsx",
 
-    "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    "src-ui/src/views/engines/EngineRunsThrough.tsx",
+
+    "src-ui/src/contexts/RecoveryQueryBoundary.tsx",
+
+    "src-ui/src/hooks/useManagedRemoteClientsRefusal.ts",
+
+    "src-ui/src/hooks/useSystemStatus.ts",
+
+    "src-ui/src/__tests__/authorityRecoveryComposition.test.tsx",
+
+    "src-ui/src/components/OnboardingConnections.tsx"
   ],
 
   "checks": [

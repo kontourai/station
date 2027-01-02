@@ -1,0 +1,19 @@
+{
+  "revision": "f9ac30bac10e5d0c01f851c9958d2d7b63b90eaa",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"The Windows task now starts at its own user's sign-in and is registered from XML, so installing needs no administrator. Searched each page for the task, its trigger and administrator rights: the deployment, tray and channel guides describe the interactive user token, the fixed launcher and the restart settings, all unchanged; the slice plan records how it was before and is not a guide; the others make no claim about the task.","inputs":["packages/cli/src/commands/service-windows.ts"]}
+  ]
+}

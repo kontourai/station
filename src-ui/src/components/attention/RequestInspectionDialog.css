@@ -15,7 +15,7 @@
   font-size: var(--st-body);
 }
 .request-inspection-identity dd {
-  margin: 0 0 var(--space-2, 8px);
+  margin: 0 0 var(--k-space-2);
   overflow-wrap: anywhere;
   color: var(--text-secondary);
 }
@@ -26,7 +26,7 @@
 .request-inspection-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3);
 }
 /* "Tool call awaiting approval: …" is a section title in a dialog, not a page
    heading: the browser's own h3 size would be about 20px. */
@@ -35,13 +35,14 @@
   font-size: var(--st-heading);
   font-weight: var(--st-w-medium);
   line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
 }
 .request-inspection-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 /* "Open chat" is the footer's link, at the footer buttons' size, pushed to the
    start of the row. Its look is the shared link's (`inline-link`). */

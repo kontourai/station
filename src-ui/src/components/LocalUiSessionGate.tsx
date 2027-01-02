@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { developerFeatures } from '../hooks/developer-features';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import {
@@ -16,32 +17,37 @@ import {
   subscribeBrowserRelayAccountScope,
 } from '../lib/browserRelayAccountScope';
 import { captureBrowserRelayRoute } from '../lib/browserRelayRouteBinding';
+import { clearAfterRefusal, keepSavedData } from '../lib/clearAfterRefusal';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { localManagementDestination } from '../lib/local-management-destination';
 import {
+  endLocalUiSession,
   getLocalUiSessionAttempt,
   recheckLocalUiSession,
   resolveLocalUiSession,
   subscribeLocalUiSessionAttempt,
 } from '../lib/local-ui-bootstrap';
 import { LOCAL_UI_SESSION_ATTEMPT_LIMIT } from '../lib/local-ui-session-retry';
+import { reloadStation } from '../lib/reload-station';
 import { probeServerConnection } from '../lib/serverHealth';
 import { primeNativeNotifications } from '../platform/native/notify';
 import { Button } from './Button';
 import { ElapsedWait } from './ElapsedWait';
 import { LazyBoundary } from './LazyBoundary';
+import {
+  StationDetailsHost,
+  WorkspaceStationState,
+} from './notifications/StationConditions';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
+import { StationStarting } from './StationStarting';
 import { StatusChipFrame } from './StatusChipFrame';
 import { SkeletonBlock } from './state';
 import './LocalUiSessionGate.css';
 
 const loadManagement = () => import('./LocalManagementLaunch');
 
-const loadGuidedConnect = () =>
-  import('./GuidedConnect').then((module) => ({
-    default: module.GuidedConnect,
-  }));
+const loadGuidedConnect = () => import('./GuidedConnect');
 
 /** Whether an identity read's address is other than this page's own. */
 function readsAnotherOrigin(apiBase: string): boolean {
@@ -96,29 +102,40 @@ export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
   return <BrowserSession {...props} />;
 }
 
+/** Replaces the workspace while a rejected browser credential needs repair. */
+export function BrowserAccessRecovery() {
+  return (
+    <main id="station-main" className="local-ui-session-recovery">
+      <h1>Station access required</h1>
+      <WorkspaceStationState fallback="Review this Station to reconnect." />
+      <StationDetailsHost />
+    </main>
+  );
+}
+
+function hasLauncherLink() {
+  return new URLSearchParams(window.location.hash.slice(1)).has(
+    'station-ui-bootstrap',
+  );
+}
+
 function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
   const [resolution, setResolution] = useState<
     Awaited<ReturnType<typeof resolveLocalUiSession>> | undefined
   >();
   const connections = useConnections();
-  const { activeConnection, captureCredentialEvidence } = connections;
+  const { activeConnection } = connections;
   const liveConnections = useRef(connections);
   liveConnections.current = connections;
   const restoring = useRef<Promise<'unavailable' | undefined> | null>(null);
+  const identityReadBase = useRef<string | undefined>(undefined);
   // A device connected by a bearer of its own is known to its Station by that
   // bearer alone (an address the operator only added never answers a cookie),
   // so the gate asks the selected Station who it is with that bearer. It reads
   // the connection store at each identity attempt, not this render's copy, so
   // the bearer saved a moment before Open Station is the one the check sends.
-  const captureEvidence = useRef(captureCredentialEvidence);
-  captureEvidence.current = captureCredentialEvidence;
-  // The address the latest identity read went to, which is the saved Station's
-  // when the device has a bearer of its own and the page's bootstrap address
-  // otherwise. Recovery is judged against it: the read that failed is the one
-  // the person needs a way past.
-  const identityReadBase = useRef<string | undefined>(undefined);
   const identityTarget = useCallback(() => {
-    const evidence = captureEvidence.current();
+    const evidence = liveConnections.current.captureCredentialEvidence();
     const target =
       evidence?.credential &&
       !evidence.brokerRoute &&
@@ -149,6 +166,8 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     authenticated: boolean;
     /** The Station refused this account (not merely unreachable or unknown). */
     refused: boolean;
+    /** It refused this browser itself, whatever the account. */
+    revoked: boolean;
   } | null>(null);
   const [relayOnboardingOpen, setRelayOnboardingOpen] = useState(false);
   const sessionCheck = useRef<{ reason: SessionCheckReason } | null>(null);
@@ -181,9 +200,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
         const selected = liveConnections.current;
         if (
           reason !== 'pairing' &&
-          !new URLSearchParams(window.location.hash.slice(1)).has(
-            'station-ui-bootstrap',
-          ) &&
+          !hasLauncherLink() &&
           selected.activeConnection?.credentialState === 'saved' &&
           !selected.captureCredentialEvidence()?.credential &&
           developerFeatures(deviceSettingsStore.getSnapshot()).stationRoutes
@@ -217,13 +234,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
 
   useEffect(() => {
     const acceptLauncherLink = () => {
-      if (
-        !new URLSearchParams(window.location.hash.slice(1)).has(
-          'station-ui-bootstrap',
-        )
-      )
-        return;
-      checkSession('launcher');
+      if (hasLauncherLink()) checkSession('launcher');
     };
     checkSession('launcher');
     window.addEventListener('hashchange', acceptLauncherLink);
@@ -249,6 +260,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     void (async () => {
       let authenticated = false;
       let refused = false;
+      let revoked = false;
       try {
         const result = await probeServerConnection(
           connection.url,
@@ -263,13 +275,18 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
           result.ok &&
           typeof result.bootId === 'string' &&
           result.bootId.length > 0;
-        refused =
-          typeof result === 'object' &&
-          result !== null &&
-          !result.ok &&
-          result.evidence?.kind === 'http' &&
-          result.evidence.phase === 'authenticated' &&
-          result.evidence.status === 401;
+        const evidence =
+          typeof result === 'object' && result !== null && !result.ok
+            ? result.evidence
+            : undefined;
+        if (
+          evidence?.kind === 'http' &&
+          evidence.phase === 'authenticated' &&
+          evidence.status === 401
+        ) {
+          refused = true;
+          revoked = evidence.code === 'authentication_required';
+        }
       } catch {
         // Missing or rejected account/Device authority keeps the access
         // screen visible. It is not evidence that the broker route is offline.
@@ -289,6 +306,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
           scopeKey: scope.scopeKey,
           authenticated,
           refused,
+          revoked,
         });
     })();
     return () => {
@@ -350,6 +368,20 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     [checkSession],
   );
 
+  const onRemoved = useCallback(() => {
+    sessionCheck.current = null;
+    setCheckingRecovery(false);
+    setResolution(endLocalUiSession());
+    const evidence = liveConnections.current.captureCredentialEvidence();
+    if (evidence) {
+      void liveConnections.current.markCredentialRequired(
+        evidence.connectionId,
+        evidence.credential,
+        evidence.generation,
+      );
+    }
+  }, []);
+
   const handleSessionEstablished = useCallback(() => {
     recheckSession('pairing');
     // First usable session in this browser: the moment the boot-time prime
@@ -399,6 +431,32 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
           verifiedRelay.scopeKey === relayScope.scopeKey &&
           verifiedRelay.refused)),
   );
+  // A refused browser never mounts the app, so this screen is where what it
+  // saved from the Station goes.
+  const refusedAt = relayRoute
+    ? relayRefused && verifiedRelay?.revoked
+      ? activeConnection?.url
+      : undefined
+    : resolution?.kind === 'access-required' && resolution.refused
+      ? (identityReadBase.current ?? apiBase)
+      : undefined;
+  useEffect(() => {
+    if (!refusedAt) return;
+    return clearAfterRefusal({
+      apiBase: refusedAt,
+      saved: liveConnections.current.connections,
+      brokerRoute: relayRoute,
+    });
+  }, [refusedAt, relayRoute]);
+  const acceptedAt =
+    effectiveResolution?.kind === 'authenticated'
+      ? relayRoute
+        ? activeConnection?.url
+        : (identityReadBase.current ?? apiBase)
+      : undefined;
+  useEffect(() => {
+    if (acceptedAt) keepSavedData(acceptedAt);
+  }, [acceptedAt]);
   const noSession = relayRoute
     ? relayRefused
     : resolution?.kind === 'access-required';
@@ -414,37 +472,33 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     // that never settles left this sentence on screen forever with nothing to
     // press. Past the shared degraded window it says so and offers a reload,
     // the same contract every other bounded wait in the app uses.
-    if (accessCheck === 'degraded') {
-      return (
-        <main aria-live="polite" className="local-ui-session-wait">
-          <StartupHandoff recovery />
-          <p role="alert">Station is taking longer than expected.</p>
-          <div className="local-ui-session-wait__actions">
-            <StatusChipFrame tone="neutral">
-              <ElapsedWait
-                startedAt={accessStartedAt}
-                label={waitLabel(identityAttempt)}
-              />
-            </StatusChipFrame>
-            <Button
-              variant="secondary"
-              onClick={() => window.location.reload()}
-            >
-              Retry
-            </Button>
-          </div>
-        </main>
-      );
-    }
+    const wait = (
+      <StatusChipFrame tone="neutral">
+        <ElapsedWait
+          startedAt={accessStartedAt}
+          label={waitLabel(identityAttempt)}
+        />
+      </StatusChipFrame>
+    );
     return (
       <main aria-live="polite" className="local-ui-session-wait">
-        <StartupScreen message="Checking this browser's Station access…" />
-        <StatusChipFrame tone="neutral">
-          <ElapsedWait
-            startedAt={accessStartedAt}
-            label={waitLabel(identityAttempt)}
-          />
-        </StatusChipFrame>
+        {accessCheck === 'degraded' ? (
+          <>
+            <StartupHandoff recovery />
+            <p role="alert">Station is taking longer than expected.</p>
+            <div className="local-ui-session-wait__actions">
+              {wait}
+              <Button variant="secondary" onClick={reloadStation}>
+                Retry
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <StartupScreen message="Checking this browser's Station access…" />
+            {wait}
+          </>
+        )}
       </main>
     );
   }
@@ -460,9 +514,13 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
             // Inside the connect screen: it covers the viewport, so a message
             // rendered beside it was never visible (#2612).
             notice:
-              'message' in effectiveResolution
-                ? effectiveResolution.message
+              'notice' in effectiveResolution
+                ? effectiveResolution.notice
                 : undefined,
+            // Over a relay this screen also shows while it still asks.
+            stationAnswered:
+              effectiveResolution.kind === 'access-required' &&
+              (!relayRoute || relayRefused),
             onSessionEstablished: handleSessionEstablished,
             onRelayOnboardingChange: setRelayOnboardingOpen,
           }}
@@ -473,6 +531,11 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       </section>
     );
   }
+  if (
+    effectiveResolution.kind === 'host-unavailable' &&
+    'starting' in effectiveResolution
+  )
+    return <StationStarting failedStarts={effectiveResolution.failedStarts} />;
   if (effectiveResolution.kind === 'host-unavailable') {
     return (
       // `local-ui-session-recovery` carries no styling: it is the hook the
@@ -505,5 +568,15 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       </main>
     );
   }
-  return <>{children}</>;
+  return (
+    <BrowserSessionRemoved.Provider
+      value={
+        relayRoute || readsAnotherOrigin(activeConnection?.url ?? apiBase)
+          ? null
+          : onRemoved
+      }
+    >
+      {children}
+    </BrowserSessionRemoved.Provider>
+  );
 }

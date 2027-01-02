@@ -10,12 +10,13 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 
 | Topic | Status | Decision |
 | --- | --- | --- |
-| [agent-authored-tracker-updates](./agent-authored-tracker-updates.md) | current | Agents keep tracker items current through comments and PR links, not status sync |
+| [agent-authored-tracker-updates](./agent-authored-tracker-updates.md) | current | Drafting a tracker update requires a request and publishing requires separate approval |
 | [agent-extension-bindings](./agent-extension-bindings.md) | current | Agent extensions bind as evidenced data rows to declared mechanisms; credentials only through reviewed bindings |
 | [agent-proposed-automations](./agent-proposed-automations.md) | current | An agent proposes Automation sources and rules; a person confirms |
 | [automations-unify-schedules](./automations-unify-schedules.md) | current | Automations are scheduled work that runs in a conversation, on any engine |
 | [browser-agent-actions-and-bound-channel](./browser-agent-actions-and-bound-channel.md) | current | Browser Agent actions and cross-engine binding |
-| [browser-viewport-is-shared-fit-is-per-viewer](./browser-viewport-is-shared-fit-is-per-viewer.md) | current | The Browser page viewport is shared by every viewer; each viewer's fit and zoom are local |
+| [browser-viewport-is-shared-fit-is-per-viewer](./browser-viewport-is-shared-fit-is-per-viewer.md) | current | The Browser page has one size for every viewer, which fits the person in control; each viewer's picture and pinch zoom are local |
+| [ci-guardian](./ci-guardian.md) | current | Keep merge protection while validating repository-owned CI recovery |
 | [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI, behind a Feature Preview |
 | [custom-appearance](./custom-appearance.md) | current | A person's own palette and CSS; agents propose, the person previews and keeps |
 | [delegation-grants](./delegation-grants.md) | current | Operator-controlled access for delegated sessions |
@@ -28,7 +29,9 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [html-replies](./html-replies.md) | current | Contain agent-authored HTML in a page-only sandbox |
 | [managed-policy](./managed-policy.md) | current | A machine-level managed policy that Station loads at startup and fails closed on |
 | [mcp-app-transcript-previews](./mcp-app-transcript-previews.md) | current | Display recorded MCP app results in chat without granting session actions |
+| [nightly-is-a-channel](./nightly-is-a-channel.md) | current | Nightly is a channel of the one Station app and `station` command, not a separate app |
 | [opencode-native-transport](./opencode-native-transport.md) | current | OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback, behind a Feature Preview |
+| [personal-boards](./personal-boards.md) | current | Retire Personal Boards before launch and keep private views on personal Layouts |
 | [personal-coordinator-session](./personal-coordinator-session.md) | current | One coordinator Session per person, woken from delivered attention notifications through the conversation inbox |
 | [process-supervisor](./process-supervisor.md) | current | Station process ownership and the process supervisor |
 | [project-room-realtime](./project-room-realtime.md) | current | Keep Room durability independent of realtime transport and harden SSE first |
@@ -38,6 +41,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [rc-promotion-provenance](./rc-promotion-provenance.md) | current | Release-candidate archive identity and producer provenance |
 | [registry-sources-detected-by-structure](./registry-sources-detected-by-structure.md) | current | A registry source is a location; what it provides is detected from the structure of its content |
 | [remote-task-engines](./remote-task-engines.md) | current | Drive cloud-hosted coding agents through one remote task engine abstraction |
+| [removable-station-defaults](./removable-station-defaults.md) | current | Station keeps work accessible when someone removes a distribution's defaults |
 | [revision-evidence-freeze-policy](./revision-evidence-freeze-policy.md) | current | Freeze Task room revision evidence only when a consumer references it |
 | [tailscale-serve-own-origin](./tailscale-serve-own-origin.md) | current | A Station trusts its own daemon-attested Tailscale Serve HTTPS origin without ALLOWED_ORIGINS |
 | [task-owned-pull-requests](./task-owned-pull-requests.md) | current | A Task that keeps a pull request watches it until it lands; merging stays with the person |

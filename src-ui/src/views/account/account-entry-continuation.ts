@@ -75,8 +75,7 @@ export function saveSignInDestination(
 ) {
   try {
     sessionStorage.removeItem(SIGN_IN_DESTINATION);
-    if (!destination || typeof marker !== 'string' || !RETURN_ID.test(marker))
-      return;
+    if (typeof marker !== 'string' || !RETURN_ID.test(marker)) return;
     sessionStorage.setItem(
       SIGN_IN_DESTINATION,
       JSON.stringify({
@@ -91,12 +90,19 @@ export function saveSignInDestination(
 }
 
 // Consume on any account visit. A new link, reset or unrelated login wins.
-function takeSignInDestination(query: URLSearchParams) {
+function takeSignInDestination(query: URLSearchParams): {
+  destination?: SharedWorkDestination;
+  lost?: boolean;
+} {
+  const lost = { lost: true };
   try {
     const raw = sessionStorage.getItem(SIGN_IN_DESTINATION);
-    if (raw === null) return;
+    if (raw === null) return query.has('signInReturn') ? lost : {};
     sessionStorage.removeItem(SIGN_IN_DESTINATION);
-    if (raw.length > 8192) return;
+    if (raw.length > 8192) return lost;
+    const stored = JSON.parse(raw);
+    // An ordinary sign-in has no saved work to reopen, even if abandoned.
+    if (stored?.path === '/account') return {};
     const [marker, duplicate] = query.getAll('signInReturn');
     if (
       !marker ||
@@ -105,30 +111,32 @@ function takeSignInDestination(query: URLSearchParams) {
       window.location.pathname !== '/account' ||
       window.location.hash
     )
-      return;
-    const stored = JSON.parse(raw);
+      return lost;
     if (
       stored?.marker !== marker ||
       typeof stored.started !== 'number' ||
       typeof stored.path !== 'string'
     )
-      return;
+      return lost;
     const age = Date.now() - stored.started;
-    if (age < 0 || age >= RETURN_LIFETIME) return;
+    if (!Number.isFinite(age) || age < 0 || age >= RETURN_LIFETIME) return lost;
+    if (!stored.path.startsWith('/account#')) return lost;
     const destination = sharedWorkDestination(
       new URLSearchParams(stored.path.slice('/account#'.length)),
     );
     if (destination && sharedWorkPath(destination) === stored.path)
-      return destination;
+      return { destination };
   } catch {
-    // Missing or malformed tab state has no bearing on authorization.
+    // Storage can be disabled even for an ordinary account visit.
+    if (!query.has('signInReturn')) return {};
   }
+  return lost;
 }
 
 export function readAccountEntryContinuation() {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
   const query = new URLSearchParams(window.location.search);
-  const returned = takeSignInDestination(query);
+  const { destination: returned, lost } = takeSignInDestination(query);
   const hasReturn = query.has('signInReturn');
   query.delete('signInReturn');
   const authenticationError =
@@ -221,6 +229,13 @@ export function readAccountEntryContinuation() {
     ...(invitation && shareId ? { invitationShareId: shareId } : {}),
     ...(destination ? { destination } : {}),
     ...(invalidDiscussion ? { invalidDiscussion: true } : {}),
+    ...(lost &&
+    window.location.pathname === '/account' &&
+    !memberLink &&
+    provided === null &&
+    !invitation
+      ? { lostSignInLink: true }
+      : {}),
     invitation,
     resetToken,
     ...(authenticationError ? { authenticationError: true } : {}),

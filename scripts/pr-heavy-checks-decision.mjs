@@ -44,6 +44,11 @@ function labelNames(labels) {
   return names.every((name) => typeof name === 'string') ? names : undefined;
 }
 
+export function hasFullChecksOptIn({ pullRequest, live }) {
+  const labels = labelNames(live?.labels) ?? labelNames(pullRequest?.labels);
+  return Array.isArray(labels) && labels.includes(HEAVY_CHECKS_OPT_IN_LABEL);
+}
+
 /**
  * The decision for one event. `live` is the pull request as read from the
  * API when this job ran, or null when that read failed; it is consulted for
@@ -185,6 +190,7 @@ export async function main(
   readVerified = readHeadVerified,
 ) {
   let decision;
+  let fullChecks = false;
   try {
     const event = env.GITHUB_EVENT_PATH
       ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'))
@@ -233,6 +239,9 @@ export async function main(
           );
         }
     }
+    fullChecks =
+      env.GITHUB_EVENT_NAME === 'pull_request_target' &&
+      hasFullChecksOptIn({ pullRequest: event.pull_request, live });
     decision = decideHeavyChecks({
       mode,
       eventName: env.GITHUB_EVENT_NAME,
@@ -252,7 +261,10 @@ export async function main(
     `Heavy pull-request checks: ${decision.heavy ? 'run' : 'deferred'} (${decision.reason})`,
   );
   if (env.GITHUB_OUTPUT)
-    appendFileSync(env.GITHUB_OUTPUT, `heavy=${decision.heavy}\n`);
+    appendFileSync(
+      env.GITHUB_OUTPUT,
+      `heavy=${decision.heavy}\nfull-checks=${fullChecks}\n`,
+    );
   return decision;
 }
 

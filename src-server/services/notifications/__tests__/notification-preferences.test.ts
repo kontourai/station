@@ -307,6 +307,17 @@ describe('patch and compare-and-swap', () => {
 
   test.each<[string, unknown]>([
     ['an empty patch', {}],
+    ['an empty device edit', { perSurface: { 'device:x': {} } }],
+    ['a non-object device edit', { perSurface: { 'device:x': false } }],
+    [
+      'an unknown device field',
+      { perSurface: { 'device:x': { muted: true } } },
+    ],
+    [
+      'an invalid privacy choice',
+      { perSurface: { 'device:x': { hideContent: 0 } } },
+    ],
+    ['an edit without a quiet window', { quietHours: { end: '09:00' } }],
     ['an unknown key', { schemaVersion: 2 }],
     ['an invalid level', { perAgent: { builder: 'loud' } }],
     ['a map that is not an object', { perProject: 'off' }],
@@ -332,6 +343,33 @@ describe('patch and compare-and-swap', () => {
     const stored = new NotificationPreferencesStore(home).current();
     expect(stored.perAgent).toEqual({ builder: 'off' });
     expect(stored.quietHours?.start).toBe('22:00');
+  });
+
+  test('quiet-hours edits keep concurrent changes and cannot restore a removed window', () => {
+    const store = new NotificationPreferencesStore(home);
+    const original = { start: '22:00', end: '07:00', allowAttention: true };
+    store.patch({ quietHours: { ...original, timeZone: 'Europe/Berlin' } });
+    store.patch({ quietHours: { allowAttention: false } });
+    store.patch({ quietHours: { start: '23:00' } });
+    store.patch({ quietHours: { end: '08:00' } });
+    const reopen = () =>
+      new NotificationPreferencesStore(home).current().quietHours;
+    expect(reopen()).toEqual({
+      start: '23:00',
+      end: '08:00',
+      allowAttention: false,
+      timeZone: 'Europe/Berlin',
+    });
+    expect(() => store.patch({ quietHours: { start: '08:00' } })).toThrow(
+      NotificationPreferencesInvalidError,
+    );
+    store.patch({ quietHours: original });
+    expect(reopen()).toEqual(original);
+    store.patch({ quietHours: null });
+    expect(() => store.patch({ quietHours: { end: '09:00' } })).toThrow(
+      NotificationPreferencesInvalidError,
+    );
+    expect(reopen()).toBeUndefined();
   });
 
   test('muting a second agent keeps the first one muted (a map entry merges)', () => {

@@ -9,28 +9,32 @@ import {
   useProjectLayoutsQuery,
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
-import {
-  getProject,
-  readProjectSettingsCapabilities,
-} from '@kontourai/station-sdk/client';
+import { getProject } from '@kontourai/station-sdk/client';
 import { useProjectSharingEnablement } from '@kontourai/station-sdk/project-access';
 import { useProjectRoomCoordinatorCapability } from '@kontourai/station-sdk/project-room-coordinator';
 import {
   getProjectPullRequestFeedbackDefaults,
   writeProjectPullRequestFeedbackDefaults,
 } from '@kontourai/station-sdk/pull-request-feedback';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   AccountIdentityConflict,
   isAccountIdentityConflict,
 } from '../components/AccountIdentityConflict';
 import { Button } from '../components/Button';
+import { CopyEngineChatsRow } from '../components/CopyEngineChatsRow';
 import { DraftSaveBar } from '../components/DraftSaveBar';
 import { InlineLink } from '../components/InlineLink';
 import { SettingsGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { normalizeWorkingDirectory } from '../components/modals/project-form-utils';
+import { PageSection } from '../components/PageSection';
 import { projectIconInputProblem } from '../components/project-icon/ProjectIconPicker';
 import { SectionNavigation } from '../components/SectionNavigation';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -39,6 +43,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectQuery } from '../contexts/ProjectsContext';
 import { useConfirmedWrite } from '../hooks/useConfirmedWrite';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useProjectSettingsCapabilities } from '../hooks/useProjectSettingsCapabilities';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useSurfaceVisibility } from '../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -112,7 +117,10 @@ const PREVIEWS = {
   schedules: ['project-schedules', 'Project schedules'],
   'task-connections': [STATION_FLEET_PREVIEW, 'Station Fleet'],
   'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
-  'open-factory-runs': [OPEN_FACTORY_RUNS_PREVIEW_ID, 'Factory runs'],
+  'open-factory-runs': [
+    OPEN_FACTORY_RUNS_PREVIEW_ID,
+    'The Factory runs preview',
+  ],
 } as const;
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');
@@ -178,6 +186,29 @@ function same(a: unknown, b: unknown): boolean {
   );
 }
 
+/**
+ * A phone's fields lose height when the save bar grows (a draft starts, a hint
+ * or a refusal appears) or a keyboard opens. Keep the focused control in view
+ * then. Typing alone never resizes them, and a textarea follows its own caret.
+ */
+function keepFocusInView(fields: HTMLDivElement | null) {
+  if (!fields || typeof ResizeObserver === 'undefined') return;
+  let height = 0;
+  const observer = new ResizeObserver(() => {
+    const previous = height;
+    height = fields.getBoundingClientRect().height;
+    const focused = document.activeElement;
+    if (
+      height < previous &&
+      fields.contains(focused) &&
+      !(focused instanceof HTMLTextAreaElement)
+    )
+      focused?.scrollIntoView({ block: 'nearest' });
+  });
+  observer.observe(fields);
+  return () => observer.disconnect();
+}
+
 type Save = {
   form: ProjectForm;
   changes: Record<string, unknown>;
@@ -187,13 +218,15 @@ type Save = {
 export function ProjectSettingsView({ slug }: { slug: string }) {
   const authority = useHostRequestAuthorityScope();
   const query = useScopedProjectQuery(slug, { refetchOnMount: 'always' });
-  if (!query.data) {
+  const conflict = isAccountIdentityConflict(query.error);
+  if (!query.data || conflict) {
     return (
       <div className="project-settings__body">
         {query.isError ? (
-          authority && isAccountIdentityConflict(query.error) ? (
+          authority && conflict ? (
             <AccountIdentityConflict
               apiBase={authority.apiBase}
+              cause={query.error}
               onRecovered={() => void query.refetch()}
             />
           ) : (
@@ -235,15 +268,23 @@ function ProjectSettingsEditor({
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),
   );
-  const capability = useQuery({
-    queryKey: ['project-settings-capabilities', authority?.apiBase],
-    queryFn: () => readProjectSettingsCapabilities(authority!.apiBase),
-    enabled: !!authority?.isCurrent(),
-  });
+  const capability = useProjectSettingsCapabilities(
+    authority?.apiBase,
+    !!authority?.isCurrent(),
+  );
   const graduated = capability.data?.instructions === true;
+  const viewsOutdated = capability.data?.views === false;
+  const editorRef = useRef<HTMLDivElement>(null);
+  const scrollPanel = useCallback(
+    () =>
+      editorRef.current?.querySelector<HTMLElement>(
+        '.project-settings__scroll',
+      ),
+    [],
+  );
   const { activeSection, hasSection, hrefForSection, navigateToSection } =
     useSectionNavigation(SECTION_IDS, 'general', {
-      scrollOnNavigate: false,
+      scrollPanel: mobile ? scrollPanel : undefined,
       focusIdForSection: sectionHeadingId,
       sectionAliases: ALIASES,
     });
@@ -323,6 +364,9 @@ function ProjectSettingsEditor({
           return saved.legacyRulesResolution === 'copied';
         if (field === 'rulesDismissed')
           return saved.legacyRulesResolution === 'dismissed';
+        // Only the no is stored; without it Station copies.
+        if (field === 'copyEngineChats')
+          return (saved.copyEngineChats !== false) === expected;
         const actual = Reflect.get(saved, field);
         return (
           same(actual, expected) ||
@@ -414,6 +458,27 @@ function ProjectSettingsEditor({
     return true;
   }
   const { DiscardModal } = useUnsavedGuard(dirty || write.pending, discard);
+  const list = mobile && !hasSection;
+  const openedSection = useRef<string | undefined>(undefined);
+  // Leaving a section for the phone's list removes the focused control. Go to
+  // the link that opened it, unless a dialog or the dock holds the focus.
+  useLayoutEffect(() => {
+    const opened = openedSection.current;
+    openedSection.current = mobile && !list ? activeSection : undefined;
+    const editor = editorRef.current;
+    const focused = document.activeElement;
+    if (
+      !list ||
+      !opened ||
+      !editor ||
+      (focused !== document.body && !editor.contains(focused))
+    )
+      return;
+    const href = hrefForSection(opened);
+    [...editor.querySelectorAll('a')]
+      .find((link) => link.getAttribute('href') === href)
+      ?.focus();
+  }, [activeSection, hrefForSection, list, mobile]);
   if (!form) return pending;
   const setField: SetProjectField = (key, value) => {
     if (write.state.kind === 'refused' || write.state.kind === 'saved')
@@ -445,7 +510,7 @@ function ProjectSettingsEditor({
     const options = {
       projectCoordination: coordinationOn,
       agentInstructions: graduated,
-      views: capability.data?.views === true,
+      views: !viewsOutdated,
     };
     const payload = buildProjectSavePayload(
       form,
@@ -469,7 +534,6 @@ function ProjectSettingsEditor({
   }
 
   const settingsPath = `/projects/${encodeURIComponent(slug)}/settings`;
-  const list = mobile && !hasSection;
   const repositoryPending = !context && !repository.isError;
   const previewSection = PREVIEWS[activeSection as keyof typeof PREVIEWS];
   const previewAllowed = (id: keyof typeof PREVIEWS) =>
@@ -561,12 +625,14 @@ function ProjectSettingsEditor({
     ) : (
       <Empty
         label={
-          git.data?.isRepo === false || !project.workingDirectory
+          (git.data?.isRepo === false && !git.data.folderMissing) ||
+          !project.workingDirectory
             ? 'This folder has no Git repository'
             : 'No remote'
         }
         description={
-          git.data?.isRepo === false || !project.workingDirectory
+          (git.data?.isRepo === false && !git.data.folderMissing) ||
+          !project.workingDirectory
             ? 'Pull requests need a Git folder with a GitHub or GitLab remote.'
             : 'Push this repo to GitHub or GitLab to use pull requests.'
         }
@@ -607,7 +673,7 @@ function ProjectSettingsEditor({
           : () => navigateToSection('general')
       }
       saveBlockedReason={blocked}
-      placement={mobile ? 'sticky' : 'header'}
+      placement={mobile ? 'footer' : 'header'}
     />
   );
   const fields = { slug, form, setField };
@@ -634,6 +700,17 @@ function ProjectSettingsEditor({
               componentProps={{ ...fields, coordinationOn }}
               pending={pending}
             />
+            {fields.form.workingDirectory && (
+              <PageSection>
+                <CopyEngineChatsRow
+                  id="project-copy-engine-chats"
+                  checked={fields.form.copyEngineChats}
+                  onChange={(checked) =>
+                    fields.setField('copyEngineChats', checked)
+                  }
+                />
+              </PageSection>
+            )}
             {flags.has('shared-task-agents') && (
               <LazyBoundary
                 load={loadSharedTaskAgent}
@@ -663,7 +740,7 @@ function ProjectSettingsEditor({
               project,
               preferences: form?.views,
               onChange: (value) => setField('views', value),
-              canUpdateViews: capability.data?.views === true,
+              outdated: viewsOutdated,
               onRefresh,
             }}
             pending={pending}
@@ -783,7 +860,7 @@ function ProjectSettingsEditor({
               instructionsAvailable:
                 graduated || coordinationOn
                   ? true
-                  : capability.isPending || previewsLoading
+                  : !capability.data || previewsLoading
                     ? undefined
                     : false,
               graduated,
@@ -797,6 +874,7 @@ function ProjectSettingsEditor({
 
   return (
     <div
+      ref={editorRef}
       className={`project-settings__editor page-columns${mobile ? ' project-settings__editor--phone' : ''}`}
     >
       {mobile ? (
@@ -812,17 +890,20 @@ function ProjectSettingsEditor({
         <SectionNavigation {...navigation} />
       )}
       <div className="page-columns__main project-settings__content">
-        {mobile && !list && (
-          <InlineLink
-            to={settingsPath}
-            navigateTo={() => navigateToSection('')}
-            className="project-settings__back"
-          >
-            <span aria-hidden="true">‹ </span>Settings
-          </InlineLink>
-        )}
         {!list && (
-          <>
+          <div
+            ref={mobile ? keepFocusInView : undefined}
+            className="project-settings__scroll"
+          >
+            {mobile && (
+              <InlineLink
+                to={settingsPath}
+                navigateTo={() => navigateToSection('')}
+                className="project-settings__back"
+              >
+                <span aria-hidden="true">‹ </span>Settings
+              </InlineLink>
+            )}
             <div className="project-settings__title">
               <h2 id={headingId} tabIndex={-1}>
                 <CustomizeDetailTitle icon={<SettingsGlyph />} name={title} />
@@ -837,14 +918,14 @@ function ProjectSettingsEditor({
             )}
             {unavailable ?? (
               <fieldset
-                className="project-settings__fields"
+                className="project-settings__fields card-stack"
                 aria-labelledby={headingId}
                 disabled={write.pending}
               >
                 {renderSection()}
               </fieldset>
             )}
-          </>
+          </div>
         )}
         {mobile && !unavailable && saveBar}
       </div>

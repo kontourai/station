@@ -1,10 +1,6 @@
 /** @vitest-environment jsdom */
 
-import {
-  fireEvent,
-  render as renderTree,
-  screen,
-} from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 vi.mock('../views/settings/composite-editors', () => ({
@@ -12,22 +8,17 @@ vi.mock('../views/settings/composite-editors', () => ({
   DEFERRED_COMPOSITE_KEYS: ['approvalGuardian', 'distributionProfile'],
 }));
 
+// It asks the Station; `KeepAwakeNow.test.ts` covers what it says.
+vi.mock('../views/settings/KeepAwakeNow', () => ({
+  KeepAwakeNow: () => <span>Awake now: 2 chats are working.</span>,
+}));
+
 import {
+  AGENT_RUNS_KEYS,
   STATION_SETTING_KEYS_BY_SECTION,
   StationConfigSection,
 } from '../views/settings/StationConfigSection';
 import { SETTINGS_CATALOG } from '../views/settings/settings-catalog';
-
-// These catalog/Advanced tests explicitly expand the controls they exercise.
-function render(tree: Parameters<typeof renderTree>[0]) {
-  const view = renderTree(tree);
-  const summary = view.container.querySelector('details > summary');
-  if (summary?.textContent === 'Advanced' && summary.parentElement) {
-    summary.parentElement.setAttribute('open', '');
-    fireEvent(summary.parentElement, new Event('toggle'));
-  }
-  return view;
-}
 
 /**
  * Every key the single "Station configuration" card rendered before #2182
@@ -41,13 +32,11 @@ function render(tree: Parameters<typeof renderTree>[0]) {
  */
 const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'approvalGuardian',
-  'telemetryTier',
+  // `telemetryTier` is a choice for each receiver on the Privacy pages.
   'productTelemetryEndpoint',
   'productTelemetryKeyRef',
   'otelTelemetryEndpoint',
   'otelTelemetryKeyRef',
-  'defaultMaxTurns',
-  'defaultMaxOutputTokens',
   'defaultChatFontSize',
   'terminalShell',
   'mcpUiHost',
@@ -67,6 +56,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'androidSdkPath',
   // Java for that host's Android SDK tools (live).
   'javaHomePath',
+  // Whether the computer stays awake while agents work.
+  'keepAwakeWhileAgentsWork',
   // #3157: whether a usage-limit stop resumes itself after the reset.
   'usageLimitAutoResume',
   // #4389: where a new chat with no project runs.
@@ -80,18 +71,11 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'reviewGuidesEnabled',
   'reviewGuideModel',
   'reviewGuideInstructions',
-  // When the stale checkout warning reads a Project's checkout as stale.
-  'checkoutStaleAfterCommits',
-  'checkoutStaleAfterDays',
   // #4266: the model that names a chat after its first reply.
   'titleModel',
   'promptSuggestions',
   // #3994: terminal history retention, beside the terminal shell.
   'terminalHistoryEnabled',
-  'terminalHistoryDirectory',
-  'terminalHistoryMaxAgeDays',
-  'terminalHistoryMaxTerminalMiB',
-  'terminalHistoryMaxTotalMiB',
   // Past conversations in Knowledge, in the Your knowledge card; it was
   // a hidden setting until then.
   'knowledgeStores',
@@ -133,6 +117,39 @@ test('#2182: a key renders under the section its deep link names', () => {
   expect(disagreements).toEqual([]);
 });
 
+test('Keep terminal history is the only retention control even with saved limits', () => {
+  const onChange = vi.fn();
+  const config = {
+    terminalHistoryEnabled: true,
+    terminalHistoryDirectory: '/journals',
+    terminalHistoryMaxAgeDays: 7,
+    terminalHistoryMaxTerminalMiB: 8,
+    terminalHistoryMaxTotalMiB: 128,
+  };
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="host-runtime"
+      config={config}
+      onChange={onChange}
+    />,
+  );
+  expect(
+    SETTINGS_CATALOG.filter((row) => row.id.startsWith('terminal-history')).map(
+      (row) => row.id,
+    ),
+  ).toEqual(['terminal-history']);
+  expect(screen.queryByDisplayValue('/journals')).toBeNull();
+  expect(screen.queryByRole('spinbutton', { name: /history/i })).toBeNull();
+  fireEvent.click(
+    screen.getByRole('switch', { name: 'Keep terminal history' }),
+  );
+  expect(onChange).toHaveBeenCalledWith({
+    ...config,
+    terminalHistoryEnabled: false,
+  });
+});
+
 test('Chat offers next prompts as an off-by-default Station setting', () => {
   const onChange = vi.fn();
   render(
@@ -149,234 +166,48 @@ test('Chat offers next prompts as an off-by-default Station setting', () => {
   expect(onChange).toHaveBeenCalledWith({ promptSuggestions: true });
 });
 
-test('the configured runtime explains an inactive step limit without dropping its saved value', () => {
-  const props = {
-    containerScope: 'station' as const,
-    section: 'agent-runs' as const,
-    onChange: vi.fn(),
-  };
-  const view = render(
-    <StationConfigSection
-      {...props}
-      config={{ runtime: 'strands', defaultMaxTurns: 17 }}
-    />,
-  );
-  expect(
-    screen
-      .getByText(
-        'The saved step limit is inactive with this Station configuration.',
-      )
-      .closest('details:not([open]), [hidden]'),
-  ).toBeNull();
-  expect(
-    (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-  ).toBe('17');
-
-  view.rerender(
-    <StationConfigSection
-      {...props}
-      config={{ runtime: 'voltagent', defaultMaxTurns: 17 }}
-    />,
-  );
-  expect(
-    screen
-      .getByText(
-        'Fallback step limit for supported runs on Station’s own engine.',
-      )
-      .closest('details:not([open]), [hidden]'),
-  ).toBeNull();
-  expect(screen.queryByText(/step limit is inactive/)).toBeNull();
-  expect(
-    (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-  ).toBe('17');
-});
-
-test('usage sharing stays neutral until status arrives and never saves on load', () => {
-  const props = {
-    containerScope: 'station',
-    section: 'telemetry',
-    config: {},
-    onChange: vi.fn(),
-  } as const;
-  const view = render(<StationConfigSection {...props} />);
-  const selected = () => screen.queryByRole('radio', { checked: true });
-  const sharing = () =>
-    screen.getByRole('region', { name: 'Usage sharing choices' });
-  expect(selected()).toBeNull();
-  expect(sharing().getAttribute('aria-busy')).toBe('true');
-  expect(screen.queryByText(/Custom choices are set/)).toBeNull();
-  expect(
-    screen.getByRole('radio', { name: "Don't share" }).matches(':disabled'),
-  ).toBe(true);
-
-  const retry = vi.fn();
-  const retryChoices = vi.fn();
-  const failed = {
-    ...props,
-    telemetryChoiceAuthority: 'error',
-    onTelemetryChoiceRetry: retryChoices,
-    telemetryStatusError: { retry, retrying: false },
-  } as const;
-  view.rerender(<StationConfigSection {...failed} />);
-  expect(selected()).toBeNull();
-  expect(screen.queryByText(/Custom choices are set/)).toBeNull();
-  expect(
-    screen.getByRole('radio', { name: "Don't share" }).matches(':enabled'),
-  ).toBe(true);
-  const retryStatus = () =>
-    screen.getByRole('button', { name: 'Retry sharing status' });
-  fireEvent.click(retryStatus());
-  expect(retry).toHaveBeenCalledTimes(1);
-  expect(retryChoices).not.toHaveBeenCalled();
-  view.rerender(
-    <StationConfigSection
-      {...failed}
-      telemetryStatusError={{ retry, retrying: true }}
-    />,
-  );
-  expect(retryStatus().matches(':disabled')).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
-  expect(retryChoices).toHaveBeenCalledTimes(1);
-  expect(retry).toHaveBeenCalledTimes(1);
-
-  view.rerender(
-    <StationConfigSection
-      {...props}
-      telemetryPublishers={{ operator: { tier: 'lite', reason: 'default' } }}
-    />,
-  );
-  expect(selected()).toBeNull();
-  expect(screen.queryByText(/Custom choices are set/)).toBeNull();
-
-  for (const [tier, label] of [
-    ['off', "Don't share"],
-    ['lite', 'Anonymous usage counts'],
-  ] as const) {
-    const status = { tier, reason: 'environment' } as const;
-    view.rerender(
+test.each(['strands', 'voltagent'] as const)(
+  'no Station-wide step or output limits for %s',
+  (runtime) => {
+    render(
       <StationConfigSection
-        {...props}
-        telemetryPublishers={{ kontour: status, operator: status }}
+        config={{ runtime }}
+        containerScope="station"
+        section="agent-runs"
+        onChange={vi.fn()}
       />,
     );
-    expect(sharing().getAttribute('aria-busy')).toBe('false');
-    expect(selected()).toBe(screen.getByRole('radio', { name: label }));
-  }
-  expect(props.onChange).not.toHaveBeenCalled();
-});
+    expect(
+      screen.getByRole('switch', { name: 'Workspace checkpoints' }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Stale checkout after commits')).toBeNull();
+    expect(screen.queryByLabelText('Stale checkout after days')).toBeNull();
+    expect(screen.queryByLabelText('Default max turns')).toBeNull();
+    expect(screen.queryByLabelText('Default max output tokens')).toBeNull();
+  },
+);
 
-test('per-publisher telemetry controls round-trip the saved choice and retain Off under DNT', () => {
-  const onChange = vi.fn();
-  const view = render(
+test('the keep-awake switch says what it does now, in place of where it comes from', () => {
+  render(
     <StationConfigSection
       containerScope="station"
-      section="telemetry"
-      config={{ telemetryTier: { kontour: 'lite', operator: 'full' } }}
-      onChange={onChange}
-      telemetryPublishers={{
-        kontour: { tier: 'off', reason: 'DNT' },
-        operator: { tier: 'off', reason: 'DNT' },
-      }}
-    />,
-  );
-  const operator = screen.getByRole('combobox', {
-    name: 'Operator telemetry',
-  }) as HTMLSelectElement;
-  expect(operator.value).toBe('full');
-  expect(screen.getAllByText(/DO_NOT_TRACK is active/)).toHaveLength(2);
-  fireEvent.change(operator, { target: { value: 'off' } });
-  expect(onChange).toHaveBeenLastCalledWith({
-    telemetryTier: { kontour: 'lite', operator: 'off' },
-  });
-  view.rerender(
-    <StationConfigSection
-      containerScope="station"
-      section="telemetry"
-      config={onChange.mock.calls[0][0]}
-      onChange={onChange}
+      section="agent-runs"
+      settingKeys={AGENT_RUNS_KEYS.first}
+      config={{}}
+      onChange={vi.fn()}
     />,
   );
   expect(
-    (
-      screen.getByRole('combobox', {
-        name: 'Operator telemetry',
-      }) as HTMLSelectElement
-    ).value,
-  ).toBe('off');
-  fireEvent.change(
-    screen.getByRole('combobox', { name: 'Kontour telemetry' }),
-    { target: { value: 'off' } },
-  );
-  expect(onChange).toHaveBeenLastCalledWith({
-    telemetryTier: { kontour: 'off', operator: 'off' },
-  });
+    screen.getByRole('switch', {
+      name: 'Keep this computer awake while agents work',
+    }),
+  ).toBeTruthy();
+  expect(screen.getByText('Awake now: 2 chats are working.')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: /^Where .* comes from$/ }),
+  ).toBeNull();
 });
 
-test('DNT does not masquerade as a saved Off choice and selecting Off records a durable withdrawal', () => {
-  const onChange = vi.fn();
-  render(
-    <StationConfigSection
-      containerScope="station"
-      section="telemetry"
-      config={{}}
-      onChange={onChange}
-      telemetryPublishers={{
-        kontour: { tier: 'off', reason: 'DNT' },
-        operator: { tier: 'off', reason: 'DNT' },
-      }}
-    />,
-  );
-  const operator = screen.getByRole('combobox', {
-    name: 'Operator telemetry',
-  }) as HTMLSelectElement;
-  expect(operator.value).toBe('');
-  fireEvent.change(operator, { target: { value: 'off' } });
-  expect(onChange).toHaveBeenCalledWith({ telemetryTier: { operator: 'off' } });
-});
-
-test('telemetry destination controls edit separate addresses and references without turning keys into settings values', () => {
-  const onChange = vi.fn();
-  render(
-    <StationConfigSection
-      containerScope="station"
-      section="telemetry"
-      config={{}}
-      onChange={onChange}
-    />,
-  );
-  const values = [
-    [
-      'Product receiver address',
-      'https://receiver.test/v1/product/events',
-      'productTelemetryEndpoint',
-    ],
-    [
-      'Product receiver key reference',
-      'product-source',
-      'productTelemetryKeyRef',
-    ],
-    ['Collector address', 'https://collector.test', 'otelTelemetryEndpoint'],
-    ['Collector key reference', 'otel-source', 'otelTelemetryKeyRef'],
-  ] as const;
-  for (const [label, value, key] of values) {
-    const input = screen.getByRole('textbox', { name: label });
-    expect((input as HTMLInputElement).value).toBe('');
-    fireEvent.change(input, { target: { value } });
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ [key]: value }),
-    );
-  }
-});
-
-/**
- * #1582 D9: "Terminal shell" rendered as an empty box with no placeholder and
- * no current value, so the field said nothing about what a terminal would
- * actually start. Its default is a property of the HOST — `SHELL`, or a
- * platform fallback, or a Windows path — so it cannot be written into the
- * settings registry; the server derives it from the resolver a spawn walks and
- * reports it on `GET /api/config/app`. This asserts the whole wiring through
- * the real section: the reported value becomes the input's hint.
- */
 test('#1582 D9: the terminal shell input shows the host default this server reported', () => {
   render(
     <StationConfigSection
@@ -558,39 +389,71 @@ test('log requests in chat is an off-by-default switch that says the access you 
   );
 });
 
-test('publisher controls render registry publishers without borrowing Kontour identity or choices', () => {
+test('the own receivers have an address each, saved apart', () => {
   const onChange = vi.fn();
-  const onFeedback = vi.fn();
   render(
     <StationConfigSection
       containerScope="station"
-      section="telemetry"
+      section="own-monitoring"
       config={{}}
       onChange={onChange}
-      onTelemetryFeedback={onFeedback}
-      telemetryPublishers={{
-        'publisher:example.tools': { tier: 'lite', reason: 'default' },
-      }}
     />,
   );
-  expect(
-    screen.getByRole('combobox', { name: 'Kontour telemetry' }),
-  ).toHaveProperty('value', '');
-  fireEvent.change(
-    screen.getByRole('combobox', { name: 'example.tools telemetry' }),
-    { target: { value: 'off' } },
+  for (const [label, value, key] of [
+    ['Collector address', 'https://collector.test', 'otelTelemetryEndpoint'],
+    [
+      'Product receiver address',
+      'https://receiver.test/v1/product/events',
+      'productTelemetryEndpoint',
+    ],
+  ] as const) {
+    const input = screen.getByRole('textbox', { name: label });
+    expect((input as HTMLInputElement).value).toBe('');
+    fireEvent.change(input, { target: { value } });
+    expect(onChange).toHaveBeenLastCalledWith({ [key]: value });
+  }
+});
+
+test('an address the operator set shows in its field, which stays open', () => {
+  const onChange = vi.fn();
+  const view = (
+    stored?: string,
+    host: string | undefined = 'otel.internal',
+  ) => (
+    <StationConfigSection
+      section="own-monitoring"
+      settingKeys={['otelTelemetryEndpoint']}
+      embedded
+      config={{ otelTelemetryEndpoint: stored } as never}
+      provenance={{
+        otelTelemetryEndpoint: stored
+          ? { source: 'file' }
+          : { source: 'env', envVar: 'OTEL_EXPORTER_OTLP_ENDPOINT' },
+      }}
+      onChange={onChange}
+      containerScope="station"
+      operatorAddresses={{ otelTelemetryEndpoint: host }}
+    />
   );
+  const { rerender } = render(view());
+  const field = screen.getByRole<HTMLInputElement>('textbox');
+  expect(field.placeholder).toBe('otel.internal');
+  expect(field.value).toBe('');
+  expect(field.disabled).toBe(false);
   expect(
-    screen.getByRole('heading', {
-      name: /Changing sharing with example.tools/,
-    }),
-  ).toBe(document.activeElement);
-  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
-  expect(onFeedback).toHaveBeenCalledWith('publisher:example.tools', 'skip');
+    screen.getByText('Set by operator: OTEL_EXPORTER_OTLP_ENDPOINT'),
+  ).toBeTruthy();
   expect(
-    screen.getByRole('combobox', { name: 'example.tools telemetry' }),
-  ).toBe(document.activeElement);
+    screen.getByText(
+      'Station uses the operator’s address. One saved here replaces it after a restart',
+    ),
+  ).toBeTruthy();
+  fireEvent.change(field, { target: { value: 'https://mine.example.com' } });
   expect(onChange).toHaveBeenCalledWith({
-    telemetryTier: { 'publisher:example.tools': 'off' },
+    otelTelemetryEndpoint: 'https://mine.example.com',
   });
+
+  rerender(view('https://mine.example.com'));
+  expect(field.value).toBe('https://mine.example.com');
+  expect(screen.queryByText(/the operator’s address/)).toBeNull();
 });

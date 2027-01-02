@@ -52,12 +52,12 @@ the cover rather than hidden application content. Reveal removes the cover,
 restores opacity and normal AppKit accessibility children, then focuses that
 same WebView. Merely hiding the WebView or copying a reveal-time accessibility
 snapshot would change those guarantees. Covering always clears first
-responder before the default **Restart** may take it, and WebKit can still
+responder before **Restart** may take it, and WebKit can still
 retake it for the hidden WebView, so while the cover is up a window-scoped key
 monitor evicts the WebView from first responder and routes every key-down and
 key-up event (modifier-only changes still reach the page; they type nothing):
-Return chooses **Restart**, Tab/Shift-Tab/Space operate only the cover's own
-buttons, Escape and typing are swallowed, and only the Quit, Close, Hide, Hide
+Tab/Shift-Tab/Space operate only the cover's own
+buttons, Return, Escape and typing are swallowed, and only the Quit, Close, Hide, Hide
 Others, Minimize and window-cycling Command shortcuts pass, identified by the
 typed ASCII letter or, when the layout types a non-ASCII character, by the US
 ANSI key position (editing shortcuts would target the page). Reveal or
@@ -92,12 +92,12 @@ the in-app recovery UI, so it releases the loader at once for a terminal
 sidecar, or after that budget for a progressing one, and then stops polling.
 Because the mount commit sits outside `PlatformBootstrap`, identity commit plus
 renderer mount can reveal the window while the bootstrap is still authorizing. On macOS the cover switches
-in place to a "taking longer than usual" message, a line naming the usual cause
-(a one-time upgrade after an update), **Restart** (the default button) and
+in place to a "still starting" message, a line naming the usual causes (a slow
+computer, or an update), **Restart** (the default button) and
 **Quit**; a background (tray-only) launch defers it until
 activation. Hosts without a cover (Windows, Linux, a macOS cover dispatcher
 that did not start, or an overdue cover task that failed) show a native dialog
-with **Restart**, **Quit** and **Keep Waiting**. The dialog does not block the
+with **Keep Waiting** (the default), **Restart** and **Quit**. The dialog does not block the
 main thread; dismissing it keeps waiting and re-offers the choice after 30,
 then 60, then every 120 seconds while that epoch is still overdue. Like the
 Windows/Linux dialog, a macOS fallback alert can outlive the condition that
@@ -164,6 +164,16 @@ temporaries at least 24 hours old that are not hard-linked as a lock and name
 no live owner. Results are counted as `station.file_mutation_lock.orphan_temporaries`
 and logged once when anything is found.
 
+A lock names a live owner, so no other process may clear it. If a release
+fails part-way (a full disk, a used-up quota, a refused permission), the owning
+process remembers the random token of the lock, guard or claim it could not
+remove. Its next acquisition takes that file back, and a background retry frees
+it for other processes, at most one second apart. Only an exact token match
+allows this: another live process's lock, or one written under a reused process
+id, is never touched. The failure is logged once with the file name and the
+system error code. If the process exits first, its files name a dead owner and
+any acquirer reclaims them.
+
 A caller-supplied `maxBytes` limits the serialized document; there is no default
 byte cap. Serialization happens before that size check. Schema validation,
 path/root authority and appropriate input limits remain with the owning service.
@@ -212,7 +222,8 @@ serves a launcher-run service's supervised update (#2675 D): it omits the
 store registry's external paths, records symbolic links as links instead of
 refusing them, and has larger default caps. Neither restore accepts the
 other's backup; the traversal and caps below describe `home backup`. Update
-snapshots preserve real acquisition checkout directories as external working
+snapshots preserve real acquisition checkout directories, and the separate
+copies beside them (`checkout-N-worktrees`), as external working
 copies, using the service's bounded UUID/attempt layout independently of receipt
 metadata. Adjacent acquisition receipts, import originals, setup outcomes and
 creation requests remain state; Room databases join the SQLite checkpoint list.
@@ -423,7 +434,16 @@ production workspace reauthorization boundary after admission.
 [Stream route tests](../../../src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts)
 exercise principal isolation, reconnect replay, fresh `/chat` production
 composition, accepted-request disconnect and the UI status consumer.
-Keep CPU classification observational; do not make high load a hidden product
+[Machine load](../../../src-server/services/infra/machine-load.ts) builds on
+the same CPU sample for people to look at. It adds available memory, free
+space on the Station volume, and a level for each. The level comes from
+waiting work (Linux pressure files, or load per CPU while the CPUs are busy)
+or short space, not from a high percentage. macOS reports its own memory
+pressure. Viewers share a two-second sample, and nothing samples while nobody
+asks. [Load tests](../../../src-server/services/infra/__tests__/machine-load.test.ts)
+pin the levels.
+
+Keep CPU and load classification observational; do not make high load a hidden product
 refusal, require an override token or import verification scheduling into the
 application.
 
@@ -466,16 +486,22 @@ result) or, with no tool first, its next `UserPromptSubmit`; Codex through a
 `turn/steer` into the running turn or, between turns or when refused, an extra
 input item of the next `turn/start`. Both adapters also publish a
 `runtime.warning` the transcript shows at once. Orchestration's first-turn composition adds the
-Project brief and memory index a Session's start recorded
+Project brief recorded at Session start
 ([`project-session-context-source.ts`](../../../src-server/services/projects/project-session-context-source.ts),
-read once at start, behind the `project-coordination` preview; its receipt
-rides `turn.started` for every engine), the
+with a receipt on `turn.started` for every engine). The `project-coordination`
+preview adds the memory index only when the chat belongs to the Station
+owner, nobody else sent the start and nobody else can read the answers.
+The first turn also includes the
 budget statement for adapters declaring `workloadScope: 'engine-process'`
 (omitted, with the chat-images line, when the Session's `session.started`
 records that its engine resumed an existing native transcript, which already
 holds them; delivered again, with the prompt, Station instructions and Task
 brief, on the first turn after an `acp.session-started-fresh` warning, whose
-new engine session holds none of them) and
+new engine session holds none of them),
+a line to use jj rather than Git when the Session's folder belongs to a
+repository with a `.jj`
+([`version-control.ts`](../../../src-server/services/projects/version-control.ts),
+on the same turns as the budget) and
 the [memory-exhaustion recovery note](../../../src-server/services/orchestration/memory-exhaustion-recovery.ts)
 for a successor of a memory-killed Session. Otherwise, the first turn after any
 engine ended with work still running gets the

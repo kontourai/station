@@ -18,9 +18,12 @@
  * and the service's Agent resolution (after it prepared the start, the last
  * await before the engine start).
  */
+
 import { randomUUID } from 'node:crypto';
 import {
   mkdirSync,
+  readdirSync,
+  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -33,11 +36,22 @@ import { serve } from '@hono/node-server';
 import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contracts/agent';
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import {
+  CHAT_OWNER_UNREADABLE_CODE,
+  CHAT_OWNER_UNREADABLE_MESSAGE,
+  OWNER_ANSWERS_FIRST_CODE,
+  OWNER_ANSWERS_FIRST_MESSAGE,
+} from '@kontourai/station-contracts/orchestration';
+import {
   DELEGATION_PROVENANCE_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
   STATION_SESSION_TOOLS_METADATA_KEY,
   STATION_TOOLS_START_PARAMETER_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import {
+  type TenantExecutionContext,
+  tenantExecutionContextFromSession,
+} from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -45,6 +59,7 @@ import {
   keyedTurnRequest,
   keyedTurnToolArguments,
 } from '../../../__test-utils__/turn-admission-fixture.js';
+import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import {
   claim,
@@ -64,6 +79,8 @@ import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.j
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { FeedbackService } from '../../../services/feedback/feedback-service.js';
+import { mayGoByNumber } from '../../../services/identity/chat-of-number.js';
+import { registerOperatorOwnerSource } from '../../../services/identity/operator-owner.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
@@ -79,6 +96,7 @@ import {
   SESSION_CONFINEMENT_ROOT_METADATA_KEY,
   SESSION_LOCAL_PROJECT_ID_METADATA_KEY,
 } from '../../../services/orchestration/session-project-identity.js';
+import { SOMEBODY_ELSES_PART_COPY } from '../../../services/orchestration/somebody-elses-part.js';
 import type { ScheduledConversationRunner } from '../../../services/scheduling/scheduled-conversation-runs.js';
 import { createStationControlMcpServer } from '../../../tools/station-control-mcp-server.js';
 import {
@@ -94,6 +112,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
   INTERNAL_TENANT_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { isHostedTenantExecutionRequired } from '../../bootstrap/hosted-tenant-mode.js';
 import { builtinStationControlServerPath } from '../../bootstrap/station-control-runtime-env.js';
 import {
   INTERNAL_TURN_CORRELATION_HEADER,
@@ -104,11 +123,36 @@ import {
   mintStationControlMcpHeaderAuth,
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
+import { composeProjectCoordinationRuntime } from '../../project-coordination-runtime.js';
 import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const CURRENT_API = 'http://station-dispatch-spawn.test';
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-dispatch-spawn';
+/** The owner's tablet, paired to read and operate only: without the owner's standing. */
+const TABLET_CREDENTIAL = 'test-only-tablet-credential-dispatch-spawn';
+const TABLET = { id: 'kitchen-tablet', name: 'Tablet', kind: 'device' };
+/** Another Station, connected to hand work over to this one. */
+const STATION_CREDENTIAL = 'test-only-station-credential-dispatch-spawn';
+const CONNECTED_STATION = {
+  id: 'office-station',
+  name: 'Office',
+  kind: 'delegation',
+  scope: 'orchestration:read orchestration:operate',
+  revokedAt: null,
+};
+const CREDENTIALS = [
+  OPERATOR_CREDENTIAL,
+  TABLET_CREDENTIAL,
+  STATION_CREDENTIAL,
+];
+const deviceOf = (credential: string) =>
+  credential === TABLET_CREDENTIAL
+    ? TABLET
+    : credential === STATION_CREDENTIAL
+      ? CONNECTED_STATION
+      : undefined;
 const ASSURANCE = 'station_control_assurance_insufficient';
 const ROLE = 'station_control_role_required';
 // The spawn-side refusal crosses the dispatch as a code only, so it carries
@@ -155,6 +199,10 @@ const support = vi.hoisted(() => ({
   projectAgents: new Map<string, string[]>(),
   /** The Agent each caller session runs. */
   callerAgents: new Map<string, string>(),
+  /** Others could read the calling chat when it started. */
+  callerReadByOthers: false,
+  /** What a Project's Sessions start from, as the runtime gives it. */
+  projectSessionContext: undefined as unknown,
 }));
 
 vi.mock('../runtime-route-support.js', () => {
@@ -396,6 +444,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     support.agents.clear();
     support.projectAgents.clear();
     support.callerAgents.clear();
+    support.callerReadByOthers = false;
+    support.projectSessionContext = undefined;
     for (const close of closers.splice(0)) await close();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -411,6 +461,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
   }
 
   function createService(
+    homeDir: string,
     eventStore: EventStore,
     eventBus: EventBus,
     recordedOwner?: string,
@@ -441,6 +492,13 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       resolveSkillDir: async () => null,
     });
     const service = new OrchestrationService({
+      // As `runtime-initialize.ts` wires it, over this home's chat files.
+      chatOfNumber: (conversationId: string, personId: string) =>
+        mayGoByNumber(
+          new FileMemoryAdapter({ projectHomeDir: homeDir }),
+          conversationId,
+          personId,
+        ),
       ...(defaultToolsEnabled
         ? { stationDefaultToolsEnabled: defaultToolsEnabled }
         : {}),
@@ -454,6 +512,14 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       eventStore,
       adoptionLedger: eventStore.createAdoptionLedger(),
       listProjects: () => support.projectDirs,
+      ...(support.projectSessionContext
+        ? { projectSessionContext: support.projectSessionContext }
+        : {}),
+      // Hosted or not, as `runtime-initialize.ts` asks it.
+      requireTenantExecutionContext: isHostedTenantExecutionRequired,
+      validateRecoveredTenantExecutionContext: (
+        context: TenantExecutionContext | undefined,
+      ) => context && tenantExecutionContextFromSession(context),
       // What `runtime-initialize.ts` wires: the connection's own default.
       ...(support.withoutConnectionReader
         ? {}
@@ -541,13 +607,21 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         metadata: {
           userId: LOCAL_OPERATOR_PRINCIPAL_ID,
           adoptedFromThreadId: 'attached',
+          ...(support.callerReadByOthers
+            ? { [READ_BY_OTHERS_METADATA_KEY]: true }
+            : {}),
           ...(project
             ? { [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: project }
             : {}),
         },
       });
     }
-    const first = createService(eventStore, eventBus, options.recordedOwner);
+    const first = createService(
+      homeDir,
+      eventStore,
+      eventBus,
+      options.recordedOwner,
+    );
     services.push(first.service);
     support.service = first.service;
 
@@ -735,24 +809,27 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
           };
         },
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => support.projectDirs,
         getProject: (slug: string) => ({ slug }),
       },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL,
+          CREDENTIALS.includes(credential),
         authorizeCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL,
+          CREDENTIALS.includes(credential),
         verifyOperatorCredential: (credential: string) =>
           credential === OPERATOR_CREDENTIAL,
         resolveGrantedScope: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL
+          CREDENTIALS.includes(credential)
             ? 'orchestration:read orchestration:operate'
             : undefined,
-        identifyDevice: () => undefined,
-        devicePairing: deepStub({}),
+        identifyDevice: deviceOf,
+        credentialHasOwnerStanding: () => false,
+        devicePairing: deepStub({
+          identifyDevice: deviceOf,
+        }),
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
@@ -777,13 +854,14 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const base = `http://127.0.0.1:${await listening}`;
     return {
       base,
+      homeDir,
       eventStore,
       featurePreviews,
       adapter: first.adapter,
       logger: first.logger,
       /** A new process over the same store: no engine holds any session. */
       restart: () => {
-        const next = createService(eventStore, eventBus);
+        const next = createService(homeDir, eventStore, eventBus);
         services.push(next.service);
         support.service = next.service;
         return next.adapter;
@@ -980,6 +1058,266 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     ...operatorUi,
     [CLIENT_ORIGIN_HEADER]: '1;web;9.9.9+abcdef0',
   };
+
+  describe('a chat kept in files, which no Session is known of', () => {
+    const MAYA = 'human:tailscale-serve:maya@example.test';
+    const BOB = 'human:tailscale-serve:bob@example.test';
+    const connectedStation = {
+      ...operatorUi,
+      authorization: `Bearer ${STATION_CREDENTIAL}`,
+    };
+    const callers = {
+      'a connected Station': connectedStation,
+      'the owner': operatorUi,
+      'the owner on a tablet with limited access': {
+        ...operatorUi,
+        authorization: `Bearer ${TABLET_CREDENTIAL}`,
+      },
+    };
+    /** As the released version leaves one, without a Session. */
+    async function storedChat(homeDir: string, userId: string) {
+      const files = new FileMemoryAdapter({ projectHomeDir: homeDir });
+      await files.createConversation({
+        id: 'stored-chat',
+        resourceId: 'writer',
+        userId,
+        title: 'The plan',
+        metadata: {},
+      });
+      await files.addMessage(
+        {
+          id: 'm1',
+          role: 'user',
+          parts: [{ type: 'text', text: 'Kingfisher' }],
+        },
+        userId,
+        'stored-chat',
+      );
+      const paths = readdirSync(join(homeDir, 'agents'), {
+        recursive: true,
+        withFileTypes: true,
+      })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+      const read = () => paths.map((path) => readFileSync(path, 'utf8'));
+      const before = read();
+      return () => expect(read()).toEqual(before);
+    }
+    const chat = (
+      base: string,
+      headers: Record<string, string>,
+      conversationId: string,
+    ) =>
+      post(base, '/api/orchestration/chat', headers, {
+        ...DISPATCH['POST /chat']().body,
+        conversationId,
+      });
+
+    test.each([
+      ['a connected Station', LOCAL_OPERATOR_PRINCIPAL_ID],
+      ['a connected Station', 'host-account'],
+      ['a connected Station', MAYA],
+      ['the owner', MAYA],
+      ['the owner on a tablet with limited access', MAYA],
+    ] as const)(
+      '%s starts nothing under the number of one stored for %s',
+      async (who, storedFor) => {
+        const { base, homeDir, adapter, eventStore } = await setup();
+        const unchanged = await storedChat(homeDir, storedFor);
+        const refused = await chat(base, callers[who], 'stored-chat');
+        expect(refused).toEqual({
+          status: 400,
+          detail: 'HTTP 400: The requested conversation is unavailable.',
+        });
+        unchanged();
+        expect(adapter.starts).toEqual([]);
+        expect(eventStore.conversationSessions('stored-chat')).toEqual([]);
+        expect(
+          eventStore.findSessionOwnerUserId('stored-chat'),
+        ).toBeUndefined();
+        // The number was why: the same request with a free one starts.
+        const started = await chat(base, callers[who], 'free-number');
+        expect(started.status, started.detail).toBe(200);
+        expect(adapter.starts.map(({ input }) => input.threadId)).toEqual([
+          'free-number',
+        ]);
+      },
+    );
+
+    test.each(
+      (
+        ['the owner', 'the owner on a tablet with limited access'] as const
+      ).flatMap((who) =>
+        // As stored now, and as before there were people.
+        [LOCAL_OPERATOR_PRINCIPAL_ID, 'host-account', 'agent:writer'].map(
+          (storedFor) => [who, storedFor] as const,
+        ),
+      ),
+    )('%s goes on in one stored for %s', async (who, storedFor) => {
+      const { base, homeDir, adapter } = await setup();
+      await storedChat(homeDir, storedFor);
+      const started = await chat(base, callers[who], 'stored-chat');
+      expect(started.status, started.detail).toBe(200);
+      expect(adapter.starts.map(({ input }) => input.threadId)).toEqual([
+        'stored-chat',
+      ]);
+    });
+
+    test.each(['a connected Station', 'the owner'] as const)(
+      '%s starts no engine under the number of another person’s Session, and gets the same answer',
+      async (who) => {
+        const { base, adapter, eventStore } = await setup();
+        eventStore.appendEvent({
+          eventId: 'mayas-session:start',
+          threadId: 'mayas-session',
+          sessionId: 'mayas-session',
+          provider: 'acp',
+          method: 'session.started',
+          createdAt: '2026-10-01T00:00:00.000Z',
+          metadata: { userId: MAYA },
+        });
+        expect(await chat(base, callers[who], 'mayas-session')).toEqual({
+          status: 400,
+          detail: 'HTTP 400: The requested conversation is unavailable.',
+        });
+        expect(adapter.starts).toEqual([]);
+        expect(eventStore.findSessionOwnerUserId('mayas-session')).toBe(MAYA);
+      },
+    );
+
+    test.each([
+      [
+        'a phone nobody has answered for yet',
+        'open',
+        OWNER_ANSWERS_FIRST_MESSAGE,
+      ],
+      [
+        'a phone they said is somebody else’s',
+        'anothers',
+        SOMEBODY_ELSES_PART_COPY,
+      ],
+      ['a phone they said is theirs', 'mine', undefined],
+    ] as const)(
+      'the owner writes under the number of a Session of %s',
+      async (_, answer, refusal) => {
+        const PHONE = 'human:device:kitchen-phone';
+        const { base, adapter, eventStore } = await setup();
+        registerOperatorOwnerSource({
+          isOperatorOwned: (id) => answer === 'mine' && id === PHONE,
+          isOpen: (id) => answer === 'open' && id === PHONE,
+          isAnothers: (id) => answer === 'anothers' && id === PHONE,
+          operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID],
+        });
+        closers.push(() => registerOperatorOwnerSource(undefined));
+        eventStore.appendEvent({
+          eventId: 'phones-session:start',
+          threadId: 'phones-session',
+          sessionId: 'phones-session',
+          provider: 'acp',
+          method: 'session.started',
+          createdAt: '2026-10-01T00:00:00.000Z',
+          metadata: { userId: PHONE },
+        });
+        const answered = await chat(base, operatorUi, 'phones-session');
+        if (refusal === undefined) {
+          expect(answered.detail ?? '').not.toMatch(/unavailable|Needs you/);
+          return;
+        }
+        expect(answered.detail).toBe(`HTTP 400: ${refusal}`);
+        expect(adapter.starts).toEqual([]);
+        if (answer === 'open')
+          expect(answered.code).toBe(OWNER_ANSWERS_FIRST_CODE);
+        // Their Agent isn't told that there is something to answer.
+        const agents = await chat(
+          base,
+          as('bound', 'op-caller-global'),
+          'phones-session',
+        );
+        expect(agents.status).toBe(400);
+        expect(agents.detail).not.toContain('Needs you');
+        expect(adapter.starts).toEqual([]);
+      },
+    );
+
+    test('only the owner is told that whose it is can’t be read, and which file says so', async () => {
+      const { base, homeDir, adapter } = await setup();
+      await storedChat(homeDir, MAYA);
+      const file = join(
+        'agents',
+        'writer',
+        'memory',
+        'conversations',
+        'stored-chat.json',
+      );
+      const record = readFileSync(join(homeDir, file), 'utf8');
+      writeFileSync(join(homeDir, file), record.slice(0, -9));
+      expect(await chat(base, operatorUi, 'stored-chat')).toEqual({
+        status: 400,
+        code: CHAT_OWNER_UNREADABLE_CODE,
+        detail: `HTTP 400: Not sent. ${CHAT_OWNER_UNREADABLE_MESSAGE} The file: ${file}`,
+      });
+      // Nor the owner's own Agent, which asks in their name.
+      for (const other of [connectedStation, as('bound', 'op-caller-global')])
+        expect(await chat(base, other, 'stored-chat')).toEqual({
+          status: 400,
+          detail: 'HTTP 400: The requested conversation is unavailable.',
+        });
+      expect(adapter.starts).toEqual([]);
+    });
+
+    test('a connected Station goes on in a chat it started here, also after a restart', async () => {
+      const { base, homeDir, adapter, restart, eventStore } = await setup();
+      const first = await chat(base, connectedStation, 'started-from-there');
+      expect(first.status, first.detail).toBe(200);
+      const again = await chat(base, connectedStation, 'started-from-there');
+      expect(again.status, again.detail).toBe(200);
+      expect(adapter.turns).toHaveLength(2);
+      const owner = eventStore.findSessionOwnerUserId('started-from-there');
+      expect(owner).toBe('station:office-station');
+      const next = restart();
+      const later = await chat(base, connectedStation, 'started-from-there');
+      expect(later.status, later.detail).toBe(200);
+      expect(next.turns).toHaveLength(1);
+      // And in one only kept in files, as the released version records it.
+      await storedChat(homeDir, owner!);
+      const stored = await chat(base, connectedStation, 'stored-chat');
+      expect(stored.status, stored.detail).toBe(200);
+    });
+
+    test.each([MAYA, BOB])(
+      'an automation of the owner starts nothing under the number of one stored for %s',
+      async (storedFor) => {
+        const { homeDir, adapter, eventStore } = await setup();
+        const unchanged = await storedChat(homeDir, storedFor);
+        const run = async (conversationId: string) => {
+          const controller = new AbortController();
+          return support.conversationRuns!.run({
+            jobId: randomUUID(),
+            jobName: 'probe',
+            jobLabel: 'Probe',
+            runId: randomUUID(),
+            prompt: 'Go on',
+            target: { kind: 'dedicated', agent: 'writer' },
+            createdBy: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+            lastSuccessAt: undefined,
+            reserveDedicatedConversation: () => conversationId,
+            onConversationStarted: () => undefined,
+            onHandedOff: () => controller.abort(),
+            signal: controller.signal,
+          });
+        };
+        const refused = await run('stored-chat').catch((error) => error);
+        expect(refused.kind).not.toBe('completed');
+        unchanged();
+        expect(adapter.starts).toEqual([]);
+        expect(eventStore.conversationSessions('stored-chat')).toEqual([]);
+        await run('free-number');
+        expect(adapter.starts.map(({ input }) => input.threadId)).toEqual([
+          'free-number',
+        ]);
+      },
+    );
+  });
 
   test('an owner’s composer turn delivers confirmed private memory to the external engine', async () => {
     const { base, adapter, eventStore } = await setup({
@@ -1306,6 +1644,109 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       );
     },
   );
+
+  describe('what a delegated session starts from', () => {
+    const NOTE = 'Hiring plan for the spring';
+    const BRIEF = 'Run npm test before saying done.';
+    /** A Project with a brief everybody may have and a note of its owner's. */
+    async function project(readByOthers: boolean) {
+      support.callerReadByOthers = readByOthers;
+      const composed = await setup();
+      layout();
+      const [dir] = support.projectDirs;
+      const home = makeTempDir('delegated-session-memory-');
+      const previews = new FeaturePreviewRegistry(home, {
+        debug() {},
+        info() {},
+        warn() {},
+        error() {},
+      } as never);
+      const { memory, sessionContext } = composeProjectCoordinationRuntime({
+        knowledge: deepStub({}) as never,
+        preview: previews.bind({
+          id: 'project-coordination',
+          label: 'Project memory',
+          description: 'Project memory notes',
+        }),
+        projectHomeDir: home,
+        getProject: () =>
+          ({ ...dir, name: 'Project A', instructions: BRIEF }) as never,
+      });
+      await previews.setEnabled('project-coordination', true);
+      await memory.createNote(
+        dir!.slug,
+        { title: NOTE, body: '' },
+        { kind: 'person', label: 'Project owner' },
+      );
+      support.projectSessionContext = sessionContext;
+      return { ...composed, adapter: composed.restart() };
+    }
+    /** Through the tool's own request; answers what the session starts from. */
+    async function delegate(
+      f: { base: string; adapter: RecordingAcpAdapter },
+      from: string,
+      route: keyof typeof DISPATCH = 'POST /delegations',
+    ) {
+      const { path, body } = DISPATCH[route]();
+      const before = f.adapter.starts.length;
+      const response = await post(
+        f.base,
+        path,
+        as('bearer-exposed', from),
+        body,
+      );
+      expect(response.status, response.detail).toBe(200);
+      const start = f.adapter.starts[before]!.input;
+      const turn = await waitFor(
+        () => f.adapter.turns.find((item) => item.threadId === start.threadId),
+        (found) => found !== undefined,
+      );
+      const said = `${turn!.input}\n${turn!.ambientContext ?? ''}`;
+      expect(said).toContain(BRIEF);
+      return { id: start.threadId, metadata: start.metadata, said };
+    }
+
+    test.each(ROUTES)(
+      '%s: a chat others read delegates without the owner’s own notes, however far down',
+      async (route) => {
+        const f = await project(true);
+        const first = await delegate(f, 'op-caller-a', route);
+        expect(first.said).not.toContain(NOTE);
+        expect(first.metadata?.[READ_BY_OTHERS_METADATA_KEY]).toBe(true);
+      },
+    );
+
+    test.each(ROUTES)(
+      '%s: the owner’s own chat delegates with their notes, as before',
+      async (route) => {
+        const f = await project(false);
+        const first = await delegate(f, 'op-caller-a', route);
+        expect(first.said).toContain(NOTE);
+        expect(first.metadata).not.toHaveProperty(READ_BY_OTHERS_METADATA_KEY);
+      },
+    );
+
+    test('a delegated session keeps to it when its engine is started again', async () => {
+      const f = await project(true);
+      const { id } = await delegate(f, 'op-caller-a');
+      await waitFor(
+        () => f.eventStore.listEvents(id).map(({ payload }) => payload.method),
+        (methods) => methods.includes('turn.completed'),
+      );
+      const again = f.restart();
+      const response = await post(
+        f.base,
+        `/api/orchestration/delegations/${encodeURIComponent(id)}/continue`,
+        operatorUi,
+        { message: 'and then' },
+      );
+      expect(response.status, response.detail).toBe(200);
+      expect(
+        again.starts[0]!.input.metadata?.[READ_BY_OTHERS_METADATA_KEY],
+      ).toBe(true);
+      expect(JSON.stringify(again.turns)).not.toContain(NOTE);
+    });
+  });
 
   // Owner decision 2026-10-13: an agent in a Project that starts a session
   // and names no workspace starts it in its own Project. Started for real:
@@ -1719,6 +2160,72 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     expect(adapter.starts.map((start) => start.cwd)).toEqual([folder]);
     expect(realpathSync(folder)).toBe(join(root, 'proj', 'sub'));
   });
+
+  // RD-1 through the caller records this composition builds itself: a turn
+  // from a device without the owner's standing runs without the owner's powers,
+  // and so does what it starts. `narrowed-turn-standing.test.ts` holds the rule
+  // over records it wires on its own.
+  test.each([
+    ['the computer', OPERATOR_CREDENTIAL, false],
+    ['a tablet with limited access', TABLET_CREDENTIAL, true],
+  ])(
+    'an agent’s tool call after a message from %s has that device’s powers',
+    async (_sender, credential, narrowed) => {
+      support.withoutConnectionReader = true;
+      const { base, adapter } = await setup();
+      const service = support.service as OrchestrationService;
+      const { folder } = layout();
+      support.agents.set('writer', { name: 'Writer' });
+      const message = DISPATCH['POST /chat']();
+      const sent = await post(
+        base,
+        message.path,
+        {
+          'content-type': 'application/json',
+          authorization: `Bearer ${credential}`,
+        },
+        message.body,
+      );
+      expect([sent.status, sent.code], sent.detail).toEqual([200, undefined]);
+      const chat = adapter.turns[0]!.threadId;
+      // The owner's chat either way; only the powers differ.
+      await waitFor(
+        () => service.sessionRecordedOwnerId(chat),
+        (owner) => owner === LOCAL_OPERATOR_PRINCIPAL_ID,
+      );
+      expect(adapter.starts).toHaveLength(1);
+
+      // Its agent starts a task in a folder any of the owner's agents may use:
+      // the task has the powers of the turn that started it.
+      const task = DISPATCH['POST /delegations']({
+        kind: 'directory',
+        cwd: folder,
+      });
+      const started = await post(base, task.path, as('bound', chat), task.body);
+      expect([started.status, started.code], started.detail).toEqual([
+        200,
+        undefined,
+      ]);
+      expect(adapter.starts).toHaveLength(2);
+      expect(service.isTurnNarrowed(adapter.starts[1]!.input.threadId)).toBe(
+        narrowed,
+      );
+
+      // Where Station cannot tell which folder a task would run in, only the
+      // owner's own powers may start it.
+      const elsewhere = DISPATCH['POST /delegations']();
+      const answer = await post(
+        base,
+        elsewhere.path,
+        as('bound', chat),
+        elsewhere.body,
+      );
+      expect([answer.status, answer.code], answer.detail).toEqual(
+        narrowed ? [403, ROLE] : [200, undefined],
+      );
+      expect(adapter.starts).toHaveLength(narrowed ? 2 : 3);
+    },
+  );
 
   // #6067 second review, findings 4 and 5: what a chat's default tools were
   // admitted to start is decided again where the engine is spawned, on

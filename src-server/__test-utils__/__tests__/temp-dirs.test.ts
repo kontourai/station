@@ -1,8 +1,13 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { removeTempDirs, trackTempDirs } from '../temp-dirs.js';
+import {
+  openDatabasesIn,
+  removeTempDirs,
+  trackTempDirs,
+} from '../temp-dirs.js';
 
 /**
  * Each case creates a directory in one test and checks it in the NEXT one:
@@ -122,5 +127,36 @@ describe('removeTempDirs', () => {
         throw new Error('EBUSY');
       }),
     ).toThrow(AggregateError);
+  });
+});
+
+describe('databases a test left open', () => {
+  const makeTempDir = trackTempDirs();
+  let left: DatabaseSync | undefined;
+  let folder = '';
+
+  test('finds the open ones of the folder, and no others', () => {
+    folder = makeTempDir('temp-dirs-helper-');
+    const neighbour = makeTempDir('temp-dirs-helper-');
+    const open = (directory: string, name: string) => {
+      const database = new DatabaseSync(join(directory, name));
+      database.exec('CREATE TABLE kept (id INTEGER)');
+      return database;
+    };
+    left = open(folder, 'left.sqlite');
+    open(folder, 'closed.sqlite').close();
+    const other = open(neighbour, 'other.sqlite');
+    const memory = new DatabaseSync(':memory:');
+    memory.exec('SELECT 1');
+
+    expect(openDatabasesIn(folder)).toEqual([left]);
+
+    other.close();
+    memory.close();
+  });
+
+  test('did not keep the folder from being removed', () => {
+    expect(existsSync(folder)).toBe(false);
+    if (left?.isOpen) left.close();
   });
 });

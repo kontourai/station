@@ -7,7 +7,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
  * Mark done in the bell keeps the bell open: the row collapses in place into
- * "Marked done · Undo", and that Undo is the notice's own entry (one entry, one
+ * "Marking done… · Undo", and that Undo is the notice's own entry (one entry, one
  * write, two buttons onto it). The notice sits below the bell's layer, so an
  * open bell covers it at desktop width (its tabs) and at phone width (its sheet
  * overlay); the row's Undo is the one that stays reachable. jsdom has no hit
@@ -23,7 +23,7 @@ const fixture = `
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
-  import {NotificationHistory} from './src-ui/src/components/notifications/NotificationHistory';
+  import NotificationHistory from './src-ui/src/components/notifications/NotificationHistory';
   const stamp = new Date().toISOString();
   const failed = (slug, title) => ({
     id: 'session-failed:' + slug,
@@ -39,7 +39,13 @@ const fixture = `
   window.bell = { attention: { pendingCount: 0, items: [] }, writes: [] };
   function Bell() {
     const [open, setOpen] = React.useState(true);
+    const [, again] = React.useState(0);
     window.openBell = () => setOpen(true);
+    window.arrive = () => {
+      const items = [failed('thread-new', 'Port the login screen'), ...window.bell.attention.items];
+      window.bell.attention = { pendingCount: items.length, items };
+      again((n) => n + 1);
+    };
     return <NotificationHistory isOpen={open} onClose={() => setOpen(false)} onViewAll={() => {}} />;
   }
   let root;
@@ -120,11 +126,15 @@ const writes = (page: Page) =>
 const reopen = (page: Page) =>
   page.evaluate(() => (window as unknown as { openBell(): void }).openBell());
 /** The collapsed rows, in the bell's list. */
-const collapsed = (page: Page) => page.locator('.notification-history__done');
+const collapsed = (page: Page) => page.locator('.need-row__undone');
 const rowCount = (page: Page, title: string) => page.getByText(title).count();
-/** Mark done is housekeeping: it lives in the first row's ⋯ menu. */
+/** Mark done is housekeeping: it lives in the first row's menu. */
 const markFirstDone = async (page: Page) => {
-  await page.getByRole('button', { name: 'More actions' }).first().click();
+  const row = page.locator('.need-row:not(.need-row__undone)').first();
+  // A held finger opens the menu on a phone, which shows no button for it.
+  if (await page.evaluate(() => matchMedia('(hover: none)').matches))
+    await row.dispatchEvent('contextmenu', { button: 2 });
+  else await row.getByRole('button', { name: /^Actions for / }).click();
   await page.getByRole('menuitem', { name: 'Mark done' }).click();
 };
 
@@ -194,19 +204,16 @@ for (const [label, width, height] of [
         // A collapsed row's label starts where a normal row's content starts,
         // so the text does not jump sideways when a row collapses.
         const insets = await page.evaluate((title) => {
-          const label = document.querySelector(
-            '.notification-history__done-label',
-          );
+          const label = document.querySelector('.need-row__undone > span');
           const titleNode = [
-            ...document.querySelectorAll('.notification-history__item *'),
+            ...document.querySelectorAll('.need-row__title'),
           ].find((node) => node.textContent?.trim() === title);
-          const item = titleNode?.closest('.notification-history__item');
-          const firstChild = item?.firstElementChild;
+          const item = titleNode?.closest('.need-row');
+          const firstChild = titleNode;
           const left = (node: Element | null | undefined) =>
             node?.getBoundingClientRect().left ?? Number.NaN;
           return {
-            collapsed:
-              left(label) - left(label?.closest('.notification-history__done')),
+            collapsed: left(label) - left(label?.closest('.need-row__undone')),
             normal: left(firstChild) - left(item),
           };
         }, FIRST);
@@ -217,7 +224,25 @@ for (const [label, width, height] of [
         await expect
           .poll(() => writes(page), { timeout: 25_000 })
           .toEqual([['acknowledge', SECOND_ID]]);
+        // Saved, and still in its place: nothing moves up under a finger.
         expect(await rowCount(page, FIRST)).toBe(1);
+        expect(await collapsed(page).count()).toBe(1);
+        expect(await collapsed(page).getByRole('button').count()).toBe(0);
+
+        // What arrives meanwhile is offered, not put above the others.
+        const top = () =>
+          page
+            .getByText(FIRST)
+            .evaluate((node) => node.getBoundingClientRect().top);
+        const before = await top();
+        await page.evaluate(() =>
+          (window as unknown as { arrive(): void }).arrive(),
+        );
+        const show = page.getByRole('button', { name: 'Show 1 new' });
+        await show.waitFor();
+        expect(await top()).toBe(before);
+        await show.click();
+        await page.getByText('Port the login screen').waitFor();
         expect(errors).toEqual([]);
       } finally {
         await browser.close();
@@ -231,7 +256,7 @@ for (const [label, width, height] of [
           path: `test-results/notification-history/${label}-${theme}.png`,
         });
         if (label === 'phone') {
-          const sheet = page.getByRole('dialog', { name: 'Inbox' });
+          const sheet = page.getByRole('dialog', { name: 'Needs you · 2' });
           await page.addStyleTag({
             content:
               ':root { --safe-top: 24px; --safe-left: 32px; --safe-right: 12px; --safe-bottom: 18px; }',

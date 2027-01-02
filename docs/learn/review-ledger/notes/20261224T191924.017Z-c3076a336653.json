@@ -1,0 +1,7 @@
+{
+  "revision": "700f2a177cb144b4e3e724046c5351068c150426",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Added what joining and leaving store beside the membership, and that no route returns it. Checked against project-member-joins.ts, the store's putMember and the service; the rest of the page describes roles, invitations and devices, which are unchanged.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-membership-service.ts"]}
+  ]
+}

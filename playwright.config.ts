@@ -63,6 +63,11 @@ export default defineConfig({
       // default change rather than an observed behavior change here.
       name: 'screenshot',
       testMatch: 'screenshots.spec.ts',
+      // Every screen opens a page afresh, and two of 628 were not up after
+      // Playwright's 5 seconds (run 52206916314), which leaves the whole
+      // capture without a verdict. The Gallery judges how a screen looks, not
+      // how fast it comes up.
+      expect: { timeout: 15_000 },
       use: {
         browserName: 'chromium',
         // These workflows publish the Gallery, never the Playwright trace.

@@ -91,6 +91,71 @@ describe('live route publications', () => {
     expect(await publications.nearbyAppOrigin()).toBeUndefined();
   });
 
+  test('asks Tailscale once a minute for an app address that stays the same', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const { state, cli, publications } = setup();
+    // As Nearby discovery does: a look every five seconds.
+    const look = async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+      return publications.nearbyAppOrigin({ mayRepeat: true });
+    };
+    const lookups = () => cli.mock.calls.length / 2;
+    expect(await look()).toBe(APP);
+    expect(await look()).toBe(APP);
+    expect(lookups()).toBe(2);
+    for (let turn = 1; turn < 12; turn += 1) expect(await look()).toBe(APP);
+    expect(lookups()).toBe(2);
+    expect(await look()).toBe(APP);
+    expect(lookups()).toBe(3);
+
+    // Turning the preview off or on shows at the very next look.
+    state.enabled = false;
+    expect(await look()).toBeUndefined();
+    expect(lookups()).toBe(3);
+    state.enabled = true;
+    expect(await look()).toBe(APP);
+    expect(await look()).toBe(APP);
+    expect(lookups()).toBe(5);
+
+    // A caller that needs to know now is never given the old answer.
+    state.serve.AllowFunnel[`${HOST}:8448`] = true;
+    expect(await look()).toBe(APP);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    state.serve.AllowFunnel[`${HOST}:8448`] = false;
+    expect(await look()).toBe(APP);
+    expect(await look()).toBe(APP);
+
+    // Station's own change counts at once, whatever was read a moment ago.
+    state.serve.AllowFunnel[`${HOST}:8448`] = true;
+    expect(
+      await publications.nearbyAppOrigin({ changed: true }),
+    ).toBeUndefined();
+    state.serve.AllowFunnel[`${HOST}:8448`] = false;
+    expect(await publications.nearbyAppOrigin({ changed: true })).toBe(APP);
+    expect(await look()).toBe(APP);
+
+    // No answer is no address that stayed the same: asked again each time.
+    await vi.advanceTimersByTimeAsync(60_000);
+    state.exitCode = 1;
+    const before = cli.mock.calls.length;
+    expect(await look()).toBe(APP_ORIGIN_INDETERMINATE);
+    expect(await look()).toBe(APP_ORIGIN_INDETERMINATE);
+    expect(cli.mock.calls.length).toBe(before + 2);
+  });
+
+  test('who may connect is asked anew while the Nearby address is repeated', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const { state, publications } = setup();
+    for (let turn = 0; turn < 3; turn += 1) {
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await publications.nearbyAppOrigin({ mayRepeat: true })).toBe(APP);
+    }
+    state.serve.AllowFunnel[`${HOST}:8448`] = true;
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin({ mayRepeat: true })).toBe(APP);
+    expect((await publications.resolve()).appOrigins).toEqual([]);
+  });
+
   test('tells a lookup that could not answer apart from an answered "no Nearby address"', async () => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     let mode:

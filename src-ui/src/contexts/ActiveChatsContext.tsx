@@ -7,6 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { chatBelongsToStation } from '../connections/station-state';
 import { usePruneActiveChats } from '../hooks/usePruneActiveChats';
 import type { FullAccessRefusalNotice } from '../utils/approvalMode';
 import { isShallowEqual } from '../utils/isShallowEqual';
@@ -35,13 +36,10 @@ type ActiveChatsContextType = {
       action?: {
         label: string;
         handler: () => void;
-        /** Ask first with the shared unconfirmed-message discard. */
-        confirm?: 'unconfirmed-discard';
       };
       fullAccessRefusal?: FullAccessRefusalNotice;
       sendFailure?: boolean;
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-      queuedRetry?: boolean;
     },
   ) => void;
   clearEphemeralMessages: (sessionId: string) => void;
@@ -113,12 +111,9 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
         action?: {
           label: string;
           handler: () => void;
-          /** Ask first with the shared unconfirmed-message discard. */
-          confirm?: 'unconfirmed-discard';
         };
         sendFailure?: boolean;
         deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-        queuedRetry?: boolean;
       },
     ) => {
       activeChatsStore.addEphemeralMessage(sessionId, message);
@@ -167,7 +162,12 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setDraft = useCallback((sessionId: string, text: string) => {
-    chatDraftsStore.set(sessionId, text);
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    chatDraftsStore.set(
+      sessionId,
+      text,
+      chat && chatBelongsToStation(chat) ? chat.conversationId : undefined,
+    );
   }, []);
   const getDraft = useCallback(
     (sessionId: string) => chatDraftsStore.get(sessionId),

@@ -1,0 +1,19 @@
+{
+  "revision": "89e0ddd6978d12404d624024ac7e9d5126de1c12",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"The Windows service refuses a folder with a % in its name and says so before it changes anything. The citing pages describe other parts of the command; none names folders the service can use.","inputs":["packages/cli/src/commands/service-windows.ts"]}
+  ]
+}

@@ -2,6 +2,7 @@ import type { WorkspacePaneInstanceId } from '@kontourai/station-contracts/works
 import {
   adoptCommittedProjectTaskRoomDocument,
   type ProjectTaskRoomDocument,
+  ProjectTaskRoomProtocolError,
   projectTaskRoomQueries,
   refetchAuthoritativeProjectTaskRoomDocument,
   usePlanProjectTaskRoomEditMutation,
@@ -18,12 +19,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
 import { SkeletonBlock } from '../components/state';
+import { AttachedNotice, triesFrom } from '../components/state/AttachedNotice';
+import { WarningNote } from '../components/state/WarningNote';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
+import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { sendingHeld, subscribeAccessDoubt } from '../lib/accessDoubt';
 import {
   browserEpochMs,
   clearInteractiveWorkspacePerformanceBookkeeping,
@@ -56,10 +62,13 @@ export function TaskRoomEditorPane({
   runtime,
   instanceId,
   startInPreview = false,
+  description = '',
   BriefMarkdown = LazyMarkdown,
 }: {
   taskId: string;
   startInPreview?: boolean;
+  /** What the Task was made with. It stands here until somebody edits it. */
+  description?: string;
   BriefMarkdown?: React.ComponentType<{
     children: string;
     loadingProjection?: React.ReactNode;
@@ -76,7 +85,11 @@ export function TaskRoomEditorPane({
   const plan = usePlanProjectTaskRoomEditMutation(taskId);
   const batch = useSubmitProjectTaskRoomBatchMutation(taskId);
   const [text, setText] = useState('');
+  /** The person emptied or replaced the description: it does not come back. */
+  const [begun, setBegun] = useState(false);
   const [editing, setEditing] = useState(!startInPreview);
+  /** The failures so far when the person first pressed Retry. */
+  const [retriedAt, setRetriedAt] = useState<number>();
   const [authoritativeText, setAuthoritativeText] = useState('');
   const [appliedDocument, setAppliedDocument] =
     useState<AuthoritativeRoomDocument>();
@@ -91,7 +104,18 @@ export function TaskRoomEditorPane({
     intentDigest: string;
     observedDocument: object;
     submittedText: string;
+    /** Tries of this exact edit that ended without a clear answer. */
+    unanswered: number;
   }>();
+  /**
+   * When Station last refused this brief to the person, and how often in a
+   * row. One refusal can be a passing one, so the room is read again: only
+   * when that also says no has the access ended, and it is back as soon as a
+   * later reading says so.
+   */
+  const [refused, setRefused] = useState<{ at: number }>();
+  /** Refusals since the last answer, for the pause before the next try. */
+  const refusals = useRef(0);
   const [settlement, setSettlement] = useState<
     'unchanged' | 'committed' | 'duplicate'
   >();
@@ -178,6 +202,25 @@ export function TaskRoomEditorPane({
   const applyAuthoritativeDocumentRef = useRef(applyAuthoritativeDocument);
   applyAuthoritativeDocumentRef.current = applyAuthoritativeDocument;
   const dirty = text !== authoritativeText;
+  // Station repeats an exact edit by itself; the person is only told once
+  // that did not help either.
+  const room = shared?.discovery ?? discovery;
+  const roomCapabilities =
+    !room.isError &&
+    (room.data?.kind === 'opened' || room.data?.kind === 'existing')
+      ? room.data.capabilities
+      : undefined;
+  // Only a clear no counts: a reading that merely failed says nothing.
+  const accessEnded =
+    refused !== undefined &&
+    Math.max(room.dataUpdatedAt, room.errorUpdatedAt) >= refused.at &&
+    (room.isError
+      ? refusesAccess(room.error)
+      : roomCapabilities?.documentWrite !== true);
+  const saveOverdue =
+    authorizationCurrent &&
+    !accessEnded &&
+    (possibleEffect?.unanswered ?? 0) > QUIET_EDIT_RETRIES;
   const savingGeneration = useRef<number | undefined>(undefined);
   const pendingNavigation = useRef<(() => void) | undefined>(undefined);
   const navigationIdentity = useRef(Symbol('brief-save-navigation'));
@@ -190,7 +233,9 @@ export function TaskRoomEditorPane({
       proceed?.();
     }
   }, [dirty, possibleEffect]);
-  const guardNeeded = dirty || !!possibleEffect;
+  // Waiting for a save makes sense only while one can still succeed.
+  const guardNeeded = (dirty || !!possibleEffect) && !accessEnded;
+  const { DiscardModal } = useUnsavedGuard(dirty && accessEnded);
   useEffect(() => {
     if (!guardNeeded) return;
     return navigationStore.registerNavigationGuard(
@@ -203,21 +248,23 @@ export function TaskRoomEditorPane({
     );
   }, [guardNeeded, navigationOwner]);
   useLayoutEffect(() => {
-    if (!dirty && !possibleEffect) return;
+    if (!guardNeeded) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
       void saveLatest.current();
       event.preventDefault();
     };
     window.addEventListener('beforeunload', beforeUnload);
     return () => window.removeEventListener('beforeunload', beforeUnload);
-  }, [dirty, possibleEffect]);
+  }, [guardNeeded]);
   useLayoutEffect(() => {
     if (displayedTaskId.current === taskId) return;
     displayedTaskId.current = taskId;
     lastDocumentIdentity.current = undefined;
     pendingPerformanceApply.current = undefined;
     queryApplicationInitialized.current = false;
+    setBegun(false);
     setPossibleEffect(undefined);
+    setRefused(undefined);
     setRejection(undefined);
     setSettlement(undefined);
     if (document.data?.kind === 'snapshot' || document.data?.kind === 'delta') {
@@ -243,7 +290,6 @@ export function TaskRoomEditorPane({
       runtime.setBeforeClose(instanceId, undefined);
     };
   }, [dirty, instanceId, runtime]);
-  const room = shared?.discovery ?? discovery;
   useLayoutEffect(() => {
     if (!shared) return;
     return shared.subscribeDocument((nextDocument) =>
@@ -272,6 +318,11 @@ export function TaskRoomEditorPane({
       : undefined;
   const displayedDocument = appliedDocument ?? queryDocument;
   const documentLoaded = displayedDocument !== undefined;
+  // Not saved as the Plan before somebody changes it.
+  const shownText =
+    documentLoaded && !begun && !text && !authoritativeText
+      ? description
+      : text;
   const documentRevision = displayedDocument?.revision;
   cursorContext.current = JSON.stringify([
     taskId,
@@ -327,7 +378,10 @@ export function TaskRoomEditorPane({
     documentAuthorityCurrent &&
     capabilities?.documentRead === true;
   const writable =
-    readable && capabilities?.documentWrite === true && authorizationCurrent;
+    readable &&
+    capabilities?.documentWrite === true &&
+    authorizationCurrent &&
+    !accessEnded;
   const paneId = projectTaskRoomEditorPaneId(taskId);
   const livePane = shared?.live?.panes.find(
     (pane) => pane.paneId === paneId && pane.actorId === shared.ownActorId,
@@ -531,10 +585,23 @@ export function TaskRoomEditorPane({
     setAuthoritativeText(adopted.text);
     setText((current) => (current === submittedText ? adopted.text : current));
   }
+  function askRoomAgain() {
+    refusals.current += 1;
+    setRefused({ at: Date.now() });
+    void room.refetch();
+  }
+  function countUnanswered(intentId: string) {
+    setPossibleEffect((current) =>
+      current?.intentId === intentId
+        ? { ...current, unanswered: current.unanswered + 1 }
+        : current,
+    );
+  }
   async function save() {
     const generation = operationGeneration.current;
     if (
       !writable ||
+      refused ||
       text === authoritativeTextRef.current ||
       possibleEffect ||
       savingGeneration.current === generation ||
@@ -561,7 +628,7 @@ export function TaskRoomEditorPane({
       observedDocument.revision !== displayedDocument.revision ||
       observedDocument.text !== displayedDocument.text
     ) {
-      setRejection('The brief changed. Review it before retrying.');
+      setRejection('The plan changed. Review it before retrying.');
       return;
     }
     const submittedText = text;
@@ -578,6 +645,7 @@ export function TaskRoomEditorPane({
           intentDigest: string;
           observedDocument: object;
           submittedText: string;
+          unanswered: number;
         }
       | undefined;
     try {
@@ -613,6 +681,7 @@ export function TaskRoomEditorPane({
         intentDigest: planned.digest,
         observedDocument,
         submittedText,
+        unanswered: 0,
       };
       setPossibleEffect(intent);
       if (!isCurrentOperation(generation)) return;
@@ -620,6 +689,7 @@ export function TaskRoomEditorPane({
         intentId: intent.intentId,
         intentDigest: intent.intentDigest,
       });
+      refusals.current = 0;
       if (settled.kind === 'committed' || settled.kind === 'duplicate') {
         await adoptSettledText(
           settled,
@@ -633,9 +703,10 @@ export function TaskRoomEditorPane({
         setPossibleEffect(undefined);
         rejectSettlement(settled.reason);
       }
-    } catch {
+    } catch (error) {
       if (!isCurrentOperation(generation)) return;
-      if (!intent) {
+      if (refusesAccess(error)) askRoomAgain();
+      else if (!intent) {
         setPossibleEffect(undefined);
         setRejection('Station could not prepare this edit.');
       }
@@ -643,6 +714,7 @@ export function TaskRoomEditorPane({
     } finally {
       if (savingGeneration.current === generation)
         savingGeneration.current = undefined;
+      if (intent) countUnanswered(intent.intentId);
     }
   }
   async function retry() {
@@ -654,6 +726,7 @@ export function TaskRoomEditorPane({
         intentId: possibleEffect.intentId,
         intentDigest: possibleEffect.intentDigest,
       });
+      refusals.current = 0;
       if (settled.kind === 'committed' || settled.kind === 'duplicate') {
         await adoptSettledText(
           settled,
@@ -667,8 +740,12 @@ export function TaskRoomEditorPane({
         setPossibleEffect(undefined);
         rejectSettlement(settled.reason);
       }
-    } catch {
-      /* Keep the identical receipt visible; its effect remains unknown. */
+    } catch (error) {
+      if (isCurrentOperation(generation) && refusesAccess(error))
+        askRoomAgain();
+      /* Keep the identical receipt; its effect is unknown. */
+    } finally {
+      countUnanswered(possibleEffect.intentId);
     }
   }
   function rejectSettlement(reason: string | undefined) {
@@ -680,12 +757,44 @@ export function TaskRoomEditorPane({
         : (reason ?? 'Station refused this exact edit.'),
     );
   }
+  // While it is open who is here, the text waits unsaved, as when offline.
+  const personOpen = useSyncExternalStore(subscribeAccessDoubt, sendingHeld);
   const saveLatest = useRef(save);
   saveLatest.current = save;
+  const retryLatest = useRef(retry);
+  retryLatest.current = retry;
+  const unanswered = possibleEffect?.unanswered ?? 0;
+  const roomLatest = useRef(room);
+  roomLatest.current = room;
+  useEffect(() => {
+    if (!refused) return;
+    // Reading the room goes on while it says no, and a save while it says yes.
+    const timer = window.setTimeout(
+      () => {
+        if (accessEnded) {
+          refusals.current += 1;
+          setRefused({ at: refused.at });
+          void roomLatest.current.refetch();
+        } else setRefused(undefined);
+      },
+      Math.min(450 * 2 ** refusals.current, 15_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [refused, accessEnded]);
+  useEffect(() => {
+    if (!unanswered || !authorizationCurrent || refused || personOpen) return;
+    // The same edit under the same id is stored once, however often it is sent.
+    const timer = window.setTimeout(
+      () => void retryLatest.current(),
+      Math.min(450 * 2 ** (unanswered - 1), 15_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [unanswered, authorizationCurrent, refused, personOpen]);
   useEffect(() => {
     if (
       !rejection ||
       capacityRefusal ||
+      personOpen ||
       !dirty ||
       !writable ||
       possibleEffect ||
@@ -703,13 +812,14 @@ export function TaskRoomEditorPane({
           applyAuthoritativeDocumentRef.current(refreshed);
         setRejection(undefined);
       } catch {
-        setRejection('Autosave couldn’t refresh the brief.');
+        setRejection('Autosave couldn’t refresh the plan.');
       }
     }, 450);
     return () => window.clearTimeout(timer);
   }, [
     rejection,
     capacityRefusal,
+    personOpen,
     dirty,
     writable,
     possibleEffect,
@@ -720,9 +830,11 @@ export function TaskRoomEditorPane({
     void text;
     if (
       !dirty ||
+      personOpen ||
       !writable ||
       possibleEffect ||
       rejection ||
+      refused ||
       plan.isPending ||
       batch.isPending
     )
@@ -732,48 +844,52 @@ export function TaskRoomEditorPane({
   }, [
     text,
     dirty,
+    personOpen,
     writable,
     possibleEffect,
     rejection,
+    refused,
     plan.isPending,
     batch.isPending,
   ]);
   const status =
     document.isLoading || room.isLoading
-      ? 'Loading brief…'
+      ? 'Loading plan…'
       : !authorizationCurrent
-        ? 'You no longer have access to this Task. The document is read-only.'
-        : possibleEffect
-          ? 'This edit may already be saved. Retry it or reload the brief before editing again.'
-          : document.isError
-            ? 'This brief is read-only until it refreshes.'
-            : document.data?.kind === 'gap'
-              ? 'The brief is out of date. Reload it before editing.'
-              : document.data?.kind === 'unavailable'
-                ? 'The brief is unavailable. Editing is disabled.'
-                : !roomAvailable
-                  ? 'The Task room is unavailable. This document is read-only.'
-                  : !readable
-                    ? 'You don’t have access to read this document.'
-                    : !writable
-                      ? 'This document is read-only.'
-                      : settlement === 'unchanged'
-                        ? 'Your draft matches the saved brief.'
-                        : settlement === 'committed'
-                          ? 'Saved'
-                          : settlement === 'duplicate'
+        ? 'You no longer have access to this Task. The plan is read-only.'
+        : accessEnded
+          ? 'This plan is read-only now.'
+          : possibleEffect
+            ? 'Saving plan…'
+            : document.isError
+              ? 'This plan is read-only until it refreshes.'
+              : document.data?.kind === 'gap'
+                ? 'The plan is out of date. Reload it before editing.'
+                : document.data?.kind === 'unavailable'
+                  ? 'The plan is unavailable. Editing is disabled.'
+                  : !roomAvailable
+                    ? 'The Task room is unavailable. This plan is read-only.'
+                    : !readable
+                      ? 'You don’t have access to read this plan.'
+                      : !writable
+                        ? 'This plan is read-only.'
+                        : settlement === 'unchanged'
+                          ? 'Your draft matches the saved plan.'
+                          : settlement === 'committed'
                             ? 'Saved'
-                            : capacityRefusal
-                              ? 'Not saved.'
-                              : rejection
-                                ? 'Save refused. Your draft is retained for retry.'
-                                : dirty
-                                  ? 'Saving brief…'
-                                  : '';
+                            : settlement === 'duplicate'
+                              ? 'Saved'
+                              : capacityRefusal
+                                ? 'Not saved.'
+                                : rejection
+                                  ? 'Save refused. Your draft is retained for retry.'
+                                  : dirty
+                                    ? 'Saving plan…'
+                                    : '';
   return (
     <section className="task-room-editor" aria-label="Task room editor">
       <div className="task-room-brief-heading">
-        {startInPreview && <h2>Brief</h2>}
+        {startInPreview && <h2>Plan</h2>}
         {startInPreview && (
           <Button
             onClick={() => {
@@ -781,15 +897,38 @@ export function TaskRoomEditorPane({
               setEditing(!editing);
             }}
           >
-            {editing ? 'View brief' : 'Edit brief'}
+            {editing ? 'View plan' : 'Edit plan'}
           </Button>
         )}
+        <AttachedNotice
+          place="over"
+          notice={
+            document.isError || document.data?.kind === 'unavailable'
+              ? {
+                  tone: 'warning',
+                  text: "Couldn't load the latest plan",
+                  attempt: triesFrom(retriedAt, document.errorUpdateCount),
+                  // While editing, Reload plan below does this.
+                  action: editing
+                    ? undefined
+                    : {
+                        label: 'Retry',
+                        pending: document.isFetching,
+                        onClick: () => {
+                          setRetriedAt((at) => at ?? document.errorUpdateCount);
+                          void document.refetch();
+                        },
+                      },
+                }
+              : null
+          }
+        />
       </div>
       {startInPreview && editing && writable && (
         <p className="task-room-hint">Changes save automatically.</p>
       )}
       <p
-        className="task-room-inline-status"
+        className={`task-room-inline-status${saveOverdue || (accessEnded && dirty) ? ' task-room-inline-status--said-below' : ''}`}
         id={`task-room-editor-status-${id}`}
         role="status"
       >
@@ -800,19 +939,16 @@ export function TaskRoomEditorPane({
           {rejection}
         </p>
       ) : null}
-      {document.isError ? (
-        <p role="alert">Couldn't load the latest brief</p>
-      ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">
-          {text ? (
+          {shownText ? (
             <BriefMarkdown
               softBreaks={false}
-              loadingProjection={<SkeletonBlock label="Loading brief" />}
+              loadingProjection={<SkeletonBlock label="Loading plan" />}
             >
-              {text}
+              {shownText}
             </BriefMarkdown>
-          ) : (
+          ) : !documentLoaded || !documentAuthorityCurrent ? null : (
             <p>
               Add a goal and a Done when checklist to give this Task direction.
             </p>
@@ -820,18 +956,19 @@ export function TaskRoomEditorPane({
         </div>
       )}
       <div hidden={!editing}>
-        <label htmlFor={`task-room-editor-${id}`}>Task brief</label>
+        <label htmlFor={`task-room-editor-${id}`}>Plan</label>
         <textarea
           id={`task-room-editor-${id}`}
           ref={editorRef}
           data-station-performance-surface="task-editor"
           data-station-task-id={taskId}
           data-station-working-revision={documentRevision}
-          value={text}
+          value={shownText}
           onChange={(event) => {
             const enteredEpochMs = browserEpochMs();
             const nextText = event.currentTarget.value;
             retryCount.current = 0;
+            setBegun(true);
             setText(nextText);
             setRejection(undefined);
             setCapacityRefusal(undefined);
@@ -889,16 +1026,13 @@ export function TaskRoomEditorPane({
             </ul>
           ) : null}
         </aside>
-        {(document.isError ||
-          possibleEffect ||
-          rejection ||
-          document.data?.kind === 'gap') && (
+        {(document.isError || rejection || document.data?.kind === 'gap') && (
           <button
             type="button"
             onClick={() => void document.refetch()}
             disabled={document.isFetching}
           >
-            Reload brief
+            Reload plan
           </button>
         )}
       </div>
@@ -911,18 +1045,37 @@ export function TaskRoomEditorPane({
           Retry autosave
         </button>
       ) : null}
-      {possibleEffect ? (
-        <button
-          type="button"
-          onClick={() => void retry()}
-          disabled={batch.isPending || !authorizationCurrent}
-        >
-          Retry edit
-        </button>
+      {accessEnded && dirty ? (
+        <div className="task-room-editor__note">
+          <WarningNote>
+            You can’t change this Task any more. Copy your unsaved text if you
+            still need it.
+          </WarningNote>
+        </div>
+      ) : null}
+      <DiscardModal />
+      {saveOverdue ? (
+        <div className="task-room-editor__note">
+          <WarningNote>
+            Your last change isn’t saved yet. Keep this page open, Station keeps
+            trying.
+          </WarningNote>
+        </div>
       ) : null}
     </section>
   );
 }
+
+/** No access, or no such Task; Station also says so when it cannot tell. */
+function refusesAccess(error: unknown): boolean {
+  return (
+    error instanceof ProjectTaskRoomProtocolError &&
+    (error.status === 403 || error.status === 404)
+  );
+}
+
+/** After this many tries, about three seconds, the person hears about it. */
+const QUIET_EDIT_RETRIES = 3;
 
 type RoomCapacityRefusal = 'document-full' | 'evidence-ledger-full';
 
@@ -942,7 +1095,7 @@ function roomCapacityRefusal(
  */
 const ROOM_CAPACITY_REFUSAL_COPY: Record<RoomCapacityRefusal, string> = {
   'document-full':
-    'Not saved: this Task document is full, and deleting text does not make room. Your unsaved text is only in this editor.',
+    'Not saved: this plan is full, and deleting text does not make room. Your unsaved text is only in this editor.',
   'evidence-ledger-full':
-    "Not saved: Station's revision history is full, so no Task document edits can be saved. Your unsaved text is only in this editor.",
+    "Not saved: Station's revision history is full, so no plan can be changed. Your unsaved text is only in this editor.",
 };

@@ -16,7 +16,7 @@ import { workStatus } from '../../views/home/work-status';
 import { useInboxDismissals } from './inbox-dismissals';
 import { useWorkSnoozes } from './useWorkSnoozes';
 
-const pullRequestFilters = [
+export const pullRequestFilters = [
   { value: '', label: 'All pull request states' },
   { value: 'priority', label: 'Sort by PR status' },
   { value: 'failing', label: 'PR failing' },
@@ -26,36 +26,6 @@ const pullRequestFilters = [
 ] as const;
 
 type PullRequestFilter = LinkedPullRequestFilter | 'priority' | '';
-
-export function InboxPullRequestFilter({
-  className,
-  value,
-  onChange,
-}: {
-  className?: string;
-  value: PullRequestFilter;
-  onChange: (value: PullRequestFilter) => void;
-}) {
-  return (
-    <select
-      className={className ? `choice-trigger ${className}` : 'choice-trigger'}
-      aria-label="Pull request status"
-      value={value}
-      onChange={(event) => {
-        const option = pullRequestFilters.find(
-          ({ value }) => value === event.target.value,
-        );
-        if (option) onChange(option.value);
-      }}
-    >
-      {pullRequestFilters.map(({ value, label }) => (
-        <option key={value} value={value}>
-          {label}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 export function useInboxScope(
   items: HomeWorkItem[],
@@ -186,6 +156,10 @@ export function useInboxScope(
       // Keep the unchosen default as a display-only option on Home. The
       // selectable All work option must save an explicit scope across routes.
       followPageHidden: !routeProject,
+      /** The page's own Project, which "This project" follows. */
+      pageProject: routeProject
+        ? `project:${JSON.stringify(['station:local', routeProject])}`
+        : undefined,
       effectiveValue: scope,
       hiddenAttention,
       visibleAttention: attention.length - hiddenAttention,
@@ -204,87 +178,4 @@ export function useInboxScope(
     effectivePullRequestFilter,
     showPullRequestFilter,
   ]);
-}
-
-export function InboxScopeFilter({
-  scope,
-  inline = false,
-}: {
-  scope: ReturnType<typeof useInboxScope>;
-  /**
-   * A toolbar control beside search: its label is for assistive technology
-   * only, and work the scope hides that needs the person is a count badge on
-   * the picker (choosing it shows all work), so the toolbar keeps one line.
-   */
-  inline?: boolean;
-}) {
-  return (
-    <div
-      className={`chat-dock-inbox__scope${inline ? ' chat-dock-inbox__scope--inline' : ''}`}
-    >
-      <label>
-        <span className={inline ? 'sr-only' : undefined}>Show work</span>
-        <select
-          className="choice-trigger"
-          aria-label="Scope for Chats"
-          value={scope.value}
-          onChange={(event) => scope.onChange(event.target.value)}
-        >
-          {[...scope.options].map(([value, label]) => (
-            <option
-              key={value}
-              value={value}
-              hidden={
-                scope.followPageHidden && value === INBOX_SCOPE_CURRENT_PROJECT
-              }
-              disabled={
-                scope.followPageHidden && value === INBOX_SCOPE_CURRENT_PROJECT
-              }
-            >
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {inline ? (
-        scope.hiddenAttention > 0 ? (
-          <button
-            type="button"
-            className="chat-dock-inbox__scope-badge"
-            aria-label={`${scope.hiddenAttention} need you outside this filter. Show all work`}
-            title={`${scope.hiddenAttention} need you outside this filter. Show all work`}
-            onClick={() => {
-              scope.setPullRequestFilter('');
-              scope.onChange('all');
-            }}
-          >
-            {scope.hiddenAttention}
-          </button>
-        ) : null
-      ) : (
-        <InboxScopeHiddenAttention scope={scope} />
-      )}
-    </div>
-  );
-}
-
-/** Work that needs the person but the chosen scope hides, with the way back. */
-function InboxScopeHiddenAttention({
-  scope,
-}: {
-  scope: ReturnType<typeof useInboxScope>;
-}) {
-  if (scope.hiddenAttention <= 0) return null;
-  return (
-    <button
-      type="button"
-      className="chat-dock-inbox__hidden-attention"
-      onClick={() => {
-        scope.setPullRequestFilter('');
-        scope.onChange('all');
-      }}
-    >
-      {scope.hiddenAttention} need you outside this filter · Show all
-    </button>
-  );
 }

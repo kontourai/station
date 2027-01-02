@@ -12,6 +12,7 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ErrorState, Skeleton } from '../../components/state';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { SetupProject } from './SharedTaskAgentSetup';
 import type { ProjectForm } from './types';
 import { globalAgentsOnly } from './utils';
@@ -20,6 +21,9 @@ const loadSharedTaskAgentSetup = () =>
   import('./SharedTaskAgentSetup').then((module) => ({
     default: module.SharedTaskAgentSetup,
   }));
+
+const loadProjectAgentRoster = () =>
+  import('../../components/room/ProjectAgentRoster');
 
 export function AgentsSection({
   form,
@@ -33,6 +37,7 @@ export function AgentsSection({
   setForm: Dispatch<SetStateAction<ProjectForm | null>>;
 }) {
   const agentsQuery = useAgentsQuery();
+  const scope = useHostRequestAuthorityScope();
   const fetchedAgents = agentsQuery.data ?? [];
   // §3.3: the availability filter selects among GLOBAL agents only — a
   // project-owned agent is implicitly available in its own project and
@@ -92,6 +97,14 @@ export function AgentsSection({
             label: 'shared Task agent setup',
           }}
           pending={<Skeleton variant="line" />}
+        />
+      )}
+      {projectSlug && scope && (
+        <LazyBoundary
+          load={loadProjectAgentRoster}
+          componentProps={{ scope, projectSlug }}
+          surface={{ id: 'project-agent-roster', label: 'Project agents' }}
+          pending={null}
         />
       )}
       <PageRow

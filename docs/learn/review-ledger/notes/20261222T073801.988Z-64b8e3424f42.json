@@ -1,0 +1,7 @@
+{
+  "revision": "b3a610330061c0c63c8882a9da371b163253b979",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Inspected the working configuration capture. The added rule styles only the unavailable Refresh libraries button, which the capture does not show.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}

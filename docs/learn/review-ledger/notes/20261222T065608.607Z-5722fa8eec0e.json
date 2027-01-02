@@ -1,0 +1,21 @@
+{
+  "revision": "49c4c8008a0da34814ec134ee8246aedb2e4bc6e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The map links modules only. The Project room coordinator runtime now maps each scheduled-turn terminal kind explicitly; it keeps its module, owner and callers, so no map entry changes.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/project-room-coordinator-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Added that a turn whose ending Station could not store settles its attempt indeterminate at once. Checked against readStoredScheduledTurnTerminal, which reads the turnObservationLost receipt only after finding no terminal in any page, and awaitTurn. The stored-event regression covers ordinary state changes, a receipt between pages, the run outcome and a later completion.","inputs":["docs/architecture/modules/background-services.md","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the targeted run, no-replay and execution record terms. A lost ending is an indeterminate record and is never replayed, as these terms already say.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Settlement now names the ending Station could not store as indeterminate at once. The 30-minute deadline, success, failure and no-replay rules are unchanged in ScheduledConversationRuns.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts","src-server/services/scheduling/scheduled-conversation-runs.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Compared the merged runtime-routes.ts with this page. This branch adds only the Agent and Project services passed to the scheduler routes. Computer access registration, approvals and Agent routes are as main left them.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked The coordinator in #general against the runtime change. An ending Station could not store is no longer mapped to completed there. The coordinator acts only on failed, so the documented slot, settlement and route behaviour is unchanged.","inputs":["docs/reference/api.md","src-server/runtime/routes/project-room-coordinator-runtime.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The bundle was regenerated from the edited user guide with docs:mcp:generate. Topic ids, tools and the described digest behaviour are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The unknown-outcome bullet now also names a turn whose ending Station could not record. The run's stored reason says so and points to the chat, matching awaitTurn.","inputs":["docs/user/automations.md"]}
+  ]
+}

@@ -40,6 +40,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete (window as { StationAndroidInsets?: unknown }).StationAndroidInsets;
+  document.documentElement.removeAttribute('data-theme');
   for (const side of ['top', 'right', 'bottom', 'left']) {
     document.documentElement.style.removeProperty(`--safe-${side}`);
   }
@@ -111,5 +112,36 @@ describe('installAndroidSafeArea (station#2617)', () => {
     expect(readVar('--safe-bottom')).toBe('');
     expect(readVar('--safe-left')).toBe('');
     expect(readVar('--safe-right')).toBe('12px');
+  });
+
+  it("follows the page's theme with the system bars' icons", async () => {
+    const setLightSystemBars = vi.fn();
+    document.documentElement.setAttribute('data-theme', 'dark');
+    window.StationAndroidInsets = {
+      safeArea: () => '{}',
+      setLightSystemBars,
+    };
+    installAndroidSafeArea();
+    // Dark page: light icons. The launch-time choice followed the system.
+    expect(setLightSystemBars.mock.calls).toEqual([[false]]);
+
+    document.documentElement.setAttribute('data-theme', 'light');
+    await Promise.resolve();
+    expect(setLightSystemBars.mock.calls).toEqual([[false], [true]]);
+
+    // An unchanged or unresolved theme sends nothing.
+    document.documentElement.setAttribute('data-theme', 'light');
+    document.documentElement.setAttribute('data-theme', 'system');
+    await Promise.resolve();
+    expect(setLightSystemBars).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps working with a shell that has no system-bar setter', () => {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    window.StationAndroidInsets = {
+      safeArea: () => '{"top":4,"right":0,"bottom":0,"left":0}',
+    };
+    expect(() => installAndroidSafeArea()).not.toThrow();
+    expect(readVar('--safe-top')).toBe('4px');
   });
 });

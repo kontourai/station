@@ -268,19 +268,19 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "external-history-dark-desktop": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-light-desktop": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-dark-mobile": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-light-mobile": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "member-project-channels-light": [
@@ -549,74 +549,18 @@
     "task-capabilities-light-mobile": [
       "src-ui/src/views/TaskWorkspaceView.tsx"
     ],
-    "personal-board-projects-unavailable-desktop": [
-      "src-ui/src/views/PersonalBoardView.tsx"
-    ],
-    "personal-board-projects-unavailable-mobile": [
-      "src-ui/src/views/PersonalBoardView.tsx"
-    ],
     "telemetry-dialog-default-desktop": [
       "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
+      "src-ui/src/components/UsageNumbersCard.tsx"
     ],
     "telemetry-dialog-default-mobile": [
       "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-mixed-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-mixed-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-dnt-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-dnt-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-endpoint-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-endpoint-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-detailed-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-detailed-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-light-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-light-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
+      "src-ui/src/components/UsageNumbersCard.tsx"
     ],
     "telemetry-settings-desktop": ["src-ui/src/views/SettingsView.tsx"],
     "telemetry-settings-mobile": ["src-ui/src/views/SettingsView.tsx"],
     "telemetry-settings-dnt-desktop": ["src-ui/src/views/SettingsView.tsx"],
     "telemetry-settings-dnt-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-outbox-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-outbox-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-feedback-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-feedback-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-settings-dnt-after-fix-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "telemetry-settings-detailed-expanded-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
     "mobile-http-consent-320": [
       "src-ui/src/views/SettingsView.tsx",
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
@@ -690,6 +634,11 @@
     "agent-editor": ["src-ui/src/views/AgentsView.tsx"],
     "agent-editor-not-runnable": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-home": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-dark-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-light-mobile": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-320": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-360": ["src-ui/src/views/HomeView.tsx"],
+    "home-start-typed-125-390": ["src-ui/src/views/HomeView.tsx"],
     "mobile-agents": [
       "src-ui/src/views/AgentsView.tsx",
       "src-ui/src/views/agent-editor/AgentsListPage.tsx",
@@ -807,6 +756,154 @@
     "inventory-drilldown-older-host-light-mobile": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
+    ],
+    "chat-details-normal-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-normal-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-normal-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-normal-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-delegated-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-details-someone-else-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat-dock/SessionContextCard.tsx",
+      "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
+      "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-waiting-messages-unsent-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-unsent-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "chat-waiting-messages-waiting-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/QueuedMessages.tsx",
+      "src-ui/src/components/chat/QueueMessageActions.tsx"
+    ],
+    "station-key-revoke-dark-desktop": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-light-desktop": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-dark-mobile": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-light-mobile": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
     ],
     "station-switcher-dark-desktop": [
       "src-ui/src/components/header/StationSwitcherMenu.tsx"
@@ -1139,24 +1236,24 @@
       "src-ui/src/views/project-page/ProjectRoomCoordinator.css"
     ],
     "notifications-for-you-dark-desktop": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-dark-mobile": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-light-desktop": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "notifications-for-you-light-mobile": [
-      "src-ui/src/pages/NotificationsPage.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.tsx",
-      "src-ui/src/components/notifications/PersonMentionsSection.css"
+      "src-ui/src/pages/inbox/InboxPage.tsx",
+      "src-ui/src/pages/inbox/InboxExtras.tsx",
+      "src-ui/src/pages/inbox/InboxPage.css"
     ],
     "room-keyboard-dark-desktop": [
       "src-ui/src/views/project-page/ProjectRoom.tsx"
@@ -1935,6 +2032,12 @@
     "access-request-review-operator-required-dark-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
+    "access-request-review-extras-off-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "access-request-link-decided-dark-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -2006,6 +2109,12 @@
     "access-request-review-operator-required-light-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
+    "access-request-review-extras-off-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "access-request-link-decided-light-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -2053,6 +2162,12 @@
     "access-request-review-operator-required-dark-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
+    "access-request-review-extras-off-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "access-request-link-decided-dark-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -2095,6 +2210,12 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-review-operator-required-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-extras-off-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-light-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-link-decided-light-mobile": [
@@ -2520,6 +2641,130 @@
       "src-ui/src/views/project-page/ProjectLibrarySection.tsx",
       "src-ui/src/views/project-page/ProjectLibrarySection.css",
       "src-ui/src/views/project-page/project-library-upload-plan.ts"
-    ]
+    ],
+    "hub-setup-choose-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-choose-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-address-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-address-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx"
+    ],
+    "hub-setup-attach-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attach-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-confirm-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-confirm-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attached-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-attached-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-not-confirmed-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-not-confirmed-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/providers/AddProviderPage.tsx",
+      "src-ui/src/views/providers/ProxyEngines.tsx"
+    ],
+    "hub-setup-engine-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx",
+      "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "hub-setup-engine-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx",
+      "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "engine-check-unclear-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-unclear-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-overview-light-desktop": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-overview-dark-mobile": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-light-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-dark-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "repair-stop-switch-dark-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-dark-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-light-desktop": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-switch-light-mobile": ["src-ui/src/views/SettingsView.tsx"],
+    "repair-stop-task-dark-desktop": ["src-ui/src/views/TaskWorkspaceView.tsx"],
+    "repair-stop-task-dark-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"],
+    "repair-stop-task-light-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx"
+    ],
+    "repair-stop-task-light-mobile": ["src-ui/src/views/TaskWorkspaceView.tsx"]
   }
 }

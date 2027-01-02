@@ -1,0 +1,7 @@
+{
+  "revision": "26628652d48b6f3cfe95f2b1c69612e73e96b47b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Help loading, retry and focus claims against the deferred menu tests that cite them. Those tests are unchanged. Only the account button test changed: it now requires the visible initials to be an element of their own.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx"]}
+  ]
+}

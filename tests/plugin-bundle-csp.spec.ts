@@ -16,7 +16,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import {
   buildUiBootstrapScript,
@@ -24,6 +24,7 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   uiRequestHandler,
 } from '../packages/cli/src/commands/lifecycle';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 
 const REMOTE_SCRIPT_URL = 'https://plugin-exfil.test/payload.js';
 const API_BASE_OVERRIDE = 'http://127.0.0.1:9/';
@@ -141,7 +142,7 @@ test.beforeAll(async () => {
     stdin: {
       contents: `
         import { PluginRegistry } from './src-ui/src/core/PluginRegistry';
-        const registry = new PluginRegistry(Promise.resolve({ platform: 'tauri' }));
+        const registry = new PluginRegistry();
         registry.setApiBase(new URL(location.href).searchParams.get('apiBase') || location.origin);
         registry.reload().then(state => {
           document.body.dataset.state = state;
@@ -240,18 +241,26 @@ test.describe('plugin bundle loader under the shell CSP', () => {
       let bundleRequests = 0;
       let cssRequests = 0;
       let inventoryRequests = 0;
-      await page.route('**/api/plugins', (route) => {
+      const apiBase = crossOrigin ? overrideOrigin : defaultOrigin;
+      const inventory = `${apiBase}/api/plugins`;
+      await page.route('**/api/**', rejectUnexpectedFixtureRequest);
+      await page.route(inventory, (route) => {
         inventoryRequests += 1;
         return route.fulfill({
           headers: { 'access-control-allow-origin': defaultOrigin },
           json: {
             plugins: [
-              { name: 'csp-plugin', version: '1.0.0', hasBundle: true },
+              {
+                name: 'csp-plugin',
+                version: '1.0.0',
+                installationReadiness: { state: 'ready' },
+                hasBundle: true,
+              },
             ],
           },
         });
       });
-      await page.route('**/bundle.css', (route) => {
+      await page.route(`${inventory}/csp-plugin/bundle.css`, (route) => {
         cssRequests += 1;
         return route.fulfill({
           body: '',
@@ -259,7 +268,7 @@ test.describe('plugin bundle loader under the shell CSP', () => {
           headers: { 'access-control-allow-origin': defaultOrigin },
         });
       });
-      await page.route('**/bundle.js', (route) => {
+      await page.route(`${inventory}/csp-plugin/bundle.js`, (route) => {
         bundleRequests += 1;
         return route.fulfill({
           headers: { 'access-control-allow-origin': defaultOrigin },
@@ -285,7 +294,6 @@ test.describe('plugin bundle loader under the shell CSP', () => {
           body: `<html><head><script data-station-csp-nonce nonce="${nonce}"></script><script src="/registry-harness.js" defer></script></head><body></body></html>`,
         });
       });
-      const apiBase = crossOrigin ? overrideOrigin : defaultOrigin;
       await page.goto(
         `${defaultOrigin}/?loader=1&apiBase=${encodeURIComponent(apiBase)}`,
       );

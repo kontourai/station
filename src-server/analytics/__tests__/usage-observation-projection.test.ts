@@ -961,10 +961,13 @@ test('canonical engine usage reaches the next-day Lite ping without cumulative, 
   };
   let telemetry = new UsageTelemetryService(options);
   try {
+    // Answered the day before: only the days after an answer are reported.
+    vi.setSystemTime('2026-07-31T12:00:00Z');
     await telemetry.refreshLiteConfirmations({
       via: 'settings',
       publishers: ['operator'],
     });
+    vi.setSystemTime('2026-08-01T12:00:00Z');
     await telemetry.stationStarted();
     f.start('cumulative', 'codex');
     f.turn('cumulative', 'codex', 'baseline', day1, {

@@ -1,0 +1,9 @@
+{
+  "revision": "5920c289c5fd03525b94d0874c9a969ec2827fa0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6937: a hidden tab stops its heartbeats instead of leaving, and joins again when shown. Module ownership is unchanged.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomContext.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6937: adds a test for the catching-up label. Agent request behavior is unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]}
+  ]
+}

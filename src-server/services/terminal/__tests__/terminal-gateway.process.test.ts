@@ -612,22 +612,30 @@ describe('same-origin terminal gateway with real sockets', () => {
             )
           : "printf '%0200000d' 0; printf 'reset-marker\\n'\r",
       );
+      // Polls the text itself, so a failure shows what the tail did keep.
+      let retained = await isolated.read(
+        'operator',
+        scope,
+        opened.terminalId,
+        0,
+      );
       await expect
-        .poll(async () => {
-          const snapshot = await isolated.read(
-            'operator',
-            scope,
-            opened.terminalId,
-            0,
-          );
-          return (
-            snapshot.journal.reset &&
-            shown(
-              snapshot.journal.records.map((item) => item.data).join(''),
-            ).includes('reset-marker')
-          );
-        })
-        .toBe(true);
+        .poll(
+          async () => {
+            retained = await isolated.read(
+              'operator',
+              scope,
+              opened.terminalId,
+              0,
+            );
+            return shown(
+              retained.journal.records.map((item) => item.data).join(''),
+            );
+          },
+          { timeout: scaleLivenessMs(10_000) },
+        )
+        .toContain('reset-marker');
+      expect(retained.journal.reset).toBe(true);
       release();
       await expect.poll(() => resets).toBeGreaterThan(0);
       await expect.poll(() => shown(output)).toContain('reset-marker');

@@ -1,0 +1,25 @@
+{
+  "revision": "fa8adec5ff66be9a60b2f68133927335ab5857cd",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The root entry re-exports the Project terminal and package script requests from client/terminal-runs.ts instead of client/projects.ts. All 1,650 root export names are identical before and after. Read each page's statements on SDK exports, entry points and the terminal; none names the moved file.","inputs":["packages/sdk/src/index.ts"]}
+  ]
+}

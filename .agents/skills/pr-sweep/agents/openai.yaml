@@ -1,0 +1,4 @@
+interface:
+  display_name: "PR Sweep"
+  short_description: "Rank open pull requests by win and shipping risk, without merging or closing any"
+  default_prompt: "Use $pr-sweep to rank the open pull requests in this repository and tell me what to land, combine, fix or close."

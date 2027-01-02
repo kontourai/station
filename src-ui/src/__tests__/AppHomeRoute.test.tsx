@@ -1,8 +1,15 @@
 import { createHash, webcrypto } from 'node:crypto';
+
 /**
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -13,16 +20,25 @@ import {
 } from '@testing-library/react';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
 import App from '../App';
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
+import { resolveLayoutChatPlacement } from '../app-shell/project-layout-kind';
+import { failedLazyBoundaries } from '../components/LazyBoundary';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import {
   type UpdateNotice,
   useOpenUpdatesRequest,
   useUpdateNotices,
 } from '../components/updates/updatesEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { AuthorityQueryProvider } from '../contexts/AuthorityQueryContext';
 import { bannerStore } from '../contexts/banner-store';
 import { openChatsStore } from '../contexts/open-chats-store';
+import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useServerEventsListener } from '../hooks/useServerEventsListener';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -88,12 +104,37 @@ interface LayoutFixture {
 interface SelectedLayoutFixture {
   type?: string;
   config?: Record<string, unknown>;
+  primary?: string;
+  presentation?: string;
   catalogContribution?: {
     id: string;
     version: string;
     sourceIdentity: { id: string; kind: 'builtin' | 'local' | 'remote' };
     provenance: { origin: 'builtin' | 'plugin' | 'mcp'; pluginId?: string };
   };
+}
+
+/**
+ * The layout record: `hooks.layout` as given, or a real query of
+ * `layoutReads` where a test needs App and the routed view to be two readers
+ * that learn the answer for themselves.
+ */
+const layoutReads: {
+  client: QueryClient | null;
+  read: (layoutSlug: string) => Promise<SelectedLayoutFixture>;
+} = { client: null, read: () => new Promise(() => undefined) };
+const idleClient = new QueryClient();
+function useLayoutStub(projectSlug?: string, layoutSlug?: string) {
+  const query = useQuery(
+    {
+      queryKey: ['layout', projectSlug, layoutSlug],
+      queryFn: () => layoutReads.read(layoutSlug!),
+      enabled: Boolean(layoutReads.client && layoutSlug),
+      retry: false,
+    },
+    layoutReads.client ?? idleClient,
+  );
+  return layoutReads.client ? query : hooks.layout;
 }
 
 const {
@@ -172,7 +213,13 @@ const {
   unsubscribePushNotifications: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>().then(
+    ({ OrchestrationSessionsContext, PERSISTED_QUERY_GC_TIME_MS }) => ({
+      OrchestrationSessionsContext,
+      PERSISTED_QUERY_GC_TIME_MS,
+    }),
+  )),
   authenticatedFetch,
   useSystemStatusForApiBaseQuery: () => ({
     data: undefined,
@@ -189,7 +236,8 @@ vi.mock('@kontourai/station-sdk', () => ({
     ...hooks.layouts,
     isPending: hooks.layouts.isPending ?? hooks.layouts.isLoading,
   }),
-  useProjectLayoutQuery: () => hooks.layout,
+  useProjectLayoutQuery: (projectSlug?: string, layoutSlug?: string) =>
+    useLayoutStub(projectSlug, layoutSlug),
   useCoreUpdateStatusQuery: () => coreUpdateStatus,
   useQueryClient: () => ({ invalidateQueries }),
   DevicePairingRequiredError: class DevicePairingRequiredError extends Error {},
@@ -254,6 +302,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     await importOriginal<typeof import('@kontourai/station-connect')>()
   ).connectionFailureCopy,
   useConnections: () => ({
+    apiBase: homeConnection.apiBase,
+    credentialAuthorityGeneration: () => 0,
     activeConnection: homeConnection,
   }),
   useConnectionStatus: () => ({
@@ -334,9 +384,7 @@ vi.mock('../app-shell/AppViewContent', () => ({
       >
         <RouteBody currentView={currentView} />
       </Suspense>
-      {['layout', 'chats'].includes((currentView as { type: string }).type) && (
-        <ChatLayoutController />
-      )}
+      <ViewChat currentView={currentView} />
       <button type="button" onClick={() => onNavigate({ type: 'schedule' })}>
         Go to Schedule
       </button>
@@ -373,7 +421,36 @@ function RouteBody({ currentView }: { currentView: unknown }) {
   );
 }
 
+/** The routed view's own Chat: a layout has one once its record says so. */
+function ViewChat({ currentView }: { currentView: unknown }) {
+  const view = currentView as {
+    type: string;
+    projectSlug?: string;
+    layoutSlug?: string;
+  };
+  const layout = useLayoutStub(view.projectSlug, view.layoutSlug).data;
+  const holdsChat =
+    view.type === 'chats' ||
+    (view.type === 'layout' &&
+      Boolean(layout) &&
+      resolveLayoutChatPlacement(layout) !== 'none');
+  return holdsChat ? <ChatLayoutController /> : null;
+}
+
+/** Chat areas alive now, and the most there have been at one moment. */
+const liveChats = { now: 0, most: 0 };
+function useCountedChat() {
+  useEffect(() => {
+    liveChats.now += 1;
+    liveChats.most = Math.max(liveChats.most, liveChats.now);
+    return () => {
+      liveChats.now -= 1;
+    };
+  }, []);
+}
+
 function ChatLayoutController() {
+  useCountedChat();
   useEffect(() => {
     const unregister = openChatsStore.registerNavigation({
       focus: () => chatControllerAction('fullscreen:focus'),
@@ -389,6 +466,7 @@ function ChatLayoutController() {
 }
 
 function AmbientChatControllerStub() {
+  useCountedChat();
   useEffect(() => {
     const unregister = openChatsStore.registerNavigation({
       focus: () => chatControllerAction('dock:focus'),
@@ -406,6 +484,10 @@ function AmbientChatControllerStub() {
 // Chat reaches the dock two ways and both are stubbed to the same controller:
 // the model-less `ChatDock` mount, and — since #2045 — as a pane of the
 // region's host, which `RegionShells` renders through `renderAmbientChatPane`.
+// Reads the QueryClient, which this file renders App without.
+vi.mock('../components/StationEvidenceSource', () => ({
+  StationEvidenceSource: () => null,
+}));
 vi.mock('../components/chat-dock/ChatDock', () => ({
   ChatDock: () => <AmbientChatControllerStub />,
   renderAmbientChatPane: () => <AmbientChatControllerStub />,
@@ -433,6 +515,12 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       ) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
+      if (model?.regions[regionId].occupant?.startsWith('file-preview:'))
+        return (
+          <div data-testid="chat-file-preview">
+            {model.regions[regionId].occupant}
+          </div>
+        );
       return model?.regions[regionId].panes.includes('chat')
         ? renderChatPane(undefined, undefined, {
             isDockOpen: true,
@@ -493,14 +581,19 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,
 }));
-vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: homeConnection.apiBase }),
-  useHostRequestAuthorityScope: () => ({
-    apiBase: homeConnection.apiBase,
+vi.mock('../contexts/ApiBaseContext', () => {
+  const scope = {
+    get apiBase() {
+      return homeConnection.apiBase;
+    },
     authorityKey: 'app-home-route:test-authority',
     isCurrent: () => true,
-  }),
-}));
+  };
+  return {
+    useApiBase: () => ({ apiBase: homeConnection.apiBase }),
+    useHostRequestAuthorityScope: () => scope,
+  };
+});
 vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultModel: 'codex-mini' }),
   useConfigActions: () => ({ updateConfig: vi.fn() }),
@@ -602,6 +695,7 @@ function resetHooks() {
   hooks.projects = { data: [], isLoading: false, isError: false };
   hooks.layouts = { data: [], isLoading: false, isError: false };
   hooks.layout = { data: undefined, isLoading: false, isError: false };
+  layoutReads.client = null;
   hooks.navigation = {
     lastProject: null,
     lastProjectLayout: null,
@@ -633,6 +727,87 @@ describe('App home route resolution', () => {
     unsubscribePushNotifications.mockClear();
   });
 
+  test('a waiting phone sees confirmation help instead of the failed workspace or first steps', async () => {
+    const { status, body } = waitingDeviceReply;
+    hooks.projects = {
+      isLoading: false,
+      isError: true,
+      error: new StationHttpError(status, body.error, body),
+    };
+    const phone = (principalId?: string) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'phone',
+          observation: phoneObservation(principalId),
+        }}
+      >
+        <App />
+      </AuthorityPersistenceContext.Provider>
+    );
+    vi.stubGlobal('innerWidth', 390);
+    try {
+      const view = render(phone());
+      expect(screen.queryByText("Couldn't load your workspace")).toBeNull();
+      expect(
+        await screen.findByText('This device isn’t set up as yours yet.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          'If this is your Station, confirm it on its computer in Manage Station › Devices with access. If you’re a guest, ask the owner to connect it.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('home-continuation')).toBeNull();
+      expect(
+        screen.queryByText(/New Project|Create your first|Choose an engine/i),
+      ).toBeNull();
+      hooks.projects = {
+        data: [{ slug: 'notes' }],
+        isLoading: false,
+        isError: false,
+      };
+      view.rerender(phone());
+      expect(screen.getByText(/isn’t set up as yours yet/)).toBeTruthy();
+      view.rerender(phone('human:local:operator'));
+      expect(screen.queryByText(/isn’t set up as yours yet/)).toBeNull();
+      expect(screen.getByTestId('home-continuation').textContent).toContain(
+        'notes',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('Home stays closed with confirmation help when the waiting probe fails to load', async () => {
+    hooks.projects = { data: [{ slug: 'notes' }], isLoading: false };
+    const failLoad = vi.fn(async () => {
+      throw new Error('Waiting probe unavailable');
+    });
+    vi.doMock('../contexts/waitingDeviceProbe', failLoad);
+    const client = new QueryClient();
+    try {
+      render(
+        <QueryClientProvider client={client}>
+          <AuthorityQueryProvider
+            localUiApiBase="http://local.test"
+            fetchObservation={async () => phoneObservation()}
+          >
+            <App />
+          </AuthorityQueryProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(failLoad).toHaveBeenCalled());
+      await act(async () => vi.dynamicImportSettled());
+      expect(
+        await screen.findByText('This device isn’t set up as yours yet.'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('home-continuation')).toBeNull();
+    } finally {
+      vi.doUnmock('../contexts/waitingDeviceProbe');
+      client.clear();
+    }
+  });
+
   test('starts the app-wide event subscription after its startup boundary loads', async () => {
     vi.mocked(useServerEventsListener).mockClear();
     serverEventsMount.mockClear();
@@ -644,18 +819,23 @@ describe('App home route resolution', () => {
     ).toBeLessThan(serverEventsMount.mock.invocationCallOrder[0]!);
   });
 
-  test('retries a failed event transport load from the app boundary', async () => {
+  test('asks again by itself for an event transport that did not arrive, and says nothing', async () => {
     serverEventsMount.mockClear();
     const load = vi
       .fn()
       .mockRejectedValueOnce(new Error('chunk unavailable'))
       .mockResolvedValue({ default: serverEventsMount });
     render(<App loadServerEvents={load} />);
-    await screen.findByText("Couldn't load this part of Station.");
+    await waitFor(() => expect(failedLazyBoundaries.size).toBe(1));
+    expect(
+      screen.queryByText("Couldn't load this part of Station."),
+    ).toBeNull();
     expect(serverEventsMount).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    // The network is back: what is missing is asked for at once.
+    fireEvent(window, new Event('online'));
     await waitFor(() => expect(serverEventsMount).toHaveBeenCalled());
-    expect(load).toHaveBeenCalledTimes(2);
+    // Lost, then fetched to see that it is there, then mounted.
+    expect(load).toHaveBeenCalledTimes(3);
   });
 
   test('resetting device defaults stops browser push while Home owns the route without prompting for permission', async () => {
@@ -1325,8 +1505,8 @@ describe('App home route resolution', () => {
   });
 
   /**
-   * #928. `RegionShells` is the only host that renders a region surface, and
-   * App mounts it solely while `showAmbientChatDock` holds. That suppression
+   * #928. `RegionShells` registers for general commands only while
+   * `showAmbientChatDock` holds. That suppression
    * is why `showSurface` alone could not reveal anything from a Chat
    * workspace layout, so the host's own registration — what `useShowSurface`
    * reads to decide between commanding the model and navigating — is asserted
@@ -1337,6 +1517,36 @@ describe('App home route resolution', () => {
     lastShownRegion: 'bottom',
     registerRegionSurfaceHost,
     placeSurface: vi.fn(),
+  });
+
+  test('full Chats shows the requested file beside its one conversation', async () => {
+    window.history.replaceState({}, '', '/chats/repair');
+    hooks.chatWorkspace = true;
+    const surfaceId = 'file-preview:0123456789abcdef0123456789abcdef';
+    hooks.regionModel = {
+      ...regionModelStub(),
+      lastShownRegion: 'right',
+      regions: {
+        ...DEFAULT_DEVICE_REGION_ARRANGEMENT,
+        right: {
+          visible: true,
+          size: 400,
+          panes: [surfaceId],
+          occupant: surfaceId,
+          maximized: false,
+        },
+      },
+    };
+    render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect((await screen.findByTestId('chat-file-preview')).textContent).toBe(
+      surfaceId,
+    );
+    expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+    expect(registerRegionSurfaceHost).toHaveBeenCalledWith('panels');
   });
 
   /**
@@ -1785,7 +1995,7 @@ describe('App home route resolution', () => {
 
       expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
       expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
-      expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
+      expect(registerRegionSurfaceHost).toHaveBeenCalledWith('panels');
 
       openChatsStore.focus({ sessionId: 'fixture' });
       window.dispatchEvent(new CustomEvent('station:open-new-chat'));
@@ -1880,6 +2090,141 @@ describe('App home route resolution', () => {
       expect(registerRegionSurfaceHost).toHaveBeenCalledTimes(1);
     });
 
+    describe('going to a layout whose record is still loading', () => {
+      const CHAT_LAYOUT: SelectedLayoutFixture = { type: 'chat' };
+      const PLAIN_LAYOUT: SelectedLayoutFixture = {
+        type: 'coding',
+        config: { plugin: 'fixture-plugin' },
+      };
+      const CENTER_LAYOUT = {
+        type: 'custom',
+        config: { plugin: 'fixture-plugin' },
+        primary: 'chat',
+        presentation: 'stack',
+      } satisfies SelectedLayoutFixture;
+      let resolveLayout: (layout: SelectedLayoutFixture) => void;
+
+      beforeEach(() => {
+        layoutReads.client = new QueryClient();
+        layoutReads.read = () =>
+          new Promise((resolve) => {
+            resolveLayout = resolve;
+          });
+        hooks.regionModel = openBottom();
+        liveChats.most = 0;
+      });
+
+      /**
+       * Station answers, and `shown` is the Chat on screen afterwards. The
+       * answer lands outside `act`, which would merge the commits of App and
+       * of the routed view and so hide a moment with two Chats.
+       */
+      async function answer(
+        layout: SelectedLayoutFixture,
+        shown: () => HTMLElement | null,
+      ) {
+        resolveLayout(layout);
+        await waitFor(() => {
+          expect(layoutReads.client!.isFetching()).toBe(0);
+          expect(shown()).not.toBeNull();
+        });
+        await flushHistoryTraversals();
+      }
+
+      async function openPage(path: string) {
+        window.history.replaceState({}, '', path);
+        const mounted = render(<App />);
+        await act(async () => undefined);
+        return mounted;
+      }
+
+      async function goTo(path: string) {
+        await act(async () => {
+          window.history.pushState({}, '', path);
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        });
+      }
+
+      const dockChat = () => screen.queryByTestId('ambient-chat-controller');
+      const viewChat = () => screen.queryByTestId('fullscreen-chat-controller');
+
+      test('keeps the same dock before and after the answer', async () => {
+        await openPage('/projects/demo');
+        const dock = dockChat();
+        expect(dock).not.toBeNull();
+
+        await goTo('/projects/demo/layouts/tooling');
+        expect(dockChat()).toBe(dock);
+
+        await answer(PLAIN_LAYOUT, dockChat);
+        expect(dockChat()).toBe(dock);
+        expect(viewChat()).toBeNull();
+        expect(liveChats.most).toBe(1);
+      });
+
+      test.each([
+        ['the whole view', CHAT_LAYOUT],
+        ['the centre', CENTER_LAYOUT],
+      ])(
+        'gives way to a layout with its own Chat in %s, never two at once',
+        async (_where, layout) => {
+          await openPage('/projects/demo');
+          await goTo('/projects/demo/layouts/own-chat');
+          expect(dockChat()).not.toBeNull();
+          expect(viewChat()).toBeNull();
+
+          await answer(layout, viewChat);
+
+          expect(viewChat()).not.toBeNull();
+          expect(dockChat()).toBeNull();
+          expect(liveChats.most).toBe(1);
+        },
+      );
+
+      test.each([
+        ['the whole view', CHAT_LAYOUT],
+        ['the centre', CENTER_LAYOUT],
+      ])(
+        'mounts no dock Chat for the wait after a layout with its own in %s',
+        async (_where, layout) => {
+          await openPage('/projects/demo/layouts/own-chat');
+          await answer(layout, viewChat);
+          expect(viewChat()).not.toBeNull();
+
+          await goTo('/projects/demo/layouts/tooling');
+          expect(dockChat()).toBeNull();
+          expect(viewChat()).toBeNull();
+
+          await answer(PLAIN_LAYOUT, dockChat);
+          expect(dockChat()).not.toBeNull();
+          expect(liveChats.most).toBe(1);
+        },
+      );
+
+      test('a phone waits without a dock, as before', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          matches: query === MOBILE_MEDIA_QUERY,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+        try {
+          const mounted = await openPage('/projects/demo');
+          expect(dockChat()).not.toBeNull();
+
+          await goTo('/projects/demo/layouts/tooling');
+          expect(dockChat()).toBeNull();
+
+          await answer(PLAIN_LAYOUT, dockChat);
+          expect(dockChat()).not.toBeNull();
+          expect(liveChats.most).toBe(1);
+          mounted.unmount();
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      });
+    });
+
     test('a plugin layout typed coding keeps Chat in the dock', async () => {
       window.history.replaceState({}, '', '/projects/demo/layouts/tooling');
       hooks.layout = {
@@ -1910,6 +2255,7 @@ describe('App home route resolution', () => {
 
         expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
         expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+        expect(registerRegionSurfaceHost).toHaveBeenCalledWith('layer');
       } finally {
         Object.defineProperty(window, 'innerWidth', {
           configurable: true,
@@ -1919,7 +2265,7 @@ describe('App home route resolution', () => {
     });
   });
 
-  test('registers no region surface host for a full-screen chat layout', async () => {
+  test('a full-screen chat layout without ambient panels accepts only explicit opens', async () => {
     window.history.replaceState({}, '', '/projects/demo/layouts/chat');
     hooks.layout = { data: { type: 'chat' }, isLoading: false };
     hooks.regionModel = regionModelStub();
@@ -1927,7 +2273,9 @@ describe('App home route resolution', () => {
     render(<App />);
     await act(async () => undefined);
 
-    expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
+    expect(registerRegionSurfaceHost).toHaveBeenCalledWith(
+      expect.any(Function),
+    );
   });
 
   /**

@@ -107,7 +107,12 @@ export function TerminalPanel({
   const [viewSession, setViewSession] = useState<TerminalViewSession | null>(
     null,
   );
-  const [wsError, setWsError] = useState<string | null>(null);
+  // What is wrong with the connection, in the shared failure's words: the
+  // title says it, the body says what to do about it.
+  const [wsError, setWsError] = useState<{
+    title: string;
+    body?: string;
+  } | null>(null);
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [connected, setConnected] = useState(false);
   const [exited, setExited] = useState(false);
@@ -174,7 +179,7 @@ export function TerminalPanel({
       setViewSession(view && command ? startLinesAtFeeds(view) : view);
       unsubscribe = session?.subscribe({ change: render });
       if (session) render(session);
-      else setWsError('This terminal session is unavailable.');
+      else setWsError({ title: 'This terminal session is unavailable.' });
     };
     const render = (current: TerminalSession) => {
       if (current !== session) return;
@@ -200,10 +205,10 @@ export function TerminalPanel({
         if (current.error?.code === 'pty-unavailable')
           setUnavailableReason(current.error.message);
         else
-          setWsError(
-            describeStationFailure(current.error).body ??
-              'Terminal unavailable.',
-          );
+          setWsError({
+            title: 'Terminal unavailable',
+            body: describeStationFailure(current.error).body,
+          });
         return;
       }
       if (current.status === 'exited' || current.status === 'failed') {
@@ -211,7 +216,9 @@ export function TerminalPanel({
         return;
       }
       setWsError(
-        current.state === 'reconnecting' ? 'Terminal reconnecting…' : null,
+        current.state === 'reconnecting'
+          ? { title: 'Terminal reconnecting…' }
+          : null,
       );
     };
     begin(true);
@@ -411,16 +418,22 @@ export function TerminalPanel({
           />
         </div>
       ) : wsError ? (
-        <div className="coding-terminal-connection" role="alert">
-          <span>{wsError}</span>
-          {(!signIn || terminalId) && (
-            <Button
-              size="sm"
-              onClick={() => setConnectionAttempt((attempt) => attempt + 1)}
-            >
-              Reconnect terminal
-            </Button>
-          )}
+        <div className="coding-terminal-connection">
+          <ErrorState
+            variant="compact"
+            title={wsError.title}
+            description={wsError.body}
+            action={
+              !signIn || terminalId ? (
+                <Button
+                  size="sm"
+                  onClick={() => setConnectionAttempt((attempt) => attempt + 1)}
+                >
+                  Reconnect terminal
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
       ) : !connected ? (
         <p role="status">Connecting to the terminal…</p>

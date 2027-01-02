@@ -28,7 +28,7 @@
   align-items: center;
   justify-content: stretch;
   gap: 0;
-  padding: var(--st-row-y) var(--st-row-x);
+  padding: var(--st-row-y) var(--empty-inset, var(--st-row-x));
   text-align: left;
 }
 
@@ -66,6 +66,14 @@
   grid-area: action;
   margin: 0 0 0 var(--st-row-x);
   align-self: center;
+}
+
+/* Expanded instructions need the text column. In the trailing button slot
+   they can squeeze the warning down to one letter per line. */
+.empty--compact > .empty__action:has(> details) {
+  grid-area: 3 / 2 / auto / -1;
+  justify-self: start;
+  margin: var(--k-space-2) 0 0;
 }
 
 /* A pane with nothing in it: the only centred form. */
@@ -130,6 +138,17 @@
   margin: 0;
   justify-self: start;
 }
+/* Its words start where the label's do. The focus ring keeps all four sides,
+   with the label far enough above it. The slot keeps that room, so whatever
+   stands beside the link (a failed chunk's overflow) stays on its line. */
+.empty.empty--compact.empty--glyph > .empty__action:has(.button--link) {
+  margin-block-start: var(--k-space-2);
+}
+.empty.empty--compact.empty--glyph > .empty__action .button--link {
+  justify-content: flex-start;
+  padding-inline: 0;
+  border-width: 0;
+}
 
 .empty.empty--glyph > .empty__icon {
   width: var(--st-icon);
@@ -154,39 +173,65 @@
   color: var(--st-text-muted);
 }
 
-/* Held rows: the one-line "From 4:52 PM · Refresh" under a list that kept
-   what it already had. See `HeldReadNote`. */
+/* "As of 4:52 PM · Refresh" in the line of a list's heading. As high as a
+   finger, and it takes no height, so the heading keeps its own. See
+   `HeldReadNote`. */
 .held-read-note {
+  --held-line: max(var(--touch-target-min, 0px), var(--st-control-h-sm));
   display: flex;
-  align-items: center;
-  gap: var(--st-space-label);
-  min-height: var(--st-control-h-sm);
-  padding: 0 var(--st-row-x);
+  flex: 0 1 auto;
+  /* Without room for both, the last part takes a line of its own at the top and
+     the time falls below the edge: whole, never cut, still read out. */
+  flex-wrap: wrap-reverse;
+  align-content: flex-end;
+  justify-content: flex-end;
+  min-width: 0;
+  height: var(--held-line);
+  margin-block: calc(var(--held-line) / -2);
+  margin-inline-start: auto;
+  overflow-y: clip;
+  pointer-events: none;
   color: var(--st-text-muted);
   font-size: var(--st-meta);
-  line-height: var(--st-leading-tight);
+  font-weight: var(--st-w-regular);
+  line-height: var(--held-line);
+  white-space: nowrap;
 }
-
-.held-read-note__time {
-  min-width: 0;
+/* The last part where there is no Refresh. */
+.held-read-note::after {
+  content: "";
+  height: var(--held-line);
 }
-
-/* A 14px mark, so the note reads by shape as well as by ink: in muted ink
-   it is a clock, in caution ink (offline) a broken signal. */
-.held-read-note__glyph {
-  display: inline-flex;
+.held-read-note > * {
   flex: none;
-  font-size: var(--st-icon-sm);
 }
 
-.held-read-note[data-offline="true"] {
-  color: var(--st-warning-ink);
+.held-read-note--alone {
+  justify-content: flex-start;
+  margin: 0;
+  padding-inline: var(--st-row-x);
+}
+
+.held-read-note .button {
+  padding-inline: var(--st-space-label);
+  pointer-events: auto;
+}
+.held-read-note .button:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Short labels like Retry can be narrower than the touch target. Keep the
-   SDK's intrinsic width and compact height on a fine-pointer desktop. */
-.empty__action .button,
+   SDK's intrinsic width and compact height on a fine-pointer desktop. A Button
+   that asks for a tap target (index.css) has 44px everywhere. */
+.empty__action .button:where(:not(.tap-target)),
 .held-read-note .button {
   min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
+
+/* A plain `<button>` there gets the touch floor. `:where` keeps this weaker
+   than any rule of the surface around it, so it never makes a button smaller. */
+:where(.empty__action) button:where(:not([class])) {
+  min-width: var(--touch-target-min, auto);
+  min-height: var(--touch-target-min, auto);
 }

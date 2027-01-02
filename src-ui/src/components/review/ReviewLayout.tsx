@@ -1,6 +1,5 @@
 import { proposedChangeInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
-  useBulkApproveProposedChangesMutation,
   useBulkRejectProposedChangesMutation,
   useProposedChangesQuery,
   useReviewEvidenceQuery,
@@ -12,22 +11,54 @@ import {
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
 import { Button } from '../Button';
-import { CheckGlyph } from '../icons/Glyph';
+import { IconButton } from '../IconButton';
+import { CheckGlyph, CloseGlyph, InfoGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { SplitPaneLayout } from '../SplitPaneLayout';
+import { ErrorState } from '../state';
 import { IndependentReviewReceiptDetail } from './IndependentReviewReceiptDetail';
 import { IndependentReviewRunModal } from './IndependentReviewRunModal';
-import { ProposedChangeDetail } from './ProposedChangeDetail';
-import { useProposedChangeDecision } from './proposedChangeDecision';
+import { CHANGE_WORDS, ProposedChangeDetail } from './ProposedChangeDetail';
 import {
+  type ProposedChangeDecision,
+  useProposedChangeDecision,
+} from './proposedChangeDecision';
+import {
+  isReviewEvidenceIncomplete,
   REVIEW_UNAVAILABLE_REASON_COPY,
   SURVEY_UNAVAILABLE_REASON_COPY,
 } from './reviewEvidenceCopy';
 import { SurveyFlowReviewDetail } from './SurveyFlowReviewDetail';
 import './review-detail.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 
-type BulkAction = 'approve' | 'reject' | null;
+/** The exact changes a bulk confirmation was opened for. */
+interface BulkIntent {
+  ids: string[];
+  /** How many of them the search was hiding. */
+  hidden: number;
+}
+
+/** A write that did not answer with success. It may still have landed. */
+interface UnconfirmedDecision {
+  action: ProposedChangeDecision;
+  ids: string[];
+  label: string;
+  error: unknown;
+}
+
+const PROPOSED_CHANGES_SECTION = 'Proposed changes';
+
+/** Longer than a double press, shorter than anybody reads a change. */
+const OPENED_PAUSE_MS = 700;
+
+function changeCount(count: number) {
+  return `${count} proposed change${count === 1 ? '' : 's'}`;
+}
 
 /** Namespaced so a survey ref or receipt id can never collide with a change id. */
 const SURVEY_PREFIX = 'survey:';
@@ -71,36 +102,65 @@ function deepLinkSelection(search: string): string | null {
  * gates) and links in here for the detail a decision needs: the before/after
  * snapshots, and a gate session's candidate sets.
  */
-export function ReviewLayout({
-  projectSlug,
-  projectName,
-}: {
+export function ReviewLayout(props: ReviewLayoutProps) {
+  // The host reuses this element across Projects. The key drops the previous
+  // Project's confirmation, selection and failures.
+  return <ProjectReview key={props.projectSlug} {...props} />;
+}
+
+const LINK_GONE = 'That review is no longer waiting.';
+
+interface ReviewLayoutProps {
   projectSlug: string;
   projectName?: string;
   layoutSlug: string;
   config: Record<string, unknown>;
-}) {
+}
+
+function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
   const [search, setSearch] = useState('');
   const [deepLink, setDeepLink] = useState(() =>
     deepLinkSelection(window.location.search),
   );
   const [selectedId, setSelectedId] = useState<string | null>(deepLink);
-  const [bulkAction, setBulkAction] = useState<BulkAction>(null);
+  /** The linked item while its absence would still be news to the person. */
+  const [unseenLink, setUnseenLink] = useState(deepLink);
+  const [bulkIntent, setBulkIntent] = useState<BulkIntent | null>(null);
+  /**
+   * The change Station opened after a decision. Its own buttons stand where
+   * the last ones were, so for a moment they take no press: a double press
+   * must not decide a change nobody has seen.
+   */
+  const [justOpened, setJustOpened] = useState<string | null>(null);
+  useEffect(() => {
+    if (justOpened === null) return;
+    const settled = setTimeout(() => setJustOpened(null), OPENED_PAUSE_MS);
+    return () => clearTimeout(settled);
+  }, [justOpened]);
+  const [unconfirmed, setUnconfirmed] = useState<UnconfirmedDecision | null>(
+    null,
+  );
   const [reviewRunOpen, setReviewRunOpen] = useState(false);
   useEffect(() => {
     const sync = () => {
       const target = deepLinkSelection(window.location.search);
       setDeepLink(target);
-      if (target) setSelectedId(target);
+      // Back out of a dialog keeps the address, and the reader's own place.
+      if (target && target !== deepLink) {
+        setSelectedId(target);
+        setUnseenLink(target);
+      }
     };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, []);
+  }, [deepLink]);
 
   const {
     data: allChanges = [],
     isLoading,
     isError: changesError,
+    fetchStatus: changesFetchStatus,
+    refetch: refetchChanges,
   } = useProposedChangesQuery({ status: ['pending'] });
   const {
     data: surveyFlowReviews,
@@ -146,10 +206,10 @@ export function ReviewLayout({
   // its own copy naming the reason, because the remedy differs.
   const partialNotices = [
     !surveyError && unavailableSurveyProjects.length > 0
-      ? `Flow reviews are unavailable for ${projectSlug} (${unavailableSurveyProjects.map((project) => SURVEY_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
+      ? `Flow reviews are unavailable for ${projectName ?? projectSlug} (${unavailableSurveyProjects.map((project) => SURVEY_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
       : null,
     !reviewEvidenceError && unavailableReviewProjects.length > 0
-      ? `Independent review evidence is unavailable for ${projectSlug} (${unavailableReviewProjects.map((project) => REVIEW_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
+      ? `Independent review evidence is unavailable for ${projectName ?? projectSlug} (${unavailableReviewProjects.map((project) => REVIEW_UNAVAILABLE_REASON_COPY[project.reason]).join(', ')}).`
       : null,
   ];
   const sourceNotices = [
@@ -161,7 +221,6 @@ export function ReviewLayout({
 
   const recordDecision = useRecordInboxDecision();
   const changeDecision = useProposedChangeDecision(REVIEW_LAYOUT_SURFACE);
-  const bulkApproveMutation = useBulkApproveProposedChangesMutation();
   const bulkRejectMutation = useBulkRejectProposedChangesMutation();
 
   const query = search.trim().toLowerCase();
@@ -180,8 +239,8 @@ export function ReviewLayout({
         .map((change) => ({
           id: change.id,
           name: change.path,
-          subtitle: `${change.sourceRuntime} | ${change.contentKind}`,
-          section: 'Proposed changes',
+          subtitle: `${CHANGE_WORDS[change.changeType]} by ${change.sourceRuntime}`,
+          section: PROPOSED_CHANGES_SECTION,
         })),
       ...surveyReviews
         .filter(
@@ -207,7 +266,8 @@ export function ReviewLayout({
         )
         .map((receipt) => ({
           id: reviewEvidenceItemId(receipt.receiptId),
-          name: `${receipt.findings.length} independent finding${receipt.findings.length === 1 ? '' : 's'}`,
+          // A count alone reads as a clean result when reviewers never finished.
+          name: `${isReviewEvidenceIncomplete(receipt.executions) ? 'Unfinished review, ' : ''}${receipt.findings.length} independent finding${receipt.findings.length === 1 ? '' : 's'}`,
           subtitle: `${receipt.mode} · ${receipt.target.baseSha.slice(0, 8)}..${receipt.target.headSha.slice(0, 8)}`,
           section: 'Independent reviews',
         })),
@@ -233,82 +293,222 @@ export function ReviewLayout({
    * on the narrowed list would make typing in the search box announce that a
    * still-pending change had been decided.
    *
-   * Gated on the sources having loaded AND not errored: a failed fetch
-   * defaults its list to `[]`, so without the gate this announced "no longer
-   * pending" for an item that is pending and simply could not be read.
+   * Gated on the link's own source having been read: a failed fetch defaults
+   * its list to `[]`, and a partial read omits this Project's items, so without
+   * the gate this announced "no longer pending" for an item that is pending
+   * and simply could not be read.
    */
+  const deepLinkUnreadable = deepLink?.startsWith(SURVEY_PREFIX)
+    ? surveyError || unavailableSurveyProjects.length > 0
+    : deepLink?.startsWith(REVIEW_EVIDENCE_PREFIX)
+      ? reviewEvidenceError || unavailableReviewProjects.length > 0
+      : changesError;
+  const hasDetail = Boolean(
+    selectedChange || selectedSurveyReview || selectedReceipt,
+  );
+  // Once shown, an item that leaves is no news: the person saw it, or decided it.
+  if (hasDetail && unseenLink !== null && selectedId === unseenLink)
+    setUnseenLink(null);
   const deepLinkMissing =
-    deepLink !== null &&
+    unseenLink !== null &&
+    unseenLink === deepLink &&
     !loading &&
-    failedSources.length === 0 &&
-    !selectedChange &&
-    !selectedSurveyReview &&
-    !selectedReceipt &&
+    !deepLinkUnreadable &&
+    !hasDetail &&
     selectedId === deepLink;
+
+  const nothingToReview =
+    changes.length === 0 &&
+    surveyReviews.length === 0 &&
+    reviewReceipts.length === 0;
+  // An empty list says it in its own row, unless some of it could not be read.
+  const emptyRowSaysIt =
+    deepLinkMissing && nothingToReview && sourceNotices.length === 0;
 
   const pendingIds = changes.map((change) => change.id);
   useDecisionSurface('proposed-change', pendingIds.length > 0);
-  const bulkPending =
-    bulkApproveMutation.isPending || bulkRejectMutation.isPending;
+  // Not idle also covers a read waiting for the connection to return.
+  const changesRefreshing = changesFetchStatus !== 'idle';
+  // A decision needs a settled, successful read: after any write the rows on
+  // screen are out of date until the list has been read again.
+  const decisionsDisabled =
+    bulkRejectMutation.isPending ||
+    changeDecision.pending ||
+    changesRefreshing ||
+    changesError;
+
+  const pendingIdSet = new Set(pendingIds);
+  const intendedIds = bulkIntent?.ids ?? [];
+  let bulkBlocked: string | null = null;
+  if (changesRefreshing)
+    bulkBlocked = 'The pending changes are refreshing. Confirm once they load.';
+  else if (changesError)
+    bulkBlocked = "Couldn't refresh proposed changes. Cancel, then retry.";
+  else if (
+    intendedIds.length !== pendingIdSet.size ||
+    !intendedIds.every((id) => pendingIdSet.has(id))
+  )
+    bulkBlocked = 'The pending changes are different now. Cancel to review.';
+  const bulkMessage =
+    `Apply this decision to ${changeCount(intendedIds.length)} pending in ${projectName ?? projectSlug}?` +
+    (bulkIntent?.hidden
+      ? ` This includes ${bulkIntent.hidden} hidden by your search.`
+      : '');
+
+  function describeUnconfirmed({ ids, label, error }: UnconfirmedDecision) {
+    if (changesRefreshing || changesError)
+      return `May still be pending: ${label}.`;
+    const remaining = ids.filter((id) => pendingIdSet.has(id)).length;
+    if (remaining === 0) return `No longer pending: ${label}.`;
+    return describeFailedAction(
+      `Still pending: ${remaining < ids.length ? `${remaining} of ` : ''}${label}.`,
+      describeStationFailure(error, undefined, undefined, undefined, {
+        kind: 'write',
+      }),
+    );
+  }
+
+  function watchDecision(
+    request: Promise<unknown>,
+    attempt: Omit<UnconfirmedDecision, 'error'>,
+  ) {
+    setUnconfirmed(null);
+    request.catch((error: unknown) => {
+      setUnconfirmed({ ...attempt, error });
+      void refetchChanges();
+    });
+  }
+
+  function decideSelected(action: ProposedChangeDecision) {
+    if (!selectedChange || decisionsDisabled) return;
+    const { id, path } = selectedChange;
+    if (id === justOpened) return;
+    const waiting = items
+      .filter((item) => item.section === PROPOSED_CHANGES_SECTION)
+      .map((item) => item.id);
+    const others = waiting.filter((other) => other !== id);
+    const next = waiting[waiting.indexOf(id) + 1] ?? others[0] ?? null;
+    const request = changeDecision.decide(id, action);
+    watchDecision(request, { action, ids: [id], label: path });
+    publishInboxDecision(request, () => {
+      // Only from the change that was decided: the reader may have moved on.
+      setSelectedId((current) => (current === id ? next : current));
+      setJustOpened(next);
+    });
+  }
+
+  function openBulk() {
+    const shown = items.filter(
+      (item) => item.section === PROPOSED_CHANGES_SECTION,
+    ).length;
+    setBulkIntent({
+      ids: pendingIds,
+      hidden: pendingIds.length - shown,
+    });
+  }
 
   function confirmBulk() {
-    if (!bulkAction || pendingIds.length === 0) return;
-    const input = {
-      ids: pendingIds,
-      reason: `${bulkAction === 'approve' ? 'Bulk approved' : 'Bulk rejected'} from the ${projectSlug} review layout`,
-    };
+    if (!bulkIntent || bulkBlocked || decisionsDisabled) return;
+    const { ids } = bulkIntent;
     const pending = new Map(
-      pendingIds.map((id) => [
+      ids.map((id) => [
         id,
-        recordDecision(
-          proposedChangeInstance(id),
-          bulkAction === 'approve' ? 'Approved.' : 'Rejected.',
-        ),
+        recordDecision(proposedChangeInstance(id), 'Rejected.'),
       ]),
     );
-    const mutation =
-      bulkAction === 'approve' ? bulkApproveMutation : bulkRejectMutation;
-    publishInboxDecision(mutation.mutateAsync(input), (results) => {
+    const request = bulkRejectMutation.mutateAsync({
+      ids,
+      reason: `Bulk rejected from the ${projectSlug} review layout`,
+    });
+    publishInboxDecision(request, (results) => {
       for (const result of results) {
         if (result.status !== 'pending') pending.get(result.id)?.();
       }
+      setSelectedId((id) => (id && ids.includes(id) ? null : id));
     });
-    setBulkAction(null);
-    setSelectedId(null);
+    watchDecision(request, {
+      action: 'reject',
+      ids,
+      label: changeCount(ids.length),
+    });
+    setBulkIntent(null);
   }
 
   return (
     <div className="pane-host review-layout">
-      {deepLinkMissing && (
-        <p role="status">That review item is no longer pending.</p>
+      {/* Above the split pane: a phone's open detail covers the list. */}
+      {changesError && changes.length > 0 && (
+        <ErrorState
+          variant="compact"
+          title="Couldn't refresh proposed changes"
+          description="Decisions are paused until this loads."
+          onRetry={() => void refetchChanges()}
+          retrying={changesRefreshing}
+        />
+      )}
+      {unconfirmed && (
+        <ErrorState
+          variant="compact"
+          title={
+            unconfirmed.action === 'approve'
+              ? 'Approval not confirmed'
+              : 'Rejection not confirmed'
+          }
+          description={describeUnconfirmed(unconfirmed)}
+        />
       )}
       <SplitPaneLayout
         label="review"
         title="Review"
         items={items}
         loading={loading}
-        selectedId={deepLinkMissing ? null : selectedId}
+        selectedId={loading || hasDetail ? selectedId : null}
         onSelect={setSelectedId}
         onDeselect={() => setSelectedId(null)}
-        onSearch={setSearch}
+        onSearch={(value) => {
+          setSearch(value);
+          setUnseenLink(null);
+        }}
+        // Drawn with the list itself, so nothing on the page moves for it.
+        listIntro={
+          deepLinkMissing && !emptyRowSaysIt ? (
+            <div className="review-queue__gone" role="status">
+              <InfoGlyph />
+              <span>{LINK_GONE}</span>
+              <IconButton
+                aria-label="Close"
+                onClick={(event) => {
+                  event.currentTarget
+                    .closest<HTMLElement>('.split-pane__list')
+                    ?.focus();
+                  setUnseenLink(null);
+                }}
+              >
+                <CloseGlyph />
+              </IconButton>
+            </div>
+          ) : undefined
+        }
         searchValue={search}
         listFilteredEmptyNoun="review items"
         // The three sources are each independently empty; the collection as a
         // whole is empty only when ALL of them are, which is exactly when a
         // typed search should not be blamed for the empty list.
-        collectionEmpty={
-          changes.length === 0 &&
-          surveyReviews.length === 0 &&
-          reviewReceipts.length === 0
-        }
+        collectionEmpty={nothingToReview}
         searchPlaceholder="Search reviews…"
         listEmptyTitle={
           sourceNotices.length > 0
             ? "Couldn't load some reviews"
-            : 'Nothing to review'
+            : emptyRowSaysIt
+              ? LINK_GONE
+              : 'Nothing to review'
         }
         listEmptyDescription={
-          sourceNotices.length > 0 ? sourceNotices.join(' ') : undefined
+          sourceNotices.length > 0
+            ? sourceNotices.join(' ')
+            : emptyRowSaysIt
+              ? 'Nothing else to review.'
+              : undefined
         }
         emptyIcon={<CheckGlyph />}
         emptyTitle="Select an item"
@@ -331,25 +531,26 @@ export function ReviewLayout({
                 {sourceNotices.join(' ')}
               </p>
             ) : null}
+            {changesError && changes.length === 0 ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                pending={changesRefreshing}
+                onClick={() => void refetchChanges()}
+              >
+                Retry proposed changes
+              </Button>
+            ) : null}
             {pendingIds.length > 0 ? (
-              <div className="review-queue__bulk-actions">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={bulkPending}
-                  onClick={() => setBulkAction('approve')}
-                >
-                  Approve all
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={bulkPending}
-                  onClick={() => setBulkAction('reject')}
-                >
-                  Reject all
-                </Button>
-              </div>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={decisionsDisabled}
+                pending={bulkRejectMutation.isPending}
+                onClick={openBulk}
+              >
+                Reject all
+              </Button>
             ) : null}
           </>
         }
@@ -358,11 +559,10 @@ export function ReviewLayout({
           <ProposedChangeDetail
             change={selectedChange}
             projectName={projectName}
-            pending={changeDecision.pending}
-            onApprove={() =>
-              changeDecision.decide(selectedChange.id, 'approve')
-            }
-            onReject={() => changeDecision.decide(selectedChange.id, 'reject')}
+            pending={decisionsDisabled || justOpened === selectedChange.id}
+            focused={justOpened === selectedChange.id}
+            onApprove={() => decideSelected('approve')}
+            onReject={() => decideSelected('reject')}
           />
         )}
         {selectedSurveyReview && (
@@ -383,25 +583,20 @@ export function ReviewLayout({
       </SplitPaneLayout>
 
       <ConfirmModal
-        isOpen={bulkAction !== null}
-        title={
-          bulkAction === 'approve'
-            ? 'Approve pending changes'
-            : 'Reject pending changes'
-        }
-        message={`Apply this decision to ${pendingIds.length} pending proposed change${pendingIds.length === 1 ? '' : 's'} in ${projectSlug}?`}
-        confirmLabel={bulkAction === 'approve' ? 'Approve all' : 'Reject all'}
-        variant={bulkAction === 'reject' ? 'danger' : 'warning'}
+        isOpen={bulkIntent !== null}
+        title="Reject pending changes"
+        message={bulkMessage}
+        confirmLabel="Reject all"
+        confirmDisabled={bulkBlocked !== null || decisionsDisabled}
+        error={bulkBlocked}
+        variant="danger"
         onConfirm={confirmBulk}
-        onCancel={() => setBulkAction(null)}
+        onCancel={() => setBulkIntent(null)}
       />
       <IndependentReviewRunModal
         isOpen={reviewRunOpen}
         onClose={() => setReviewRunOpen(false)}
-        // This layout is owned by one project, so the form's project picker
-        // would be a second, contradictable answer to a question the host has
-        // already answered.
-        lockedProjectSlug={projectSlug}
+        projectSlug={projectSlug}
         onCompleted={(receiptId) => {
           setReviewRunOpen(false);
           setSelectedId(reviewEvidenceItemId(receiptId));

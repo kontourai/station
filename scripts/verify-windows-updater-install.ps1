@@ -1,8 +1,8 @@
 # Only the clean-checkout job owns this disposable Windows account and registry.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:STATION_UPDATER_RUNNER -ne 'github-hosted') {
-  throw 'Use a disposable GitHub-hosted Windows runner'
+if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:STATION_UPDATER_RUNNER -notin @('github-hosted', 'blacksmith')) {
+  throw 'Use a disposable GitHub-hosted or Blacksmith Windows runner'
 }
 Set-Location (Split-Path $PSScriptRoot -Parent)
 function Get-NightlyRegistration {

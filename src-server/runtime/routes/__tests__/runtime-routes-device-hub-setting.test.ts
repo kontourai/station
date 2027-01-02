@@ -20,6 +20,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 // mkdtempSync — cleanup lands in a vitest hook even when an assertion fails.
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const makeTempDir = trackTempDirs();
 const OPERATOR_SECRET = 'trust-settings-operator-fixture';
@@ -118,7 +119,7 @@ async function composedHarness(
         reconcile: () => ({ kind: 'available', interrupted: [] }),
       }),
     }),
-    taskGraphService: { listTasks: () => [] },
+    taskGraphService: routeTaskGraphStub(),
     projectService: {
       listProjects: () => [],
       getProject: (slug: string) =>

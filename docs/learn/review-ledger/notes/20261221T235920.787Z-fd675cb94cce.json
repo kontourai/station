@@ -1,0 +1,7 @@
+{
+  "revision": "f5c78bec309cd2d340826434bc84b7772e0360ae",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Custom preset on a 320px dialog with a 270px content area and enlarged text. Three fields and both gaps previously needed 270.5px. The new basis leaves room for three and keeps the interval value beside its unit. The change does not affect agent setup, saved values or draft restoration.","inputs":["src-ui/src/views/ScheduleView.css"]}
+  ]
+}

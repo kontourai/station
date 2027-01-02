@@ -16,7 +16,7 @@ Full product observations use the disclosed v1 envelope: stable retry IDs, produ
 times, inventory revision and allowlisted immutable build attribution on every
 event. Full product telemetry is pseudonymous: its installation hash rotates
 monthly and is never linked to an account by Station. Built-in Lite is identifier-free
-by contract and sends only the completed previous UTC day after notice. Plugin publishers default Off and require opt-in; plugin-chosen Lite counts can encode identifiers even though Station adds none. The optional [product receiver](../../packages/telemetry-broker/README.md)
+by contract and sends only the completed previous UTC day, starting with the day after a confirmed choice. Plugin publishers default Off and require opt-in; plugin-chosen Lite counts can encode identifiers even though Station adds none. The optional [product receiver](../../packages/telemetry-broker/README.md)
 authenticates separate product source keys, durably commits PostgreSQL observations,
 and deduplicates retained source/event UUIDs. Its operator queries describe received
 observations with unknown delivery coverage; these observations are separate from
@@ -540,7 +540,7 @@ paths are authorized by this profile.
 The backend path for #3460/#3463 is implemented:
 
 - **Classification.** The
-  [canonical terminal owner](../../src-server/services/orchestration/canonical-terminal-outcome.ts)
+  [canonical terminal classifier](../../packages/contracts/src/runtime-events.ts)
   is shared with live engine-turn telemetry. A completed or aborted turn is an
   outcome, and so is a turn-scoped `runtime.error` unless it is codex's deferred
   retry. A deferred retry is never counted as a failure.
@@ -764,7 +764,10 @@ confirmation and requires reviewing the new generation.
 
 POST `/<recipientId>/read` on the same API takes a UTC `from`/`to` window,
 optional `pageSize` (1–100), and cursor plus snapshot for later pages. It refuses
-until source confirmation exists. The reader first checks an unauthenticated
+until source confirmation exists. Before each connection Station resolves the
+source name and connects only to the public address it checked. If any answer
+is private, loopback or link-local, Station sends nothing and returns
+`403 recipient_source_private_address`. The reader first checks an unauthenticated
 Station handshake over the approved HTTPS origin; an identity mismatch sends no
 credential. Only then does Core send the private narrow credential and delivery
 proof to that source's export leaf. Redirects and HTTP fallback are refused.
@@ -933,13 +936,23 @@ Developer → Monitoring → Activity provides five views over existing Station 
 | Context | Latest statistics for a selected session with an assigned Agent and conversation identity. Engine observations and Station estimates are labeled separately. Missing conversations or unreported measurement sources do not produce a percentage. Occupancy is not token consumption. |
 | Routing | Recent consuming and serving inference receipts, using each reader's own bounds. |
 
+**Usage across Stations** compares up to five groups for the selected period
+by reported input and output tokens. Select a bar to see the counts. Open
+**Tokens & costs** for every group, including rows with missing
+token counts, reported costs and optional estimates. Use the arrows above the
+table to page through five groups at a time. On phones each value has its own
+label. **View receipts** opens individual records with separate reported costs
+and published-rate estimates. Open **Rate source** for tariff and route details.
+A reported amount comes from a usage record. An estimate needs token counts and
+matching rates. **Show estimates** controls whether estimates appear. No engine
+supplies a subscription fee allocation in this view. For actual charges, check
+the provider account.
+
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
-**Usage by agent** preview adds the Agent grouping. Use **New view** to save
-your period, measure, grouping, engine split, project filter and chart or
-table choice as a tab on this device. Each person has separate tabs for each
-Station, and re-pairing preserves them. While **Usage by agent** is off, saved
-Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
+**Usage by agent** preview adds the Agent grouping. Choose a period, then use
+**Show**, **Over**, **Split by** and **Filter** to adjust the current view.
+Switching tabs keeps the period and resets the other filters.
 
 With **Station Fleet** enabled, open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
@@ -962,9 +975,11 @@ provider allowance read. Muse Code uses its native account read. The plan
 describes the account today. Recorded costs and estimates describe usage in
 the selected period.
 
-Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
-Settings → This device → Chat to hide estimated amounts on this device. Engine
-account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
+Use **Show estimates** in Monitoring → Usage or open **Settings → Chat →
+Under each answer**, choose **Customize** and change **Estimated costs**.
+This choice follows your account on this Station. Without a personal account,
+it stays on this device. Engine account activity, Profile insights and Project
+Usage share this setting. Estimated amounts are marked **est.**
 Reported amounts keep their original currency or unit. When the header
 allowance preview is on, open the Station capsule to see the same provider
 allowance readings as Usage account meters.
@@ -1131,7 +1146,7 @@ is attribution, never a grant or a claim of personal lifetime totals.
 | Muse serve | Model-call input/output/cache figures, emitted as per-turn usage; the session's USD cost from `cumulative.cost` when Muse priced every call; context occupancy and window from `session/contextUsage` | Tokens use the wire `usage` object rather than `cumulative`; a `partial` cost is a lower bound and is not published; live 1.4.20 sent both a priced cost and the context window (1.4.18 on the probed provider sent no cost); child-work usage stays a separate projection |
 | Muse stdio | Completed work and other reported lifecycle facts | Its envelope supplies no token-usage event |
 | GitHub Copilot (SDK) engine (Feature Preview) | Input/output tokens of each model call, a subagent's calls included, plus cache read/write and reasoning tokens when reported, from `assistant.usage`, summed as per-turn usage | No cost figure: the SDK's `cost` is an experimental billing multiplier, not spend |
-| ACP, including ACP-backed engines | Reported context occupancy/window, an engine's own context percentage, costs in the engine's own unit, and per-turn tokens from the prompt answer's `usage` for an engine recorded reporting them (Antigravity) | Occupancy is not consumed tokens; a reported cost (an ISO currency or a vendor unit such as credits) is shown in conversation statistics as reported, one total per unit, never converted to USD, and usage receipts do not include it |
+| ACP, including ACP-backed engines | Reported context occupancy/window, an engine's own context percentage, costs in the engine's own unit, and per-turn tokens from the prompt answer's `usage` for an engine recorded reporting them (Antigravity) | Occupancy is not consumed tokens; a reported cost (an ISO currency or a vendor unit such as credits) is shown in Details › Usage as reported, one total per unit, never converted to USD, and usage receipts do not include it |
 | Station agent / direct model-provider chat | Saved messages and their recorded usage/estimates | Canonical relay joins use saved messages as primary; overlapping engine activity is separately disclosed |
 
 OpenCode native step model observations are available on local usage receipts.
@@ -1164,9 +1179,10 @@ Cache-only and total-only engine measurements count in token-reporting coverage.
 In **Usage across Stations**, select the coverage status to check each Station
 and provider. Unknown coverage means the source supplied no coverage details.
 Reported costs and estimates describe usage. Check your provider account for charges.
+Tokens used to generate summaries appear in compaction details, outside these totals.
 An empty receipt page leaves the window totals intact. Use **Next receipts**
-when available, even if the current page is empty. **Receipt drilldown**
-opens only when the page contains receipts.
+when available, even if the current page is empty. **View receipts**
+appears only when the page contains receipts.
 
 Local aggregate reads select at most 500 observations. A page selects at most 100.
 Reaching the aggregate limit produces partial coverage. Paired transfer applies
@@ -1235,7 +1251,7 @@ for capture provenance, current-authority checks and measurement limits.
 **Breakdown** is closed. Expand it to see this chat, its subagents and
 delegated tasks, with each task’s figures and whether they count toward
 the total. A measured zero stays visible. If the only cost is an estimate
-and you turn off **Show estimated costs**, the total says **Estimates hidden**.
+and you turn off **Estimated costs**, the total says **Estimates hidden**.
 
 Station reads the [conversation usage tree](../reference/session-api.md#conversation-usage-tree-get-conversationsconversationidusage-tree)
 and applies [these counting rules](../../packages/shared/src/thread-usage-tree.ts).
@@ -1289,14 +1305,18 @@ rate limit; an explicit retry can reauthorize it. This surface grants no access 
 
 Open **Profile → Operator breakdown** or, in the device preview,
 **Usage & insights → Breakdown**.
-Activity bars rank recorded messages and completed turns; **Tokens & costs** opens
-the full measurement table. The authorized local operator can inspect usage by engine or
+The bars compare messages and completed turns for the first five groups in
+the current order. Select a bar for reported input and output tokens. Open
+**Tokens & costs** to page through all matching groups. Filtering leaves the
+totals above the chart unchanged. The authorized local operator can inspect usage by engine or
 provider, model, person/principal, and UTC day. **Unknown / unallocated** keeps
 missing attribution visible. Identity comes from server-stamped events; saved
 message metadata cannot certify a person. Corrections and deletions change
 current totals. Ambiguous relay activity is shown separately and excluded from
-those totals. Token report counts preserve measured zero; a missing measurement
-shows a dash. Reported cost and recorded estimates stay separate.
+those totals. A measured zero stays visible. A dash marks a missing measurement.
+If a group has only a message count, the table explains the gap once for that
+group. Reported costs and estimates stay separate. Model details show the
+available input and output rates per 1K tokens separately from recorded cost.
 
 The instance read requires the runtime-bound home-possession local operator and
 is unavailable on hosted deployments or tenant workers. Ordinary analytics and
@@ -1391,13 +1411,43 @@ If you have dashboards, alerts, saved queries, or cardinality groupings keyed on
 
 It remains a stable **pseudonymous** installation identifier: consistent within your collector, so per-install grouping still works. It is not "anonymous" in a sense implying unlinkability inside a store that also holds other data about that install.
 
-This is not the complete SDK resource inventory. The pinned Node SDK defaults
-to environment, process, and host detectors unless its detector configuration
-is overridden. Those can add host name/ID, process owner, executable and command
-arguments. A random installation ID does not remove those other fields.
-Inspect the effective SDK configuration and emitted resource before making a
-claim about identity linkage. This audit inspected the pinned implementation;
-it did not read real detector values or send them to a collector.
+Besides these two, a payload's resource carries `service.name` (from
+`OTEL_SERVICE_NAME`), the SDK's own `telemetry.sdk.language`,
+`telemetry.sdk.name` and `telemetry.sdk.version`, and whatever you name yourself
+in `OTEL_RESOURCE_ATTRIBUTES`. Station does not add the computer's name, the
+login name or the command line. It names its resource detectors itself, so
+`OTEL_NODE_RESOURCE_DETECTORS` has no effect; to add a field, put it in
+`OTEL_RESOURCE_ATTRIBUTES`. The
+[resource field test](../../src-server/__tests__/telemetry-resource-fields.test.ts)
+reads the complete list from what the real SDK sends to a loopback collector.
+Collectors and dashboards that group by `host.name` or a `process.*` field no
+longer receive it from Station.
+
+### What a request record says
+
+A trace is made of request records. Each says which kind of request it was, how
+it ended and how long it took, and nothing else about it. Station builds this
+list itself before a record leaves, so every collector gets the same:
+
+| Record | What it carries |
+| --- | --- |
+| A request to Station | Method, status and the route pattern, such as `GET /api/projects/:slug/files`. An address Station does not have carries the method only. |
+| A request Station sends | Method, status, and the host and port it went to. For an AWS call, the service and operation names. |
+| A chat turn | The Agent's name, the names of the tools it called, and token counts. |
+| An error | Its kind, such as `TypeError`, not its text. |
+| A step the Agent framework records itself | The framework's name, how it ended and the kind of an error. |
+
+The path as it was called, its query, the caller's address, the name Station was
+called by and the browser's name are not sent. Agent and tool names are names you
+or a plugin chose, so choose them knowing they are sent. The
+[request record test](../../src-server/__tests__/telemetry-span-privacy.test.ts)
+sends requests with made-up private values and reads what arrives;
+[the list itself](../../src-server/telemetry-request-records.ts) names what is
+kept.
+
+Measurements are separate. They carry the labels their call sites give them, and
+some of those are names: Agent, tool, tool server, skill, plugin and model. They
+count what is used. A Project's name is not among them.
 
 ## Local Event History and Retention
 
@@ -1538,7 +1588,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.cost.estimated` | Positive primary-chat estimates with supported pricing; not total provider spending | `agent`, `plugin` |
 | <a id="plugins"></a>`station.plugin.installs`, `station.plugin.uninstalls`, `station.plugin.updates`, `station.plugin.settings_updates` | Their plugin lifecycle/settings operations | `plugin` |
 | <a id="crud-operations"></a>`station.agent.operations` | Agent route and service operations | `op` or `operation`, sometimes `agent` |
-| `station.project.operations` | Project route and service operations | `op` or `operation`, sometimes `project`, `outcome`, `source` |
+| `station.project.operations` | Project route and service operations | `op` or `operation`, sometimes `outcome`, `source` |
 | `station.tool.definitions.operations` | Tool-definition management, separate from tool execution | `op` |
 | <a id="providers--infrastructure"></a>`station.provider.operations` | Provider management and adapter outcomes | `op` or `operation`, plus `type`, `provider`, `reason`, `model_options`, `outcome`, `status` where supplied |
 | `station.notification.operations` | Notification service/route operations | `op` |
@@ -1564,7 +1614,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.auth.operations` | Auth status, renewal and user search operations | `operation` |
 | `station.filetree.operations` | Filesystem route and file-tree/preview service operations | `op` or `operation`, sometimes `outcome` |
 | `station.registry.operations` | Registry operations | `operation`, with `outcome`, `source`, `item` where supplied |
-| <a id="skills"></a>`station.skill.discoveries` | Discovery passes; the discovered count is an attribute | `count`, `projectSlug` |
+| <a id="skills"></a>`station.skill.discoveries` | Discovery passes; the discovered count is an attribute | `count`, `scope` (`project` or `global`) |
 | `station.skill.activations` | `activate_skill` tool calls, including failed reads; not proof an Agent executed a skill | `skill` |
 | <a id="other"></a>`station.analytics.operations` | Analytics route operations | `op` |
 | `station.bedrock.operations` | Model catalog and Bedrock operations | `op` |
@@ -1729,7 +1779,7 @@ That call neither forces it to be a root span nor makes it the active context.
 exist and an active span is available; the code does not establish that every
 such event belongs to the new chat span. Other engines have their own paths.
 The stream owner settles its span once after finalization. A thrown stream or
-finalization error is recorded as ERROR, with the exception on the source
+finalization error is recorded as ERROR, with the kind of error on the source
 span. A terminal stream reason of `error` is also ERROR. A normally drained
 invocation is OK. Confirmed client cancellation and
 requests that never enter the agent remain unset. The Collector's trace
@@ -1740,7 +1790,6 @@ The conditional event write looks like this:
 ```ts
 trace.getActiveSpan()?.addEvent('tool-call', {
   ...(chunk.toolName ? { 'tool.name': chunk.toolName } : {}),
-  'tool.call_id': chunk.toolCallId,
 });
 ```
 
@@ -1923,7 +1972,8 @@ contract a producer implements:
    [API reference](../reference/api.md#telemetry-ingest) gives the remedy).
 5. **Rotation.** Create a new token, point the producer at it, then revoke the
    old one with `station telemetry producers revoke <name>`. Revocation and
-   expiry take effect on the next request.
+   expiry take effect on the next request. A token made from a paired device
+   also ends when that device is removed or given another owner.
 
 Session, conversation, trace, tool-call and event ids, the agent slug and the
 engine a producer reports are stored as `producer:<token name>:<value>`, so a
@@ -1940,7 +1990,11 @@ nothing and is refused on every other route.
 ### Consuming Events
 
 **Live stream:** `GET /monitoring/events` without a time bound streams current
-events. It does not provide the canonical orchestration stream's durable replay
+events. Station rechecks the caller's identity and access before each row and
+ends the stream if either changes. Only the operator in person may select
+another person's rows with `userId` or `x-user-id`. An agent reads its Session
+owner's rows. Members see no Station-wide Agent roster or metrics.
+The stream does not provide the canonical orchestration stream's durable replay
 contract. The Monitoring view subscribes through its own context and filters
 its projection.
 

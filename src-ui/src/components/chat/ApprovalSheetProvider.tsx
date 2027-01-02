@@ -510,6 +510,7 @@ export function ApprovalSheetProvider({
             <LazyBoundary
               key={key}
               load={loadInputRequest}
+              surface={{ id: 'request', label: 'this request' }}
               pending={null}
               componentProps={{ request, withinReview: mobile }}
             />
@@ -523,7 +524,7 @@ export function ApprovalSheetProvider({
                 {question && description?.agent
                   ? `${description.agent} also asked a question`
                   : question
-                    ? 'Question'
+                    ? attentionWord('answer')
                     : 'Request'}
                 {title && ` · ${title}`}
                 {' · '}

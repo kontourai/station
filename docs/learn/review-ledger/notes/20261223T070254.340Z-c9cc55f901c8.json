@@ -1,0 +1,7 @@
+{
+  "revision": "ab05c78c1a1cb6a5f3eb9d2e0915cd0ad33dbc98",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Read every reference this page makes to the notification delivery page. It relies on that page for how automation notices are delivered. The edit there only describes what happens when the notice code itself fails to download, so nothing here changes.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]}
+  ]
+}

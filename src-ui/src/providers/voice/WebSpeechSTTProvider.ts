@@ -5,6 +5,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import { ListenerManager } from '@kontourai/station-sdk';
 
+import { captureRefused, DICTATION_REASONS } from './speechChoice';
 import type { CallInputOptions } from './voiceActivity';
 
 // What each recognizer error needs from the person. Anything else keeps the
@@ -96,6 +97,10 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
 
   startListening(opts?: CallInputOptions): void {
     const SpeechRec = recognitionConstructor();
+    if (captureRefused()) {
+      this._setError(DICTATION_REASONS.off);
+      return;
+    }
     if (!SpeechRec || !this.isSupported) return;
 
     this.cancelListening();

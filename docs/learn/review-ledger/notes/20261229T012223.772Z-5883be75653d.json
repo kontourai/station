@@ -1,0 +1,21 @@
+{
+  "revision": "4f5a13f56819cae7dc137350760184b7960c53e9",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the new pattern to the prior fold implementation across every single UTF-16 code unit before a Markdown closing marker. The escape spelling matches the same input characters. It draws no new UI glyph. The guide, shared channel boundary and historical Plan example still apply.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Inspected the same mounted disclosure case for ordinary, full-width and Arabic question marks. It checks the manual fold and confirms that the text creates no input request. The design still describes presentation only.","inputs":["src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx"]}
+  ]
+}

@@ -11,8 +11,10 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
+import { importRetry } from './scripts/vite-import-retry';
 import { managedPolicyHost } from './scripts/vite-managed-host';
 import { offlineShell } from './scripts/vite-offline-shell';
+import { stationStartPacks } from './scripts/vite-start-packs';
 import { thirdPartyLicenses } from './scripts/vite-third-party-licenses';
 import { sharedShikiGrammars, uiAssetDelivery } from './scripts/vite-ui-assets';
 import tauriConfig from './src-desktop/tauri.conf.json';
@@ -344,6 +346,7 @@ export default defineConfig(({ command, mode }) => {
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),
+      stationStartPacks(path.resolve(__dirname, 'src-ui')),
       sharedShikiGrammars(),
       ...(mode === 'native'
         ? []
@@ -360,6 +363,7 @@ export default defineConfig(({ command, mode }) => {
             }),
           ]),
       thirdPartyLicenses(),
+      importRetry(),
       uiAssetDelivery({ precompress: mode !== 'native' }),
       tailwindcss(),
       react(),
@@ -490,12 +494,19 @@ export default defineConfig(({ command, mode }) => {
         ]),
     },
     build: {
+      // `scripts/vite-station-parts.mjs` preloads files and loads each one by
+      // other means if that fails, so Vite's polyfill has nothing to add.
+      modulePreload: { polyfill: false },
       manifest: true,
       sourcemap: process.env.STATION_JOURNEY_PROFILE_DIR ? 'hidden' : false,
       outDir: `../${process.env.STATION_BUILD_UI_DIR || 'dist-ui'}`,
       emptyOutDir: true,
       rollupOptions: {
         onwarn(warning, warn) {
+          // Files that import each other can run in the wrong order: then the
+          // page stays white. `scripts/vite-start-packs.ts` places the files.
+          if (warning.code === 'CIRCULAR_CHUNK')
+            throw new Error(`UI build: ${warning.message}`);
           if (warning.message.includes('will end up in different chunks')) {
             throw new Error(
               `UI build contains a cross-chunk cycle: ${warning.message}`,

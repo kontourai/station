@@ -1,0 +1,11 @@
+{
+  "revision": "b6dd8062771f3209e55ffddc7d22fd806ed462aa",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The Inbox bell moved from HeaderActions to HeaderBell with the same button, label, count and open/close behaviour. The connection chip, Help and overflow menu that these pages describe were not changed.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The Inbox bell moved from HeaderActions to HeaderBell with the same button, label, count and open/close behaviour. The connection chip, Help and overflow menu that these pages describe were not changed.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The Inbox bell moved from HeaderActions to HeaderBell with the same button, label, count and open/close behaviour. The connection chip, Help and overflow menu that these pages describe were not changed.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

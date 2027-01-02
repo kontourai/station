@@ -21,8 +21,10 @@ const app = `
   import { PageFrame } from './src-ui/src/components/page-frame';
   import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
   import { TaskRoomHeader, TaskRoomRail } from './src-ui/src/views/task-workspace/TaskRoomPage';
+  import { setStreamConnectionState } from './src-ui/src/hooks/orchestration/streamConnectionState';
   import './src-ui/src/views/TaskWorkspaceView.css';
   import './src-ui/src/views/project-page/ProjectTasksSection.css';
+  window.stream = setStreamConnectionState;
   const task = {
     id: 'fixture-task', projectId: 'fixture-project', title: 'Review the release checklist',
     description: '', createdBy: 'operator', priority: 'normal', status: 'review',
@@ -111,6 +113,12 @@ async function taskLayoutPage(width = 390) {
             `,
             ProjectTaskRoomPresence:
               'export const ProjectTaskRoomPresence = () => null;',
+            ProjectTaskRoomContext: `
+              import { useSyncExternalStore } from 'react';
+              const room = { presenceError: "Others can't see that you're here.", retryPresence: () => { window.retried = true; } };
+              const subscribe = (listen) => { addEventListener('presence', listen); return () => removeEventListener('presence', listen); };
+              export const useProjectTaskRoomContext = () => useSyncExternalStore(subscribe, () => window.refused ? room : null);
+            `,
             'project-task-rooms': `
               export const useProjectTaskRoomDocumentQuery = () => ({
                 data: { kind: 'snapshot', text: '# Goal\\nPrepare the release.\\n\\n## Done when\\n- [ ] Keep the release checklist' },
@@ -123,7 +131,7 @@ async function taskLayoutPage(width = 390) {
           builder.onResolve(
             {
               filter:
-                /(?:ProjectTaskRoomPresence|@kontourai\/station-sdk\/(?:project-task-rooms|project-access|project-shared-tasks))$/,
+                /(?:ProjectTaskRoomPresence|ProjectTaskRoomContext|@kontourai\/station-sdk\/(?:project-task-rooms|project-access|project-shared-tasks))$/,
             },
             (args) => {
               const name = args.path.split('/').at(-1) ?? '';
@@ -131,6 +139,14 @@ async function taskLayoutPage(width = 390) {
                 (name === 'project-access' ||
                   name === 'project-shared-tasks') &&
                 basename(args.importer) !== 'ProjectTaskSharingControl.tsx'
+              )
+                return;
+              if (
+                name === 'ProjectTaskRoomContext' &&
+                ![
+                  'ProjectTaskRoomPresenceNotice.tsx',
+                  'TaskRoomPage.tsx',
+                ].includes(basename(args.importer))
               )
                 return;
               if (
@@ -190,10 +206,9 @@ async function expectAppLink(page: Page, name: string) {
   expect(style.slice(0, 2)).toEqual(style.slice(2));
 }
 
-test('the worktree branch fits in both the Task header and Board card at phone and desktop widths', async () => {
+test('the worktree branch fits in the Board card at phone and desktop widths', async () => {
   const { browser, page, errors } = await taskLayoutPage();
   try {
-    const header = page.locator('.task-room-attention');
     const lane = page.getByRole('region', { name: 'In review', exact: true });
     await lane.getByText(branch, { exact: true }).waitFor();
     const out = process.env.STATION_TASK_HEADER_SCREENSHOTS;
@@ -205,6 +220,20 @@ test('the worktree branch fits in both the Task header and Board card at phone a
       await page
         .locator(`.project-task-board[data-layout="${layout}"]`)
         .waitFor();
+      if (layout === 'board') {
+        const headings = await page
+          .locator(
+            '.project-task-board__lane-header, .project-task-board__shelf > button',
+          )
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const style = getComputedStyle(node);
+              return [style.fontSize, style.fontWeight];
+            }),
+          );
+        expect(headings).toHaveLength(7);
+        expect(headings).toEqual(Array(7).fill(headings[0]));
+      }
       if (width === 320) {
         await page.evaluate(() => {
           document.documentElement.dataset.density = 'compact';
@@ -229,7 +258,7 @@ test('the worktree branch fits in both the Task header and Board card at phone a
           await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
         }
       }
-      for (const [name, surface] of Object.entries({ header, lane })) {
+      for (const [name, surface] of Object.entries({ lane })) {
         const label = surface.getByText(branch, { exact: true });
         const row = await surface.boundingBox();
         if (!row) throw new Error(`Missing ${name} at ${width}px`);
@@ -277,18 +306,23 @@ test('on a phone the status and actions meet the touch floor and the selected la
       page.getByRole('button', { name: 'Task actions' }).boundingBox(),
     ]);
     expect(statusBox?.height).toBeGreaterThanOrEqual(44);
-    expect(statusBox?.width).toBeGreaterThan(160);
+    // As wide as its words, all of them readable. The title needs the rest.
+    expect(statusBox?.width).toBeGreaterThanOrEqual(44);
+    expect(statusBox?.width).toBeLessThan(160);
+    expect(
+      await status.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
     expect(shareBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.y).toBe(statusBox?.y);
     expect(actionsBox?.width).toBeGreaterThanOrEqual(44);
-    const headerPr = page
-      .locator('.task-room-attention')
+    const pullRequest = page
+      .getByRole('region', { name: 'In review', exact: true })
       .getByRole('button', { name: 'PR #12 · Ready to merge' });
-    const headerPrBox = await headerPr.boundingBox();
-    expect(headerPrBox?.height).toBeGreaterThanOrEqual(44);
-    expect(headerPrBox?.width).toBeGreaterThanOrEqual(44);
+    const pullRequestBox = await pullRequest.boundingBox();
+    expect(pullRequestBox?.height).toBeGreaterThanOrEqual(44);
+    expect(pullRequestBox?.width).toBeGreaterThanOrEqual(44);
     expect(
-      await headerPr.evaluate(
+      await pullRequest.evaluate(
         (button) => getComputedStyle(button).borderTopWidth,
       ),
     ).toBe('0px');
@@ -340,6 +374,116 @@ test('on a phone the status and actions meet the touch floor and the selected la
   }
 }, 60_000);
 
+test('a refused presence sits below the Task controls without moving them', async () => {
+  const { browser, page, errors } = await taskLayoutPage();
+  try {
+    const controls = [
+      page.getByRole('button', {
+        name: 'Status: In review. Change status',
+      }),
+      page.getByRole('button', { name: 'Share', exact: true }),
+      page.getByRole('button', { name: 'Task actions' }),
+    ];
+    await controls[0].waitFor();
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      // React swaps the header's layout just after the resize.
+      await page
+        .locator(
+          width > 768
+            ? '.task-room-header-controls:not([data-phone])'
+            : '.task-room-header-controls[data-phone]',
+        )
+        .waitFor();
+      const boxes = () =>
+        Promise.all(controls.map((control) => control.boundingBox()));
+      // Where it is. What is still loading there has its own height.
+      const below = async () => {
+        const box = await page
+          .locator('.task-room-header-notices ~ *')
+          .first()
+          .boundingBox();
+        return box && { x: box.x, y: box.y, width: box.width };
+      };
+      const before = await boxes();
+      const belowBefore = await below();
+      await page.evaluate(
+        'window.refused = true; dispatchEvent(new Event("presence"))',
+      );
+      const alert = page.locator('.task-room-presence-notice [data-tone]');
+      await alert.getByText("Others can't see that you're here.").waitFor();
+      expect(await boxes(), `${width}px: controls stay put`).toEqual(before);
+      expect(await below(), `${width}px: the page stays put`).toEqual(
+        belowBefore,
+      );
+      const notice = (await alert.boundingBox())!;
+      for (const box of before)
+        expect(notice.y, `${width}px: below the controls`).toBeGreaterThan(
+          box!.y + box!.height - 1,
+        );
+      expect(notice.x + notice.width).toBeLessThanOrEqual(width);
+      const retry = alert.getByRole('button', { name: 'Try now' });
+      expect(
+        Math.round((await retry.boundingBox())!.height),
+      ).toBeGreaterThanOrEqual(44);
+      await controls[2].focus();
+      await page.keyboard.press('Tab');
+      expect(
+        await retry.evaluate((node) => node === document.activeElement),
+        `${width}px: Try now follows the controls`,
+      ).toBe(true);
+      await page.keyboard.press('Enter');
+      expect(await page.evaluate('window.retried')).toBe(true);
+      await page.evaluate(
+        'window.refused = false; window.retried = false; dispatchEvent(new Event("presence"))',
+      );
+      await alert.waitFor({ state: 'detached' });
+      expect(await boxes()).toEqual(before);
+
+      // Live updates fall behind, then are current again.
+      await page.evaluate(
+        "window.stream('', 'caught-up', 1); window.stream('', 'interrupted', 2); window.stream('', 'receiving', 3)",
+      );
+      const behind = page.locator('.task-room-stream-notice [data-tone]');
+      await behind.getByText('Catching up…').waitFor();
+      expect(await below(), `${width}px: the page stays put`).toEqual(
+        belowBefore,
+      );
+      expect(await boxes()).toEqual(before);
+      const box = (await behind.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // One line high, below every control, and a press goes through it.
+      expect(box.height, `${width}px: one line`).toBeLessThan(40);
+      for (const control of before)
+        expect(box.y).toBeGreaterThan(control!.y + control!.height - 1);
+      expect(
+        await behind.evaluate((node) => getComputedStyle(node).pointerEvents),
+      ).toBe('none');
+      const shots = process.env.TASK_NOTICE_SHOTS;
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-behind.png`);
+      // Both at once: the one with a next step, and nothing over its button.
+      await page.evaluate(
+        'window.refused = true; dispatchEvent(new Event("presence"))',
+      );
+      await alert.waitFor();
+      expect(await behind.count()).toBe(0);
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-presence.png`);
+      await page.evaluate(
+        'window.refused = false; dispatchEvent(new Event("presence"))',
+      );
+      await behind.waitFor();
+      await page.evaluate("window.stream('', 'caught-up')");
+      await behind.waitFor({ state: 'detached', timeout: 15_000 });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
 test('the Share reason stays inside 390 px without resizing the Task header', async () => {
   const { browser, page, errors } = await taskLayoutPage();
   try {
@@ -382,7 +526,7 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
   }
 }, 60_000);
 
-test('the 360 px lane picker keeps labels and counts apart and can reach Done', async () => {
+test('phone lane counts stay readable and Done opens by touch and keyboard', async () => {
   const { browser, page, errors } = await taskLayoutPage(360);
   try {
     const picker = page.getByRole('group', { name: 'Task lanes' });
@@ -396,6 +540,8 @@ test('the 360 px lane picker keeps labels and counts apart and can reach Done', 
         return {
           left: button.left,
           right: button.right,
+          top: button.top,
+          bottom: button.bottom,
           labelRight: label.right,
           countLeft: count.left,
           countRight: count.right,
@@ -406,54 +552,111 @@ test('the 360 px lane picker keeps labels and counts apart and can reach Done', 
     for (const [index, item] of layout.entries()) {
       expect(item.labelRight).toBeLessThan(item.countLeft);
       expect(item.countRight).toBeLessThan(item.right);
-      if (index)
-        expect(item.left).toBeGreaterThanOrEqual(layout[index - 1].right);
+      for (const previous of layout.slice(0, index)) {
+        expect(item.top >= previous.bottom || item.left >= previous.right).toBe(
+          true,
+        );
+      }
     }
-    await page.getByRole('button', { name: 'Done · 0' }).click();
-    expect(
-      await page
-        .getByRole('region', { name: 'Done', exact: true })
-        .getByText('Nothing here')
-        .isVisible(),
-    ).toBe(true);
+    const done = picker.getByRole('button', { name: 'Done · 0' });
+    await done.tap();
+    const underlined = await picker.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button);
+        return (
+          Number.parseFloat(style.borderBottomWidth) > 0 &&
+          style.borderBottomColor !== 'rgba(0, 0, 0, 0)'
+        );
+      }),
+    );
+    expect(underlined).toEqual([false, false, false, true]);
+    const doneLane = page.getByRole('region', { name: 'Done', exact: true });
+    await expect
+      .poll(() =>
+        doneLane.evaluate((lane) => {
+          const rect = lane.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth;
+        }),
+      )
+      .toBe(true);
+    expect(await doneLane.getByText('Nothing here').isVisible()).toBe(true);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(360);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const first = picker.getByRole('button', { name: 'To do · 0' });
+    await first.tap();
+    expect(
+      await picker.evaluate((strip) => strip.scrollWidth - strip.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await picker.getByRole('button', { name: 'In review · 1' }).focus();
+    await page.keyboard.press('Tab');
+    expect(
+      await done.evaluate((button) => button === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => done.getAttribute('aria-pressed')).toBe('true');
+
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect
+        .poll(() =>
+          done.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            const strip = button.closest('fieldset')!.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring =
+              Number.parseFloat(style.outlineWidth) +
+              Number.parseFloat(style.outlineOffset);
+            return (
+              button === document.activeElement &&
+              ring > 0 &&
+              rect.right + ring <= strip.right &&
+              rect.bottom + ring <= strip.bottom &&
+              button.contains(
+                document.elementFromPoint(
+                  rect.right - 4,
+                  rect.top + rect.height / 2,
+                ),
+              )
+            );
+          }),
+        )
+        .toBe(true);
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 }, 60_000);
 
-test('the Goal card matches the Overview heading and uses the shared body inset', async () => {
+test('the goal stands on the page itself, and its links start where its words do', async () => {
   const { browser, page, errors } = await taskLayoutPage(1440);
   try {
-    const goal = page.getByRole('heading', { name: 'Goal', exact: true });
-    const activity = page.getByRole('heading', {
-      name: 'Activity',
-      exact: true,
-    });
     const text = page.getByText('Prepare the release.', { exact: true });
     await text.waitFor();
-    const headingStyle = (element: Element) =>
-      getComputedStyle(element).fontSize;
-    expect(await goal.evaluate(headingStyle)).toBe(
-      await activity.evaluate(headingStyle),
-    );
-    const gap = await text.evaluate((paragraph) => {
-      const card = paragraph.closest('[data-page-section]');
-      const header = card?.querySelector('.page-section__header');
-      const body = card?.querySelector('.page-section__body');
-      if (!header || !body)
-        throw new Error('Goal card header or body is missing');
-      return {
-        actual:
-          paragraph.getBoundingClientRect().top -
-          header.getBoundingClientRect().bottom,
-        inset: Number.parseFloat(getComputedStyle(body).paddingTop),
-      };
-    });
-    expect(gap.actual).toBeCloseTo(gap.inset, 0);
+    expect(
+      await text.evaluate((goal) => goal.closest('[data-page-section]')),
+    ).toBeNull();
+    // Still a heading for whoever goes from heading to heading.
+    expect(
+      await page.getByRole('heading', { name: 'Goal', exact: true }).count(),
+    ).toBe(1);
+    expect(await page.getByText('0 of 1', { exact: true }).count()).toBe(1);
+    const edit = page.getByRole('button', { name: 'Edit plan' });
+    const start = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect().left;
+    };
+    expect(
+      Math.abs((await edit.evaluate(start)) - (await text.evaluate(start))),
+    ).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

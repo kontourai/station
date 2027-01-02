@@ -46,24 +46,6 @@
 .settings__save-btn:hover:not(:disabled) {
   opacity: 0.85;
 }
-.settings__secondary-btn {
-  padding: 0.5rem 1rem;
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  font-family: var(--font-sans);
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 0.375rem;
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast),
-    color var(--motion-fast);
-}
-.settings__secondary-btn:hover {
-  border-color: var(--accent-primary);
-  color: var(--text-primary);
-}
 
 /* ── Error Banner ── */
 .settings__error {
@@ -230,6 +212,14 @@
   margin-top: 0;
 }
 
+/* Grow the hit area into the space between fields without stretching the hint. */
+.agent-defaults__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  margin-block: min(0px, calc((1lh - var(--touch-target-min, 0px)) / 2));
+}
+
 /* ── Core Update Status ── */
 .settings__update-msg--warning {
   color: var(--warning-text);
@@ -270,12 +260,6 @@
 .settings__export-row {
   display: flex;
   gap: 0.5rem;
-}
-.settings__import-label {
-  cursor: pointer;
-}
-.settings__diagnostics-download {
-  white-space: nowrap;
 }
 .settings__diagnostics-status {
   margin-top: 1rem;
@@ -384,6 +368,26 @@
   padding: 0 0 var(--k-space-2);
   border-bottom: 0;
 }
+.settings__profile-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-bottom: var(--k-space-4);
+}
+.settings__portrait {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--st-surface);
+  font-weight: 600;
+}
+.settings__portrait:not(:has(img)) {
+  border: 1px solid var(--k-line);
+}
 .settings__section-note {
   margin: 0;
   padding: var(--k-space-3) 0;
@@ -421,6 +425,7 @@
   border-top: 1px solid var(--k-line);
 }
 .settings__section > .page-section__body > .page-row {
+  --page-row-end: 0px;
   padding-bottom: 0;
   border-bottom: 0;
 }
@@ -528,6 +533,7 @@
 .settings__toggle-row {
   display: flex;
   width: 100%;
+  min-height: var(--touch-target-min, var(--st-control-h));
   align-items: center;
   gap: 0.75rem;
   padding: 0.65rem 0.75rem;
@@ -539,6 +545,10 @@
   font: inherit;
   text-align: left;
   transition: border-color var(--motion-fast);
+}
+/* With Details open the switch stays beside its name. */
+.settings__toggle-row:has(.settings__help-details) {
+  align-items: flex-start;
 }
 .settings__toggle-row:hover {
   border-color: var(--accent-primary);
@@ -573,23 +583,14 @@
   margin-top: 0.25rem;
 }
 
-/* ── Context Provider Toggles ── */
-.context-provider-section {
-  margin-bottom: 1rem;
-}
-/* Group label over the toggle list — subordinate to the toggles' own names,
-   which keep --text-primary below. */
-.context-provider-section__label {
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  margin-bottom: 0.5rem;
-  color: var(--text-secondary);
-}
 /* ── Template Variables ── */
 .settings__vars {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+.settings__vars > .button {
+  align-self: flex-start;
 }
 .settings__var-row {
   display: grid;
@@ -609,39 +610,6 @@
 }
 .settings__var-row select {
   font-family: inherit;
-}
-.settings__var-remove {
-  padding: 0.3rem 0.5rem;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  background: transparent;
-  color: var(--error-text);
-  border: 1px solid color-mix(in srgb, var(--error-text) 25%, transparent);
-  border-radius: 0.25rem;
-  cursor: pointer;
-  transition: background var(--motion-fast);
-}
-.settings__var-remove:hover {
-  background: color-mix(in srgb, var(--error-text) 10%, transparent);
-}
-.settings__var-add {
-  padding: 0.35rem 0.75rem;
-  font-size: var(--k-text-sm);
-  font-weight: 500;
-  background: transparent;
-  color: var(--text-secondary);
-  border: 1px dashed var(--border-primary);
-  border-radius: 0.25rem;
-  cursor: pointer;
-  margin-top: 0.25rem;
-  align-self: flex-start;
-  transition:
-    border-color var(--motion-fast),
-    color var(--motion-fast);
-}
-.settings__var-add:hover {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
 }
 
 /* ── Built-in Variables Reference ── */
@@ -687,41 +655,6 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.settings__update-btn {
-  padding: 0.4rem 0.75rem;
-  font-size: var(--k-text-md);
-  font-weight: 500;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  border: 1px solid;
-  transition: opacity var(--motion-fast);
-}
-.settings__update-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.settings__update-btn--check {
-  background: transparent;
-  color: var(--text-secondary);
-  border-color: var(--border-primary);
-}
-.settings__update-btn--check:hover:not(:disabled) {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-}
-.settings__update-btn--apply {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border-color: var(--accent-primary);
-}
-/* The global `button:hover` background outranks the single-class rule above;
-   without these the hovered apply button turned dark with dark-on-accent
-   text, reading as disabled. */
-.settings__update-btn--apply:hover:not(:disabled) {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  opacity: 0.85;
-}
 .settings__update-meta {
   font-size: var(--st-meta);
   color: var(--k-text-muted);
@@ -743,23 +676,13 @@
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-primary);
 }
-.settings__danger-btn {
-  padding: 0.4rem 0.75rem;
-  font-size: var(--k-text-md);
-  font-weight: 600;
-  background: transparent;
-  color: var(--error-text);
-  border: 1px solid color-mix(in srgb, var(--error-text) 30%, transparent);
-  border-radius: 0.25rem;
-  cursor: pointer;
-  transition: background var(--motion-fast);
-}
-.settings__danger-btn:hover {
-  background: color-mix(in srgb, var(--error-text) 8%, transparent);
-}
 
 /* ── Floating Save Pill ── */
-.settings__save-pill {
+/* It floats over the page's end: the last row can still be scrolled clear of it. */
+.settings--unsaved {
+  padding-bottom: 5.5rem;
+}
+.settings__save-bar {
   position: fixed;
   /* archive#1831: the pill must clear the chat dock at ANY dock height — the
      dock is resizable, so a fixed offset cannot work. `--dock-slot-size` is
@@ -772,6 +695,21 @@
   bottom: calc(1.5rem + var(--safe-bottom, 0px) + var(--dock-slot-size, 0px));
   left: 50%;
   transform: translateX(-50%);
+  z-index: var(--layer-floating-action);
+  display: flex;
+  justify-content: center;
+  width: min(34rem, calc(100vw - 2 * var(--k-space-3)));
+  /* The empty bar lets presses through, and never takes the veil that a scene
+     lays behind each part of a page. */
+  pointer-events: none;
+  background: none;
+}
+/* A refused save says so on the bar, and grows up over the page. */
+.settings__save-bar .attached-notice {
+  inset-block-end: calc(100% + var(--k-space-2));
+}
+.settings__save-pill {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -780,17 +718,16 @@
   border: 1px solid var(--border-primary);
   border-radius: 2rem;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
-  z-index: var(--layer-floating-action);
   animation: settings-pill-in var(--motion-base) var(--ease-out);
 }
 @keyframes settings-pill-in {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(8px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateY(0);
   }
 }
 .settings__save-pill-text {
@@ -821,8 +758,8 @@
   font-size: var(--k-text-md);
   font-weight: 600;
   font-family: var(--font-sans);
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
   border: none;
   border-radius: 1rem;
   cursor: pointer;
@@ -832,7 +769,9 @@
   opacity: 0.4;
   cursor: default;
 }
+/* The global button hover would turn it white under its white label. */
 .settings__save-pill-btn:hover:not(:disabled) {
+  background: var(--st-accent);
   opacity: 0.85;
 }
 
@@ -882,7 +821,11 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.75rem 0;
+  /* A row with a line under it, not the box a plain button gets. */
+  border: 0;
   border-bottom: 1px solid var(--border-primary);
+  border-radius: 0;
+  background: none;
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -916,10 +859,28 @@
 .settings__notif-subscribe {
   margin-top: 0.5rem;
 }
+.settings__notif-subscribe .button--small {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
 .settings__notif-subscribed {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+/* What a switch's own line says stands under its words, clear of its frame. */
+.settings__toggle-row ~ .settings__notif-subscribed {
+  margin-block-start: var(--k-space-2);
+  padding-inline: 0.75rem;
+}
+.settings__notif-subscribed > .settings__toggle-desc {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-wrap: balance;
+}
+.settings__notif-subscribed > .button {
+  flex: none;
+  white-space: nowrap;
 }
 .settings__notif-status {
   font-size: var(--k-text-sm);
@@ -956,24 +917,23 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--k-space-3) var(--k-space-5);
 }
+.settings__device-alerts.disclosure-toggle {
+  min-height: var(--touch-target-min, var(--st-control-h));
+  font-size: var(--k-text-md);
+  font-weight: 500;
+}
 .settings__notification-delivery {
   display: grid;
   gap: var(--k-space-3);
   margin-bottom: var(--k-space-4);
 }
-.settings__notification-field,
-.settings__notification-sound {
+.settings__notification-field {
   display: grid;
   gap: var(--k-space-2);
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--st-body);
 }
-.settings__notification-sound {
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 45%);
-  align-items: center;
-}
-
 /* ── Form help block ── */
 .settings__form-help-block {
   margin-top: 0.5rem;
@@ -995,7 +955,7 @@
 /* ── Mobile touch targets ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .settings__section .page-row:not(.page-row--control-inline) {
-    flex-direction: column;
+    flex-flow: column;
     align-items: stretch;
   }
   .settings__section
@@ -1043,6 +1003,16 @@
     .page-row__control {
     display: flex;
     align-self: center;
+  }
+  .settings__section .account-sharing .page-row:has([role="switch"]) {
+    .page-row__description,
+    .page-row__aside {
+      grid-column: 1 / -1;
+    }
+    .page-row__aside {
+      grid-row: 3;
+      justify-content: space-between;
+    }
   }
   /* A write's outcome chip goes on its own line under the description: the
      switch stays where it was and the description keeps its width. */
@@ -1119,22 +1089,12 @@
     width: 100%;
     min-height: 44px;
   }
-  .settings__var-remove {
-    justify-self: stretch;
-    width: 100%;
-  }
 
   .settings__provenance-list {
     grid-template-columns: minmax(0, 1fr);
   }
   .settings__save-pill-discard,
   .settings__save-pill-btn,
-  .settings__secondary-btn,
-  .settings__import-label,
-  .settings__update-btn,
-  .settings__danger-btn,
-  .settings__var-remove,
-  .settings__var-add,
   .settings__env-toggle {
     min-height: 44px;
     display: inline-flex;
@@ -1152,16 +1112,9 @@
      edges. Span (almost) the full width and let the label flex/truncate while
      the action buttons stay tappable. */
   .settings__save-pill {
-    left: 0.75rem;
-    right: 0.75rem;
-    transform: none;
-    max-width: none;
+    flex: 1;
     box-sizing: border-box;
     justify-content: flex-end;
-    /* The shared entrance keyframe slides in via translateX(-50%); that conflicts
-       with the full-width left/right anchoring used on mobile, so drop the
-       animation here and let the pill simply appear in place. */
-    animation: none;
   }
   .settings__save-pill-text {
     flex: 1;
@@ -1275,6 +1228,14 @@
   color: var(--text-primary);
   font-weight: 600;
 }
+/* The editor's symmetric padding would put the last letters under the kit caret. */
+.settings .editor-select.control--select {
+  padding-inline-end: calc(
+    var(--k-space-3) +
+    var(--st-icon-sm) +
+    var(--k-space-1)
+  );
+}
 .settings__project-scope .settings__field-hint {
   flex-basis: 100%;
 }
@@ -1301,20 +1262,18 @@
 .settings > .section-nav-rail {
   gap: var(--k-space-6);
 }
-.settings__help-details {
-  margin-top: var(--k-space-1);
+/* The rail scrolls, so it cuts off a focus ring at its edge. It gets that room
+   outside the page's left edge; everything in it starts on that edge. */
+.settings > .section-nav-rail > .section-navigation {
+  flex-basis: calc(200px + var(--k-space-1));
+  margin-inline-start: calc(-1 * var(--k-space-1));
+  padding-inline-start: var(--k-space-1);
 }
-.settings__help-details summary {
-  width: fit-content;
-  color: var(--k-text-muted);
-  cursor: pointer;
-}
-.settings__help-details summary:focus-visible {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-focus-ring-offset);
-}
-.settings__help-details p {
-  margin: var(--k-space-2) 0 0;
+.settings
+  > .section-nav-rail
+  > .section-navigation
+  > .section-navigation__tools {
+  padding-inline-start: 0;
 }
 .settings__project-scope select {
   width: auto;
@@ -1350,6 +1309,14 @@
   margin-top: var(--k-space-4);
   padding-top: var(--k-space-4);
   border-top: 1px solid var(--k-line);
+}
+.settings__engine-list {
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.settings__subsection > .settings__toggle-row + .settings__field-hint {
+  margin-top: var(--k-space-3);
 }
 .settings__subsection > summary {
   width: fit-content;
@@ -1494,6 +1461,20 @@
 }
 
 /* #4305: Project sharing with local accounts. */
+/* Keep the live region mounted. A long notice can grow below the actions. */
+.account-sharing__notice:not(:has([data-tone])) {
+  position: absolute;
+}
+.account-sharing__notice.attached-notice--line > .attached-notice__strip {
+  position: relative;
+  flex-wrap: wrap;
+}
+.account-sharing__notice .attached-notice__text {
+  flex: 1 1 12.5em;
+}
+.account-sharing__notice .button {
+  margin-inline-start: auto;
+}
 .account-sharing__origins {
   display: grid;
   gap: var(--k-space-1);
@@ -1533,6 +1514,7 @@
 }
 .account-sharing__origin-value {
   display: block;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   font-family: var(--k-font-mono);
 }
@@ -1540,4 +1522,13 @@
   display: grid;
   justify-items: start;
   gap: var(--k-space-1);
+}
+
+/* The way back from a page that is one click behind another. */
+.settings__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  align-self: flex-start;
+  min-height: 44px;
 }

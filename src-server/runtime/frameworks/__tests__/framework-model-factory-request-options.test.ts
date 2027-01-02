@@ -247,7 +247,7 @@ describe('buildAiSdkLanguageModel — requestBodyDefaults wiring (station#1994)'
       },
       modelId: 'claude-haiku',
       spec: { guardrails: undefined, region: undefined },
-      appConfig: { defaultMaxOutputTokens: 1024, region: undefined },
+      appConfig: { region: undefined },
     });
     expect(createOpenAICompatible.mock.calls.at(-1)?.[0]).toMatchObject({
       fetch: expect.any(Function),
@@ -265,7 +265,7 @@ describe('buildAiSdkLanguageModel — requestBodyDefaults wiring (station#1994)'
       },
       modelId: 'claude-haiku',
       spec: { guardrails: undefined, region: undefined },
-      appConfig: { defaultMaxOutputTokens: 1024, region: undefined },
+      appConfig: { region: undefined },
     });
     const plainCall = createOpenAICompatible.mock.calls.at(-1) as unknown as [
       Record<string, unknown>,

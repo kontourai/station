@@ -17,9 +17,11 @@
 }
 
 .agent-readiness__action {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
   padding: var(--space-2) var(--space-4);
-  min-height: 28px;
+  min-height: max(28px, var(--touch-target-min, 0px));
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-sm, 6px);
   background: var(--bg-secondary);
@@ -52,4 +54,17 @@
   vertical-align: middle;
   white-space: normal;
   text-align: left;
+}
+
+/* Most engines answer within a second. The word keeps its place from the
+   start and is only seen when the answer takes longer. */
+.agent-readiness__status--checking {
+  opacity: 0;
+  animation: agent-readiness-checking var(--motion-base) 1s forwards;
+}
+
+@keyframes agent-readiness-checking {
+  to {
+    opacity: 1;
+  }
 }

@@ -2019,27 +2019,24 @@ describe('e2eProviderConfigEnv external source isolation', () => {
     );
   });
 
-  test.each(['product', 'smoke-live', 'first-run', 'extended'])(
-    'isolates every external source root the server reads (%s)',
-    (suite) => {
-      // Any root the runner asks for gets its own fixture path, so this test
-      // does not need to know the runner's key names.
-      const roots = new Proxy({} as Record<string, string>, {
-        get: (_target, key) => `/fixture/${String(key)}`,
-      });
-      const env = e2eProviderConfigEnv(suite, roots, {}) as Record<
-        string,
-        string | undefined
-      >;
-      const variables = serverExternalSourceRootVariables();
-      const unisolated = variables.filter(
-        (name) => !env[name]?.startsWith('/fixture/'),
-      );
-      expect(unisolated).toEqual([]);
-      const paths = variables.map((name) => env[name]);
-      expect(new Set(paths).size).toBe(paths.length);
-    },
-  );
+  test('isolates every external source root the server reads', () => {
+    // Any root the runner asks for gets its own fixture path, so this test
+    // does not need to know the runner's key names.
+    const roots = new Proxy({} as Record<string, string>, {
+      get: (_target, key) => `/fixture/${String(key)}`,
+    });
+    const env = e2eProviderConfigEnv(roots) as Record<
+      string,
+      string | undefined
+    >;
+    const variables = serverExternalSourceRootVariables();
+    const unisolated = variables.filter(
+      (name) => !env[name]?.startsWith('/fixture/'),
+    );
+    expect(unisolated).toEqual([]);
+    const paths = variables.map((name) => env[name]);
+    expect(new Set(paths).size).toBe(paths.length);
+  });
 });
 
 describe('suiteStationE2EEnv', () => {
@@ -2068,52 +2065,9 @@ describe('suiteStationE2EEnv', () => {
     smokeLiveSpecs,
   ).specs;
 
-  test.each([
-    {
-      label: 'smoke-live default',
-      suite: 'smoke-live',
-      selectedSpecs: undefined,
-      retainsHostAuthentication: true,
-    },
-    {
-      label: 'product',
-      suite: 'product',
-      selectedSpecs: undefined,
-      retainsHostAuthentication: false,
-    },
-    {
-      label: 'first-run',
-      suite: 'first-run',
-      selectedSpecs: undefined,
-      retainsHostAuthentication: false,
-    },
-    {
-      label: 'smoke-live full selection',
-      suite: 'smoke-live',
-      selectedSpecs: fullSelection,
-      retainsHostAuthentication: true,
-    },
-    {
-      label: 'smoke-live Muse selection',
-      suite: 'smoke-live',
-      selectedSpecs: museOnlySelection,
-      retainsHostAuthentication: true,
-    },
-    {
-      label: 'smoke-live mixed selection',
-      suite: 'smoke-live',
-      selectedSpecs: mixedSelection,
-      retainsHostAuthentication: true,
-    },
-    {
-      label: 'smoke-live human-only selection',
-      suite: 'smoke-live',
-      selectedSpecs: humanOnlySelection,
-      retainsHostAuthentication: false,
-    },
-  ])(
-    'keeps $label history isolated with the correct authentication boundary',
-    ({ suite, selectedSpecs, retainsHostAuthentication }) => {
+  test.each([true, false])(
+    'keeps history isolated when account access is %s',
+    (retainsHostAuthentication) => {
       const roots = {
         claude: '/fixture/claude',
         codex: '/fixture/codex',
@@ -2129,7 +2083,10 @@ describe('suiteStationE2EEnv', () => {
       };
       const env = {
         ...inherited,
-        ...e2eProviderConfigEnv(suite, roots, inherited, selectedSpecs),
+        ...e2eProviderConfigEnv(
+          roots,
+          retainsHostAuthentication ? inherited : undefined,
+        ),
       };
       expect(env.STATION_EXTERNAL_CLAUDE_SOURCE_ROOT).toBe(roots.claude);
       expect(env.STATION_EXTERNAL_CODEX_SOURCE_ROOT).toBe(roots.codex);
@@ -2144,7 +2101,7 @@ describe('suiteStationE2EEnv', () => {
       expect(env.GROK_HOME).toBe(
         retainsHostAuthentication ? inherited.GROK_HOME : roots.grok,
       );
-      expect(e2eProviderConfigEnv('smoke-live', roots, {})).toMatchObject({
+      expect(e2eProviderConfigEnv(roots, {})).toMatchObject({
         CLAUDE_CONFIG_DIR: undefined,
         CODEX_HOME: undefined,
         GROK_HOME: undefined,
@@ -2159,12 +2116,14 @@ describe('suiteStationE2EEnv', () => {
       STATION_USAGE_TELEMETRY_KEY: '',
       OTEL_EXPORTER_OTLP_ENDPOINT: '',
       STATION_TELEMETRY_API_KEY: '',
+      STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: '1',
     });
   });
 
   test('does not weaken ordinary or existing first-run suite setup', () => {
     expect(suiteStationE2EEnv('first-run')).toEqual({
       STATION_E2E_FIRST_RUN: '1',
+      STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION: '1',
     });
     expect(suiteStationE2EEnv('product')).toEqual({
       STATION_E2E_SYSTEM_STATUS_READY: '1',

@@ -107,6 +107,9 @@ pub enum ErrorContext {
 #[serde(rename_all = "kebab-case")]
 pub enum UpdateErrorReason {
     DiskFull,
+    /// Others can change the folder that the setup program would start from.
+    /// The message is for the person and says what to do.
+    FolderNotPrivate,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -120,6 +123,7 @@ pub struct UpdateError {
     pub version: Option<String>,
 }
 
+#[derive(Debug)]
 struct InstallFailure {
     message: String,
     reason: Option<UpdateErrorReason>,
@@ -264,6 +268,92 @@ pub struct PackageRecord {
     pub manifest: serde_json::Value,
     pub sha256: String,
     pub length: u64,
+}
+
+/// Where the temporary folder is named, and where that is kept meanwhile.
+#[cfg(windows)]
+const TEMP_NAMES: [(&str, &str); 2] = [
+    ("TMP", "STATION_UPDATE_KEPT_TMP"),
+    ("TEMP", "STATION_UPDATE_KEPT_TEMP"),
+];
+
+/// Gives the process its own temporary folder back. Also for an app that the
+/// setup program started: it can inherit the one of the update, which goes.
+#[cfg(windows)]
+pub fn restore_temp() {
+    for (name, kept) in TEMP_NAMES {
+        if let Some(own) = std::env::var_os(kept) {
+            if own.is_empty() {
+                std::env::remove_var(name);
+            } else {
+                std::env::set_var(name, own);
+            }
+            std::env::remove_var(kept);
+        }
+    }
+}
+
+/// The working folders that earlier installs (`InstallFolder`) left in `parent`.
+#[cfg(any(windows, test))]
+fn earlier_install_folders(parent: &std::path::Path) -> Vec<PathBuf> {
+    std::fs::read_dir(parent)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(crate::windows_path_trust::PRIVATE_FOLDER_NAME)
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+        })
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// For whatever the app starts while an update is installed: the person's own
+/// temporary folder, not the one of the update, which goes.
+#[cfg(windows)]
+pub fn give_own_temp(command: &mut std::process::Command) {
+    for (name, kept) in TEMP_NAMES {
+        if let Some(own) = std::env::var_os(kept) {
+            if own.is_empty() {
+                command.env_remove(name);
+            } else {
+                command.env(name, own);
+            }
+            command.env_remove(kept);
+        }
+    }
+}
+
+/// Removes these folders and returns those that are still in use. The setup
+/// program can still run when it has started the new version: then all of its
+/// folder stays, so that it misses nothing.
+#[cfg(any(windows, test))]
+fn remove_unused_folders(folders: Vec<PathBuf>) -> Vec<PathBuf> {
+    /// Windows refuses to open a running program, and what it holds, to write.
+    fn in_use(folder: &std::path::Path) -> std::io::Result<bool> {
+        for entry in std::fs::read_dir(folder)? {
+            let entry = entry?;
+            let used = if entry.file_type()?.is_dir() {
+                in_use(&entry.path())?
+            } else {
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .open(entry.path())
+                    .is_err()
+            };
+            if used {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    folders
+        .into_iter()
+        .filter(|folder| in_use(folder).unwrap_or(true) || std::fs::remove_dir_all(folder).is_err())
+        .collect()
 }
 
 const PACKAGE_FILE: &str = "package.bin";
@@ -1143,6 +1233,62 @@ mod tauri_glue {
         }
     }
 
+    /// The updater plugin writes the setup program into the temporary folder and
+    /// starts it, and that one unpacks its helpers there. TEMP can lead
+    /// anywhere, so while this lives, it is a folder that nobody else can write
+    /// into or replace. An install that succeeds ends the app: the next start
+    /// restores the variables (`restore_temp`) and removes the folder, once the
+    /// setup program has ended.
+    #[cfg(windows)]
+    pub(super) struct InstallFolder(PathBuf, Option<std::fs::File>);
+
+    #[cfg(windows)]
+    impl InstallFolder {
+        pub(super) fn enter(parent: &std::path::Path) -> Result<Self, InstallFailure> {
+            let made =
+                crate::windows_path_trust::new_private_folder(parent).map_err(|message| {
+                    // Anything else that went wrong says it in Windows' words.
+                    InstallFailure {
+                        reason: message
+                            .starts_with("Station can't ")
+                            .then_some(UpdateErrorReason::FolderNotPrivate),
+                        message,
+                    }
+                })?;
+            // Held open until the setup program is started, so that another
+            // Station (such as Nightly) doesn't take it for one left behind.
+            let held = {
+                use std::os::windows::fs::OpenOptionsExt;
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .share_mode(0)
+                    .open(made.join("in-use"))
+            }
+            .map_err(|error| {
+                let _ = std::fs::remove_dir_all(&made);
+                InstallFailure {
+                    message: format!("could not use {}: {error}", made.display()),
+                    reason: None,
+                }
+            })?;
+            for (name, kept) in TEMP_NAMES {
+                std::env::set_var(kept, std::env::var_os(name).unwrap_or_default());
+                std::env::set_var(name, &made);
+            }
+            Ok(Self(made, Some(held)))
+        }
+    }
+
+    #[cfg(windows)]
+    impl Drop for InstallFolder {
+        fn drop(&mut self) {
+            restore_temp();
+            drop(self.1.take());
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     pub(super) fn install_failure(error: tauri_plugin_updater::Error) -> InstallFailure {
         if let tauri_plugin_updater::Error::Io(io) = &error {
             if io.kind() == std::io::ErrorKind::StorageFull {
@@ -1271,6 +1417,23 @@ mod tauri_glue {
                 .unwrap_or_else(|_| std::env::temp_dir().join(&app.config().identifier))
                 .join("desktop-update"),
         );
+        // Only those that are there now; the start doesn't wait for it.
+        #[cfg(windows)]
+        {
+            let mut folders = earlier_install_folders(&packages.dir);
+            if let Ok(profile) = app.path().home_dir() {
+                folders.extend(earlier_install_folders(&profile));
+            }
+            std::thread::spawn(move || {
+                for _ in 0..10 {
+                    folders = remove_unused_folders(folders);
+                    if folders.is_empty() {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_secs(30));
+                }
+            });
+        }
         let controller = Controller::new(
             enabled,
             app.package_info().version.to_string(),
@@ -1442,6 +1605,8 @@ mod tauri_glue {
         }
         let updater = updater.inner().clone();
         let installer = updater.clone();
+        #[cfg(windows)]
+        let install_parent = installer.packages.dir.clone();
         #[cfg(feature = "managed-host")]
         let owner = app.clone();
         let installed = tauri::async_runtime::spawn_blocking(move || {
@@ -1449,6 +1614,8 @@ mod tauri_glue {
             if let Some([app_sequence, server_sequence]) = update_all {
                 return installer.install_selected(Some(app_sequence), |update, bytes, version| {
                     crate::managed_update::install_all(&owner, server_sequence, version, || {
+                        #[cfg(windows)]
+                        let _folder = InstallFolder::enter(&install_parent)?;
                         update.install(bytes).map_err(install_failure)
                     })
                     .map_err(|message| InstallFailure {
@@ -1458,7 +1625,11 @@ mod tauri_glue {
                 });
             }
             // `Update::install` verifies the signature of the bytes first.
-            installer.install(|update, bytes| update.install(bytes).map_err(install_failure))
+            installer.install(|update, bytes| {
+                #[cfg(windows)]
+                let _folder = InstallFolder::enter(&install_parent)?;
+                update.install(bytes).map_err(install_failure)
+            })
         })
         .await
         .map_err(|error| format!("desktop update install task failed: {error}"))?;
@@ -1485,6 +1656,187 @@ mod tauri_glue {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        /// Runs in a process of its own: the folder is the whole process's.
+        #[cfg(windows)]
+        #[test]
+        #[ignore = "started by the_updater_works_in_a_folder_of_its_own"]
+        fn updater_folder_probe() {
+            let named = |name| PathBuf::from(std::env::var(name).unwrap());
+            let parent = named("STATION_TEST_UPDATE_FOLDER");
+            let place = named("STATION_TEST_EXPECTED_PLACE");
+            let temp = || TEMP_NAMES.map(|(name, _)| std::env::var_os(name));
+            let own = temp();
+            let folder = InstallFolder::enter(&parent).unwrap_or_else(|error| panic!("{error:?}"));
+            // As the plugin makes its own.
+            let first = tempfile::Builder::new()
+                .prefix("Station-")
+                .tempdir()
+                .unwrap();
+            let made = first.path().parent().unwrap().to_path_buf();
+            // The real place by its real name, not the link that leads there.
+            let real = |path: &std::path::Path| std::fs::canonicalize(path).unwrap();
+            assert_eq!(real(&made), real(&place).join(made.file_name().unwrap()));
+            assert_eq!(made.parent().unwrap().file_name(), place.file_name());
+            // What else the app starts meanwhile gets the person's own.
+            let mut command = std::process::Command::new("cmd");
+            give_own_temp(&mut command);
+            let given = |name: &str| {
+                command
+                    .get_envs()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| value.map(std::ffi::OsStr::to_os_string))
+            };
+            assert_eq!(
+                TEMP_NAMES.map(|(name, _)| given(name)),
+                own.clone().map(Some)
+            );
+            assert_eq!(
+                TEMP_NAMES.map(|(_, kept)| given(kept)),
+                [Some(None), Some(None)]
+            );
+            // The setup program inherits it, for what it unpacks.
+            let inherited = std::process::Command::new("cmd")
+                // `/u`: UTF-16, so that every name comes through.
+                .args(["/u", "/c", "echo %TMP%;%TEMP%"])
+                .output()
+                .unwrap();
+            let units: Vec<u16> = inherited
+                .stdout
+                .chunks_exact(2)
+                .map(|two| u16::from_le_bytes([two[0], two[1]]))
+                .collect();
+            assert_eq!(
+                String::from_utf16(&units).unwrap().trim(),
+                format!("{0};{0}", made.display())
+            );
+            drop(first);
+            // The install failed: the app goes on as before, and can try again.
+            drop(folder);
+            assert_eq!(temp(), own);
+            assert!(!made.exists());
+            // It succeeded, and the setup program (here `cmd`) starts the app.
+            let mut folder =
+                InstallFolder::enter(&parent).unwrap_or_else(|error| panic!("{}", error.message));
+            let started = std::process::Command::new("cmd")
+                .arg("/c")
+                .arg(std::env::current_exe().unwrap())
+                .args(["app_started_by_the_setup_probe", "--ignored", "--nocapture"])
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&started.stdout);
+            assert!(
+                said.contains(&format!("BEFORE {:?}", [Some(&folder.0); 2])),
+                "{said}"
+            );
+            assert!(
+                said.contains(&format!("AFTER {own:?} [None, None]")),
+                "{said}"
+            );
+            // Another Station that starts now leaves it alone.
+            let left = remove_unused_folders(earlier_install_folders(&place));
+            assert_eq!(left.len(), 1);
+            assert!(folder.0.join("in-use").exists());
+            // This one ends, which lets go of it, but removes nothing.
+            drop(folder.1.take());
+            std::mem::forget(folder);
+            restore_temp();
+            assert_eq!(temp(), own);
+            let folders = earlier_install_folders(&place);
+            assert!(remove_unused_folders(folders).is_empty());
+            assert!(earlier_install_folders(&place).is_empty());
+            assert!(earlier_install_folders(&parent).is_empty());
+        }
+
+        /// What `run` does first, in the app that the setup program started.
+        #[cfg(windows)]
+        #[test]
+        #[ignore = "started by updater_folder_probe"]
+        fn app_started_by_the_setup_probe() {
+            let temp = || TEMP_NAMES.map(|(name, _)| std::env::var_os(name));
+            println!("BEFORE {:?}", temp());
+            restore_temp();
+            let kept = TEMP_NAMES.map(|(_, kept)| std::env::var_os(kept));
+            println!("AFTER {:?} {kept:?}", temp());
+        }
+
+        #[cfg(windows)]
+        #[test]
+        fn the_updater_works_in_a_folder_of_its_own() {
+            let directory = tempfile::tempdir().unwrap();
+            let probe_with = |parent: &std::path::Path,
+                              place: &std::path::Path,
+                              set: &[(&str, &std::path::Path)]| {
+                let output = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["updater_folder_probe", "--ignored", "--nocapture"])
+                    .env("STATION_TEST_UPDATE_FOLDER", parent)
+                    .env("STATION_TEST_EXPECTED_PLACE", place)
+                    .env("STATION_TEST_PROFILE", directory.path())
+                    .env_remove("TEMP")
+                    .env_remove("TMP")
+                    .envs(set.iter().copied())
+                    .output()
+                    .unwrap();
+                let said = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&output.stdout),
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                (output.status.success() && said.contains("1 passed"), said)
+            };
+            let open = directory.path().join("open");
+            std::fs::create_dir(&open).unwrap();
+            let grant = |folder: &std::path::Path| {
+                let granted = std::process::Command::new("icacls")
+                    .arg(folder)
+                    .args(["/grant", "*S-1-5-32-546:(OI)(CI)(M)", "/q"])
+                    .output()
+                    .unwrap();
+                assert!(granted.status.success());
+            };
+            grant(&open);
+            let local = directory.path().join("Jürgen 田中");
+            std::fs::create_dir(&local).unwrap();
+            // Both named, each alone, and none at all.
+            for set in [
+                &[("TEMP", open.as_path()), ("TMP", directory.path())][..],
+                &[("TEMP", open.as_path())],
+                &[("TMP", open.as_path())],
+                &[],
+            ] {
+                let own = probe_with(&local, &local, set);
+                assert!(own.0, "{set:?}: {}", own.1);
+            }
+            // A link that leads there could lead elsewhere a moment later.
+            let link = directory.path().join("link");
+            let linked = std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .args([&link, &local])
+                .output()
+                .unwrap();
+            assert!(linked.status.success());
+            let behind = probe_with(&link, &local, &[]);
+            assert!(behind.0, "{}", behind.1);
+            // Where others can change the first place, it is the profile.
+            let temp = [("TEMP", directory.path()), ("TMP", directory.path())];
+            let second = probe_with(&open, directory.path(), &temp);
+            assert!(second.0, "{}", second.1);
+            // Where they can change both, nothing is made or started.
+            grant(directory.path());
+            let refused = probe_with(&open, directory.path(), &temp);
+            assert!(!refused.0);
+            assert!(
+                refused.1.contains("Station can't update safely: ")
+                    && refused.1.contains(" can change ")
+                    && refused.1.contains("FolderNotPrivate")
+                    && !refused.1.contains("CLIXML"),
+                "{}",
+                refused.1
+            );
+            assert_eq!(std::fs::read_dir(&open).unwrap().count(), 0);
+            assert!(earlier_install_folders(directory.path()).is_empty());
+        }
+
         use std::io::{Read, Write};
         use std::net::{TcpListener, TcpStream};
         use std::sync::atomic::{AtomicU64, Ordering};
@@ -1728,7 +2080,10 @@ mod tauri_glue {
         #[ignore = "requires the disposable Windows clean-checkout runner"]
         fn install_signed_diagnostic_nsis() {
             use std::{env, fs, path::PathBuf};
-            assert_eq!(env::var("STATION_UPDATER_RUNNER").unwrap(), "github-hosted");
+            assert!(matches!(
+                env::var("STATION_UPDATER_RUNNER").unwrap().as_str(),
+                "github-hosted" | "blacksmith"
+            ));
             let root = PathBuf::from(env::var_os("STATION_UPDATER_PROOF").unwrap());
             let mut bytes = fs::read(root.join("setup.exe")).unwrap();
             let signature = fs::read_to_string(root.join("setup.exe.sig")).unwrap();
@@ -2478,6 +2833,83 @@ mod tests {
             Ok(())
         }));
         assert_eq!(installed, vec![9, 9, 9]);
+    }
+
+    #[test]
+    fn the_folder_of_a_setup_program_that_still_runs_stays_whole() {
+        let directory = tempfile::tempdir().unwrap();
+        let folder = directory.path().join("station-update.1");
+        let setup = folder.join("Station-updater").join("setup.exe");
+        let helper = folder.join("helper.dll");
+        std::fs::create_dir_all(setup.parent().unwrap()).unwrap();
+        std::fs::write(&helper, "x").unwrap();
+        #[cfg(windows)]
+        let mut running = {
+            let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+            std::fs::copy(system.join("ping.exe"), &setup).unwrap();
+            std::process::Command::new(&setup)
+                .args(["-n", "60", "127.0.0.1"])
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        #[cfg(not(windows))]
+        let allow = |write: bool| {
+            let mut permissions = std::fs::metadata(&setup).unwrap().permissions();
+            permissions.set_readonly(!write);
+            std::fs::set_permissions(&setup, permissions).unwrap();
+        };
+        #[cfg(not(windows))]
+        {
+            std::fs::write(&setup, "x").unwrap();
+            allow(false);
+        }
+        let left = remove_unused_folders(earlier_install_folders(directory.path()));
+        assert_eq!(left, [folder.clone()]);
+        assert!(setup.exists() && helper.exists());
+
+        #[cfg(windows)]
+        {
+            running.kill().unwrap();
+            running.wait().unwrap();
+        }
+        #[cfg(not(windows))]
+        allow(true);
+        // Windows lets go of an ended program a moment later.
+        let mut left = left;
+        for _ in 0..50 {
+            left = remove_unused_folders(left);
+            if left.is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(left.is_empty());
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn working_folders_of_earlier_installs_are_removed_and_nothing_else() {
+        let directory = tempfile::tempdir().unwrap();
+        // Nothing downloaded yet: no folder, no fault.
+        assert!(earlier_install_folders(&directory.path().join("none")).is_empty());
+        for folder in ["station-update.1", "station-update.2", "other"] {
+            std::fs::create_dir(directory.path().join(folder)).unwrap();
+            std::fs::write(directory.path().join(folder).join("setup.exe"), "x").unwrap();
+        }
+        for file in [PACKAGE_FILE, PACKAGE_RECORD, "station-update.txt"] {
+            std::fs::write(directory.path().join(file), "x").unwrap();
+        }
+        assert!(remove_unused_folders(earlier_install_folders(directory.path())).is_empty());
+        let mut left = std::fs::read_dir(directory.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect::<Vec<_>>();
+        left.sort();
+        assert_eq!(
+            left,
+            ["other", PACKAGE_FILE, PACKAGE_RECORD, "station-update.txt"]
+        );
     }
 
     #[test]

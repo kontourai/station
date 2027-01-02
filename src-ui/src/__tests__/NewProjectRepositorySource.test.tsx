@@ -31,6 +31,21 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authority.scope,
 }));
 
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => ({
+    hostName: 'Kontour Station',
+    deviceClass: 'host',
+  }),
+}));
+
+const git = vi.hoisted(() => ({ missing: false }));
+vi.mock('../hooks/useGitMissing', () => ({
+  useGitMissing: () => git.missing,
+}));
+
 import { NewProjectRepositorySource } from '../components/modals/NewProjectRepositorySource';
 
 const clients: QueryClient[] = [];
@@ -55,12 +70,13 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  git.missing = false;
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount(onUseCheckout = vi.fn()) {
+function mount(onUseCheckout = vi.fn(), remoteOnly = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -69,6 +85,7 @@ function mount(onUseCheckout = vi.fn()) {
   const view = render(
     <QueryClientProvider client={client}>
       <NewProjectRepositorySource
+        remoteOnly={remoteOnly}
         onUseCheckout={onUseCheckout}
         onBusyChange={onBusyChange}
       />
@@ -78,18 +95,63 @@ function mount(onUseCheckout = vi.fn()) {
   return { ...view, onUseCheckout, onBusyChange, client };
 }
 function enterSource() {
-  fireEvent.change(screen.getByLabelText('Repository URL'), {
+  fireEvent.change(screen.getByLabelText('Address of the repository'), {
     target: { value: 'git@github.com:org/research.git' },
   });
   fireEvent.change(screen.getByLabelText('Branch or tag (optional)'), {
     target: { value: 'release' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
 }
+
+test('without Git on the Station computer it says so instead of asking for an address', () => {
+  git.missing = true;
+  mount();
+  expect(
+    screen.getByText("Git isn't installed on Kontour Station."),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Install it to copy a repository there.'),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Address of the repository')).toBeNull();
+});
+
+test.each([
+  '/Users/alice/dev/research',
+  '~/dev/research',
+  'file:///Users/alice/dev/research',
+  'http://localhost:4000/research.git',
+])(
+  'a Project repository needs an address others can reach: %s is refused before anything is copied',
+  async (path) => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ success: true, data: [] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    mount(vi.fn(), true);
+    expect(screen.queryByText(/A path to a copy/)).toBeNull();
+    const address = screen.getByLabelText('Address of the repository');
+    fireEvent.change(address, { target: { value: path } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'That address only works on Kontour Station. Use one others can reach too, such as https://github.com/owner/repository.git.',
+    );
+    expect(address.getAttribute('aria-invalid')).toBe('true');
+    const sent = fetchMock.mock.calls as unknown as Array<
+      [unknown, RequestInit?]
+    >;
+    expect(sent.filter(([, init]) => init?.method === 'POST')).toEqual([]);
+    // Correcting it takes the refusal away.
+    fireEvent.change(address, {
+      target: { value: 'git@github.com:org/research.git' },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  },
+);
 
 test('missing provider CLI offers setup and can retry in the same picker', async () => {
   const fetch = vi.fn(async (url: string) => {
-    if (!url.endsWith('/repository-providers/github?page=1'))
+    if (!url.endsWith('/repository-providers/gitlab?page=1'))
       throw new Error(`Unexpected fixture request: ${url}`);
     return new Response(
       JSON.stringify({
@@ -102,17 +164,145 @@ test('missing provider CLI offers setup and can retry in the same picker', async
   });
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(screen.getByRole('button', { name: 'GitLab' }));
   expect(
-    await screen.findByRole('button', { name: 'Set up GitHub CLI' }),
+    await screen.findByRole('button', { name: 'Set up GitLab CLI' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry repositories' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole('button', { name: 'URL' }));
-  expect(screen.getByLabelText('Repository URL')).toBeTruthy();
+  expect(screen.getByLabelText('Address of the repository')).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: 'Set up GitHub CLI' }),
+    screen.queryByRole('button', { name: 'Set up GitLab CLI' }),
   ).toBeNull();
+});
+
+test('without a GitHub sign-in the picker offers it, and the repositories come by themselves', async () => {
+  let signedIn = false;
+  let signIn: Record<string, unknown> | null = null;
+  const expiresAt = '2026-12-27T20:00:00.000Z';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/repository-providers/github/sign-in')) {
+        if (init?.method === 'POST')
+          signIn = {
+            phase: 'awaiting-approval',
+            expiresAt,
+            userCode: '4F2A-91CD',
+          };
+        else if (signIn) {
+          signedIn = true;
+          signIn = { phase: 'completed', expiresAt };
+        }
+        return Response.json({
+          success: true,
+          data: { signIn, gitKeepsOwnSignIn: false },
+        });
+      }
+      if (!url.endsWith('/repository-providers/github?page=1'))
+        throw new Error(`Unexpected fixture request: ${url}`);
+      if (!signedIn)
+        return Response.json(
+          {
+            success: false,
+            code: 'repository_sign_in_required',
+            error: 'Sign in to the provider on this Station.',
+          },
+          { status: 503 },
+        );
+      return Response.json({
+        success: true,
+        data: {
+          provider: 'github',
+          account: { id: '1', login: 'maya' },
+          page: 1,
+          hasMore: false,
+          observedAt: expiresAt,
+          repositories: [
+            {
+              id: '7',
+              fullName: 'harbour/menu-board',
+              webUrl: 'https://github.com/harbour/menu-board',
+              httpsCloneUrl: 'https://github.com/harbour/menu-board.git',
+              sshCloneUrl: 'git@github.com:harbour/menu-board.git',
+              visibility: 'private',
+            },
+          ],
+        },
+      });
+    }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Sign in to GitHub' }),
+  );
+  expect(await screen.findByText('4F2A-91CD')).toBeTruthy();
+  expect(
+    await screen.findByText('harbour/menu-board', undefined, {
+      timeout: 4_000,
+    }),
+  ).toBeTruthy();
+  expect(screen.queryByText('4F2A-91CD')).toBeNull();
+});
+
+test("without GitHub's tool one press sets it up, and the code follows by itself", async () => {
+  let found = false;
+  let signIn: Record<string, unknown> | null = null;
+  const presses: string[] = [];
+  const expiresAt = '2026-12-27T20:00:00.000Z';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (method !== 'GET') presses.push(`${method} ${new URL(url).pathname}`);
+      if (new URL(url).pathname === '/api/github-tool') {
+        if (method === 'POST') found = true;
+        return Response.json({
+          success: true,
+          data: {
+            version: '2.97.0',
+            bytes: 14_000_000,
+            number: '1',
+            ...(found ? { found: 'station' } : {}),
+          },
+        });
+      }
+      if (url.endsWith('/repository-providers/github/sign-in')) {
+        if (method === 'POST')
+          signIn = {
+            phase: 'awaiting-approval',
+            expiresAt,
+            userCode: '4F2A-91CD',
+          };
+        return Response.json({
+          success: true,
+          data: { signIn, gitKeepsOwnSignIn: false, onlyForStation: true },
+        });
+      }
+      if (url.endsWith('/repository-providers/github?page=1'))
+        return Response.json(
+          {
+            success: false,
+            code: 'repository_cli_missing',
+            error: 'The provider CLI is missing on this Station.',
+          },
+          { status: 503 },
+        );
+      throw new Error(`Unexpected fixture request: ${url}`);
+    }),
+  );
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Set up GitHub' }));
+  expect(
+    await screen.findByText('4F2A-91CD', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  expect(presses).toEqual([
+    'POST /api/github-tool',
+    'POST /api/projects/repository-providers/github/sign-in',
+  ]);
 });
 
 test.each(['github', 'gitlab'] as const)(
@@ -172,16 +362,21 @@ test.each(['github', 'gitlab'] as const)(
     });
     fireEvent.click(tile);
     expect(tile.getAttribute('aria-pressed')).toBe('true');
-    // The repository list is the signed-in account's; no login or timestamp.
+    // The repository list says whose it is, without a timestamp. GitHub's
+    // sign-in has a page of its own.
     await screen.findByLabelText('Clone protocol');
-    expect(screen.queryByText(/Signed in as/)).toBeNull();
+    expect(screen.getByText(/Signed in as operator/)).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: 'Manage the GitHub sign-in' }) !==
+        null,
+    ).toBe(provider === 'github');
     expect(screen.queryByText(/2026-10-22/)).toBeNull();
     expect(acquired).toBeUndefined();
     fireEvent.change(screen.getByLabelText('Clone protocol'), {
       target: { value: 'ssh' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Use org/research' }));
-    expect(screen.getByLabelText('Repository URL')).toHaveProperty(
+    expect(screen.getByLabelText('Address of the repository')).toHaveProperty(
       'value',
       `git@${host}:org/research.git`,
     );
@@ -190,10 +385,10 @@ test.each(['github', 'gitlab'] as const)(
       'release',
     );
     fireEvent.change(
-      screen.getByLabelText('Repository subdirectory (optional)'),
+      screen.getByLabelText('Only one folder of it (optional)'),
       { target: { value: 'apps/web' } },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
     await waitFor(() =>
       expect(acquired).toMatchObject({
         sourceUrl: `git@${host}:org/research.git`,
@@ -242,13 +437,13 @@ test('explicit source and ref reach transport, checkout handoff is deliberate, a
   );
   const first = mount();
   enterSource();
-  await screen.findByRole('button', { name: 'Use this checkout' });
+  await screen.findByRole('button', { name: 'Use this copy' });
   expect(record?.request).toMatchObject({
     sourceUrl: 'git@github.com:org/research.git',
     sourceRef: 'release',
   });
   expect(first.onUseCheckout).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Use this checkout' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use this copy' }));
   expect(first.onUseCheckout).toHaveBeenCalledWith(
     '/host/owned/checkout-1',
     'research',
@@ -257,7 +452,7 @@ test('explicit source and ref reach transport, checkout handoff is deliberate, a
   expect(first.onBusyChange).toHaveBeenCalledWith(true);
   first.unmount();
   const reopened = mount();
-  await screen.findByRole('button', { name: 'Use this checkout' });
+  await screen.findByRole('button', { name: 'Use this copy' });
   expect(posts).toBe(1);
   expect(reopened.onUseCheckout).not.toHaveBeenCalled();
 });
@@ -288,7 +483,7 @@ test('a lost POST response is reconciled by reading the retained request, and an
   );
   const view = mount();
   enterSource();
-  await screen.findByRole('button', { name: 'Use this checkout' });
+  await screen.findByRole('button', { name: 'Use this copy' });
   expect(posts).toBe(1);
   authority.scope = {
     ...authority.scope,
@@ -303,9 +498,7 @@ test('a lost POST response is reconciled by reading the retained request, and an
       />
     </QueryClientProvider>,
   );
-  expect(
-    screen.queryByRole('button', { name: 'Use this checkout' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Use this copy' })).toBeNull();
   expect(screen.queryByText(/Operation:/)).toBeNull();
 });
 
@@ -334,20 +527,18 @@ test('a refused source keeps the form with the reason beside the URL and never r
     }),
   );
   const view = mount();
-  fireEvent.change(screen.getByLabelText('Repository URL'), {
+  fireEvent.change(screen.getByLabelText('Address of the repository'), {
     target: { value: 'not a url' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
   const alert = await screen.findByText(reason);
-  const field = screen.getByLabelText('Repository URL');
+  const field = screen.getByLabelText('Address of the repository');
   expect(field).toHaveProperty('value', 'not a url');
   expect(field.getAttribute('aria-invalid')).toBe('true');
   expect(field.getAttribute('aria-describedby')).toBe(alert.id);
   expect(screen.queryByText(/Operation:/)).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Check operation' })).toBeNull();
-  expect(
-    screen.getByRole('button', { name: 'Acquire repository' }),
-  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'See how it went' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Add repository' })).toBeTruthy();
   // Nothing was recorded, so nothing is retained to reopen or poll.
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(calls).toEqual([
@@ -357,7 +548,7 @@ test('a refused source keeps the form with the reason beside the URL and never r
   await waitFor(() =>
     expect(view.onBusyChange).toHaveBeenLastCalledWith(false),
   );
-  fireEvent.change(screen.getByLabelText('Repository URL'), {
+  fireEvent.change(screen.getByLabelText('Address of the repository'), {
     target: { value: 'git@github.com:org/research.git' },
   });
   expect(screen.queryByText(reason)).toBeNull();
@@ -365,7 +556,7 @@ test('a refused source keeps the form with the reason beside the URL and never r
 
 test.each([
   ['branch', 'Branch or tag (optional)', 'release'],
-  ['subdirectory', 'Repository subdirectory (optional)', 'apps/web'],
+  ['subdirectory', 'Only one folder of it (optional)', 'apps/web'],
 ] as const)(
   'a refused source reason clears when the %s is edited',
   async (_, label, value) => {
@@ -391,18 +582,20 @@ test.each([
       }),
     );
     mount();
-    fireEvent.change(screen.getByLabelText('Repository URL'), {
+    fireEvent.change(screen.getByLabelText('Address of the repository'), {
       target: { value: 'git@github.com:org/research.git' },
     });
     fireEvent.change(screen.getByLabelText('Branch or tag (optional)'), {
       target: { value: '-bad' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
     await screen.findByText(reason);
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
     expect(screen.queryByText(reason)).toBeNull();
     expect(
-      screen.getByLabelText('Repository URL').getAttribute('aria-invalid'),
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
     ).toBeNull();
   },
 );
@@ -443,7 +636,7 @@ test.each([
     mount();
     enterSource();
     const alert = await screen.findByText(reason);
-    const field = screen.getByLabelText('Repository URL');
+    const field = screen.getByLabelText('Address of the repository');
     expect(field).toHaveProperty('value', 'git@github.com:org/research.git');
     expect(field.getAttribute('aria-describedby')).toBe(alert.id);
     expect(screen.queryByText(/Operation:/)).toBeNull();
@@ -483,17 +676,20 @@ test('a failure brings the URL field with its reason and then Acquire repository
       }),
     );
     mount();
-    fireEvent.change(screen.getByLabelText('Repository URL'), {
+    fireEvent.change(screen.getByLabelText('Address of the repository'), {
       target: { value: 'not a url' },
     });
     expect(scrolled).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
     await screen.findByText(reason);
     await waitFor(() =>
       expect(scrolled).toEqual([
         // The URL field: its label, the input and the reason.
-        { text: `Repository URL${reason}`, options: { block: 'nearest' } },
-        { text: 'Acquire repository', options: { block: 'nearest' } },
+        {
+          text: `Address of the repository${reason}`,
+          options: { block: 'nearest' },
+        },
+        { text: 'Add repository', options: { block: 'nearest' } },
       ]),
     );
   } finally {
@@ -542,32 +738,36 @@ test('a checkout reused after a failure leaves no old reason, and no scroll, whe
       }),
     );
     mount();
-    fireEvent.change(screen.getByLabelText('Repository URL'), {
+    fireEvent.change(screen.getByLabelText('Address of the repository'), {
       target: { value: retained.request.sourceUrl },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
     await screen.findByText(reason);
     await waitFor(() => expect(scrolled).toHaveLength(2));
     // Reuse without editing a field, so nothing else clears the reason.
     fireEvent.click(
-      screen.getByRole('button', { name: 'Find existing checkouts' }),
+      screen.getByRole('button', {
+        name: "Look for a copy that's already here",
+      }),
     );
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Check and reuse aaaaaaaaaaaa',
       }),
     );
-    await screen.findByRole('button', { name: 'Use this checkout' });
+    await screen.findByRole('button', { name: 'Use this copy' });
     fireEvent.click(
-      screen.getByRole('button', { name: 'More acquisition actions' }),
+      screen.getByRole('button', { name: 'More actions for this copy' }),
     );
     fireEvent.click(
-      screen.getByRole('menuitem', { name: 'Choose another source' }),
+      screen.getByRole('menuitem', { name: 'Choose another repository' }),
     );
-    await screen.findByLabelText('Repository URL');
+    await screen.findByLabelText('Address of the repository');
     expect(screen.queryByText(reason)).toBeNull();
     expect(
-      screen.getByLabelText('Repository URL').getAttribute('aria-invalid'),
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
     ).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(scrolled).toHaveLength(2);
@@ -611,7 +811,7 @@ test('a recorded failed clone returns to the form with its source and reason, an
   const view = mount();
   enterSource();
   const alert = await screen.findByText('Access refused.');
-  const field = screen.getByLabelText('Repository URL');
+  const field = screen.getByLabelText('Address of the repository');
   expect(field).toHaveProperty('value', 'git@github.com:org/research.git');
   expect(screen.getByLabelText('Branch or tag (optional)')).toHaveProperty(
     'value',
@@ -620,8 +820,8 @@ test('a recorded failed clone returns to the form with its source and reason, an
   expect(field.getAttribute('aria-describedby')).toBe(alert.id);
   expect(screen.queryByText(/Operation:/)).toBeNull();
   expect(Object.keys(sessionStorage)).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: 'Acquire repository' }));
-  await screen.findByRole('button', { name: 'Use this checkout' });
+  fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
+  await screen.findByRole('button', { name: 'Use this copy' });
   expect(posts).toHaveLength(2);
   expect(posts[1]?.requestId).not.toBe(posts[0]?.requestId);
   expect(posts[1]).toMatchObject({
@@ -629,7 +829,7 @@ test('a recorded failed clone returns to the form with its source and reason, an
     sourceRef: 'release',
   });
   expect(screen.queryByText('Access refused.')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Use this checkout' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use this copy' }));
   expect(view.onUseCheckout).toHaveBeenCalledWith(
     '/host/owned/checkout-1',
     'research',
@@ -665,31 +865,25 @@ test('cancellation during acquisition retains the operation and never offers its
   );
   const view = mount();
   enterSource();
-  await screen.findByText('Acquiring and verifying repository…');
+  await screen.findByText('Copying the repository…');
   fireEvent.click(
-    screen.getByRole('button', { name: 'More acquisition actions' }),
+    screen.getByRole('button', { name: 'More actions for this copy' }),
   );
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel acquisition' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel copying' }));
   await screen.findByText(
-    /Acquisition cancelled. Existing files are preserved/,
+    /^Canceled\. Files that were already here stay as they are/,
   );
   expect(cancels).toBe(1);
-  expect(
-    screen.queryByRole('button', { name: 'Use this checkout' }),
-  ).toBeNull();
-  expect(
-    screen.queryByRole('menuitem', { name: 'Retry acquisition' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Use this copy' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Try again' })).toBeNull();
   expect(view.onUseCheckout).not.toHaveBeenCalled();
   fireEvent.click(
-    screen.getByRole('button', { name: 'More acquisition actions' }),
+    screen.getByRole('button', { name: 'More actions for this copy' }),
   );
   expect(
-    screen.getByRole('menuitem', { name: 'Choose another source' }),
+    screen.getByRole('menuitem', { name: 'Choose another repository' }),
   ).not.toHaveProperty('disabled', true);
-  expect(
-    screen.queryByRole('menuitem', { name: 'Retry acquisition' }),
-  ).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Try again' })).toBeNull();
   await waitFor(() =>
     expect(view.onBusyChange).toHaveBeenLastCalledWith(false),
   );
@@ -721,26 +915,25 @@ test('existing checkout selection verifies deliberately and hands off the retain
     }),
   );
   const view = mount();
-  fireEvent.change(screen.getByLabelText('Repository URL'), {
+  fireEvent.change(screen.getByLabelText('Address of the repository'), {
     target: { value: retained.request.sourceUrl },
   });
   fireEvent.change(screen.getByLabelText('Branch or tag (optional)'), {
     target: { value: 'release' },
   });
-  fireEvent.change(
-    screen.getByLabelText('Repository subdirectory (optional)'),
-    { target: { value: 'apps/web' } },
-  );
+  fireEvent.change(screen.getByLabelText('Only one folder of it (optional)'), {
+    target: { value: 'apps/web' },
+  });
   fireEvent.click(
-    screen.getByRole('button', { name: 'Find existing checkouts' }),
+    screen.getByRole('button', { name: "Look for a copy that's already here" }),
   );
   const reuse = await screen.findByRole('button', {
     name: 'Check and reuse aaaaaaaaaaaa',
   });
   expect(calls.some((x) => x.includes('/reuse'))).toBe(false);
   fireEvent.click(reuse);
-  await screen.findByRole('button', { name: 'Use this checkout' });
-  fireEvent.click(screen.getByRole('button', { name: 'Use this checkout' }));
+  await screen.findByRole('button', { name: 'Use this copy' });
+  fireEvent.click(screen.getByRole('button', { name: 'Use this copy' }));
   expect(view.onUseCheckout).toHaveBeenCalledWith(
     retained.workingDirectory,
     'research',

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageCallout } from '../../components/PageCallout';
 import { PageSection } from '../../components/PageSection';
@@ -8,10 +8,28 @@ import { jobLabel } from '../../components/scheduler/jobName';
 import { useLinkArrival } from '../../components/scheduler/useDeepLinkRunFocus';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
-import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
+import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
+import {
+  automationChatId,
+  useAutomationChat,
+} from '../../hooks/useAutomationChat';
+import {
+  useScheduledConversationTargetCapability,
+  useSchedulerEvents,
+  useSchedulerJobs,
+  useSchedulerStatus,
+} from '../../hooks/useScheduler';
+import { useWaitingChats } from '../../hooks/useWaitingChats';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
-import { AutomationWhen, PausedNotice, WhoRunsIt } from './AutomationFacts';
+import {
+  AutomationWhen,
+  MovedToOwnChatNotice,
+  PausedNotice,
+  ToolNotAllowedNotice,
+  WhoRunsIt,
+} from './AutomationFacts';
 import {
   AutomationRunsSection,
   useAutomationRunRows,
@@ -24,10 +42,12 @@ import {
   automationStatus,
   hasFinished,
 } from './automationRow';
+import { isWaiting } from './automationRuns';
 import {
   useAutomationActions,
   useRunDestinations,
 } from './useAutomationActions';
+import { OwnerSince, WontRunNotice } from './WontRunNotice';
 import './automations-list.css';
 import './automation-page.css';
 
@@ -95,16 +115,36 @@ function AutomationDetail({
   const { isRunning } = useSchedulerEvents(true);
   const label = jobLabel(job);
   const now = Date.now();
-  const running = isRunning(job.name);
+  const { query, rows } = useAutomationRunRows(job);
+  // The events tell of runs that started while this page was open; the list
+  // also has one that was going before.
+  const running =
+    isRunning(job.name) || rows.some((row) => row.outcome === 'running');
   const status = automationStatus(job, running, now);
   const finished = hasFinished(job, now);
+  const authority = useHostRequestAuthorityScope();
+  const chatId = automationChatId(job);
+  const chat = useAutomationChat(chatId, authority?.apiBase);
   const agent = useMemo(() => {
-    const slug = automationAgentSlug(job);
+    const slug = chatId ? chat.slug : automationAgentSlug(job);
     return slug ? agents.find((entry) => entry.slug === slug) : undefined;
-  }, [agents, job]);
+  }, [agents, job, chatId, chat.slug]);
   const actions = useAutomationActions(job, running);
+  const schedulerStatus = useSchedulerStatus().data;
+  const maySetUp = schedulerStatus?.maySetUp !== false;
   const destinations = useRunDestinations(actions.setNotice);
-  const { query, rows } = useAutomationRunRows(job);
+  const waitingChats = useWaitingChats(
+    authority,
+    rows.some((row) => row.outcome === 'running' && row.conversationId),
+  );
+  const waitingChat = rows.find((row) =>
+    isWaiting(row, waitingChats),
+  )?.conversationId;
+
+  const chats = useScheduledConversationTargetCapability();
+  const chatsRun = chats.data === true;
+  const stoppedNotice = useRef<HTMLDivElement>(null);
+  const [stoppedHeight, setStoppedHeight] = useState<number>();
 
   // Sign-in is read only when it could explain a stop: Station paused the
   // automation, or its agent cannot run.
@@ -126,10 +166,13 @@ function AutomationDetail({
     () => (
       <>
         {label}
-        <AutomationStatusPill status={status} />
+        <AutomationStatusPill
+          status={status}
+          waiting={waitingChat !== undefined}
+        />
       </>
     ),
-    [label, status],
+    [label, status, waitingChat],
   );
   usePageHeader({
     eyebrow,
@@ -145,6 +188,12 @@ function AutomationDetail({
         finished={finished}
         running={running}
         actions={actions}
+        maySetUp={maySetUp}
+        onAnswer={
+          waitingChat
+            ? () => void destinations.openChat(waitingChat)
+            : undefined
+        }
         onSeeRun={(runId) =>
           navigate(
             `/automations/${encodeURIComponent(job.name)}?run=${encodeURIComponent(runId)}`,
@@ -162,8 +211,49 @@ function AutomationDetail({
           {actions.notice}
         </PageCallout>
       )}
-      {job.pausedItself && (
-        <PausedNotice paused={job.pausedItself} condition={condition} />
+      {job.wontRun && !finished && (
+        <WontRunNotice
+          job={job}
+          owner={schedulerStatus?.maySetUp === true}
+          mayTakeOver={schedulerStatus?.mayTakeOver === true}
+        />
+      )}
+      {job.stoppedAtTool ? (
+        <div ref={stoppedNotice}>
+          <ToolNotAllowedNotice
+            reason={job.stoppedAtTool.reason}
+            paused={job.pausedItself}
+            finding={chats.isLoading}
+            onUseOwnChat={
+              chatsRun
+                ? () => {
+                    setStoppedHeight(stoppedNotice.current?.offsetHeight);
+                    actions.openOwnChat();
+                  }
+                : undefined
+            }
+            onEdit={
+              authority && job.projectHold !== 'unavailable'
+                ? () => schedulerJobDialogStore.open({ authority, job })
+                : undefined
+            }
+          />
+        </div>
+      ) : actions.movedToOwnChat ? (
+        <MovedToOwnChatNotice
+          paused={!job.enabled}
+          minHeight={stoppedHeight}
+          onRunNow={
+            job.projectHold || running || actions.runPending
+              ? undefined
+              : actions.runNow.start
+          }
+        />
+      ) : (
+        job.pausedItself &&
+        !job.wontRun && (
+          <PausedNotice paused={job.pausedItself} condition={condition} />
+        )
       )}
       <div className="automation-page__grid">
         <div className="automation-page__main">
@@ -182,11 +272,14 @@ function AutomationDetail({
             runTarget={runTarget}
             linkArrival={linkArrival}
             destinations={destinations}
+            history={<OwnerSince job={job} mine={maySetUp} />}
+            waitingChats={waitingChats}
           />
         </div>
         <WhoRunsIt
           job={job}
           agent={agent}
+          chatName={chat.title}
           condition={condition}
           onOpenChat={(id) => void destinations.openChat(id)}
         />

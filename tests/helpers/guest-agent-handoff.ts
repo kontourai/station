@@ -357,7 +357,7 @@ export async function exerciseGuestAgentHandoff(input: {
       'Begin with the exact words Support confirmed.',
     );
     await expect(dialog).not.toContainText('Unselected note: Pineapple.');
-    await activate(dialog.getByText('Task brief and selected answer'));
+    await activate(dialog.getByText('Plan and selected answer'));
     await expect(dialog).toContainText(/Friday/i);
     const target = dialog.getByText(`${agentId} · ${modelId}`, { exact: true });
     for (const width of [1440, 390]) {
@@ -534,7 +534,9 @@ export async function exerciseGuestAgentHandoff(input: {
   await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
   await guest.getByRole('button', { name: /^Comments/ }).click();
   await guest.getByRole('button', { name: 'Copy link to thread 1' }).click();
-  await expect(guest.getByText('Link copied', { exact: true })).toBeVisible();
+  await expect(
+    guest.getByText(/^(Copied · This computer only|Link copied)$/),
+  ).toBeVisible();
   const copied = new URL(
     await guest.evaluate(() => navigator.clipboard.readText()),
   );
@@ -757,7 +759,7 @@ export async function exerciseGuestAgentHandoff(input: {
     });
     await expect(
       page
-        .getByRole('tabpanel', { name: 'Brief' })
+        .getByRole('tabpanel', { name: 'Plan' })
         .getByText(brief, { exact: true }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);

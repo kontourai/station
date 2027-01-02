@@ -14,14 +14,14 @@
  * Facts are remembered per directory for {@link FRESHNESS_TTL_MS}, and
  * callers that arrive while a read is running join it, so a settings page
  * and an agent's `get_project` cost one read between them. A read that could
- * not complete is not remembered. Thresholds are applied per call, so a
- * changed setting applies at once.
+ * not complete is not remembered.
  */
 import { type BigIntStats, constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   PROJECT_CHECKOUT_FRESHNESS_VERSION,
+  PROJECT_CHECKOUT_STALE_THRESHOLDS,
   type ProjectCheckoutFacts,
   type ProjectCheckoutFreshness,
   type ProjectCheckoutStaleThresholds,
@@ -497,7 +497,7 @@ function shellArgument(value: string): string {
 export interface ProjectCheckoutFreshnessReader {
   read(
     workingDirectory: string | undefined,
-    thresholds: ProjectCheckoutStaleThresholds,
+    thresholds?: ProjectCheckoutStaleThresholds,
   ): Promise<ProjectCheckoutFreshness>;
 }
 
@@ -543,7 +543,10 @@ export function createProjectCheckoutFreshnessReader(
   };
 
   return {
-    async read(workingDirectory, thresholds) {
+    async read(
+      workingDirectory,
+      thresholds = PROJECT_CHECKOUT_STALE_THRESHOLDS,
+    ) {
       if (!workingDirectory?.trim()) {
         return {
           version: PROJECT_CHECKOUT_FRESHNESS_VERSION,

@@ -10,7 +10,10 @@
  * them.
  */
 
-import type { AuthStatus } from '@kontourai/station-contracts/auth';
+import type {
+  AppSignInWait,
+  AuthStatus,
+} from '@kontourai/station-contracts/auth';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ShortcutBinding } from '@kontourai/station-contracts/device-settings';
 import type {
@@ -88,13 +91,25 @@ export interface SDKAuthUser {
 
 /** What `useAuth()` returns. */
 export interface SDKAuthState {
-  /** `loading` until the host's first auth read answers. */
-  status: AuthStatus['status'] | 'loading';
+  /**
+   * `loading` until the host's first auth read answers. `checking` and
+   * `no-answer` while the app that shows this sign-in has not answered; there
+   * is then no `user`, and `provider` is that app's name.
+   *
+   * It is for showing only and protects nothing: Station's own access decides
+   * who may see what.
+   */
+  status: AuthStatus['status'] | AppSignInWait['status'] | 'loading';
   user: SDKAuthUser | null;
   expiresAt: Date | null;
   provider: string;
   renew: () => Promise<void>;
   isRenewing: boolean;
+  /**
+   * Asks an app that has not answered again. Absent for whoever can't do
+   * anything about it, and on an older host; Station asks by itself anyway.
+   */
+  checkAgain?: () => void;
 }
 
 /** The `agents` slot of the SDK context. */

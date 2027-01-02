@@ -23,7 +23,7 @@ function CloseWhenRefused({
   scope: Scope;
   onClose: () => void;
 }) {
-  const { query } = useEngineInstallTerminal(id, scope);
+  const query = useEngineInstallTerminal(id, scope);
   const refused = query.isSuccess && query.data === null;
   useEffect(() => {
     if (refused) onClose();

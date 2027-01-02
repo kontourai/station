@@ -1,3 +1,4 @@
+import type { Skill } from '@kontourai/station-contracts/catalog';
 import { useRunSkill, useSkillDetailReader } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
@@ -10,6 +11,11 @@ import { useApiBase } from '../contexts/ApiBaseContext';
 import { navigationStore } from '../contexts/navigation-store';
 import type { SlashCommandContext } from '../slashCommands/dispatch';
 import { usageCommandPath } from '../slashCommands/usage';
+import {
+  engineCommandLine,
+  isPersonCommand,
+  typedCommandWord,
+} from '../utils/skill-command-catalog';
 import { describeStationFailure } from '../utils/stationFailure';
 
 export function useSlashCommandHandler() {
@@ -28,19 +34,39 @@ export function useSlashCommandHandler() {
     ) => {
       const chatState = activeChatsStore.getSnapshot()[sessionId];
       if (!chatState) return false;
+      // Only the command's own line: what was typed after it stays. One picked
+      // while half typed ("/he" for "/help") leaves nothing.
+      const takeLine = () => {
+        const typed = activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
+        const after = typed.startsWith(command)
+          ? typed.slice(command.length)
+          : typed;
+        updateChat(sessionId, {
+          input: command.startsWith(typed) ? '' : after,
+        });
+      };
       const usagePath = usageCommandPath(command, chatState.conversationId);
       if (usagePath) {
-        updateChat(sessionId, { input: '' });
+        takeLine();
         context.autocomplete.closeAll();
         navigationStore.navigate(usagePath, { chat: null });
         return true;
       }
 
       const agent = agents.find((item) => item.slug === chatState.agentSlug);
-      if (agent?.engineConnectionType === 'acp') {
-        updateChat(sessionId, { input: '' });
+      // An ACP engine takes every command as typed, except the person's own:
+      // the dispatcher fills those in and their text is sent.
+      if (
+        agent?.engineConnectionType === 'acp' &&
+        !isPersonCommand(
+          typedCommandWord(command),
+          agent,
+          queryClient.getQueryData<Skill[]>(['skills', 'local']),
+        )
+      ) {
+        takeLine();
         context.autocomplete.closeAll();
-        return command;
+        return engineCommandLine(command) ?? command;
       }
       try {
         const { dispatchSlashCommand } = await import(
@@ -50,6 +76,7 @@ export function useSlashCommandHandler() {
           apiBase,
           chatState,
           agents,
+          takeLine,
           updateChat,
           addEphemeralMessage,
           queryClient,

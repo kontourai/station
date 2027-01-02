@@ -78,6 +78,9 @@ export function conversationPartToContentParts(
     approvalRuleGrant: part.approvalRuleGrant,
     ...(part.approvalAllGrant ? { approvalAllGrant: true as const } : {}),
     approvalStatus: part.approvalStatus,
+    ...(part.approvalDecidedBy
+      ? { approvalDecidedBy: part.approvalDecidedBy }
+      : {}),
     ...(part.inputRequestRecord
       ? { inputRequestRecord: { ...part.inputRequestRecord } }
       : {}),
@@ -173,6 +176,7 @@ export function conversationMessageToChatMessage(
     sessionId: metadata?.sessionId,
     sourceEventId: metadata?.sourceEventId,
     steerInterruptedRun: metadata?.steerInterruptedRun,
+    fullAccessRefused: metadata?.fullAccessRefused,
     steer: metadata?.steer,
     stationCheckBack: metadata?.stationCheckBack,
     stationMemoryContinuation: metadata?.stationMemoryContinuation,
@@ -181,6 +185,7 @@ export function conversationMessageToChatMessage(
     stationOrigin: metadata?.stationOrigin,
     rewound: metadata?.rewound,
     interruptedTurnBoundaryId: metadata?.interruptedTurnBoundaryId,
+    turnObservationLost: metadata?.turnObservationLost,
     sender: metadata?.sender,
     answerEligible: metadata?.answerEligible,
     provenance: metadata?.provenance,

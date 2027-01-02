@@ -28,7 +28,10 @@ export function startModelKey(
 
 export function startModelLabel(
   model: Pick<SelectableModel, 'executionAgentId' | 'engineName'> &
-    ({ label: string } | Pick<SelectableModel, 'name' | 'catalogRoute'>),
+    (
+      | { label: string }
+      | Pick<SelectableModel, 'id' | 'originalId' | 'name' | 'catalogRoute'>
+    ),
   effort?: string,
 ): string {
   const label = 'label' in model ? model.label : modelOptionLabel(model);

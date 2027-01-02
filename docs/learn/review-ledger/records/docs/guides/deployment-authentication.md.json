@@ -146,7 +146,7 @@
 
     "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
 
-    "patches/better-auth-1.7.15.patch",
+    "patches/better-auth-1.7.16.patch",
 
     "src-server/services/identity/__tests__/local-account-oidc.test.ts",
 
@@ -166,21 +166,7 @@
 
     "src-ui/src/views/account/GuestNavigationActions.tsx",
 
-    "packages/contracts/src/station-routes.ts",
-
-    "src-ui/src/views/account/__tests__/GuestProjectAccessView.test.tsx",
-
-    "src-ui/src/lib/accountSharingOrigin.ts",
-
-    "src-ui/src/views/project-settings/project-access.css",
-
-    "src-ui/src/components/people/people.css",
-
-    "src-ui/src/components/people/InvitationRoutes.tsx",
-
-    "src-server/services/identity/account-sharing-origins.ts",
-
-    "src-ui/src/components/people/InvitationAccess.css"
+    "tests/member-passkeys-live.spec.ts"
   ],
 
   "checks": [

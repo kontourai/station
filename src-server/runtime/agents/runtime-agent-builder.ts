@@ -13,6 +13,7 @@ import type { GuardianConversationReader } from '../../services/approvals/guardi
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import type { IntegrationSecretResolver } from '../../services/secrets/secret-binding-administration.js';
 import type { Logger } from '../../utils/logger.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import type {
   AgentBundle,
   DispatchEvidenceSource,
@@ -50,7 +51,7 @@ interface RuntimeAgentBuilderContext {
   approvalRegistry: ApprovalRegistry;
   mcpConfigs: Map<string, any>;
   mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -131,9 +132,16 @@ export async function prepareRuntimeAgentInstance(
   const rawPrompt = [context.appConfig.systemPrompt, spec.prompt]
     .filter(Boolean)
     .join('\n\n');
-  const skillCatalog = context.skillService.getSkillCatalogPrompt(spec.skills);
+  // Asked at every turn, never kept: an Agent lives for days, and a skill that
+  // was missing, edited or added meanwhile must reach it without saving it.
+  const skills = spec.skills ?? [];
   const withSkills = (prompt: string) =>
-    [prompt, skillCatalog].filter(Boolean).join('\n\n');
+    [
+      prompt,
+      context.skillService.getSkillCatalogPrompt(skills, spec.skillBindings),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   const instructions = () =>
     withSkills(context.replaceTemplateVariables(rawPrompt));
   const templatePrompt = stationTemplatePrompt(
@@ -211,7 +219,9 @@ export async function prepareRuntimeAgentInstance(
       processedPrompt: instructions,
       templatePrompt: {
         ...templatePrompt,
-        instructions: withSkills(templatePrompt.instructions),
+        get instructions() {
+          return withSkills(templatePrompt.instructions);
+        },
       },
       memoryAdapter,
       configLoader: context.configLoader,
@@ -228,15 +238,13 @@ export async function prepareRuntimeAgentInstance(
       logger: context.logger,
       serverPort: context.serverPort,
       integrationSecretResolver: context.integrationSecretResolver,
+      skillTool:
+        context.skillService.getSkillTool(skills, spec.skillBindings) ??
+        undefined,
       guardTools: context.guardTools,
       runtimeOwnedStation: context.runtimeOwnedStation,
     },
   );
-
-  const skillTool = context.skillService.getSkillTool(spec.skills);
-  if (skillTool) {
-    bundle.tools.push(skillTool as ITool);
-  }
 
   context.logger.info('[Agent Initialized]', {
     agent: context.agentSlug,
@@ -283,9 +291,16 @@ function applyRuntimeAgentBundle(
   context.agentFixedTokens.set(agentSlug, bundle.fixedTokens);
   context.agentHooksMap.set(agentSlug, hooks);
 
-  for (const tool of agentTools) {
-    if (!context.globalToolRegistry.has(tool.name)) {
-      context.globalToolRegistry.set(tool.name, tool);
-    }
+  registerGlobalTools(context.globalToolRegistry, agentTools);
+}
+
+export function registerGlobalTools(
+  registry: Map<string, ITool>,
+  tools: ITool[],
+) {
+  for (const tool of tools) {
+    // Activation closes over one Agent's assignment, even across rediscovery.
+    if (tool.name !== 'activate_skill' && !registry.has(tool.name))
+      registry.set(tool.name, tool);
   }
 }

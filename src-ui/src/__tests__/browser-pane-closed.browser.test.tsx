@@ -38,7 +38,7 @@ const transport = async (input, init) => {
 createRoot(document.getElementById('root')).render(
   <KeyboardShortcutsProvider><QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
     <div style={{height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)'}}>
-      <BrowserPane projectSlug="alpha" target={{kind: 'session', browserSessionId: 's1'}}
+      <BrowserPane paneKey="pane-1" projectSlug="alpha" target={{kind: 'session', browserSessionId: 's1'}}
         browserSessionIds={['s1']} onTabsChange={() => {}} onAttach={() => {}} transport={transport} />
     </div>
   </QueryClientProvider></KeyboardShortcutsProvider>);
@@ -54,7 +54,9 @@ test('a closed Browser session reads as closed: dimmed chrome, centred message, 
         const stubs: Record<string, string> = {
           ApiBaseContext: `export const useApiBase = () => ({apiBase: 'http://station.test'});
             export const useHostRequestAuthorityScope = () => ({apiBase: 'http://station.test', authorityKey: 'fixture', isCurrent: () => true});`,
-          useSurfaceVisibilityFlags: `export const useSurfaceVisibilityFlags = () => new Set(['browser-experience']);`,
+          useSurfaceVisibilityFlags: `const flags = new Set(['browser-experience']);
+            export const useSurfaceVisibilityFlags = () => flags;
+            export const useSurfaceVisibility = () => ({flags, previewsLoading: false});`,
           useBrowserArtifactIntake: `export const useBrowserArtifactIntake = () => () => async () => {};`,
         };
         builder.onResolve(

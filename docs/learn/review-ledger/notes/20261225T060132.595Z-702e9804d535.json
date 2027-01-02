@@ -1,0 +1,165 @@
+{
+  "revision": "a3bc03156ec9d1f695a1eac8469a063d03524f2c",
+
+  "notes": [
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only the description of the start-workspace-choice preview changed again: the folder or a separate copy. docs/user/settings.md quotes it and follows. No route, limit or default moved.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The pair is The folder and Separate copy. Why a copy is not available stands in the menu, and under the box only when a copy is chosen or the default. The captures that cite it show no workspace choice.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The review's checkout gains the optional versionControl. What the citing pages say about requests, verdicts and writers is unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The review's checkout gains the optional versionControl. What the citing pages say about requests, verdicts and writers is unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The review's checkout gains the optional versionControl. What the citing pages say about requests, verdicts and writers is unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The review's checkout gains the optional versionControl. What the citing pages say about requests, verdicts and writers is unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"The checkout facts say Repository jj instead of a branch where jj is used. The review itself is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The checkout facts say Repository jj instead of a branch where jj is used. The review itself is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The checkout facts say Repository jj instead of a branch where jj is used. The review itself is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reports versionControl beside the branch git names. What is compared and submitted is unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Reports versionControl beside the branch git names. What is compared and submitted is unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reports versionControl beside the branch git names. What is compared and submitted is unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The heading reads Repository where jj is used. Its responsive behaviour is unchanged.","inputs":["src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The preview row names the folder and a separate copy. The citing pages refer to other rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The preview row names the folder and a separate copy. The citing pages refer to other rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The preview row names the folder and a separate copy. The citing pages refer to other rows.","inputs":["docs/user/settings.md"]}
+  ]
+}

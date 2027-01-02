@@ -1,13 +1,15 @@
 import * as roomInputContracts from '@kontourai/station-contracts/project-room';
 import { McpServer } from '@modelcontextprotocol/server';
 import { Hono } from 'hono';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { z as z4 } from 'zod';
 import { z as z3 } from 'zod/v3';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LaunchabilityRevision } from '../../../services/connections/launchability-revision.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { createSelectedStationControlMcpServer } from '../../../tools/station-control-mcp-server.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const TARGET_FIELDS = [
   'target',
@@ -118,7 +120,14 @@ function runtime(app: Hono, home: string) {
         loadAppConfig: () => ({}),
         getLaunchabilityRevision: () => 0,
       },
-      providerService: { getLaunchabilityRevision: () => 0 },
+      providerService: new LaunchabilityRevision(),
+      connectionService: new Proxy(
+        { endWith: onTestFinished },
+        {
+          get: (target, key) =>
+            key in target ? Reflect.get(target, key) : inert(),
+        },
+      ),
       getAgentConfigurationRevision: () => 0,
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       eventBus: new EventBus(),
@@ -142,7 +151,7 @@ function runtime(app: Hono, home: string) {
             key in target ? Reflect.get(target, key) : inert(),
         },
       ),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: {
         devicePairing: { environmentId: () => 'inventory-station' },

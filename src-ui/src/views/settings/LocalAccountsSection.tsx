@@ -36,7 +36,7 @@ export function LocalAccountsSection() {
   );
 }
 
-function SignInSetup({ configured }: { configured: boolean }) {
+function SignInSetup() {
   const previews = useFeaturePreviewsQuery();
   const preview = previews.data?.find(
     ({ id }) => id === ACCOUNT_SHARING_PREVIEW_ID,
@@ -51,18 +51,16 @@ function SignInSetup({ configured }: { configured: boolean }) {
         retrying={previews.isFetching}
       />
     );
-  if (!preview)
-    return configured ? null : <p>Local accounts are off on this Station.</p>;
+  if (!preview) return <p>Local accounts are off on this Station.</p>;
   if (preview.enabled) return null;
   return (
     <PreviewRow
       preview={{
         ...preview,
-        description: configured
-          ? 'Check which address guests can use.'
-          : 'Turn on the setup preview for username and password sign-in.',
+        description:
+          'Turn on the setup preview for username and password sign-in.',
       }}
-      title={configured ? 'Sign-in address' : 'Invite people to Projects'}
+      title="Invite people to Projects"
       enableLabel="Show setup"
       matches
       readPreviews={() => previews.refetch()}
@@ -126,9 +124,6 @@ function AccountControls({
   return (
     <>
       <AccountSharingSection />
-      {query.isSuccess && (
-        <SignInSetup configured={query.data.kind !== 'none'} />
-      )}
       {query.isSuccess && query.data.kind === 'local' && (
         <AccountSignInMethods authority={authority} />
       )}
@@ -150,7 +145,9 @@ function AccountControls({
             retrying={query.isFetching}
           />
         )
-      ) : query.data.kind === 'none' ? null : query.data.kind === 'external' ? (
+      ) : query.data.kind === 'none' ? (
+        <SignInSetup />
+      ) : query.data.kind === 'external' ? (
         <p>
           Accounts are managed by {query.data.provider}. Manage their sign-in
           and recovery with that provider.
@@ -159,7 +156,11 @@ function AccountControls({
         <p>Invite someone from Project settings → People and access.</p>
       ) : (
         query.data.accounts.map((account) => (
-          <div className="local-accounts__row" key={account.accountId}>
+          <div
+            className="local-accounts__row"
+            key={account.accountId}
+            data-row-menu=""
+          >
             <div>
               <strong>{account.name}</strong>
               <p>
@@ -252,7 +253,9 @@ function AccountControls({
         message={
           pending?.action === 'create-recovery'
             ? `Anyone with this link can reset ${pending.account.name}’s password. Confirm the recipient before sharing it.`
-            : 'Project membership and device grants are kept.'
+            : pending?.action === 'disable'
+              ? 'Project membership and device grants are kept. Work that a usage limit or restart cut off ends for good if it would resume meanwhile.'
+              : 'Project membership and device grants are kept.'
         }
         onConfirm={() => void apply()}
         onCancel={() => setPending(undefined)}

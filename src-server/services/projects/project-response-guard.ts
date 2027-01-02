@@ -1,8 +1,28 @@
-/** Recheck Project membership at transport release, including queued chunks. */
+/** The guard asked and was told no: this caller no longer has access. */
+export class ProjectAuthorizationEndedError extends Error {
+  constructor() {
+    super('Project authorization ended before response delivery.');
+    this.name = 'ProjectAuthorizationEndedError';
+  }
+}
+/**
+ * Whether a chunk holds nothing but `revoked` frames: they carry a room's id
+ * or a fixed reason, and tell the client its access ended, not the connection.
+ */
+export function isRevokedNotice(chunk: Uint8Array): boolean {
+  return /^(?:event: revoked\ndata: \{"(?:key|reason)":"[\w-]{1,64}"\}\n\n)+$/.test(
+    new TextDecoder().decode(chunk),
+  );
+}
+/**
+ * Recheck Project membership at transport release, including queued chunks.
+ * `afterEnd` names what may still leave once membership has ended.
+ */
 export async function guardProjectResponse(
   response: Response,
   current: () => Promise<boolean>,
   atRelease?: (chunk: Uint8Array) => Uint8Array,
+  afterEnd?: (chunk: Uint8Array) => boolean,
 ): Promise<Response> {
   if (!(await current())) {
     void response.body?.cancel().catch(() => {});
@@ -32,10 +52,8 @@ export async function guardProjectResponse(
             controller.close();
             return;
           }
-          if (!(await current()))
-            throw new Error(
-              'Project authorization ended before response delivery.',
-            );
+          if (!(await current()) && !afterEnd?.(next.value))
+            throw new ProjectAuthorizationEndedError();
           controller.enqueue(atRelease ? atRelease(next.value) : next.value);
         } catch (error) {
           closed = true;

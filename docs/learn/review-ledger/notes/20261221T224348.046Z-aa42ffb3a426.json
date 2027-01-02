@@ -1,0 +1,13 @@
+{
+  "revision": "7b055ed90b5d894534b92492a5e0df2ece1221ee",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Device alerts disclosure, active device count, lock-screen checkbox and the per-device error action. The saved choice remains scoped to the selected device. A read after refusal does not repeat the change.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed dependent Settings links for sharing, supervision and feature previews. The Device alerts disclosure changes how an existing choice is reached within Notifications. It changes no other section, preview or eligibility rule.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed dependent Settings links for sharing, supervision and feature previews. The Device alerts disclosure changes how an existing choice is reached within Notifications. It changes no other section, preview or eligibility rule.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed dependent Settings links for sharing, supervision and feature previews. The Device alerts disclosure changes how an existing choice is reached within Notifications. It changes no other section, preview or eligibility rule.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "53778f0238baf9b31f46293cc3b60b09d5f823ec",
+
+  "notes": [
+    {"path":"README.md","note":"Verified the phone and contributor instructions against the iOS workflow. Classifying the startup packer only changes when CI builds the app. Phone access, TestFlight distribution and source installation steps are unchanged.","inputs":["README.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the dependency selector and the base-controlled iOS workflow. The startup packer joins generic post-merge tooling. Native-input checks before landing and the required evidence for a skipped iOS build remain unchanged.","inputs":["docs/guides/dependency-security.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the full Git range classifier and workflow callers. Changing only the startup packer selects the post-merge iOS build. A native input still selects the pre-landing build. Range handling, receipt identity and failure handling are unchanged.","inputs":["docs/reference/verification-receipts.md","scripts/classify-ci-change.mjs"]}
+  ]
+}

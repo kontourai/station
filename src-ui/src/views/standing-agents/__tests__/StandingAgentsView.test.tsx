@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -10,6 +11,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { APP_DESTINATION_REGISTRY } from '../../../app-shell/destination-registry';
+import type { AgentSummary } from '../../../types';
 import { StandingAgentsView } from '../StandingAgentsView';
 
 const context = vi.hoisted(() => ({
@@ -52,14 +54,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(orbitId?: string) {
+function mount(orbitId?: string, templates: AgentSummary[] = []) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <StandingAgentsView agents={[]} orbitId={orbitId} />
+      <StandingAgentsView agents={templates} orbitId={orbitId} />
     </QueryClientProvider>,
   );
 }
@@ -112,15 +114,17 @@ test('reviews a new Orbit agent and edits notes in Setup', async () => {
     }),
   );
 
-  mount();
+  mount(undefined, [
+    { slug: agentId('station'), name: 'Station' },
+    { slug: agentId('reviewer'), name: 'Reviewer' },
+  ]);
   fireEvent.click(
     await screen.findByRole('button', { name: 'Create Orbit agent' }),
   );
-  fireEvent.change(screen.getByLabelText('Starting point'), {
-    target: { value: 'morning-brief' },
-  });
+  expect(screen.queryByLabelText('Starting point')).toBeNull();
+  const draft = 'Release review\nInclude release decisions.';
   fireEvent.change(screen.getByLabelText('What should this agent handle?'), {
-    target: { value: 'Include release decisions.' },
+    target: { value: draft },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
   const proposal = screen.getByRole('form', { name: 'Station proposal' });
@@ -130,6 +134,9 @@ test('reviews a new Orbit agent and edits notes in Setup', async () => {
     ),
   ).toBeTruthy();
   expect(within(proposal).getByText('Ask first')).toBeTruthy();
+  fireEvent.change(within(proposal).getByLabelText('Agent template'), {
+    target: { value: 'reviewer' },
+  });
   expect(writes).toEqual([]);
   fireEvent.click(within(proposal).getByRole('button', { name: 'Signal' }));
   fireEvent.click(
@@ -159,11 +166,11 @@ test('reviews a new Orbit agent and edits notes in Setup', async () => {
   expect(document.activeElement).toBe(add);
   expect(writes).toEqual([
     {
-      name: 'Morning brief',
+      name: 'Release review',
       patch: 'signal',
-      agentSlug: 'station',
+      agentSlug: 'reviewer',
       host: { kind: 'local' },
-      instructions: expect.stringContaining('Include release decisions.'),
+      instructions: draft,
     },
   ]);
 });
@@ -256,6 +263,19 @@ test('creates and removes a signed-webhook routine from the inspector', async ()
   fireEvent.click(
     screen.getByRole('button', { name: 'Create paused routine' }),
   );
+  // Never Remove on its own: running it and its switch come first.
+  fireEvent.contextMenu(await screen.findByText('Release digest'), {
+    button: 2,
+    clientX: 40,
+    clientY: 50,
+  });
+  await screen.findByRole('menuitem', { name: 'Run now' });
+  expect(
+    Array.from(
+      screen.getByRole('menu').querySelectorAll('[role^=menuitem]'),
+    ).map((row) => row.textContent),
+  ).toEqual(['Run now', 'Enabled', 'Remove']);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(
     await screen.findByRole('button', {
       name: 'Routine actions for Release digest',
@@ -641,7 +661,7 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
   expect(await screen.findByText('Missing release file')).toBeTruthy();
   expect(await screen.findByText(/No reply text recorded/)).toBeTruthy();
   expect(
-    screen.getByText('0 tool results recorded for this turn'),
+    screen.getByText('No tool results recorded for this turn.'),
   ).toBeTruthy();
   expect(screen.queryByText('Both products shipped.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Run details' }));

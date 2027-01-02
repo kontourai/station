@@ -102,6 +102,24 @@ describe('codingFilesContextProvider', () => {
     expect(provider.list()).toHaveLength(1);
   });
 
+  test('the same path in a separate copy is a file of its own', () => {
+    provider.addFile(intent(), preview('main folder'));
+    provider.addFile(intent(), preview('copy'), 'thread-1');
+    expect(provider.list()).toHaveLength(2);
+    expect(provider.getContext()).toContain(
+      'Project file: project/src/app.ts from a chat’s separate copy\n```\ncopy',
+    );
+    expect(provider.has(intent(), 'thread-2')).toBe(false);
+
+    provider.removeFile(intent(), 'thread-1');
+    expect(provider.has(intent(), 'thread-1')).toBe(false);
+    expect(provider.has(intent())).toBe(true);
+
+    provider.addFile(intent(), preview('copy'), 'thread-1');
+    provider.removeFilesAtPath('project', 'src/app.ts');
+    expect(provider.list().map(({ thread }) => thread)).toEqual(['thread-1']);
+  });
+
   test('list() returns a stable reference between mutations', () => {
     provider.addFile(intent(), preview('A'));
     expect(provider.list()).toBe(provider.list());

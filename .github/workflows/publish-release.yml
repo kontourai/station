@@ -59,7 +59,7 @@ permissions:
 
 jobs:
   resolve:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
     timeout-minutes: 30
     outputs:
       sha: ${{ steps.source.outputs.sha }}
@@ -335,7 +335,7 @@ jobs:
       - name: Authenticate the protected Play promotion authority
         if: needs.resolve.outputs.mode == 'promote' && !inputs.allow_published_pointer_repair && !inputs.repair_app_store_feed_only
         id: promotion_google_auth
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         with:
           workload_identity_provider: ${{ vars.GCP_PLAY_PROMOTION_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_PLAY_PROMOTION_SERVICE_ACCOUNT }}
@@ -756,6 +756,25 @@ jobs:
         name: Record that the release is public
         run: echo 'released=true' >> "$GITHUB_OUTPUT"
 
+      # The addresses the website and the guide link to: the installers of
+      # this release under names without a version, on the rolling desktop
+      # release (scripts/lib/stable-desktop-downloads.mjs). After the pointer
+      # and the record above, so a failed copy holds nothing else back; a
+      # pointer repair run repeats it.
+      - name: Refresh the fixed desktop download names
+        if: needs.resolve.outputs.mode != 'rc' && !inputs.repair_app_store_feed_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node release-policy/scripts/lib/stable-desktop-downloads.mjs stage --tag "$RELEASE_TAG" --assets release-assets --out desktop-downloads
+          gh release upload "$DESKTOP_UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --clobber desktop-downloads/*
+          mkdir desktop-downloads-published
+          for download in desktop-downloads/*; do
+            gh release download "$DESKTOP_UPDATER_TAG" --repo "$GITHUB_REPOSITORY" --dir desktop-downloads-published --pattern "$(basename "$download")"
+            cmp "$download" "desktop-downloads-published/$(basename "$download")"
+          done
+
       # Deploy ledger (station#4572). Deliberately HERE, not in release.yml:
       # release.yml assembles a DRAFT; this job is the moment a stable
       # release actually ships (release published, GHCR tags promoted, mobile
@@ -783,7 +802,7 @@ jobs:
       - name: Mint the ledger push token
         if: ${{ needs.resolve.outputs.mode != 'rc' && needs.resolve.outputs.pointer_repair_only != 'true' && steps.promotion.outputs.repair_only != 'true' }}
         id: ledger_token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -863,7 +882,7 @@ jobs:
     name: Replace the rolling host-stream pointer
     needs: [resolve, publish, advisory]
     if: ${{ !cancelled() && !inputs.repair_app_store_feed_only && needs.resolve.outputs.mode != 'rc' && vars.STATION_PORTABLE_RELEASE_PUBLISH == 'enabled' && needs.resolve.result == 'success' && needs.publish.outputs.released == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
     timeout-minutes: 20
     environment: native-release-publish
     permissions:
@@ -1018,7 +1037,7 @@ jobs:
         needs.resolve.outputs.mode != 'rc' &&
         needs.resolve.outputs.pointer_repair_only != 'true'
       }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2604' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read

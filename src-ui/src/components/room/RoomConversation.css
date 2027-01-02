@@ -32,6 +32,14 @@
   padding-block: var(--k-space-3);
 }
 
+/* What the @ list covers of the conversation (`useMessagesAbove`). A box and not
+   a padding: the list follows the size of what it holds. */
+.room-conversation__content:not(.room-conversation__content--empty)::after {
+  content: "";
+  flex: none;
+  block-size: var(--room-covered, 0px);
+}
+
 /* An empty room centers its invitation instead of parking it at the bottom. */
 .room-conversation__content--empty {
   margin-block: auto;
@@ -515,8 +523,13 @@ a.room-attachments__file:focus-visible {
   box-shadow: none;
 }
 
+/* Starts at the edge of the messages' text, as on wide screens. */
 .room-conversation--compact .room-row--system.room-row--failed {
-  margin-inline-start: 0;
+  margin-inline-start: calc(
+    var(--room-avatar-size) +
+    var(--k-space-2) +
+    var(--k-space-1)
+  );
 }
 
 /* Touch and phone layouts have no hover: each message with actions shows a

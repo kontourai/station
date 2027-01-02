@@ -1,12 +1,15 @@
 /** @vitest-environment jsdom */
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
-import { render, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
 import { InboxContextLine, useInboxContext } from '../inboxContext';
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useDevicePresentation: () => ({ hostName: 'Fixture Station' }),
+  useDevicePresentation: () => ({
+    hostName: 'fixture-3',
+    stationName: 'Fixture Station',
+  }),
   useOrchestrationSessionsQuery: () => ({
     data: [
       {
@@ -37,6 +40,8 @@ vi.mock('../../../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'station', name: 'Station' }] }),
 }));
 
+afterEach(cleanup);
+
 const item = {
   id: 'session-failed:qualification',
   kind: 'session-failed',
@@ -52,13 +57,33 @@ function BellContext({ item }: { item: AttentionItem }) {
   return <InboxContextLine parts={forAttention(item)} compact />;
 }
 
-test('bell puts the project, local machine and agent on the context line', () => {
+test('the bell names the project and the agent, and no more, for work on this Station', () => {
   render(<BellContext item={item} />);
   const parts = within(screen.getByRole('list')).getAllByRole('listitem');
   expect(parts.map((part) => part.textContent)).toEqual([
     'Project: Station',
-    'Station: Fixture Station',
     'Agent: Build reviewer',
-    'Engine: Codex',
+  ]);
+});
+
+test.each([
+  ['work on another Station', true, true],
+  ['every row, for a person with several Stations', false, 'with-station'],
+] as const)('the bell names the Station for %s', (_name, remote, compact) => {
+  render(
+    <InboxContextLine
+      compact={compact}
+      parts={[
+        { kind: 'station', label: 'Station', value: 'Workshop', remote },
+        { kind: 'project', label: 'Project', value: 'Harbor Booking' },
+        { kind: 'chat', label: 'Chat', value: 'Write the ferry page' },
+        { kind: 'engine', label: 'Engine', value: 'Codex' },
+      ]}
+    />,
+  );
+  const parts = within(screen.getByRole('list')).getAllByRole('listitem');
+  expect(parts.map((part) => part.textContent)).toEqual([
+    'Station: Workshop',
+    'Project: Harbor Booking',
   ]);
 });

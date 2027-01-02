@@ -26,7 +26,12 @@ import { rejectUnexpectedFixtureRequest } from './fixture-audit';
 const ROOM_ID = '7b0d3a52-9c1e-4c55-9a8b-2f4c1d7e6a10';
 /** The `channels` scene's second channel (#4792); `#general` is ROOM_ID. */
 const DESIGN_ID = '7b0d3a52-9c1e-4c55-9a8b-2f4c1d7e6a11';
-const VIEWER = { id: 'person:maya', displayName: 'Maya Chen', kind: 'person' };
+/** Whoever the page is opened for: a room names the same person. */
+const VIEWER = {
+  id: 'human:local:operator',
+  displayName: 'Maya Chen',
+  kind: 'person',
+};
 const JONAS = { id: 'person:jonas', displayName: 'Jonas Berg', kind: 'person' };
 const PRIYA = {
   id: 'person:priya',
@@ -1018,7 +1023,7 @@ export async function installProjectConversationsFixture(
     description: '',
     priority: 'normal',
     status: 'in_progress',
-    createdBy: 'person:maya',
+    createdBy: VIEWER.id,
     createdAt: at(0, 13, 0),
     updatedAt,
     ...extra,
@@ -1352,7 +1357,7 @@ export async function installTaskRoomFixture(
   const taskRef = { taskId, taskCreatedAt };
   const live: ProjectTaskRoomBrowserLiveSnapshot = {
     generation: 'gallery-generation',
-    viewerActorId: 'person:maya',
+    viewerActorId: VIEWER.id,
     scope: { projectId, taskId },
     state: 'active',
     participants:
@@ -1432,6 +1437,17 @@ export async function installTaskRoomFixture(
     [`**/api/tasks/${encoded}/graph`, get({ task, links: [] })],
     [`**/api/tasks/${encoded}/children*`, get({ task: taskRef, children: [] })],
     [`**/api/tasks/${encoded}/work-chats*`, get({ task: taskRef, chats: [] })],
+    [
+      `**/api/tasks/${encoded}/history*`,
+      get({
+        task: taskRef,
+        entries: [],
+        total: 0,
+        states: [],
+        complete: false,
+        canRemoveTexts: false,
+      }),
+    ],
     [`**/api/tasks/${encoded}/outputs`, get([])],
     [`**/api/tasks/${encoded}/kept-pull-requests`, get([])],
     [`**/api/tasks/${encoded}/user-input-references`, get([])],
@@ -1566,7 +1582,7 @@ export async function installTaskRoomFixture(
                   projectId: projectUuid,
                   taskCreatedAt,
                   operationId: uuid(1, 'e1'),
-                  requesterId: 'person:maya',
+                  requesterId: VIEWER.id,
                   agentId: 'scout',
                   prompt: 'Run the onboarding checks on the latest build.',
                   sessionId: 'session-failed',

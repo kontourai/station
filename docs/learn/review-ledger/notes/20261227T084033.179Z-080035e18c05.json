@@ -1,0 +1,7 @@
+{
+  "revision": "4f6f52d0459b4cc262d62208edff3c1f4de19c16",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK page gained three lines on parentDirectory. Read the rule here on documenting a changed public type: the addition follows it, and no export was added.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

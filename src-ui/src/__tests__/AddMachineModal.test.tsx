@@ -7,7 +7,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -67,7 +67,12 @@ vi.mock('../hooks/useManagedRemoteClientsRefusal', () => ({
   useManagedRemoteClientsLimit: () => managed.limit,
 }));
 
+vi.mock('../views/connections-hub/ComputersSection', () => ({
+  ComputersSection: () => null,
+}));
+
 import { AddMachineModal } from '../views/connections-hub/AddMachineModal';
+import { ComputersPage } from '../views/connections-hub/ComputersPage';
 
 describe('AddMachineModal', () => {
   beforeEach(() => {
@@ -179,17 +184,33 @@ describe('AddMachineModal', () => {
     expect(screen.getByRole('button', { name: 'Save route' })).toBeTruthy();
   });
 
-  test('the SSH branch opens the creator, in the shared dialog chrome (CI-R19)', () => {
-    render(<AddMachineModal isOpen onClose={vi.fn()} />);
-    fireEvent.click(screen.getByText('Run work on another computer over SSH'));
+  test('the SSH dialog returns focus to Add computer after replacing the chooser', async () => {
+    render(<ComputersPage />);
+    const add = screen.getByRole('button', { name: 'Add computer' });
+    add.focus();
+    fireEvent.click(add);
+    const goal = screen.getByRole('button', {
+      name: /Run work on another computer over SSH/,
+    });
+    goal.focus();
+    fireEvent.click(goal);
 
     expect(
       screen.getByRole('heading', {
-        name: 'Run work on another computer over SSH',
+        name: 'Add SSH computer',
       }),
     ).toBeTruthy();
     // The shared surface, not the old bespoke uncentred panel with no scrim.
     expect(document.querySelector('.station-dialog__overlay')).toBeTruthy();
     expect(document.querySelector('.ssh-environment-modal')).toBeNull();
+
+    // Let the chooser finish its own focus cleanup while the creator is open.
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    await waitFor(() => expect(document.activeElement === add).toBe(true));
   });
 });

@@ -77,12 +77,14 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
+import { clearCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
 } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+import { engineSignInAfterRefusal } from '../acp/engine-auth-status.js';
 import { builtInAcpEntries, builtInAcpEntryFor } from '../acp/engine-setup.js';
 import {
   type EngineProxyRoute,
@@ -180,6 +182,10 @@ import {
   MemoryConnectionSmokeEvidenceStore,
   type StoredConnectionSmokeResult,
 } from './connection-smoke-evidence-store.js';
+import {
+  type EngineCheckFailure,
+  engineCheckFailureWords,
+} from './engine-check-words.js';
 import { keepUnchangedInvalidProgram } from './engine-program.js';
 import { projectFleetContributionManifest } from './fleet-contribution-manifest.js';
 import type {
@@ -226,6 +232,8 @@ export const MODEL_INVENTORY_STALE_MAX_AGE_MS = 15 * 60 * 1000;
 const MODEL_INVENTORY_MAX_CONNECTIONS = 64;
 const MODEL_INVENTORY_DISCOVERY_CONCURRENCY = 4;
 const MODEL_INVENTORY_DIAGNOSTIC_ID = 'station:model-inventory';
+
+class ObsoleteModelInventoryError extends Error {}
 
 export class ModelSelectionRequiredError extends Error {
   readonly modelOptions: ModelOption[];
@@ -284,12 +292,62 @@ class InventorySiblingAbort extends Error {
   }
 }
 
+/**
+ * How long one read waits for every readiness check together. A check that has
+ * not answered by then costs its own row, never the read. An engine's program
+ * may take longer (30 seconds); the row then says it was not verified, not
+ * that something is wrong.
+ */
+const CONNECTION_CHECK_TIMEOUT_MS = 12_000;
+
 /** What a runtime inventory read may start; both default to included. */
 interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
+  /** Overrides `CONNECTION_CHECK_TIMEOUT_MS` for a read with less time. */
+  checkTimeoutMs?: number;
+  /**
+   * `true` ends the engines' models and commands with the checks too, for a
+   * read that has to be over in time. An engine that was still busy with them
+   * is listed without its own list.
+   */
+  discoveryEndsWithChecks?: boolean;
+  /** Engines checked at once; one that never answers holds its place. */
+  concurrency?: number;
+  /** Only this engine connection, so that it waits for no other one. */
+  only?: string;
+  /**
+   * `false` reads engines without asking the model connections anything.
+   * Station's own engine then reads as having no ready provider.
+   */
+  includeModelConnections?: boolean;
   includeModelCatalog?: boolean;
   includeCommands?: boolean;
   includePrerequisites?: boolean;
+}
+
+function connectionCheckSignal(
+  options: Pick<RuntimeConnectionInspectionOptions, 'checkTimeoutMs'> = {},
+): AbortSignal {
+  return AbortSignal.timeout(
+    options.checkTimeoutMs ?? CONNECTION_CHECK_TIMEOUT_MS,
+  );
+}
+
+/** For a provider asked beside everything else, so that nothing waits. */
+const PROVIDER_LIST_LIMIT_MS = 30_000;
+const KNOWN_WITHOUT_LIST_MS = 5_000;
+
+function passedItsTest(check: ConnectionCheckEvidence | null | undefined) {
+  return check?.status === 'passed' && check.source === 'explicit-test';
+}
+
+/** What a provider said when it was last asked. */
+export interface ModelProviderAnswer {
+  prerequisites?: Prerequisite[];
+  modelOptions?: unknown;
+  check?: ConnectionCheckEvidence;
+  /** Station cannot read what is saved about it. */
+  failure?: ConnectionInventoryFailure;
 }
 
 interface ModelCatalogCacheEntry {
@@ -592,14 +650,13 @@ export interface ConnectionSmokeRunInput {
 
 export type ConnectionSmokeRunResult =
   | { ok: true; durationMs: number; model?: string }
-  | {
+  | ({
       ok: false;
       durationMs: number;
-      reasonCode: ConnectionSmokeFailureReason;
-      reason: string;
-      action: string;
       model?: string;
-    };
+      /** The engine's answer or error, for the person who just checked. */
+      detail?: string;
+    } & EngineCheckFailure);
 
 export type ConnectionSmokeRunner = (
   input: ConnectionSmokeRunInput,
@@ -616,7 +673,7 @@ function applyRuntimeAuthenticationFailure<
   const readinessReason =
     typeof runtime.config.proxyConnectionId === 'string'
       ? 'The last request could not sign in through this proxy. Check the address and key in Providers, then run Check connection on this engine to prove recovery.'
-      : `${providerLabel} rejected a real runtime request. Sign in again, then run Check connection on this engine to prove recovery.`;
+      : `${providerLabel}'s sign-in has expired. Sign in again to use it.`;
   return {
     ...runtime,
     status: 'missing_prerequisites',
@@ -625,6 +682,9 @@ function applyRuntimeAuthenticationFailure<
       ...runtime.config,
       readinessState: 'missing_prerequisites',
       readinessReason,
+      ...(typeof runtime.config.proxyConnectionId === 'string'
+        ? {}
+        : { signInRefused: true }),
     },
     prerequisites: [
       ...runtime.prerequisites.filter(
@@ -833,6 +893,8 @@ export class ConnectionService {
     string,
     ModelCheckObservation
   >();
+  /** Checks a person asked for; a listing of the models is not one. */
+  private readonly testedModelConnections = new Map<string, string>();
   private modelInventoryEpoch = 0;
   private modelInventorySnapshot: LaunchableModelInventory | null = null;
   private modelInventoryRefresh: ModelInventoryRefreshGeneration | null = null;
@@ -850,6 +912,7 @@ export class ConnectionService {
   /** Serializes stage/delete in this Module; SQLite remains the cross-process truth. */
   private readonly credentialApplicationWork = new Map<string, Promise<void>>();
   private disposed = false;
+  private readonly endsWithThis: Array<() => void> = [];
 
   createCredentialProfileRecoveryAdapter(
     resolveConnectionId: (provider: string) => string | undefined,
@@ -975,7 +1038,16 @@ export class ConnectionService {
       RuntimeAuthHealthMonitor,
       'getFailure'
     > &
-      Partial<Pick<RuntimeAuthHealthMonitor, 'dispose'>>,
+      Partial<
+        Pick<
+          RuntimeAuthHealthMonitor,
+          | 'chatSignInWorkingSince'
+          | 'dispose'
+          | 'knows'
+          | 'noteSignedInAgain'
+          | 'signInWorkingSince'
+        >
+      >,
     private readonly smokeEvidenceStore: ConnectionSmokeEvidenceStore = new MemoryConnectionSmokeEvidenceStore(),
     private readonly launchabilityRevisionSources: LaunchabilityRevisionSource[] = [],
     private readonly mutateAppConfig?: (
@@ -1023,9 +1095,16 @@ export class ConnectionService {
     }
   }
 
+  /** For what is kept about these connections elsewhere, to end with them. */
+  endWith(end: () => void): void {
+    if (this.disposed) end();
+    else this.endsWithThis.push(end);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const end of this.endsWithThis.splice(0)) end();
     for (const unsubscribe of this.launchabilityUnsubscribes.splice(0)) {
       unsubscribe();
     }
@@ -1033,6 +1112,52 @@ export class ConnectionService {
     // Runtime bootstrap constructs this monitor for this service; retain its
     // subscription/timers only for this ConnectionService lifetime.
     this.runtimeAuthHealth?.dispose?.();
+  }
+
+  /**
+   * The engine refused a message on this account for its sign-in, and nobody
+   * signed in through Station since. Its own status can't tell: Claude Code
+   * says "signed in" with a login that has expired.
+   */
+  signInRefusal(engine: EngineId, accountRef?: string | null) {
+    const failure = this.runtimeAuthHealth?.getFailure(engine, accountRef);
+    return failure && !failure.signedInAgainAt ? failure : null;
+  }
+
+  /**
+   * Which saved account an engine runs on, by connection; read only where it
+   * matters here. Never shown: it tells an answer about one account from one
+   * about another.
+   */
+  async accountsInUse(
+    runtimes: readonly { id: string; config: Record<string, unknown> }[],
+  ): Promise<ReadonlyMap<string, string | undefined>> {
+    const known = runtimes.filter(
+      ({ config }) =>
+        typeof config.provider === 'string' &&
+        this.runtimeAuthHealth?.knows?.(config.provider),
+    );
+    return new Map(
+      await Promise.all(
+        known.map(
+          async ({ id }) =>
+            [
+              id,
+              (await this.readCredentialRecoveryState(id)).activeProfileRef,
+            ] as const,
+        ),
+      ),
+    );
+  }
+
+  /** Since when the sign-in a chat runs on works again after a refusal. */
+  chatSignInWorkingSince(chat: { provider: EngineId; threadId: string }) {
+    return this.runtimeAuthHealth?.chatSignInWorkingSince?.(chat);
+  }
+
+  /** A sign-in Station ran for this account ended well. */
+  noteSignedInAgain(engine: EngineId, accountRef?: string | null): void {
+    this.runtimeAuthHealth?.noteSignedInAgain?.(engine, accountRef);
   }
 
   setSmokeRunner(runner: ConnectionSmokeRunner): void {
@@ -1110,6 +1235,11 @@ export class ConnectionService {
         ),
       source: 'catalog-discovery',
     });
+  }
+
+  /** When a person last checked this model connection, in this run. */
+  testedAt(connectionId: string): string | undefined {
+    return this.testedModelConnections.get(connectionId);
   }
 
   /**
@@ -1325,6 +1455,8 @@ export class ConnectionService {
   }
 
   private invalidateUnobservedMutation(): void {
+    // Its program, address or sign-in may be another one now.
+    clearCliProbes();
     if (this.launchabilityRevisionSources.length === 0) {
       this.invalidateModelInventory();
     }
@@ -1377,8 +1509,11 @@ export class ConnectionService {
     connections: ConnectionConfig[];
     failures: ConnectionInventoryFailure[];
   }> {
+    const checkSignal = connectionCheckSignal(options);
     const discoveryPromise = this.discoverModelConnections({
       signal: options.signal,
+      checkSignal,
+      includePrerequisites: options.includePrerequisites,
     });
     const modelsPromise = discoveryPromise.then((discovery) =>
       discovery.sources.map((item) => item.connection),
@@ -1388,7 +1523,8 @@ export class ConnectionService {
       modelsPromise,
       this.listRuntimeConnectionsForModels(modelsPromise, {
         ...options,
-        boundAdapterObservations: Boolean(options.signal),
+        checkSignal,
+        boundAdapterObservations: true,
       }),
     ]);
     return {
@@ -1411,11 +1547,17 @@ export class ConnectionService {
    * archive#3748: `failures` travels with the rows so a caller can never mistake
    * "could not read this" for "you have none of these".
    */
-  async listModelConnectionInventory(signal?: AbortSignal): Promise<{
+  async listModelConnectionInventory(
+    signal?: AbortSignal,
+    checkSignal?: AbortSignal,
+  ): Promise<{
     connections: ConnectionConfig[];
     failures: ConnectionInventoryFailure[];
   }> {
-    const discovery = await this.discoverModelConnections({ signal });
+    const discovery = await this.discoverModelConnections({
+      signal,
+      checkSignal,
+    });
     return {
       connections: discovery.sources
         .map((item) => item.connection)
@@ -1424,10 +1566,87 @@ export class ConnectionService {
     };
   }
 
+  /** The providers that can serve an LLM, as saved; this asks none of them. */
+  savedModelProviders(): Array<{ id: string; settings: string }> {
+    return this.providerService.listProviderConnections().flatMap((record) => {
+      try {
+        return isLlmModelConnection(toModelConnection(record, []))
+          ? [{ id: record.id, settings: connectionFingerprint(record) }]
+          : [];
+      } catch {
+        // It says so itself, by name, once it is described.
+        return [{ id: record.id, settings: 'unreadable' }];
+      }
+    });
+  }
+
+  /** Asks one provider. It rejects when no answer came before `signal` ended. */
+  async askModelProvider(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<ModelProviderAnswer> {
+    for (;;) {
+      signal.throwIfAborted();
+      const record = this.savedProvider(id);
+      if (!record) throw new Error(`Connection '${id}' not found`);
+      const epoch = this.modelInventoryEpoch;
+      try {
+        const { sources, failures } = await this.discoverModelConnections({
+          connections: [record],
+          signal,
+          checkSignal: signal,
+          // One that passed its test without a list is not waited for long.
+          catalogTimeoutMs: passedItsTest(this.getModelConnectionCheck(id))
+            ? KNOWN_WITHOUT_LIST_MS
+            : PROVIDER_LIST_LIMIT_MS,
+        });
+        if (failures[0]) return { failure: failures[0] };
+        const [source] = sources;
+        if (!source?.answered)
+          throw new Error(`Provider '${id}' gave no answer.`);
+        const { prerequisites, config, readinessEvidence } = source.connection;
+        return {
+          prerequisites,
+          modelOptions: config.modelOptions,
+          check: readinessEvidence?.check,
+        };
+      } catch (error) {
+        // Settings that changed meanwhile say nothing about this provider.
+        if (epoch === this.modelInventoryEpoch) throw error;
+      }
+    }
+  }
+
+  /**
+   * A provider as it is saved now, with what it last answered. Without an
+   * answer, everything only it can tell is left out.
+   */
+  describeModelProvider(
+    id: string,
+    answer?: ModelProviderAnswer,
+  ): ConnectionConfig | undefined {
+    const record = this.savedProvider(id);
+    if (!record) return undefined;
+    const saved = toModelConnection(record, answer?.prerequisites ?? []);
+    const { modelOptions: _saved, ...config } = saved.config;
+    if (!answer) return { ...saved, config };
+    return this.withReadinessEvidence(
+      {
+        ...saved,
+        config: answer.modelOptions
+          ? { ...config, modelOptions: answer.modelOptions }
+          : saved.config,
+      },
+      connectionFingerprint(record),
+    );
+  }
+
   async listModelConnections(
     signal?: AbortSignal,
+    checkSignal?: AbortSignal,
   ): Promise<ConnectionConfig[]> {
-    return (await this.listModelConnectionInventory(signal)).connections;
+    return (await this.listModelConnectionInventory(signal, checkSignal))
+      .connections;
   }
 
   /**
@@ -1450,9 +1669,11 @@ export class ConnectionService {
     options: {
       connections?: ProviderConnectionConfig[];
       signal?: AbortSignal;
+      checkSignal?: AbortSignal;
       epoch?: number;
       concurrency?: number;
       includePrerequisites?: boolean;
+      catalogTimeoutMs?: number;
       abortOnFailure?: (error: unknown) => void;
     } = {},
   ): Promise<{
@@ -1463,30 +1684,52 @@ export class ConnectionService {
       options.connections ?? this.providerService.listProviderConnections();
     const epoch = options.epoch ?? this.modelInventoryEpoch;
     const failures: ConnectionInventoryFailure[] = [];
+    const checkSignal = options.checkSignal ?? connectionCheckSignal();
     const discoverOne = async (
       connection: ProviderConnectionConfig,
     ): Promise<ModelConnectionInventorySource> => {
+      // A provider that is turned off is not checked: turning off one that
+      // does not answer must not wait for it.
       const prerequisites =
-        options.includePrerequisites === false
+        options.includePrerequisites === false || !connection.enabled
           ? []
-          : await this.collectModelPrerequisites(connection, options.signal);
-      const base = toModelConnection(connection, prerequisites);
+          : await this.checkedModelPrerequisites(
+              connection,
+              options.signal,
+              checkSignal,
+            );
+      const base = {
+        ...toModelConnection(connection, prerequisites ?? []),
+        // Not checked is neither ready nor missing something.
+        ...(prerequisites === null && connection.enabled
+          ? { status: 'degraded' as const }
+          : {}),
+      };
       const provider = createLLMProvider(connection);
       if (!provider) this.modelCatalogCache.delete(connection.id);
       const discovered: FilteredModelCatalog = withoutCredentialEntries(
-        provider
-          ? await safeListModelCatalog(
-              provider,
-              configuredModelsFor(connection),
-              undefined,
-              options.signal,
-            )
-          : { source: 'unavailable', models: [] },
+        prerequisites === null
+          ? {
+              source: 'unavailable',
+              models: configuredModelsFor(connection),
+              reason: 'It did not answer in time.',
+              reasonKind: 'unreachable',
+            }
+          : provider
+            ? await safeListModelCatalog(
+                provider,
+                configuredModelsFor(connection),
+                options.catalogTimeoutMs,
+                options.signal,
+              )
+            : { source: 'unavailable', models: [] },
         connection,
       );
       throwIfAborted(options.signal);
       if (epoch !== this.modelInventoryEpoch) {
-        throw new Error('Model inventory generation is obsolete.');
+        throw new ObsoleteModelInventoryError(
+          'Model inventory generation is obsolete.',
+        );
       }
       // RT-06 review H2: this listing's own catalogue fetch IS a check —
       // a real model-catalog request made with this exact configuration,
@@ -1531,8 +1774,14 @@ export class ConnectionService {
         },
         connectionFingerprint(connection),
       );
+      const answered =
+        prerequisites !== null &&
+        // Some servers chat and never list models: a test that passed counts.
+        (!discovered.gaveUp ||
+          passedItsTest(projected.readinessEvidence?.check));
       return {
         connection: projected as ConnectionConfig & { kind: 'model' },
+        ...(answered ? { answered } : {}),
         execution: provider?.execution ?? null,
         catalog: {
           source: catalog.source,
@@ -1593,12 +1842,28 @@ export class ConnectionService {
     connections: AgentConnectionView[];
     failures: ConnectionInventoryFailure[];
   }> {
-    const inventoryPromise = this.listModelConnectionInventory(options.signal);
+    const checkSignal = connectionCheckSignal(options);
+    const inventoryPromise =
+      options.includeModelConnections === false ||
+      (options.only !== undefined && (await this.needsNoProvider(options.only)))
+        ? Promise.resolve({ connections: [], failures: [] })
+        : this.listModelConnectionInventory(options.signal, checkSignal);
     const connections = await this.listRuntimeConnectionsForModels(
       inventoryPromise.then((inventory) => inventory.connections),
-      { ...options, boundAdapterObservations: Boolean(options.signal) },
+      { ...options, checkSignal, boundAdapterObservations: true },
     );
     return { connections, failures: (await inventoryPromise).failures };
+  }
+
+  /** Only Station's own engine is ready or not by what a provider says. */
+  private async needsNoProvider(id: string): Promise<boolean> {
+    return (
+      this.getProviderAdapters().some(
+        (adapter) =>
+          adapter.provider !== 'station-agent' &&
+          engineIdForAdapter(adapter) === id,
+      ) || (await this.getACPConnections()).some((saved) => saved.id === id)
+    );
   }
 
   /**
@@ -1760,12 +2025,14 @@ export class ConnectionService {
   async listRuntimeConnectionCatalog(
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<AgentConnectionView[]> {
+    const checkSignal = connectionCheckSignal(options);
     return this.listRuntimeConnectionsForModels(
-      this.listModelConnections(options.signal),
+      this.listModelConnections(options.signal, checkSignal),
       {
         ...options,
+        checkSignal,
         registryAuthoritative: false,
-        boundAdapterObservations: Boolean(options.signal),
+        boundAdapterObservations: true,
       },
     );
   }
@@ -1777,7 +2044,10 @@ export class ConnectionService {
       acpConnections?: ACPConnectionConfig[];
       appConfig?: AppConfig;
       signal?: AbortSignal;
+      checkSignal?: AbortSignal;
+      discoveryEndsWithChecks?: boolean;
       concurrency?: number;
+      only?: string;
       includeCommands?: boolean;
       includeModelCatalog?: boolean;
       includePrerequisites?: boolean;
@@ -1788,11 +2058,14 @@ export class ConnectionService {
       boundAdapterObservations?: boolean;
     } = {},
   ): Promise<AgentConnectionView[]> {
-    const [appConfig, acpConnections, models] = await raceWithSignal(
+    // Both kinds of connection are checked under one limit, so the engines do
+    // not wait for the models: a silent model server would use up their time.
+    const modelsPromise = Promise.resolve(modelsInput);
+    void modelsPromise.catch(() => undefined);
+    const [appConfig, acpConnections] = await raceWithSignal(
       Promise.all([
         options.appConfig ?? this.getAppConfig(),
         options.acpConnections ?? this.getACPConnections(),
-        modelsInput,
       ]),
       options.signal,
     );
@@ -1843,7 +2116,10 @@ export class ConnectionService {
     const inspection = await inspector.inspect({
       kind: 'runtime-capability-inventory',
       signal: options.signal,
+      checkSignal: options.checkSignal ?? connectionCheckSignal(),
+      discoveryEndsWithChecks: options.discoveryEndsWithChecks,
       concurrency: options.concurrency,
+      ...(options.only === undefined ? {} : { only: options.only }),
       includeCommands: options.includeCommands,
       includeModelCatalog: options.includeModelCatalog,
       includePrerequisites: options.includePrerequisites,
@@ -1858,6 +2134,7 @@ export class ConnectionService {
       );
     }
     const runtimes = inspection.connections;
+    const models = await raceWithSignal(modelsPromise, options.signal);
 
     const hasReadyModel = models.some(
       (model) =>
@@ -1873,6 +2150,7 @@ export class ConnectionService {
         )
         .map(({ id }) => String(id)),
     );
+    const activeAccounts = await this.accountsInUse(runtimes);
     const projected = runtimes.map((runtime) => {
       const engineRuntime =
         runtime.config.provider === 'station-agent'
@@ -1903,8 +2181,19 @@ export class ConnectionService {
       const provider = engineRuntime.config.provider;
       const failure =
         typeof provider === 'string'
-          ? this.runtimeAuthHealth?.getFailure(provider)
+          ? this.signInRefusal(provider, activeAccounts.get(runtime.id))
           : null;
+      const signInWorkingSince =
+        provider === 'acp'
+          ? engineSignInAfterRefusal(runtime.id).workingSince
+          : typeof provider === 'string'
+            ? this.runtimeAuthHealth?.signInWorkingSince?.(
+                provider,
+                activeAccounts.get(runtime.id),
+              )
+            : undefined;
+      if (signInWorkingSince)
+        engineRuntime.config = { ...engineRuntime.config, signInWorkingSince };
       let proxyRoute: EngineProxyRoute | undefined;
       try {
         proxyRoute = resolveEngineProxy(
@@ -2257,8 +2546,8 @@ export class ConnectionService {
     id: string,
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections(options);
-    return connections.find((connection) => connection.id === id) ?? null;
+    const read = await this.readConnection(id, options);
+    return read.status === 'found' ? read.connection : null;
   }
 
   /**
@@ -2266,6 +2555,8 @@ export class ConnectionService {
    * "that id is saved but could not be read". Discovery drops a row it cannot
    * read from the connections, so searching them alone would call a saved,
    * unreadable provider absent.
+   *
+   * It asks only this one, so no other that is silent holds it up.
    */
   async readConnection(
     id: string,
@@ -2275,12 +2566,32 @@ export class ConnectionService {
     | { status: 'unreadable'; failure: ConnectionInventoryFailure }
     | { status: 'absent' }
   > {
-    const { connections, failures } =
-      await this.listConnectionsWithFailures(options);
+    const provider = this.savedProvider(id);
+    const { connections, failures } = provider
+      ? await this.discoverModelConnections({
+          connections: [provider],
+          signal: options.signal,
+          checkSignal: connectionCheckSignal(options),
+          includePrerequisites: options.includePrerequisites,
+        }).then(({ sources, failures }) => ({
+          connections: sources.map((source) => source.connection),
+          failures,
+        }))
+      : await this.listRuntimeConnectionInventory({ ...options, only: id });
     const connection = connections.find((candidate) => candidate.id === id);
     if (connection) return { status: 'found', connection };
     const failure = failures.find((candidate) => candidate.connectionId === id);
     return failure ? { status: 'unreadable', failure } : { status: 'absent' };
+  }
+
+  /**
+   * A provider as it is saved, its key included: for the server's own use,
+   * never for an answer. Unlike {@link readConnection} it contacts nobody.
+   */
+  savedProvider(id: string): ProviderConnectionConfig | undefined {
+    return this.providerService
+      .listProviderConnections()
+      .find((provider) => provider.id === id);
   }
 
   /**
@@ -2468,13 +2779,50 @@ export class ConnectionService {
 
     await this.invalidateQuotaSnapshot(connection.id);
 
-    const saved = await this.getConnection(connection.id);
+    const saved =
+      connection.kind === 'model'
+        ? await this.reloadSavedProvider(connection.id)
+        : await this.getConnection(connection.id);
     if (!saved) {
       throw new Error(
         `Failed to reload connection '${connection.id}' after save.`,
       );
     }
     return saved;
+  }
+
+  private async reloadSavedProvider(
+    id: string,
+  ): Promise<ConnectionConfig | null> {
+    // A change to an unrelated engine default invalidates discovery too.
+    // Recheck only the saved row, once, without repeating the write or
+    // starting engines. Never acknowledge a replacement as our own save.
+    const read = () =>
+      this.providerService
+        .listProviderConnections()
+        .find((row) => row.id === id);
+    const stored = read();
+    if (!stored || this.disposed) return null;
+    const fingerprint = valueFingerprint(stored);
+    const unchanged = () => {
+      const current = read();
+      return (
+        !this.disposed && current && valueFingerprint(current) === fingerprint
+      );
+    };
+    const inspect = async () => {
+      const { sources } = await this.discoverModelConnections({
+        connections: [stored],
+      });
+      return unchanged() ? (sources[0]?.connection ?? null) : null;
+    };
+    try {
+      return await inspect();
+    } catch (error) {
+      if (!(error instanceof ObsoleteModelInventoryError) || !unchanged())
+        throw error;
+      return inspect();
+    }
   }
 
   private async prepareModelConnectionForSave(
@@ -3740,6 +4088,7 @@ export class ConnectionService {
       // so the connection view, the hub card and the provider page all read
       // one derivation instead of the prerequisite guess.
       const checkedAt = new Date().toISOString();
+      this.testedModelConnections.set(id, checkedAt);
       this.recordModelCheck(id, {
         configurationFingerprint: connectionFingerprint(providerConnection),
         checkedAt,
@@ -4872,13 +5221,20 @@ export class ConnectionService {
         : typeof connection.config.provider === 'string'
           ? (connection.config.provider as EngineId)
           : null;
+    // Said instead of the code's own sentence, where one code covers more.
+    let words: string | undefined;
+    const refused = (
+      reasonCode: ConnectionSmokeFailureReason,
+      detail?: string,
+    ): ConnectionSmokeRunResult => ({
+      ok: false,
+      durationMs: 0,
+      reasonCode,
+      ...(detail ? { detail } : {}),
+    });
     let result: ConnectionSmokeRunResult;
     if (!connection.enabled) {
-      result = this.localSmokeFailure(
-        'disabled',
-        'This connection is disabled.',
-        'Enable it before running the smoke.',
-      );
+      result = refused('disabled');
     } else if (
       hasRequiredMissing(
         connection.prerequisites.filter(
@@ -4891,22 +5247,14 @@ export class ConnectionService {
         ),
       )
     ) {
-      result = this.localSmokeFailure(
-        'missing-prerequisites',
-        'Required connection prerequisites are missing.',
-        'Complete the required setup, then run the smoke again.',
-      );
+      result = refused('missing-prerequisites');
     } else if (
       connection.kind !== 'agent' ||
       !connection.capabilities.includes('agent-runtime') ||
       !provider ||
       !this.smokeRunner
     ) {
-      result = this.localSmokeFailure(
-        'unsupported-runtime',
-        'This connection does not expose a supported chat runtime smoke.',
-        'Use a Claude, Codex, Ollama, or configured command-backed engine connection.',
-      );
+      result = refused('unsupported-runtime');
     } else {
       const configuredModel =
         typeof connection.config.defaultModel === 'string'
@@ -4922,22 +5270,16 @@ export class ConnectionService {
         adapter?.metadata.modelLaunch?.defaultAtStart === 'engine-selected';
       try {
         if (!allowsOmittedModel && !configuredModel) {
-          result = this.localSmokeFailure(
-            'unsupported-runtime',
-            'This runtime has no configured model selector.',
-            'Configure an exact default model before running the smoke.',
-          );
+          result = refused('unsupported-runtime');
+          words = `${connection.name} needs a default model. Choose one under Models, then check again.`;
         } else if (
           configuredModel &&
           runtimeModels &&
           runtimeModels.length > 0 &&
           !runtimeModels.some((model) => model.id === configuredModel)
         ) {
-          result = this.localSmokeFailure(
-            'unsupported-runtime',
-            'The configured model is absent from the runtime catalog.',
-            'Select a model reported by the runtime before running the smoke.',
-          );
+          result = refused('unsupported-runtime', configuredModel);
+          words = `${connection.name} no longer offers the chosen model. Choose another one under Models, then check again.`;
         } else {
           result = await this.smokeRunner({
             connectionId: connection.id,
@@ -4954,11 +5296,7 @@ export class ConnectionService {
           });
         }
       } catch {
-        result = this.localSmokeFailure(
-          'unknown',
-          'The bounded smoke runner failed before it could publish a safe receipt.',
-          'Check Station logs for cleanup or runtime errors before trying again.',
-        );
+        result = refused('unknown');
       }
     }
     const testedAt = new Date().toISOString();
@@ -4975,8 +5313,8 @@ export class ConnectionService {
       ...(!result.ok
         ? {
             reasonCode: result.reasonCode,
-            reason: result.reason,
-            action: result.action,
+            reason: words ?? engineCheckFailureWords(connection.name, result),
+            action: 'Check the engine again.',
           }
         : {}),
       turnLimit: 1,
@@ -4988,20 +5326,16 @@ export class ConnectionService {
         configurationFingerprint
     ) {
       throw new Error(
-        `Connection '${id}' changed while its smoke was running; the result was discarded.`,
+        `${connection.name}'s settings changed during the check. Check again.`,
       );
     }
     await this.smokeEvidenceStore.record(stored);
     this.invalidateModelInventory();
-    return deriveConnectionReadinessEvidence(connection, stored);
-  }
-
-  private localSmokeFailure(
-    reasonCode: ConnectionSmokeFailureReason,
-    reason: string,
-    action: string,
-  ): ConnectionSmokeRunResult {
-    return { ok: false, durationMs: 0, reasonCode, reason, action };
+    const evidence = deriveConnectionReadinessEvidence(connection, stored);
+    // Only for whoever made this check: the receipt never holds it.
+    return result.ok || !result.detail
+      ? evidence
+      : { ...evidence, smoke: { ...evidence.smoke, detail: result.detail } };
   }
 
   private withReadinessEvidence<T extends ConnectionConfig>(
@@ -5107,6 +5441,21 @@ export class ConnectionService {
                 ?.proxyConnectionId,
           ) ?? null,
     });
+  }
+
+  /** Null when the connection did not answer its check in time. */
+  private async checkedModelPrerequisites(
+    connection: ProviderConnectionConfig,
+    signal: AbortSignal | undefined,
+    checkSignal: AbortSignal,
+  ): Promise<Prerequisite[] | null> {
+    const limit = signal ? AbortSignal.any([signal, checkSignal]) : checkSignal;
+    try {
+      return await this.collectModelPrerequisites(connection, limit);
+    } catch (error) {
+      if (signal?.aborted || !checkSignal.aborted) throw error;
+      return null;
+    }
   }
 
   private async collectModelPrerequisites(

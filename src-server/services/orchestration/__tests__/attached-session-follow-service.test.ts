@@ -203,6 +203,69 @@ describe('AttachedSessionFollowService', () => {
     }
   });
 
+  // The engine keeps its own copy of a chat that was deleted in Station. Its
+  // Session is gone, so only the delete's note knows the copy was Station's.
+  test.each([
+    ['found under its own id', 'claude', session.threadId, undefined],
+    ['known by the engine’s id', 'claude', 'claude:1', session.sessionId],
+    ['run over ACP', 'acp', 'grok-build:1', session.sessionId],
+  ])(
+    'never lists a deleted chat as one from outside: %s',
+    async (_how, provider, deleted, nativeSessionId) => {
+      const outside = {
+        ...session,
+        threadId: 'external:claude:outside',
+        sessionId: 'outside-native',
+        sourceHandle: 'outside',
+      };
+      const read = vi.fn(async () => ({
+        outcome: 'ok' as const,
+        events: [],
+        cursor: 1,
+      }));
+      const service = new AttachedSessionFollowService({
+        sources: [
+          {
+            provider: 'claude',
+            kind: 'claude-transcript',
+            discover: async () => ({
+              outcome: 'ok',
+              sessions: [session, outside],
+            }),
+            read,
+          },
+        ],
+        eventStore: store,
+        eventBus,
+        listProjects: () => [],
+        resolveProjectRoots: async () => [],
+      });
+      const notes = store.conversationDeletions;
+      notes.prepare({
+        conversationId: deleted,
+        requestedAt: new Date().toISOString(),
+        engineMayRun: false,
+        sessions: [
+          {
+            sessionId: deleted,
+            conversationId: deleted,
+            provider,
+            ...(nativeSessionId ? { nativeSessionId } : {}),
+          },
+        ],
+      });
+      notes.startRemoving(deleted);
+      await service.pollNow();
+      const archive = await service.listArchive(
+        { offset: 0, search: '' },
+        () => {},
+      );
+      expect(archive.sessions.map((entry) => entry.cwd)).toEqual([outside.cwd]);
+      expect(store.readSessionByThread(session.threadId)).toBeUndefined();
+      expect(read).not.toHaveBeenCalledWith(session, expect.anything());
+    },
+  );
+
   test('stops scanning older external conversations beyond metadata until an explicit browse', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const read = vi.fn();
@@ -4464,8 +4527,11 @@ describe('AttachedSessionFollowService', () => {
       };
     }
 
-    test('a wired resolveProjectRoots supplies the candidates, and listProjects is not consulted', async () => {
-      const listProjects = vi.fn(() => []);
+    test('a wired resolveProjectRoots supplies the candidates, whatever listProjects says', async () => {
+      // Its folder holds the session too, and more closely.
+      const listProjects = vi.fn(() => [
+        { slug: 'stored', workingDirectory: session.cwd },
+      ]);
       const service = new AttachedSessionFollowService({
         sources: [pollingSource()],
         eventStore: store,
@@ -4478,10 +4544,18 @@ describe('AttachedSessionFollowService', () => {
 
       await service.pollNow();
 
-      expect(listProjects).not.toHaveBeenCalled();
       expect(store.readSessions()).toEqual([
         expect.objectContaining({ threadId: session.threadId }),
       ]);
+      const attributed = store
+        .listEvents(session.threadId)
+        .map((item) => item.payload as unknown as CanonicalRuntimeEvent)
+        .flatMap((item) =>
+          item.method === 'session.started' && item.metadata?.projectSlug
+            ? [item.metadata.projectSlug]
+            : [],
+        );
+      expect(attributed).toEqual(['app']);
     });
 
     test('an UNWIRED host falls back to listProjects, unchanged', async () => {

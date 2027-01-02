@@ -1,6 +1,7 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
+import { modelIdentityLabel, type SelectableModel } from './modelCapabilities';
 
 /**
  * What executes an agent (docs/glossary.md — "the one question"): a display
@@ -162,6 +163,7 @@ export function agentEngineDescriptor(agent: {
   connectionName?: string | null;
   engineDisplayName?: string | null;
   model?: string;
+  modelOptions?: readonly SelectableModel[] | null;
   execution?: { agentConnectionId?: string | null };
 }): EngineDescriptor | null {
   if (agent.engineConnectionType === 'acp') {
@@ -181,7 +183,9 @@ export function agentEngineDescriptor(agent: {
         agent.model.toLowerCase() === connectionId.toLowerCase());
     return {
       name: resolvedName,
-      model: isRedundantModel ? undefined : agent.model,
+      model: isRedundantModel
+        ? undefined
+        : modelIdentityLabel(agent.model, agent.modelOptions ?? []),
     };
   }
 

@@ -1,8 +1,0 @@
---- a/dist/plugins/generic-oauth/index.mjs
-+++ b/dist/plugins/generic-oauth/index.mjs
-@@ -303,1 +303,4 @@
--			const genericProviders = await buildProviders(options.config, ctx);
-+			// Station: discover up to four optional issuers within one startup window.
-+			const genericProviders = (await Promise.all(
-+				options.config.map((config) => buildProviders([config], ctx, 5_000))
-+			)).flat();

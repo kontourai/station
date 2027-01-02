@@ -152,6 +152,7 @@ function localService(
   return {
     readSession: vi.fn(async () => null),
     hasSessionStartRecord: vi.fn(() => false),
+    ownerWritesInSomebodyElses: vi.fn(() => false),
     currentConversationSessionId: vi.fn(
       (conversationId: string) => conversationId,
     ),

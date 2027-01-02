@@ -1,0 +1,29 @@
+{
+  "revision": "20ad2b5e8ec00b6da92c86590614401d36022a42",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The start composer again receives false, not an absent value, for the four new chat flags. Nothing this page says about the dock, its layout, shortcuts or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

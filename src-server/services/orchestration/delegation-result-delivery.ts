@@ -112,12 +112,17 @@ import type {
   SessionStateChangedEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import {
+  INTERRUPTION_SENTENCES,
+  type InterruptedWork,
+} from '@kontourai/station-contracts/session-attention';
+import {
   isSessionLifecycleState,
   isSessionLifecycleStateAtRest,
 } from '@kontourai/station-contracts/session-lifecycle';
 import { frameAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
+import { sameOwner } from '../identity/operator-owner.js';
 import {
   sharedUntrustedContentLedger,
   type UntrustedContentLedger,
@@ -186,6 +191,8 @@ const DELEGATION_RESULT_OUTPUT_MAX_CHARS = 8_000;
 const DELEGATION_RESULT_OUTPUT_MAX_EVENTS = 2_000;
 /** Failed or unconfirmed attempts before a row is settled `undeliverable`. */
 const DELEGATION_RESULT_MAX_ATTEMPTS = 5;
+/** How often a result asks again while nobody can say yet who it is for. */
+const ACCESS_RECHECK_MS = 60_000;
 /** Delays of the bounded re-checks after a refusal or failure. */
 const RETRY_DELAYS_MS = [2_000, 10_000, 30_000, 120_000] as const;
 /**
@@ -1241,7 +1248,7 @@ export function createSqliteDelegationResultStore(
         const owner = readOwner(watchId);
         if (
           owner?.parentConversationId !== parentConversationId ||
-          owner.actor.userId !== userId
+          !sameOwner(owner.actor.userId, userId)
         )
           return undefined;
         const sessionRows = changes(
@@ -1720,7 +1727,63 @@ export interface DelegatedChildSettlement {
   readonly turnId?: string;
   readonly outcome: SessionSettledTurn['outcome'] | 'interrupted';
   readonly output: string;
+  /** Part of `output` was clipped. Older Stations read only this. */
   readonly outputIncomplete: boolean;
+  /** What was left out. Absent on an older Station's answer. */
+  readonly outputOmitted?: DelegatedOutputOmission;
+}
+
+/** What a quoted child output leaves out; it always comes before the quote. */
+interface DelegatedOutputOmission {
+  /** Characters cut from the start of the quoted text. */
+  readonly leadingCharacters?: number;
+  /** Streamed chunks before the last ones the bounded read takes. */
+  readonly earlierChunks?: true;
+}
+
+interface DelegatedOutput {
+  readonly output: string;
+  readonly outputIncomplete: boolean;
+  readonly outputOmitted?: DelegatedOutputOmission;
+}
+
+const NO_OUTPUT: DelegatedOutput = { output: '', outputIncomplete: false };
+
+/** The end of `text` that fits a delivery, with what was cut added to `omitted`. */
+function boundedOutput(
+  text: string,
+  omitted: DelegatedOutputOmission = {},
+): DelegatedOutput {
+  const trimmed = text.trim();
+  let start = Math.max(0, trimmed.length - DELEGATION_RESULT_OUTPUT_MAX_CHARS);
+  // Never start on the second half of a surrogate pair.
+  if (start > 0 && /^[\uDC00-\uDFFF]/.test(trimmed.slice(start, start + 1)))
+    start += 1;
+  const all: DelegatedOutputOmission = {
+    ...omitted,
+    ...(start > 0
+      ? { leadingCharacters: start + (omitted.leadingCharacters ?? 0) }
+      : {}),
+  };
+  return {
+    output: trimmed.slice(start),
+    outputIncomplete:
+      all.leadingCharacters !== undefined || all.earlierChunks === true,
+    ...(Object.keys(all).length > 0 ? { outputOmitted: all } : {}),
+  };
+}
+
+function readOutputOmission(value: unknown): DelegatedOutputOmission {
+  if (!isRecord(value)) return {};
+  const { leadingCharacters } = value;
+  return {
+    ...(typeof leadingCharacters === 'number' &&
+    Number.isSafeInteger(leadingCharacters) &&
+    leadingCharacters > 0
+      ? { leadingCharacters }
+      : {}),
+    ...(value.earlierChunks === true ? { earlierChunks: true } : {}),
+  };
 }
 
 export function readRemoteDelegatedSettlement(
@@ -1740,7 +1803,7 @@ export function readRemoteDelegatedSettlement(
     !('outcome' in settlement)
   )
     return;
-  const { outcome, eventId, output } = settlement;
+  const { outcome, eventId } = settlement;
   if (
     outcome !== 'completed' &&
     outcome !== 'aborted' &&
@@ -1749,15 +1812,21 @@ export function readRemoteDelegatedSettlement(
     outcome !== 'interrupted'
   )
     return;
+  const output = boundedOutput(
+    settlement.output,
+    readOutputOmission(
+      'outputOmitted' in settlement ? settlement.outputOmitted : undefined,
+    ),
+  );
   return {
     eventId,
     ...('turnId' in settlement && typeof settlement.turnId === 'string'
       ? { turnId: settlement.turnId }
       : {}),
     outcome,
-    output: output.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
+    ...output,
     outputIncomplete:
-      output.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS ||
+      output.outputIncomplete ||
       ('outputIncomplete' in settlement &&
         settlement.outputIncomplete === true),
   };
@@ -1826,13 +1895,17 @@ export interface DelegationResultDeliveryPorts {
     event: RequestOpenedEvent;
   }[];
   headSequence(threadId: string): number;
-  /** One turn's events of these methods, oldest first, at most `limit`. */
+  /**
+   * One turn's events of these methods, oldest first, at most `limit`: the
+   * turn's first ones, or its last with `window: 'latest'`.
+   */
   turnEvents(
     threadId: string,
     turnId: string,
     methods: readonly string[],
     limit: number,
     invocationId?: string,
+    window?: 'earliest' | 'latest',
   ): readonly DelegationResultOutputEvent[];
   /** The conversation a Session belongs to (itself when it has none). */
   conversationOf(threadId: string): string;
@@ -1844,6 +1917,11 @@ export interface DelegationResultDeliveryPorts {
   readInvocationTerminal?: SessionTurnWaitPorts['readInvocationTerminal'];
   /** The recorded owner of a Session, read from its start record. */
   sessionOwnerId(threadId: string): string | undefined;
+  /**
+   * Whether nobody can say yet that whoever the parent is for still has
+   * access. The result waits; a turn that runs may still be told.
+   */
+  accessWaits?(userId: string): boolean;
   /**
    * The finished chat's title, Agent and engine, as `send_to_session` records
    * its sender's. Absent, a delivered turn's sender names only its Session.
@@ -1970,7 +2048,7 @@ const OUTCOME_WORDS: Record<DelegationResultOutcome, string> = {
   completed: 'finished its turn',
   'needs-input': 'needs the person',
   'pull-request-status': 'received a pull request update',
-  interrupted: 'was interrupted when Station restarted, before it finished',
+  interrupted: 'was interrupted',
   aborted: 'was stopped',
   error: 'failed',
   exited: 'ended when its Session exited',
@@ -2002,49 +2080,62 @@ function composeDelegationResultText(input: {
   readonly agent?: string;
   readonly childSessionId: string;
   readonly outcome: DelegationResultOutcome;
-  readonly output: string;
-  /** The output read stopped at its event bound. */
-  readonly outputIncomplete: boolean;
+  readonly output: DelegatedOutput;
   readonly reason?: string;
+  /** For `interrupted`: what cut it off, where Station knows. */
+  readonly work?: InterruptedWork;
 }): string {
   const who = `${input.agent ? `agent ${JSON.stringify(flat(input.agent))}, ` : ''}Session ${JSON.stringify(flat(input.childSessionId))}`;
   const header = `${HEADER_OPEN} Task ${JSON.stringify(flat(input.taskId))} (${who}) ${OUTCOME_WORDS[input.outcome]}.`;
-  const output = input.output.trim();
+  const output = input.output.output.trim();
   if (input.outcome === 'stalled') return `${header}]`;
   if (input.outcome === 'not_started')
     return `${header}${input.reason ? ` Reason: ${JSON.stringify(flat(input.reason))}.` : ''}]`;
   if (input.outcome === 'interrupted')
-    return `${header} Read the task's Session for any partial work.]`;
+    return `${header}${input.work ? ` ${INTERRUPTION_SENTENCES[input.work]}` : ''} Read the task's Session for any partial work.]`;
   if (!output)
     return `${header} It recorded no text output; read the task for details.]`;
-  const clipped =
-    output.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS
-      ? output.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS)
-      : output;
-  const lines = clipped
+  const lines = output
     .split(LINE_TERMINATORS)
     .map((line) => (line.length === 0 ? '>' : `> ${line}`));
-  const tail =
-    clipped.length < output.length
-      ? `\n[Station: output clipped to ${clipped.length} of ${output.length} characters; the rest is in the task's Session.]`
-      : input.outputIncomplete
-        ? `\n[Station: output clipped at ${DELEGATION_RESULT_OUTPUT_MAX_EVENTS} streamed chunks; the rest is in the task's Session.]`
-        : '';
-  return `${header} Its output follows, each line prefixed "> ".]\n${lines.join('\n')}${tail}`;
+  const omission = omissionNotice(input.output);
+  return `${header} Its output follows, each line prefixed "> ".]\n${lines.join('\n')}${omission ? `\n${omission}` : ''}`;
+}
+
+/** Names what the quoted output leaves out, or nothing when it is whole. */
+function omissionNotice(output: DelegatedOutput): string | undefined {
+  const omitted = output.outputOmitted ?? {};
+  const parts = [
+    ...(omitted.earlierChunks
+      ? [
+          `text before the last ${DELEGATION_RESULT_OUTPUT_MAX_EVENTS} streamed chunks`,
+        ]
+      : []),
+    ...(omitted.leadingCharacters
+      ? [`the first ${omitted.leadingCharacters} characters of this output`]
+      : []),
+  ];
+  if (parts.length > 0)
+    return `[Station: omitted ${parts.join(' and ')}; read the task's Session for the rest.]`;
+  // An older Station keeps the start of a long output and says only that.
+  return output.outputIncomplete
+    ? "[Station: the other Station clipped this output and its end may be missing; read the task's Session for the rest.]"
+    : undefined;
 }
 
 /**
  * The child's stored output for one turn: the engine's own final text
  * (`turn.completed.outputText`) when it recorded one, else the turn's streamed
- * assistant text in order, at most {@link DELEGATION_RESULT_OUTPUT_MAX_EVENTS}
- * chunks. Reasoning is never included.
+ * assistant text in order, its last {@link DELEGATION_RESULT_OUTPUT_MAX_EVENTS}
+ * chunks. A conclusion comes last, so a clip always keeps the end. Reasoning
+ * is never included.
  */
 function storedTurnOutput(
   ports: Pick<DelegationResultDeliveryPorts, 'turnEvents'>,
   threadId: string,
   turnId: string,
   invocationId?: string,
-): { text: string; incomplete: boolean } {
+): DelegatedOutput {
   const completed = ports.turnEvents(
     threadId,
     turnId,
@@ -2052,28 +2143,31 @@ function storedTurnOutput(
     1,
     invocationId,
   );
-  const outputText = (
-    completed[0]?.payload as { outputText?: unknown } | undefined
-  )?.outputText;
+  const { outputText } = (completed[0]?.payload ?? {}) as {
+    outputText?: unknown;
+  };
   if (typeof outputText === 'string' && outputText.trim())
-    return { text: outputText, incomplete: false };
+    return boundedOutput(outputText);
   const deltas = ports.turnEvents(
     threadId,
     turnId,
     ['content.text-delta'],
     DELEGATION_RESULT_OUTPUT_MAX_EVENTS + 1,
     invocationId,
+    'latest',
   );
-  return {
-    text: deltas
-      .slice(0, DELEGATION_RESULT_OUTPUT_MAX_EVENTS)
+  return boundedOutput(
+    deltas
+      .slice(-DELEGATION_RESULT_OUTPUT_MAX_EVENTS)
       .map((event) => {
         const delta = (event.payload as { delta?: unknown }).delta;
         return typeof delta === 'string' ? delta : '';
       })
       .join(''),
-    incomplete: deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS,
-  };
+    deltas.length > DELEGATION_RESULT_OUTPUT_MAX_EVENTS
+      ? { earlierChunks: true }
+      : {},
+  );
 }
 
 type ResultSettlementIdentity =
@@ -2865,8 +2959,7 @@ export class DelegationResultDelivery {
         'not_started',
         'deadline',
         'not_started',
-        '',
-        false,
+        NO_OUTPUT,
         failure ?? child.reason,
       );
     } else if (
@@ -2890,15 +2983,14 @@ export class DelegationResultDelivery {
     sessionId: string,
     settlement: DelegatedChildSettlement,
   ): void {
-    const { eventId, outcome, output, outputIncomplete } = settlement;
+    const { eventId, outcome } = settlement;
     this.recordObservation(
       owner,
       sessionId,
       'settled',
       eventId,
       outcome,
-      output,
-      outputIncomplete,
+      settlement,
     );
   }
 
@@ -2926,8 +3018,7 @@ export class DelegationResultDelivery {
     transition: 'stalled' | 'not_started' | 'settled',
     witness: string,
     outcome: DelegationResultOutcome,
-    output = '',
-    outputIncomplete = false,
+    output: DelegatedOutput = NO_OUTPUT,
     reason?: string,
   ): void {
     const transitionKey =
@@ -2950,7 +3041,6 @@ export class DelegationResultDelivery {
           childSessionId: thread,
           outcome,
           output,
-          outputIncomplete,
           ...(reason ? { reason } : {}),
         }),
       });
@@ -3006,15 +3096,12 @@ export class DelegationResultDelivery {
           settled.turnId,
           settled.invocationId,
         )
-      : { text: '', incomplete: false };
+      : NO_OUTPUT;
     return {
       eventId: terminal.eventId,
       ...(turnId ? { turnId } : {}),
       outcome: settled.outcome,
-      output: output.text.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
-      outputIncomplete:
-        output.incomplete ||
-        output.text.length > DELEGATION_RESULT_OUTPUT_MAX_CHARS,
+      ...output,
     };
   }
 
@@ -3232,7 +3319,7 @@ export class DelegationResultDelivery {
           settled.turnId,
           settled.invocationId,
         )
-      : { text: '', incomplete: false };
+      : NO_OUTPUT;
     const terminal = events.find(
       ({ sequence }) => sequence === settled.sequence,
     )?.event;
@@ -3260,8 +3347,7 @@ export class DelegationResultDelivery {
           ...(owner.childAgent ? { agent: owner.childAgent } : {}),
           childSessionId: thread,
           outcome: settled.outcome,
-          output: output.text,
-          outputIncomplete: output.incomplete,
+          output,
         }),
       },
       {
@@ -3315,8 +3401,8 @@ export class DelegationResultDelivery {
           ...(owner.childAgent ? { agent: owner.childAgent } : {}),
           childSessionId: thread,
           outcome: 'interrupted',
-          output: '',
-          outputIncomplete: false,
+          output: NO_OUTPUT,
+          ...(interrupted.work ? { work: interrupted.work } : {}),
         }),
       },
       { caughtUp: source === 'caught-up' },
@@ -3420,6 +3506,11 @@ export class DelegationResultDelivery {
     this.inFlight.set(key, run);
   }
 
+  private isBusy(threadId: string): boolean {
+    return !evaluateSessionWait(this.foldPorts(), threadId, 'idle', 0)
+      .satisfied;
+  }
+
   private canDeliverRow(row: DelegationResultRow): boolean {
     if (row.transition !== 'settled') return true;
     const identity = readSettlementIdentity(row);
@@ -3489,6 +3580,12 @@ export class DelegationResultDelivery {
       if (row.fence === 'consumed') return store.release(row);
       if (!this.mayReadPullRequestWatch(owner)) return;
     }
+    if (
+      row.state === 'pending' &&
+      this.ports.accessWaits?.(owner.actor.userId) &&
+      !this.isBusy(this.ports.currentSessionId(owner.parentConversationId))
+    )
+      return this.scheduleRetry(row, 'access');
     let pinned: { branch: SessionDeliveryBranch; threadId: string } | undefined;
     if (row.state === 'pending') {
       if (!store.claim(row)) return;
@@ -3540,13 +3637,14 @@ export class DelegationResultDelivery {
     };
     const ports: SessionMessageDeliveryPorts = {
       prepareText: (text) => frameAgentMessage(sender, text),
-      isBusy: (thread) =>
-        !evaluateSessionWait(this.foldPorts(), thread, 'idle', 0).satisfied,
+      isBusy: (thread) => this.isBusy(thread),
       start: ({ text, clientTurnId }) => {
         if (
           this.ports.currentSessionId(owner.parentConversationId) !== threadId
         )
           throw new Error('The parent moved to another Session.');
+        if (this.ports.accessWaits?.(owner.actor.userId))
+          throw new Error('The owner has still to answer who this is for.');
         return this.ports.start({
           parentConversationId: owner.parentConversationId,
           threadId,
@@ -3741,11 +3839,12 @@ export class DelegationResultDelivery {
   /**
    * A bounded re-check. Waiting on a busy parent and recovering from refused
    * starts have separate budgets, so waits cannot use up the retries that
-   * take a failing row to `undeliverable`.
+   * take a failing row to `undeliverable`. Waiting for the owner's answer has
+   * no end but the answer.
    */
   private scheduleRetry(
     row: DelegationResultRow,
-    kind: 'busy' | 'failure',
+    kind: 'busy' | 'failure' | 'access',
   ): void {
     if (this.stopped) return;
     const delays = this.ports.retryDelaysMs ?? RETRY_DELAYS_MS;
@@ -3753,20 +3852,20 @@ export class DelegationResultDelivery {
     const attempt = (this.retries.get(key)?.attempt ?? 0) + 1;
     const previous = this.retries.get(key);
     if (previous) clearTimeout(previous.timer);
-    if (attempt > delays.length) {
+    if (kind !== 'access' && attempt > delays.length) {
       this.retries.delete(key);
       return;
     }
     const timer = setTimeout(
       () => this.redrivePending(row),
-      delays[attempt - 1],
+      kind === 'access' ? ACCESS_RECHECK_MS : delays[attempt - 1],
     );
     timer.unref?.();
     this.retries.set(key, { attempt, timer });
   }
 
   private clearRetry(row: DelegationResultRow): void {
-    for (const kind of ['busy', 'failure'] as const) {
+    for (const kind of ['busy', 'failure', 'access'] as const) {
       const key = `${kind}\u0000${rowKeyOf(row)}`;
       const retry = this.retries.get(key);
       if (retry) clearTimeout(retry.timer);

@@ -1,0 +1,11 @@
+{
+  "revision": "2b05c67d20b25c60b436ea5d0539be36e3a968ef",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Rechecked against the api.md edits (owner answer passkey step-up, ownerHostLogin, the shared definition of another person for deviceOwner ask); this page's references remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Rechecked against the api.md edits (owner answer passkey step-up, ownerHostLogin, the shared definition of another person for deviceOwner ask); this page's references remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked against the api.md edits (owner answer passkey step-up, ownerHostLogin, the shared definition of another person for deviceOwner ask); this page's references remain accurate.","inputs":["docs/reference/api.md"]}
+  ]
+}

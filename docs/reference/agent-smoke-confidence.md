@@ -9,30 +9,36 @@ Opening New Chat or Customize never sends a prompt.
 - **Prerequisites ready** — required binaries/auth checks currently pass.
 - **Live catalog** — the runtime returned a live model or capability catalog.
 - **Smoke passed** — one explicitly requested chat turn completed within the
-  bounded timeout and its assistant response, after outer whitespace is
-  trimmed, was exactly `STATION_SMOKE_OK`.
+  bounded timeout and the engine answered with `STATION_SMOKE_OK`: alone,
+  whatever is wrapped around it, or in one short sentence. A sentence that
+  repeats the request, or speaks of an error, a limit or a sign-in, doesn't count.
 
 The latest smoke result is reported separately as `not-tested`, `passed`, or
 `failed`. A failed smoke keeps independently proven catalog evidence visible,
 while its failure reason and next action remain explicit. Smoke proof is fresh
 for 24 hours; stale proof no longer promotes a connection to `smoke-passed`.
-The receipt must also match the current connection configuration. A newer
+The receipt must also match the current connection configuration, and goes when
+somebody signs the engine in or out, or saves or removes its key. A newer
 connection check can outrank an older smoke receipt; a passing smoke does not
 hide a later authentication refusal.
 
 Receipts are stored in `connection-smoke.json` under `STATION_HOME`. They contain
 connection/provider/model identifiers, a configuration fingerprint, timing,
 status, a one-turn limit and redacted failure metadata. The receipt does not
-store the prompt, assistant response or session events. Runtime errors undergo
-bounded pattern redaction; this is not a guarantee that every provider's
+store the prompt, assistant response or session events. After a failed check the
+engine's words, redacted and cut to 500 characters, go to whoever ran it and
+nowhere else. Runtime errors undergo bounded pattern redaction; this is not a guarantee that every provider's
 arbitrary error text is free of sensitive content.
 
-An exact smoke confirmation proves only this bounded connectivity exchange. It
+A passed smoke proves only this bounded connectivity exchange. It
 does not prove the UI or CLI send paths, project working-directory behavior or
 project switching, history or inbox agreement, attachments, self-change, or
 phone/native behavior.
 
 ## Check a connection in the UI
+
+On a personal Station, run this check as the Station owner. The check uses
+that owner's connection in a temporary Session.
 
 **Customize → Engines → Check connection** runs the same bounded turn, with a
 visible allowance disclosure. Save changes first. The check can retry retained
@@ -40,7 +46,13 @@ authentication failures; missing binaries and other prerequisites still block it
 When the catalog is temporarily empty, a previously selected model can be checked
 against the engine instead of being refused solely by a stale catalog. A non-empty
 catalog that excludes that model still refuses it. A failed check is presented as
-**Check failed**, and only a proven successful turn restores runtime auth health.
+**Check failed** with **Check again**, which runs it once more without asking first.
+An answer that isn't the expected one is presented as **Unclear answer**: the engine
+took a message and answered, so it can be used. Only a proven successful turn
+restores runtime auth health.
+After a sign-in that followed a refusal, screens stop saying that it has expired,
+but Station keeps the refusal until a message has been answered; another refusal
+shows at once.
 
 ## Explicit dogfood command
 
@@ -362,23 +374,23 @@ Re-audit the handlers before widening this list.
 
 | Method and path | Handler | Why it does not submit a turn |
 | --- | --- | --- |
-| POST `/integrations` | [tools.ts](../../src-server/routes/agents/tools.ts):422 | Saves integration configuration with `enabled: false`. |
-| POST `/integrations/:id/reconnect` | [tools.ts](../../src-server/routes/agents/tools.ts):894 | Probes MCP tools and reloads configuration when enabled. |
-| POST `/integrations/:id/tools/apply` | [tools.ts](../../src-server/routes/agents/tools.ts):999 | Persists disabled-tool policy and reloads configuration. |
-| POST `/integrations/:id/enabled` | [tools.ts](../../src-server/routes/agents/tools.ts):908 | Persists enabled state and reloads configuration. |
-| POST `/api/skills/local` | [skills.ts](../../src-server/routes/agents/skills.ts):145 | Creates local skill package files. |
+| POST `/integrations` | [tools.ts](../../src-server/routes/agents/tools.ts) | Saves integration configuration with `enabled: false`. |
+| POST `/integrations/:id/reconnect` | [tools.ts](../../src-server/routes/agents/tools.ts) | Probes MCP tools and reloads configuration when enabled. |
+| POST `/integrations/:id/tools/apply` | [tools.ts](../../src-server/routes/agents/tools.ts) | Persists disabled-tool policy and reloads configuration. |
+| POST `/integrations/:id/enabled` | [tools.ts](../../src-server/routes/agents/tools.ts) | Persists enabled state and reloads configuration. |
+| POST `/api/skills/local` | [skills.ts](../../src-server/routes/agents/skills.ts) | Creates local skill package files. |
 | POST `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts) | Saves a definition with deferred configuration activation. |
-| GET `/integrations`, `/integrations/:id` | [tools.ts](../../src-server/routes/agents/tools.ts):342,460 | Reads configuration, status and tool catalog. |
-| DELETE `/integrations/:id` (run-owned) | [tools.ts](../../src-server/routes/agents/tools.ts):869 | Deletes the integration and releases its runtime resources. |
-| GET `/api/skills`, `/api/skills/:name` | [skills.ts](../../src-server/routes/agents/skills.ts):97,116 | Reads installed skills and package metadata. |
-| DELETE `/api/skills/:name` (run-owned) | [skills.ts](../../src-server/routes/agents/skills.ts):324 | Removes owned skill files. |
+| GET `/integrations`, `/integrations/:id` | [tools.ts](../../src-server/routes/agents/tools.ts) | Reads configuration, status and tool catalog. |
+| DELETE `/integrations/:id` (run-owned) | [tools.ts](../../src-server/routes/agents/tools.ts) | Deletes the integration and releases its runtime resources. |
+| GET `/api/skills`, `/api/skills/:name` | [skills.ts](../../src-server/routes/agents/skills.ts) | Reads installed skills and package metadata. |
+| DELETE `/api/skills/:name` (run-owned) | [skills.ts](../../src-server/routes/agents/skills.ts) | Removes owned skill files. |
 | GET `/agents` | [agents.ts](../../src-server/routes/agents/agents.ts) | Lists the agent catalog. |
 | GET `/api/agents`, `/api/agents/:slug` | [enriched-agents.ts](../../src-server/routes/agents/enriched-agents.ts) | Reads enriched agent configuration. |
 | DELETE `/agents/:slug` (run-owned) | [agents.ts](../../src-server/routes/agents/agents.ts) | Deletes configuration with deferred activation. |
 
 Integration activation uses configuration reload/rollback
-([tools.ts](../../src-server/routes/agents/tools.ts):268 and
-[station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts):1678),
+([tools.ts](../../src-server/routes/agents/tools.ts) and
+[station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts)),
 not foreground-message or turn dispatch. MCP probing can connect a tool-server
 process. The setup-channel test stubs those setup side effects and validates
 POST bodies against the real route schemas; all model/control requests still
@@ -582,8 +594,8 @@ outputs are **NOT_VERIFIED** by the deterministic fixture suite.
 
 ### Delivery API route audit
 
-The mounted route owners are `runtime-routes.ts:4911` (`/agents`), `:4943`
-(`/api/skills`) and `:5922` (`/integrations`, the tool routes). Setup requires an operator
+The mounted route owners are in `runtime-routes.ts` (`/agents`, `/api/skills` and
+`/integrations`, the tool routes). Setup requires an operator
 credential with authority to author command-backed integrations; the integration
 management middleware and command-choice gate are not bypassed by a probe.
 `validate()` parses JSON and applies the named schema
@@ -593,17 +605,17 @@ no body schema. The probe sends no PUT requests.
 
 | Probe request | Real route owner | Validation / submitted body |
 | --- | --- | --- |
-| `POST /integrations` | `src-server/routes/agents/tools.ts:422` | `integrationSchema`, `src-server/routes/schemas/schema-definitions/runtime.ts:222`; `{ id, kind: 'mcp', transport: 'stdio', command, args }`, or the documented HTTP `endpoint` variant. The route saves it disabled. |
-| `POST /integrations/:id/reconnect` | `src-server/routes/agents/tools.ts:894` | No body schema; `{}` is ignored. `probeIntegration` performs the real handshake and persists inventory. |
-| `GET /integrations` | `src-server/routes/agents/tools.ts:342` | No body; discovered original tool names are projected by the real route. |
-| `POST /integrations/:id/tools/apply` | `src-server/routes/agents/tools.ts:999` | `integrationToolsApplySchema`, `runtime.ts:301`; `{ disabledTools: ['blocked'] }`. |
-| `POST /integrations/:id/enabled` | `src-server/routes/agents/tools.ts:908` | `integrationEnabledSchema`, `runtime.ts:300`; `{ enabled: true }`. |
-| `POST /api/skills/local` | `src-server/routes/agents/skills.ts:145` | `localSkillCreateSchema`, `src-server/routes/schemas/schema-definitions/content.ts:76`; string `name`/`body`, description; omitted `global` uses the local package scope. |
-| `GET /api/skills/:name` | `src-server/routes/agents/skills.ts:116` | Required name parameter; `getSkill` resolves the package path. |
+| `POST /integrations` | `src-server/routes/agents/tools.ts` | `integrationSchema`, `src-server/routes/schemas/schema-definitions/runtime.ts`; `{ id, kind: 'mcp', transport: 'stdio', command, args }`, or the documented HTTP `endpoint` variant. The route saves it disabled. |
+| `POST /integrations/:id/reconnect` | `src-server/routes/agents/tools.ts` | No body schema; `{}` is ignored. `probeIntegration` performs the real handshake and persists inventory. |
+| `GET /integrations` | `src-server/routes/agents/tools.ts` | No body; discovered original tool names are projected by the real route. |
+| `POST /integrations/:id/tools/apply` | `src-server/routes/agents/tools.ts` | `integrationToolsApplySchema`, `runtime.ts`; `{ disabledTools: ['blocked'] }`. |
+| `POST /integrations/:id/enabled` | `src-server/routes/agents/tools.ts` | `integrationEnabledSchema`, `runtime.ts`; `{ enabled: true }`. |
+| `POST /api/skills/local` | `src-server/routes/agents/skills.ts` | `localSkillCreateSchema`, `src-server/routes/schemas/schema-definitions/content.ts`; string `name`/`body`, description; omitted `global` uses the local package scope. |
+| `GET /api/skills/:name` | `src-server/routes/agents/skills.ts` | Required name parameter; `getSkill` resolves the package path. |
 | `POST /agents` | [Agent routes](../../src-server/routes/agents/agents.ts) | The [creation schema](../../src-server/routes/schemas/schema-definitions/content.ts) checks the name and optional slug, model and prompt. The route checks skill names. The [validator](../../src-server/domain/validator.ts) checks the complete Agent before persistence. |
 | `DELETE /agents/:slug` | [Agent routes](../../src-server/routes/agents/agents.ts) | Required slug; service refuses reserved identities or referenced Agents. |
-| `DELETE /api/skills/:name` | `src-server/routes/agents/skills.ts:324` | Required name; service requires a writable, owned package. |
-| `DELETE /integrations/:id` | `src-server/routes/agents/tools.ts:869` | Required ID; built-ins and contributed definitions cannot be deleted. Removing the integration also removes its stored disable policy. |
+| `DELETE /api/skills/:name` | `src-server/routes/agents/skills.ts` | Required name; service requires a writable, owned package. |
+| `DELETE /integrations/:id` | `src-server/routes/agents/tools.ts` | Required ID; built-ins and contributed definitions cannot be deleted. Removing the integration also removes its stored disable policy. |
 
 The [real-route lifecycle suite](../../scripts/__tests__/engine-delivery-routes.test.ts)
 mounts these actual Hono route factories with real ConfigLoader, SkillService,

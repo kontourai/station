@@ -102,7 +102,7 @@ export const HEADER_SCAN_EXTENSIONS = ['.tsx'];
 export const HEADER_PINNED_SCOPE_INVENTORY = [
   'src-ui/src/views/AgentsView.tsx',
   'src-ui/src/views/ScheduleView.tsx',
-  'src-ui/src/pages/NotificationsPage.tsx',
+  'src-ui/src/pages/inbox/InboxPage.tsx',
   'src-ui/src/views/home/HomeSurface.tsx',
 ];
 
@@ -116,6 +116,11 @@ export const BESPOKE_HEADER_EXCEPTIONS = new Map([
     'src-ui/src/views/home/HomeSurface.tsx',
     'Home\'s H1 is a prompt ("What do you want to work on?"), not a page name. ' +
       '`page-frame-registry.ts` records the matching decision: home => null.',
+  ],
+  [
+    'src-ui/src/views/home/invited/InvitedHome.tsx',
+    'The same route as `HomeSurface.tsx` for a person who is not the owner: its H1 is read out only, ' +
+      'and `page-frame-registry.ts` has no frame for home.',
   ],
   [
     'src-ui/src/views/share/SharedAnswerView.tsx',

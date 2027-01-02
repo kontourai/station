@@ -50,14 +50,22 @@ function describe(item: Notice, preferences: ToastPreferences) {
       ) ||
       item.metadata?.surface === 'connections:pairing',
   );
+  // News of an agent or the Station is in the Inbox too. Everything else
+  // answers what the person just did, and nothing repeats it: a failure of
+  // that is said however quiet the alerts are.
+  const news =
+    item.type === 'turn-activity' ||
+    item.type === 'tool-activity' ||
+    Boolean(item.metadata && !('detail' in item.metadata));
   return {
     project,
     important,
     muted:
-      level === 'off' ||
-      preferences.mode === 'quiet' ||
+      (news && (level === 'off' || preferences.mode === 'quiet')) ||
       (!important &&
-        (level === 'attention-only' || preferences.mode === 'important')),
+        (level === 'off' ||
+          level === 'attention-only' ||
+          preferences.mode !== 'all')),
   };
 }
 
@@ -71,10 +79,9 @@ export function planToasts(
   const quiet: Notice[] = [];
   const compact: Notice[] = [];
   const projects = new Map<string, string>();
-  const available = items.filter((item) => item.presentation !== 'quiet');
   if (!preferences)
     return {
-      cards: selectToastStackItems(available, phone),
+      cards: selectToastStackItems(items, phone),
       group,
       quiet,
       compact,
@@ -83,9 +90,11 @@ export function planToasts(
     };
   const priority: Notice[] = [];
   const routine: Notice[] = [];
+  // Chats that failed stand above those that finished.
+  const turns: Notice[] = [];
   const undo: Notice[] = [];
   let importantCount = 0;
-  for (const item of available) {
+  for (const item of items) {
     if (item.undo && !item.actionError) {
       if (item.presentation === 'compact' || undo.length) compact.push(item);
       else undo.push(item);
@@ -101,6 +110,9 @@ export function planToasts(
     else if (item.presentation === 'grouped') {
       group.push(item);
       if (important) importantCount++;
+    } else if (item.turns) {
+      if (item.needsAttention) turns.unshift(item);
+      else turns.push(item);
     } else if (important) priority.push(item);
     else routine.push(item);
   }
@@ -108,6 +120,11 @@ export function planToasts(
   const overflow = priority.slice(cards.length - undo.length);
   importantCount += overflow.length;
   group.unshift(...overflow);
+  // One that finds no room waits, and its time does not run: on a phone the
+  // second would lie over the page instead of the top bar.
+  cards.push(
+    ...selectToastStackItems([...cards, ...turns], phone).slice(cards.length),
+  );
   if (
     group.length ||
     selectToastStackItems([...cards, ...routine], phone).length <

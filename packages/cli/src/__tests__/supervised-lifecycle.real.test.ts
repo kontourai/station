@@ -45,6 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH } from '@kontourai/station-contracts/environment-security';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { isStationPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { findListeningPidsForPorts } from '../commands/lifecycle.js';
 
@@ -227,7 +228,7 @@ async function freePorts(): Promise<{ server: number; ui: number }> {
     const server = 16_000 + Math.floor(Math.random() * 12_000);
     const ui = server + 10;
     const ports = [server, server + 1, server + 2, server + 3, ui];
-    if (ports.includes(3141) || ports.includes(3000)) continue;
+    if (ports.some(isStationPort)) continue;
     const free = await Promise.all(ports.map(portFree));
     if (free.every(Boolean)) return { server, ui };
   }
@@ -560,8 +561,9 @@ describe('station start, restart and stop under the process supervisor', () => {
       );
       expect(started.code, `${started.stdout}\n${started.stderr}`).toBe(0);
       expect(started.stdout).toContain('✓ Supervisor: pid');
-      expect(started.stdout).toContain(`✓ Consent: http://${host}:`);
-      expect(started.stdout).not.toContain('Consent listener unavailable');
+      expect(started.stdout).toContain(`✓ Approvals: http://${host}:`);
+      expect(started.stdout).not.toContain("Approvals aren't available");
+      expect(started.stdout).not.toContain("Station hasn't reported");
       const record = readRecord();
       launchedPids.add(record.serverPid);
       launchedPids.add(record.uiPid);
@@ -688,6 +690,7 @@ describe('station start, restart and stop under the process supervisor', () => {
       const stopped = await station(['stop', ...target], env);
       expect(stopped.code, `${stopped.stdout}\n${stopped.stderr}`).toBe(0);
       expect(stopped.stderr).not.toContain('did not take a stop request');
+      expect(stopped.stderr).not.toContain('answer');
       for (const pid of [
         record.serverPid,
         core2,
@@ -750,13 +753,52 @@ describe('station start, restart and stop under the process supervisor', () => {
       const stopped = await station(['stop', ...target], env);
       const tookMs = Date.now() - began;
       expect(stopped.code, `${stopped.stdout}\n${stopped.stderr}`).toBe(0);
-      expect(stopped.stderr).toContain('did not take a stop request');
+      expect(stopped.stderr).toContain('Asking once more.');
+      expect(stopped.stderr).toContain("Station doesn't answer, ending it");
       // The unmanaged path; the managed one, under service run, has its own
       // test below.
       expect(tookMs).toBeLessThan(60_000);
       expect(alive(record.serverPid)).toBe(false);
       // Its core learns of the supervisor's death from the closed IPC channel.
       await waitUntil(() => !alive(core), 30_000, 'the core exiting');
+    },
+    600_000,
+  );
+
+  it.skipIf(!POSIX)(
+    'station stop lets one that was only busy for a while stop by itself',
+    async () => {
+      const root = makeHomeRoot('svb-');
+      const home = join(root, 'h');
+      const env = isolatedEnv(root);
+      const ports = await freePorts();
+      const target = [`--home=${home}`, `--instance=${INSTANCE}`];
+      const started = await station(
+        [
+          'start',
+          ...target,
+          `--port=${ports.server}`,
+          `--ui-port=${ports.ui}`,
+          '--host=127.0.0.1',
+        ],
+        env,
+      );
+      expect(started.code, `${started.stdout}\n${started.stderr}`).toBe(0);
+      const record = readRecord();
+      launchedPids.add(record.serverPid);
+      launchedPids.add(record.uiPid);
+
+      process.kill(record.serverPid, 'SIGSTOP');
+      const stopping = station(['stop', ...target], env);
+      // Past the 5 seconds of the first question, within the second's 10.
+      await new Promise((resolve) => setTimeout(resolve, 9_000));
+      process.kill(record.serverPid, 'SIGCONT');
+      const stopped = await stopping;
+      expect(stopped.code, `${stopped.stdout}\n${stopped.stderr}`).toBe(0);
+      expect(stopped.stderr).toContain('Asking once more.');
+      expect(stopped.stderr).not.toContain('ending it');
+      expect(alive(record.serverPid)).toBe(false);
+      expect(alive(record.uiPid)).toBe(false);
     },
     600_000,
   );

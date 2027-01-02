@@ -20,6 +20,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -39,11 +40,16 @@ import {
 } from '../../lib/newChatIntent';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { EngineAccountSignInSheet } from '../engine-sign-in/EngineAccountSignInSheet';
-import { LazyBoundary } from '../LazyBoundary';
+import '../engine-sign-in/EngineAccountSignInSheet.css';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
 import type { useFoundEngines } from './FoundEngines';
 import type { FoundEngine } from './found-engines';
+
+const loadAccountSignIn = () =>
+  import('../engine-sign-in/EngineAccountSignInSheet').then((module) => ({
+    default: module.EngineAccountSignInSheet,
+  }));
 
 // Keep the dialog and Cancel available while the engine's sign-in methods load.
 const loadEngineSignInPanel = () =>
@@ -110,6 +116,12 @@ interface FirstRunStart {
   declineDefault: () => void;
   chosen: EngineChoice | null;
   chooseEngine: (row: FoundEngine) => void;
+  /** Station has added this engine: on to its sign-in, or ready to start. */
+  engineAdded: (engineId: string, name: string) => void;
+  /** The engine Station is adding right now, named for the person. */
+  setAdding: (name: string | undefined) => void;
+  /** The engine that is on its way: Start waits for it. */
+  preparing: string | undefined;
 }
 
 const FirstRunStartContext = createContext<FirstRunStart | null>(null);
@@ -152,6 +164,7 @@ export function FirstRunStartProvider({
   const stationKey = scope ? stationIdentityKey(scope) : undefined;
   const [signing, setSigning] = useState<{
     row: FoundEngine;
+    stationKey: string | undefined;
     binding?: NewChatStartBinding;
   } | null>(null);
   // This provider's hold on the default for new chats. It is its own, so a
@@ -189,6 +202,14 @@ export function FirstRunStartProvider({
     return () => clearInterval(beat);
   }, [heldToken, refetch]);
   const [chosen, setChosen] = useState<EngineChoice | null>(null);
+  /** The engine that goes on once it is there, or once its sign-in shows. */
+  const [added, setAdded] = useState<{
+    id: string;
+    name: string;
+    stationKey: string | undefined;
+    signedIn?: true;
+  }>();
+  const [adding, setAdding] = useState<string>();
   const tokens = useRef(0);
 
   const signIn = useCallback(
@@ -213,7 +234,11 @@ export function FirstRunStartProvider({
           stationKey: binding.stationKey,
         });
       else release();
-      setSigning({ row, ...(binding ? { binding } : {}) });
+      setSigning({
+        row,
+        stationKey: current ? stationIdentityKey(current) : undefined,
+        binding,
+      });
     },
     [owner, release],
   );
@@ -282,12 +307,60 @@ export function FirstRunStartProvider({
         };
         tokens.current += 1;
         setPendingStart({ binding, token: tokens.current });
-      }
+      } else
+        setAdded({
+          id: signing.row.id,
+          name: signing.row.name,
+          stationKey: signing.stationKey,
+          signedIn: true,
+        });
       setSigning(null);
     },
     [signing, refetch],
   );
 
+  // An engine that was just added or signed in goes on by itself: its sign-in
+  // opens when it needs one, and the message in the composer is for it. A
+  // connected engine is there a moment after its sign-in, so this looks again.
+  // A saved connection may still be waiting for its first check. Keep the
+  // choice until that check can tell us whether to open the sign-in.
+  const addedRow =
+    added &&
+    enabled &&
+    added.stationKey === stationKey &&
+    found.rows.find(
+      (entry) =>
+        entry.id === added.id &&
+        entry.step !== 'add' &&
+        entry.step !== 'waiting' &&
+        !(added.signedIn && entry.step === 'sign-in-needed'),
+    );
+  // Inventory updates replace refetch. Keep the deadline tied to the choice.
+  const refreshAdded = useEffectEvent(refetch);
+  useEffect(() => {
+    if (!added || addedRow) return;
+    if (!enabled || added.stationKey !== stationKey) {
+      setAdded(undefined);
+      return;
+    }
+    const beat = setInterval(refreshAdded, 2500);
+    const giveUp = setTimeout(() => setAdded(undefined), 60_000);
+    return () => {
+      clearInterval(beat);
+      clearTimeout(giveUp);
+    };
+  }, [added, addedRow, enabled, stationKey]);
+  useEffect(() => {
+    if (!addedRow) return;
+    setAdded(undefined);
+    chooseEngine(addedRow);
+    if (addedRow.step === 'sign-in-needed' && addedRow.signIn) signIn(addedRow);
+  }, [addedRow, chooseEngine, signIn]);
+  const engineAdded = useCallback(
+    (id: string, name: string) => setAdded({ id, name, stationKey }),
+    [stationKey],
+  );
+  const preparing = adding ?? added?.name;
   const value = useMemo<FirstRunStart | null>(
     () =>
       enabled
@@ -306,6 +379,9 @@ export function FirstRunStartProvider({
             declineDefault,
             chosen,
             chooseEngine,
+            engineAdded,
+            setAdding,
+            preparing,
           }
         : null,
     [
@@ -323,12 +399,40 @@ export function FirstRunStartProvider({
       declineDefault,
       chosen,
       chooseEngine,
+      engineAdded,
+      preparing,
     ],
   );
-  const row = signing?.row;
+  // A switch during the import must never start a login on the new Station.
+  const switched = signing !== null && signing.stationKey !== stationKey;
+  useEffect(() => {
+    if (switched) closeSignIn();
+  }, [switched, closeSignIn]);
+  const row = switched ? undefined : signing?.row;
   // The row as the inventory shows it now: a connection that keeps its sign-in
   // in a folder of its own is seen to be signed in here.
   const liveRow = row ? found.rows.find((entry) => entry.id === row.id) : row;
+  const signInDialog = (title: string, content: ReactNode) => (
+    <Dialog
+      title={title}
+      closeLabel={`Close sign in to ${row?.name}`}
+      onClose={closeSignIn}
+      overlayClassName="engine-sign-in-sheet__overlay responsive-sheet"
+      footer={
+        <>
+          {messageKept && (
+            <span className="engine-sign-in-sheet__kept">
+              Your message is kept.
+            </span>
+          )}
+          <Button onClick={closeSignIn}>Cancel</Button>
+        </>
+      }
+    >
+      {content}
+    </Dialog>
+  );
+  const loading = <SkeletonBlock count={2} label="Loading sign-in" />;
   return (
     <FirstRunStartContext.Provider value={value}>
       <HomeAutopilotStationContext.Provider
@@ -337,46 +441,45 @@ export function FirstRunStartProvider({
         {children}
       </HomeAutopilotStationContext.Provider>
       {row?.signIn?.kind === 'account' && (
-        <EngineAccountSignInSheet
-          engineId={row.id}
-          engineName={row.name}
-          command={row.signIn.command}
-          hostName={found.hostName}
-          messageKept={messageKept}
-          signedInElsewhere={
-            liveRow?.step === 'signed-in' || liveRow?.step === 'ready'
+        <LazyBoundary
+          load={loadAccountSignIn}
+          pending={signInDialog(`Loading sign-in for ${row.name}`, loading)}
+          unavailable={(action) =>
+            signInDialog(
+              `Sign in to ${row.name}`,
+              <LazyBoundaryError
+                action={action}
+                surface={{
+                  id: 'home-account-sign-in',
+                  label: 'sign-in options',
+                }}
+              />,
+            )
           }
-          recheck={found.refetch}
-          onClose={closeSignIn}
-          onSignedIn={signedIn}
+          componentProps={{
+            engineId: row.id,
+            engineName: row.name,
+            command: row.signIn.command,
+            hostName: found.hostName,
+            messageKept,
+            signedInElsewhere:
+              liveRow?.step === 'signed-in' || liveRow?.step === 'ready',
+            recheck: found.refetch,
+            onClose: closeSignIn,
+            onSignedIn: signedIn,
+          }}
         />
       )}
-      {row?.signIn?.kind === 'panel' && (
-        <Dialog
-          title={`Sign in to ${row.name}`}
-          closeLabel={`Close sign in to ${row.name}`}
-          onClose={closeSignIn}
-          // The same phone sheet as the engine's default-account sign-in beside it.
-          overlayClassName="engine-sign-in-sheet__overlay responsive-sheet"
-          footer={
-            <>
-              {messageKept && (
-                <span className="engine-sign-in-sheet__kept">
-                  Your message is kept.
-                </span>
-              )}
-              <Button onClick={closeSignIn}>Cancel</Button>
-            </>
-          }
-        >
+      {row?.signIn?.kind === 'panel' &&
+        signInDialog(
+          `Sign in to ${row.name}`,
           <LazyBoundary
             load={loadEngineSignInPanel}
             surface={{ id: 'home-engine-sign-in', label: 'sign-in options' }}
-            pending={<SkeletonBlock count={2} label="Loading sign-in" />}
+            pending={loading}
             componentProps={{ connectionId: row.id, onSignedIn: signedIn }}
-          />
-        </Dialog>
-      )}
+          />,
+        )}
     </FirstRunStartContext.Provider>
   );
 }

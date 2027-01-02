@@ -28,7 +28,9 @@ explains that exception.
 Current SDK organization is split: `queryFactories.ts` contains shared query
 configurations, `queries.ts` is largely an export surface,
 `query-domains/` owns feature hooks, `client/` owns transport-facing operations,
-and `query-core.ts` supplies common React Query policy. Context hooks in
+and `query-core.ts` supplies common React Query policy. Home loads
+`queryFactories.ts`, so keys that only on-demand views read belong with their
+`query-domains/` owner, as the Task room's do. Context hooks in
 `hooks.ts` consume host-provided values; they are not interchangeable with a
 remote query. Plugin view models remain in the plugin, not in the public SDK.
 
@@ -60,11 +62,20 @@ For an ordinary component read, prefer the public hook:
 
 ```tsx
 import { useAgentQuery } from '@kontourai/station-sdk';
+import { ErrorState } from '@kontourai/station-sdk/error-state';
 
 export function AgentName({ agentSlug }: { agentSlug: string }) {
   const query = useAgentQuery(agentSlug);
   if (query.isPending) return <p>Loading agent…</p>;
-  if (query.isError) return <p role="alert">The agent could not be loaded.</p>;
+  if (query.isError)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn't load the agent."
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
   return <p>{query.data?.name}</p>;
 }
 ```
@@ -112,6 +123,12 @@ refresh on focus/remount; a hook opts one read back in with
 `refetchOnWindowFocus`. `keepPreviousData` is opt-in: callers must distinguish
 placeholder content from the answer for the new key. Preserve loading, empty,
 unavailable and error as different states.
+
+The server announces a change once and doesn't replay it. A tab that was hidden
+or lost its connection reads that data again when it reconnects. So a query key
+added to the server's table of changes also belongs in `DATA_CHANGED_KEYS`
+([listener](../../src-ui/src/hooks/useServerEventsListener.ts)); a test fails if
+it is missing there.
 
 For a list that can be refreshed by its reader, use
 [`ListRefresh`](../../src-ui/src/components/refresh/ListRefresh.tsx). The view
@@ -207,6 +224,23 @@ with its feature. A new rule should have real consumers and one style owner.
   and [PageRow](../../src-ui/src/components/PageRow.tsx). The row owns its
   label, density-sensitive description and internal spacing. Compare the
   description at both densities before adding a feature override.
+- A row with one way onward at its end (a run's "Open in chat") is a link row:
+  `.page-link-row` on the row, `.page-link-row__target` on its link, the link's
+  words in `.page-link-row__label` and an `ArrowRightGlyph` in
+  `.page-link-row__chevron` ([page-layout.css](../../src-ui/src/views/page-layout.css)).
+  On a phone the whole row is the link, with a trailing chevron and no link
+  words; wider screens show the words. The Automation page's run log uses it
+  ([AutomationRunsSection](../../src-ui/src/views/schedule/AutomationRunsSection.tsx)).
+  A page never adds its own phone breakpoint for this.
+- Something an agent proposes in chat (an automation, an appearance, device
+  access) uses [ProposalCard](../../src-ui/src/components/chat/ProposalCard.tsx):
+  title and status, then facts, then the card's own text, then one
+  `ActionRow`. The card keeps its data, approval behavior and words; only the
+  frame is shared. A Task proposal has its own card, "Make this a Task?".
+- A card has one inset, `--st-card-pad`. `PageSection` uses it for its header
+  and body (`--page-section-inset`), so a title and what it heads share an edge;
+  a page that needs another inset sets that one property. Content on a flush
+  page takes the page's gutter from `page-frame__body-inset`.
 - Pass one compact button or link directly to the `PageSection` actions slot.
   It shares the title line whenever it fits, with the description underneath.
   Larger groups wrap at the available section width. Keep phone targets at
@@ -214,14 +248,6 @@ with its feature. A new rule should have real consumers and one style owner.
 - Use `PageSectionGroup` for a named group inside a settings section. It owns
   the space above the group, heading size, and gap before its controls.
   Avoid browser-default heading margins and nested cards inside a settings card.
-  Use `.page-section__title` when a form or disclosure needs its own heading.
-  Section titles and body copy follow the interface font, text size and density.
-  Keep phone fields at the `--st-field-floor` minimum.
-- For rendered typography checks, pass `serveInterfaceFonts` as the
-  `beforeNavigate` callback to [scrollBrowserFixture](../../src-ui/src/__tests__/scroll-browser-fixture.ts).
-  Await the font load before measuring. Check the heading and action together
-  at default settings and with a different interface font in Compact at 125%.
-  The computed family name alone cannot tell you whether the font loaded.
 - `StatusSummary` (`src-ui/src/components/StatusSummary.tsx`) groups a resource
   name, version, status badge, and subdued check time. Desktop and server
   updates use it in both Updates and System settings; `compact` makes it one
@@ -234,7 +260,45 @@ with its feature. A new rule should have real consumers and one style owner.
   paragraphs, lists, and field groups semantic instead of spacing each child
   with feature-specific margins. This recipe is opt-in; it does not reset
   unrelated pages or long-form prose.
-- `ActionRow` owns action order, wrapping and gaps. Give the main action
+- **Review the whole screen.** At 320px, 390px and desktop, compare the
+  resting, expanded and saved states with a shipped sibling in both themes.
+  At 125% text, verify that words stay intact and actions wrap as a group.
+  Follow the eye from the task to its result. Remove a duplicate frame, label
+  or secondary control before making a target smaller. Put occasional choices
+  behind a disclosure. Keep equal gutters and more space between groups than
+  within them. Check keyboard focus, touch, empty states and recovery separately.
+- **A message that appears must look like one.** Anything that comes, changes
+  or goes because of an action or an event (failed, saved, refused, offline,
+  a limit, a check) belongs to the control or panel it is about. It moves
+  nothing: use space already reserved, a strip attached to the control, the
+  panel's own header or footer, or a toast. Give it the notice color and icon,
+  a short fade that respects reduced motion, one announcement and the next step
+  beside it. Show a visible reaction when the same action fails again. Never
+  put it between blocks as body text. Compare positions before and after: a
+  screen that shifts when a message arrives is not done. Permanent help, hints
+  and empty states are not messages.
+  [`AttachedNotice`](../../src-ui/src/components/state/AttachedNotice.tsx) shows
+  it on a field, row or box: it takes over a line that is always there, or lies
+  over an edge where there is none. On a card in a list or column it stays
+  inside that card (`side="top"`), in few enough words for the narrowest one.
+  The result of a write beside its button is
+  `WriteOutcome`. A toast is for a message whose place is gone or elsewhere,
+  never a second copy. `npm run lint:component-style` refuses a new message
+  outside these pieces; a state that is there when the page opens goes inside
+  `LastingState`. The check reads structure and names, so it misses a text
+  chosen inside one permanent element.
+  [`expectNothingMoves`](../../tests/helpers/no-movement.ts) proves in a browser
+  test that a screen holds still, whatever the message is made of.
+- **What stops a chat stands in its status row,** with one button that opens the
+  place where it is answered; the count of the same thing opens that place too.
+- **Show what changes.** Use previews for spacing, proportions and appearance.
+  For a short list, show the value and an icon on a choice trigger. Use a
+  labelled switch for an immediate setting. Reserve the shared `Checkbox`
+  for choosing several items. Reorder with a grip, a tap alternative and
+  keyboard controls. Give the shared owner the behavior and verify its callers.
+- `ActionRow` owns action order, wrapping and gaps. Align editor and dialog
+  actions to the trailing edge, with the primary last. Keep guided steps
+  in reading order and row-specific actions beside the item they affect. Give the main action
   the filled `Button` treatment. Keep navigation beside the title or in the
   dialog header. Use secondary or ghost variants for other actions, choosing
   an outline when a text-only choice could be mistaken for a label. Group
@@ -245,10 +309,14 @@ with its feature. A new rule should have real consumers and one style owner.
   the control shrink. Hosts add placement spacing; borders, focus, typography
   and control height stay with the shared control contract. The global input
   recipe honors the shell's 44px mobile target floor.
-- `Field` and `Select` from `@kontourai/ui/react` own labels, hints, control
-  geometry, and the select chevron. The select retains native keyboard and
-  mobile behavior. Do not add a bare select with separate border, padding,
-  and caret rules when this published control fits.
+- Use `Field` for form labels and hints. The kit's `Select` still opens a
+  native picker. For new shell controls use a shared choice menu or a visual
+  segmented control. Use `SearchableChoice` for long lists. Check focus
+  return, keyboard navigation and the selected value after reopening.
+- Use `TimeField` for a time and `DateField` for a date, or a date and time.
+  With a mouse `TimeField` takes a typed time and offers half hours; with touch
+  it opens the system's own picker. `raw-picker` in
+  `npm run lint:component-style` fails a time or date input anywhere else.
 
 These patterns remove duplicated presentation without making status or
 authority decisions globally. For example, a header can show a verified
@@ -302,8 +370,8 @@ A write ends on one chip beside its control: `WriteOutcome`
 while a read is under way, **Couldn't confirm** with **Check**, **Not saved**
 with **Retry**, or the fix for a refusal a retry cannot change (**Name taken**
 in danger, with **Use {name} 2**). **Saved** needs proof the write landed;
-**Not saved** needs proof it was refused: the Station's own `persisted: false`
-on a 4xx, or a structured code the caller names with `refusal`. Anything else is
+**Not saved** needs proof it was refused: the Station's own `persisted: false`,
+whatever the status, or a structured code the caller names with `refusal`. Anything else is
 read back first (`readBack`, which answers `applied`, `absent` or `unknown`,
 each under its own deadline). Only `applied` ends **Saved**. A read that
 succeeds but shows no sign of the write (`absent`) is still **Couldn't confirm**
@@ -311,19 +379,70 @@ succeeds but shows no sign of the write (`absent`) is still **Couldn't confirm**
 **Check** reads again. **Check** never sends the write again unless the caller
 passes `replayable`, which is true only when the Station promised to answer a
 repeated request key with the first result (`capabilities` on
-`GET /scheduler/providers` includes `request-key-replay`). Name the words with
-the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets. The chip sits beside its
-control, in the slot the layout gives it (`ActionRow` `status`, `PageRow`
-`outcome`, a dialog footer or a card with `lead`), and its responsive rules live
+`GET /scheduler/providers` includes `request-key-replay`).
+
+**Station finds out by itself** in new work and wherever a screen has moved: use
+`useSettledWrite` (`hooks/useSettledWrite`) with `SettledOutcome`
+(`components/SettledOutcome`), not `useConfirmedWrite`, which goes with its last
+caller. Nobody presses anything to learn how a change ended. When an answer gets
+lost (a timeout, a gateway error, a lost connection), `settleWrite`
+(`lib/confirmed-writes/settle-write`) reads with growing pauses, and at once when
+the connection, the page or the Station returns, until it knows. It reads
+**Saving…** after a moment, **Still saving…** once it takes longer, **No answer
+yet** when the answer got lost, **Saved**, or **Not saved: Another device changed
+it.** with **Save again**.
+
+- A refusal must never look like a lost answer. The route says `persisted: false`
+  whenever it refuses before anything is stored or started, and the SDK throws
+  `envelopeError(response, body, fallback)`, which keeps it. A plain `Error` there
+  makes the page wait for an answer it already has.
+- In a list every row has its own `useSettledWrite`, so one row never locks the
+  others. Test it refused, lost, slow and done, each time with a second row.
+- **Saved** needs proof the write landed: its own answer, or a read that shows
+  this write's effect (`readBack` answers `applied`).
+- **Not saved** needs proof it did not: a refusal as above, or a read without the
+  effect from a Station that was started again since. A missing effect on the same
+  running Station proves nothing, because a save can wait behind a long change.
+  Nor does refusing a second sending: the first may be the reason for it.
+- Station sends a write again by itself only when it recognizes the second request
+  for certain: its id is stored in the same step as the effect, survives a
+  restart, and is kept for longer than the page repeats it. Then the caller passes
+  `replayable`. A plain value qualifies too, while the Station still holds the old
+  one (`settleAccountPreference`). Everything else is only looked up: an id held in
+  memory, or an effect outside Station such as a run, an engine, GitHub, a payment
+  or a sign-in.
+- What none of these settles becomes the person's decision, never a check: **Not
+  saved yet** with **Save again**, or **No answer** when no read can show the
+  effect. Reading goes on, so it can still end **Saved**.
+- Leaving the screen does not stop it. Name the change with `what`; if it turns
+  out not to be saved, the person is told where they are. `keep` fills a form again
+  after a reload. Never use it for a form with a secret field.
+
+- The reason Station gave stands in the sentence. Amber with a second try where one
+  can help; red without it where it can't, such as a missing permission. A reason
+  only a developer can read (`isPlainReason`), and what two lines can't hold, is
+  behind **Details**.
+- It lies over room that is there already, so nothing moves. A `PageRow` takes it as
+  `outcome` and shows it over the gap below the row. The other places (a page's
+  buttons, a phone's bar, a card) are in `SettledOutcome.css`; a new one needs its
+  own rule there. Pass `dismissible` where it covers something.
+
+Name the words of `WriteOutcome` with
+the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets; `SettledOutcome` takes its
+own `words`. The chip of `WriteOutcome` sits beside its
+control, in the slot the layout gives it (`ActionRow` `status`, a dialog
+footer or a card with `lead`), and its responsive rules live
 in the shared `@media` blocks only. `WriteOutcome` renders the chip as one
 element and puts an `id` you pass on it, never on a wrapper, so `lead` makes it
 the footer's own child in every host. While the chip says **Saving…**,
 **Checking…** or **Deleting…**, the primary button keeps its resting label,
-disabled and `aria-busy`: a pending write is said once, by the chip. A tool call's outcome is derived once in
+unavailable and `aria-busy`: a pending write is said once, by the chip. A tool call's outcome is derived once in
 `toolCallOutcomes` (`components/chat/tool-call-labels`): one word and one tone
 each. A call a person or Station refused reads **User denied** or **Blocked by
 Station**, after a reload as well, and never also **No result recorded**, the one
-phrase for a call with no result.
+phrase for a call with no result. One a person allowed also reads **Allowed**,
+and one nobody decided in time **Expired**. Where Station recorded who decided
+(`approvalDecidedBy`, `InputRequestRecord.decidedBy`), the name follows.
 Check `node_modules/@kontourai/ui/tokens/tokens.css` before using a token that
 is not listed here. Existing components also use the older Station variables
 in `src-ui/src/index.css` (`--text-primary`, `--bg-secondary` and similar);

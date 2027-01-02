@@ -191,7 +191,8 @@ test('a cached EMPTY list whose refresh failed gets the marker, not "Couldn\'t l
 });
 
 test('a list that never loaded still reads as an error (#2345)', () => {
-  render(
+  const onRetry = vi.fn();
+  const picker = (retrying: boolean) => (
     <ProjectWorkspacePaneModal
       show
       onClose={vi.fn()}
@@ -199,16 +200,24 @@ test('a list that never loaded still reads as an error (#2345)', () => {
       loading={false}
       error
       hasData={false}
-      onRetry={vi.fn()}
+      onRetry={onRetry}
+      retrying={retrying}
       onSelect={vi.fn()}
       onAction={vi.fn(() => '')}
       canExecuteAction={vi.fn(() => false)}
-    />,
+    />
   );
+  const { rerender } = render(picker(false));
   expect(screen.getByText("Couldn't load panes")).toBeTruthy();
   expect(
     screen.queryByRole('status', { name: 'Pane list not refreshed' }),
   ).toBeNull();
+  const retry = () => screen.getByRole('button', { name: 'Retry' });
+  fireEvent.click(retry());
+  rerender(picker(true));
+  expect(retry().getAttribute('aria-busy')).toBe('true');
+  fireEvent.click(retry());
+  expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
 test('a pane already showing is labeled Showing and cannot be added again', () => {

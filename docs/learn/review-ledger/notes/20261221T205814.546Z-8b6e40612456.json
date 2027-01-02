@@ -1,0 +1,7 @@
+{
+  "revision": "916ab3ba003acd39a10bd659be5499a1e9a21cad",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the monitoring and paired identity evidence. Cleanup now awaits the existing transcript reader after search closes and before Orchestration shuts down. Ownership, access assertions and runtime deadlines are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

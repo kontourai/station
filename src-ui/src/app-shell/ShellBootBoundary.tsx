@@ -4,13 +4,7 @@ import {
   resolveRequiredSlot,
 } from '@kontourai/station-contracts/required-slots';
 import { useQuery } from '@tanstack/react-query';
-import {
-  lazy,
-  type ReactNode,
-  Suspense,
-  useLayoutEffect,
-  useState,
-} from 'react';
+import { type ReactNode, useLayoutEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -19,7 +13,13 @@ import {
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { initialStartupIsActive } from '../lib/startup-presentation';
-import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
+import { missingFile, untilHere } from '../lib/startup-wait';
+import { SafeModeView } from '../views/SafeModeView';
+import {
+  loadBuiltinChat,
+  loadBuiltinHome,
+  preloadDirectDestination,
+} from './builtinViewLoaders';
 import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
   SAFE_MODE_PATH,
@@ -28,42 +28,63 @@ import {
 } from './shellBootAdmission';
 import { useShellRecovery } from './useShellRecovery';
 
-const SafeModeView = lazy(() =>
-  import('../views/SafeModeView').then(({ SafeModeView }) => ({
-    default: SafeModeView,
-  })),
-);
-
 // A verified Station can keep its boot decision across credential refreshes,
 // including when the authority provider replaces its query client.
 let admittedConnection: string | undefined;
 
+/**
+ * The slot when its built-in code is broken, `null` otherwise. A file that did
+ * not arrive is the connection's doing, not a broken slot: it is waited for,
+ * and only code that is here and wrong opens Safe mode. One that never comes is
+ * the slot's own to say, with a reload, in the App.
+ */
+async function brokenSlot<T>(
+  slot: RequiredSlot,
+  load: () => Promise<T>,
+  works: (module: T) => boolean,
+  check: { over: boolean },
+): Promise<RequiredSlot | null> {
+  const available = await untilHere(load, () => check.over)
+    // The check itself runs the slot's code, which may be what is broken.
+    .then(works)
+    .catch((error) => Boolean(missingFile(error)));
+  return resolveRequiredSlot(slot, {
+    id: REQUIRED_SLOT_DEFAULTS[slot],
+    available,
+    value: slot,
+  }).state === 'safe-mode'
+    ? slot
+    : null;
+}
+
 async function unavailableRequiredSlot(): Promise<RequiredSlot | null> {
   // Check the actual module imports before admitting plugins, so the recovery
   // screen can still open in a document that has never run a plugin bundle.
-  const defaults = await Promise.allSettled([
-    loadBuiltinHome().then(
+  const check = { over: false };
+  const slots = [
+    brokenSlot(
+      'home',
+      loadBuiltinHome,
       (module) =>
         typeof module.HomeView === 'function' &&
         module.isBuiltinHomeSelected(false),
+      check,
     ),
-    loadBuiltinChat().then(
+    brokenSlot(
+      'chat',
+      loadBuiltinChat,
       (module) => typeof module.ChatWorkspacePane === 'function',
+      check,
     ),
-  ]);
-  const slots = ['home', 'chat'] as const;
-  return (
-    slots.find((slot, index) => {
-      const result = defaults[index];
-      return (
-        resolveRequiredSlot(slot, {
-          id: REQUIRED_SLOT_DEFAULTS[slot],
-          available: result.status === 'fulfilled' && result.value,
-          value: slot,
-        }).state === 'safe-mode'
-      );
-    }) ?? null
-  );
+  ];
+  // One that is broken decides at once: the other may be waited for in vain.
+  const first = await new Promise<RequiredSlot | null>((resolve, reject) => {
+    for (const slot of slots)
+      slot.then((broken) => broken && resolve(broken), reject);
+    void Promise.all(slots).then(() => resolve(null), reject);
+  });
+  check.over = true;
+  return first;
 }
 
 export function ShellBootBoundary({
@@ -85,7 +106,12 @@ export function ShellBootBoundary({
     recovery.data?.kind === 'supported' && recovery.data.bootRequested;
   const defaults = useQuery({
     queryKey: ['required-shell-modules'],
-    queryFn: unavailableRequiredSlot,
+    queryFn: () => {
+      // Start the requested page first. Its own boundary handles a missing
+      // page, while the two required modules still decide Safe mode.
+      void preloadDirectDestination(window.location.pathname).catch(() => {});
+      return unavailableRequiredSlot();
+    },
     staleTime: Infinity,
     enabled: !explicit && !bootRequested && !previouslyAdmitted,
   });
@@ -95,7 +121,7 @@ export function ShellBootBoundary({
     renderRecovery || (safeMode && shellNeedsCleanRecoveryDocument());
   const admitBundles =
     !safeMode &&
-    (previouslyAdmitted || (defaults.isSuccess && recovery.isSuccess));
+    (previouslyAdmitted || (defaults.isSuccess && Boolean(recovery.data)));
 
   useLayoutEffect(() => {
     admittedConnection = admitBundles ? connection : undefined;
@@ -109,18 +135,13 @@ export function ShellBootBoundary({
 
   if (needsFreshDocument) return <SkeletonBlock label="Loading Safe mode" />;
 
-  if (safeMode)
-    return (
-      <Suspense fallback={<SkeletonBlock label="Loading Safe mode" />}>
-        <SafeModeView failedSlot={defaults.data ?? null} />
-      </Suspense>
-    );
+  // No late part: where code is broken or files are missing, this has to open.
+  if (safeMode) return <SafeModeView failedSlot={defaults.data ?? null} />;
 
-  const recoveryFailed = !previouslyAdmitted && recovery.isError;
+  const unanswered = !previouslyAdmitted && recovery.unanswered;
   const checkingRecovery = Boolean(scope) && recovery.isPending;
   const waitingForShell = defaults.isPending || checkingRecovery;
-  const canOpenApp =
-    previouslyAdmitted || (!recoveryFailed && !waitingForShell);
+  const canOpenApp = previouslyAdmitted || !waitingForShell;
   const showApp = canOpenApp || openedConnection === connection;
 
   if (canOpenApp && openedConnection !== connection)
@@ -129,11 +150,11 @@ export function ShellBootBoundary({
   // Loading Home and Chat, and at launch the recovery check too, are steps of
   // opening Station like those before them: the launch splash keeps covering
   // them, and offers a way out after the same delay. The recovery screen,
-  // with its way out at once, is for a failed check and for switching
-  // Stations, when no splash covers the wait.
+  // with its way out at once, is for a check that goes on unanswered and for
+  // switching Stations, when no splash covers the wait.
   if (
     !showApp &&
-    !recoveryFailed &&
+    !unanswered &&
     (!checkingRecovery || initialStartupIsActive())
   )
     return (
@@ -149,22 +170,22 @@ export function ShellBootBoundary({
       <StationConnectingScreen
         key={connection}
         recovery={
-          recoveryFailed
-            ? 'Unable to check Station recovery'
-            : 'Checking Station recovery…'
+          unanswered
+            ? "This Station can't open yet. It keeps trying."
+            : 'Loading Station…'
         }
-        onRetry={recoveryFailed ? () => void recovery.refetch() : undefined}
+        onRetry={unanswered ? () => void recovery.askNow() : undefined}
       />
     );
 
   return (
     <>
-      {recoveryFailed && (
+      {unanswered && (
         <ErrorState
           variant="compact"
-          title="Unable to check Station recovery"
+          title="Plugins aren't loaded yet. Station keeps trying."
           action={
-            <Button onClick={() => void recovery.refetch()}>Retry</Button>
+            <Button onClick={() => void recovery.askNow()}>Try now</Button>
           }
         />
       )}

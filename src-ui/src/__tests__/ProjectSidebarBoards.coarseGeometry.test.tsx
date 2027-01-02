@@ -57,6 +57,12 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
 }));
 
+// Deleting a Board asks which Station its rows came from.
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () => undefined,
+}));
+
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [], isLoading: false }),
   useProjectsRead: () => ({

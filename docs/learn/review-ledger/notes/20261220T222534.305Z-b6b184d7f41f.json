@@ -1,0 +1,9 @@
+{
+  "revision": "0457a88498909a4d8b28d377e63160eb2d53b068",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Rechecked the follow-up change to project-principal-permission.ts: the person check now calls principalIsHuman instead of comparing the kind inline; the rule is unchanged (the operator passes, persons hold their membership, remote Stations hold nothing, service work keeps view and execute). This page's cited claims are unaffected.","inputs":["src-server/services/projects/project-principal-permission.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Rechecked the follow-up change to project-principal-permission.ts: the person check now calls principalIsHuman instead of comparing the kind inline; the rule is unchanged (the operator passes, persons hold their membership, remote Stations hold nothing, service work keeps view and execute). This page's cited claims are unaffected.","inputs":["src-server/services/projects/project-principal-permission.ts"]}
+  ]
+}

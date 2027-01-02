@@ -100,7 +100,7 @@ describe('fallow audit base snapshots (#2529)', () => {
     }
 
     expect(
-      [...seen].some((entry) => entry.startsWith('fallow-audit-base-cache-')),
+      [...seen].some((entry) => entry.startsWith('fallow-audit-snapshots-')),
     ).toBe(true);
     expect(listing(join(stationRoot, 'fallow'))).toEqual([]);
     expect(listing(systemTemp)).toEqual([]);

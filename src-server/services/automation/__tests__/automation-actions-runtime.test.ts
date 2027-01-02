@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   AUTOMATION_EXECUTION_LIMITS,
   type AutomationActionIntent,
+  type AutomationEvent,
   type AutomationRule,
+  type AutomationRuleList,
   type AutomationStep,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
@@ -15,12 +17,14 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { TASK_MEMORY_LIMITS } from '@kontourai/station-contracts/task-memory';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import { issueSemanticKey } from '@kontourai/telltale';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import type {
@@ -67,9 +71,14 @@ import {
   DeploymentAuthenticationService,
   deploymentAccountPrincipal,
 } from '../../identity/deployment-authentication-service.js';
+import { registerOperatorOwnerSource } from '../../identity/operator-owner.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { createRuntimeResourcePostureController } from '../../infra/resource-posture.js';
 import { NotificationService } from '../../notifications/notification-service.js';
+import {
+  ENGINE_OWNER_ONLY_REASON,
+  EngineOwnerOnlyError,
+} from '../../orchestration/coding-engine-for-others.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -97,6 +106,7 @@ import { ProjectService } from '../../projects/project-service.js';
 import { createTaskBriefSource } from '../../projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../projects/task-dispatch-composition.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
+import { AUTOMATION_PERSON_WAIT_CEILING_MS } from '../../scheduling/person-wait.js';
 import { GitHubWorkItemObserver } from '../../work-item-providers/github-work-item-observer.js';
 import {
   automationEpisodeKey,
@@ -119,6 +129,7 @@ import {
 import { AutomationStore } from '../automation-store.js';
 import { GitHubPollAutomationPoller } from '../github-poll.js';
 import { normalizeGitHubWorkflowRun } from '../github-workflow-run.js';
+import { ruleChatRefusal } from '../owners-chat.js';
 import { createSteppedEngine } from '../stepped-engine.js';
 import {
   githubIssue,
@@ -452,7 +463,7 @@ async function world(
         {
           projectId: options.grantProject ?? projects.listProjects()[0]!.id,
           agentId: FIXTURE_TASK_AGENT,
-          actions: ['dispatch-task'],
+          actions: ['dispatch-task', 'post-to-thread'],
         },
       ],
     })
@@ -571,6 +582,7 @@ async function world(
   const ledgerReads = vi.fn(() => ledger);
   /** Successor Sessions the continuation resolver reserved and placement started. */
   const successorStarts: string[] = [];
+  const inboxWarnings = vi.fn();
   const savedProviders: {
     agent: string | undefined;
     /** The provider accepts a request for its models and never answers. */
@@ -837,16 +849,40 @@ async function world(
             ...(sameSessionOnly ? { sameSessionOnly: true } : {}),
           },
         );
+        // What the chat said so far goes along, as production hands it over.
+        const soFar = eventStore.conversationStartContext(
+          continuation.sessionId,
+        );
         if (continuation.startRequired) {
           successorStarts.push(continuation.sessionId);
-          await service.dispatch({
-            type: 'startSession',
-            input: {
-              threadId: continuation.sessionId,
-              provider: adapter.provider,
-              cwd: home,
-            },
-          });
+          await service
+            .dispatch(
+              {
+                type: 'startSession',
+                input: {
+                  threadId: continuation.sessionId,
+                  provider: adapter.provider,
+                  cwd: home,
+                  metadata: {
+                    userId: payload.actor.userId,
+                    ...(soFar
+                      ? {
+                          conversationStartSeedCarrier: {
+                            pinDigest: soFar.pinDigest,
+                            seedDigest: soFar.seedDigest,
+                            clientTurnId,
+                          },
+                        }
+                      : {}),
+                  },
+                },
+              },
+              { userId: payload.actor.userId },
+            )
+            .catch((error: unknown) => {
+              inboxWarnings('successor start', String(error));
+              throw error;
+            });
         }
         try {
           const result = (await service.dispatch(
@@ -856,6 +892,9 @@ async function world(
                 threadId: continuation.sessionId,
                 input: payload.message,
                 clientTurnId,
+                ...(continuation.startRequired && soFar
+                  ? { ambientContext: soFar.text }
+                  : {}),
               },
             },
             { clientOrigin: payload.clientOrigin },
@@ -869,6 +908,7 @@ async function world(
         } catch (error) {
           if (isForegroundIndeterminateShape(error))
             return { outcome: 'indeterminate' };
+          inboxWarnings('turn', String(error));
           throw error;
         }
       },
@@ -882,7 +922,7 @@ async function world(
             listener({ threadId: event.threadId, method: event.method });
           }
         }),
-      logger: { warn: vi.fn() },
+      logger: { warn: inboxWarnings },
       retryDelaysMs: [5, 10],
     });
     const live: {
@@ -927,6 +967,7 @@ async function world(
     real,
     agentStarts,
     successorStarts,
+    inboxWarnings,
     ledgerReads,
     get dispatcher() {
       return station.dispatcher;
@@ -1115,6 +1156,87 @@ test('revoking the source before dispatch refuses the retained intent without cr
   expect(w.ledger.listDeliveries()[0]?.outcome).toBe('refused');
 });
 
+async function taskStartRoute() {
+  const w = await world();
+  const task = await w.graph.createTask({
+    projectId: 'project',
+    agentId: FIXTURE_TASK_AGENT,
+    title: 'Start a coding agent',
+  });
+  const dispatch = vi.spyOn(w.dispatcher, 'dispatch');
+  const start = (ownerUserId: string) =>
+    createTaskRoutes(w.graph, {
+      taskDispatcher: w.dispatcher,
+      dispatchOwnerForRequest: () => ({ ownerUserId }),
+    }).request(`/${task.id}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: FIXTURE_TASK_AGENT }),
+    });
+  return { w, task, dispatch, start };
+}
+
+test.each(['human:tailscale-serve:member@example.test', 'test-owner'])(
+  'a coding start refused for %s leaves the same Task available to the owner',
+  async (principal) => {
+    const { w, task, dispatch, start } = await taskStartRoute();
+    const refused = await start(principal);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      success: false,
+      error: ENGINE_OWNER_ONLY_REASON,
+    });
+    await expect(dispatch.mock.results[0]!.value).resolves.toMatchObject({
+      kind: 'failed',
+      reason: ENGINE_OWNER_ONLY_REASON,
+    });
+    expect(w.adapter.starts).toHaveLength(0);
+    const restored = w.graph.readTask(task.id);
+    expect(restored).toMatchObject({ status: task.status });
+    expect(restored).not.toHaveProperty('dispatchReservation');
+    expect(restored?.sessionId).toBeUndefined();
+    expect(restored?.dispatchedAt).toBeUndefined();
+    expect(w.graph.listTaskDispatchSessions(task.id)).toEqual([]);
+
+    const started = await start(LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(await started.json()).toMatchObject({
+      success: true,
+      data: { dispatch: { taskId: task.id, outcome: 'started' } },
+    });
+    expect(w.adapter.starts).toHaveLength(1);
+    expect(w.graph.readTask(task.id)?.sessionId).toBe(
+      w.adapter.starts[0]!.threadId,
+    );
+  },
+);
+
+test('a refusal from inside the engine cannot release a Task for a second start', async () => {
+  const { w, task, dispatch, start } = await taskStartRoute();
+  const invoke = w.adapter.startSession.bind(w.adapter);
+  vi.spyOn(w.adapter, 'startSession').mockImplementationOnce(async (input) => {
+    await invoke(input);
+    // Even the same error after invocation cannot certify that nothing ran.
+    throw new EngineOwnerOnlyError();
+  });
+  const uncertain = await start(LOCAL_OPERATOR_PRINCIPAL_ID);
+  expect(uncertain.status).toBe(400);
+  expect(w.adapter.starts).toHaveLength(1);
+  await expect(dispatch.mock.results[0]!.value).resolves.toMatchObject({
+    kind: 'indeterminate',
+    sessionId: w.adapter.starts[0]!.threadId,
+  });
+  expect(w.graph.readTask(task.id)).toMatchObject({
+    dispatchReservation: { phase: 'indeterminate' },
+  });
+  const retry = await start(LOCAL_OPERATOR_PRINCIPAL_ID);
+  expect(retry.status).toBe(400);
+  expect(await retry.json()).toMatchObject({
+    error: expect.stringContaining('explicit reconciliation is required'),
+  });
+  expect(w.adapter.starts).toHaveLength(1);
+});
+
 test('Task dispatch reports retryable unavailable instead of waiting for engine capacity', async () => {
   const w = await world();
   const task = await w.graph.createTask({
@@ -1134,8 +1256,9 @@ test('Task dispatch reports retryable unavailable instead of waiting for engine 
     return result;
   });
   const dispatch = w.dispatcher.dispatch(task.id, {
-    ownerUserId: 'test-owner',
+    ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
     fullAccessGrant: null,
+    author: TEST_AUTHOR,
     agentId: FIXTURE_TASK_AGENT,
     provider: 'claude',
   });
@@ -1341,10 +1464,10 @@ async function setRuleMode(
   });
 }
 
-function laterFailure(w: World) {
+function laterFailure(w: World, id = 37423043590) {
   const normalized = normalizeGitHubWorkflowRun(
     workflowRun({
-      id: 37423043590,
+      id,
       conclusion: 'failure',
       updatedAt: new Date(Date.now() - 500).toISOString(),
     }),
@@ -4996,6 +5119,11 @@ function stepRoutes(
             })
           : async () => options.reviewer,
         answerStep: (input) => w.runtime.answerStep(input),
+        ruleChatRefusal: (threadId) =>
+          ruleChatRefusal(
+            { orchestration: w.service, eventStore: w.eventStore },
+            threadId,
+          ),
         steppedEngine: (input) => w.steppedEngine(input),
         operator: automationOperatorProof({
           hosted: () => false,
@@ -5007,9 +5135,9 @@ function stepRoutes(
       { warn: vi.fn() } as never,
     ),
   );
-  const post = (path: string, body: unknown) =>
+  const send = (method: 'POST' | 'PUT', path: string, body: unknown) =>
     app.request(path, {
-      method: 'POST',
+      method,
       headers: {
         'Content-Type': 'application/json',
         ...(options.account ? { Cookie: 'fixture_account=reviewer' } : {}),
@@ -5022,7 +5150,11 @@ function stepRoutes(
       },
       body: JSON.stringify(body),
     });
-  return { post, listRules: () => app.request('/automations/rules') };
+  return {
+    post: (path: string, body: unknown) => send('POST', path, body),
+    put: (path: string, body: unknown) => send('PUT', path, body),
+    listRules: () => app.request('/automations/rules'),
+  };
 }
 
 test.each(['tick', 'answer'] as const)(
@@ -7915,4 +8047,1076 @@ test('the operator can assign a team only behind the steps preview and cannot en
       return { action };
     }),
   ).rejects.toThrow(/Keep the team assignment/);
+});
+
+/** A chat somebody works in, and a rule that writes into it. */
+async function chatWithRule(
+  options: {
+    working?: boolean;
+    maxWallRuntimeMs?: number;
+    /** What somebody already queued there, before the rule. */
+    queued?: string;
+  } = {},
+) {
+  const w = await world();
+  const chat = 'somebodys-chat';
+  await w.service.dispatch({
+    type: 'startSession',
+    input: {
+      threadId: chat,
+      provider: w.adapter.provider,
+      cwd: w.home,
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+    },
+  });
+  if (options.working) {
+    await say(w, chat, 'a long piece of my own work');
+    await vi.waitFor(() => expect(w.service.hasActiveTurn(chat)).toBe(true));
+  }
+  if (options.queued)
+    w.inbox.submit({
+      conversationId: chat,
+      clientTurnId: 'queued-by-somebody',
+      payload: {
+        message: options.queued,
+        actor: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+        clientOrigin: PERSON_ORIGIN,
+      },
+    });
+  const rule = await w.store.createRule({
+    ...QUALIFICATION_RULE,
+    episode: undefined,
+    name: 'writes in my chat',
+    sourceId: w.source.id,
+    action: {
+      kind: 'post-to-thread',
+      projectId: 'project',
+      agentId: FIXTURE_TASK_AGENT,
+      threadId: chat,
+      instructions: 'Look at the failure.',
+      budget: {
+        maxTurns: 1,
+        maxTokens: 20000,
+        maxWallRuntimeMs: options.maxWallRuntimeMs ?? MINUTE,
+      },
+    },
+  });
+  await setRuleMode(w, rule.id, 'live');
+  await setRuleMode(w, w.rule.id, 'off');
+  await w.previews.setEnabled('github-automation-actions', true);
+  const interrupts = vi.spyOn(w.service, 'interruptTurn');
+  w.intake(laterFailure(w));
+  await w.runtime.tick();
+  const { intentId } = w.ledger
+    .listActionIntents({ actionKinds: ['post-to-thread'] })
+    .find((intent) => intent.ruleId === rule.id)!;
+  const run = () => w.ledger.readIntent(intentId);
+  const sent = () => w.adapter.sends.map(({ input }) => input.split('\n')[0]);
+  const end = async (n: number) => {
+    w.adapter.events.push({
+      method: 'turn.completed',
+      eventId: `chat-end-${n}`,
+      provider: w.adapter.provider,
+      threadId: chat,
+      turnId: `turn-${n}`,
+      createdAt: new Date().toISOString(),
+      finishReason: 'stop',
+      invocationId: w.adapter.sends[n - 1]?.invocationId,
+    } as CanonicalRuntimeEvent);
+    await vi.waitFor(() =>
+      expect(
+        w.eventStore
+          .listEvents(chat)
+          .some(({ payload }) => payload.eventId === `chat-end-${n}`),
+      ).toBe(true),
+    );
+  };
+  return { w, chat, rule, interrupts, run, sent, end };
+}
+const say = (w: World, threadId: string, input: string) =>
+  w.service.dispatch(
+    { type: 'sendTurn', input: { threadId, input } },
+    { clientOrigin: PERSON_ORIGIN },
+  );
+function slowClock() {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+  });
+  cleanup.unshift(async () => {
+    vi.useRealTimers();
+  });
+}
+
+test.each(['live', 'off'] as const)(
+  'after an unknown pre-send failure a queued rule runs once only if it is still live (%s)',
+  async (mode) => {
+    const { w, chat, rule, sent, run, end } = await chatWithRule({
+      working: true,
+    });
+    const key = `automation:${run()!.intentId}`;
+    const resolve = vi
+      .spyOn(w.service, 'resolveConversationContinuation')
+      .mockImplementationOnce(async () => {
+        if (mode === 'off') await setRuleMode(w, rule.id, 'off');
+        throw new Error('temporary failure before dispatch');
+      });
+    try {
+      await end(1);
+      await vi.waitFor(() =>
+        expect(w.inbox.entry(chat, key)?.state).toBe(
+          mode === 'live' ? 'sent' : 'refused',
+        ),
+      );
+      await w.runtime.tick();
+      await w.inbox.reconcile();
+      await w.inbox.idle();
+      expect(resolve).toHaveBeenCalledTimes(mode === 'live' ? 2 : 1);
+      if (mode === 'live') {
+        expect(sent()).toEqual([
+          'a long piece of my own work',
+          'Look at the failure.',
+        ]);
+        expect(run()).toMatchObject({ state: 'running', turnId: 'turn-2' });
+      } else {
+        expect(sent()).toEqual(['a long piece of my own work']);
+        expect(w.inbox.entry(chat, key)?.reasonCode).toBe(
+          'automation_policy_unavailable',
+        );
+      }
+    } finally {
+      resolve.mockRestore();
+    }
+  },
+);
+
+test('a rule that writes in a chat never stops what somebody does there: its time starts with its own turn', async () => {
+  slowClock();
+  const { w, chat, interrupts, run, sent, end } = await chatWithRule({
+    working: true,
+  });
+  for (let minute = 0; minute < 5; minute += 1) {
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await w.runtime.tick();
+  }
+  expect(interrupts).not.toHaveBeenCalled();
+  expect(sent()).toEqual(['a long piece of my own work']);
+
+  await end(1);
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()[1]).toBe('Look at the failure.');
+  await w.runtime.tick();
+  await vi.advanceTimersByTimeAsync(MINUTE / 2);
+  expect(interrupts).not.toHaveBeenCalled();
+  // Its own turn has the rule's limit, from when it began.
+  await vi.advanceTimersByTimeAsync(MINUTE);
+  expect(interrupts).toHaveBeenCalledWith(chat);
+  expect(run()?.state).toBe('running');
+});
+
+test.each(['off', 'deleted'] as const)(
+  'a rule %s while it waits for its turn touches nothing in the chat',
+  async (how) => {
+    const { w, chat, rule, interrupts, run, sent, end } = await chatWithRule({
+      working: true,
+    });
+    if (how === 'off') await setRuleMode(w, rule.id, 'off');
+    else {
+      const stored = JSON.parse(readFileSync(w.store.path, 'utf8'));
+      stored.rules = stored.rules.filter(
+        ({ id }: { id: string }) => id !== rule.id,
+      );
+      writeFileSync(w.store.path, JSON.stringify(stored), { mode: 0o600 });
+    }
+    await w.runtime.tick();
+    expect(run()).toMatchObject({ state: 'refused', reason: 'policy_changed' });
+    await end(1);
+    await say(w, chat, 'and on I go');
+    expect(sent()).toEqual(['a long piece of my own work', 'and on I go']);
+    expect(interrupts).not.toHaveBeenCalled();
+    expect(
+      w.eventStore
+        .listEvents(chat)
+        .filter(({ payload }) => JSON.stringify(payload).includes('blocked')),
+    ).toEqual([]);
+  },
+);
+
+test('a rule that never got its turn says so once what it is about is old', async () => {
+  slowClock();
+  const { w, interrupts, run, sent } = await chatWithRule({ working: true });
+  await vi.advanceTimersByTimeAsync(73 * 60 * MINUTE);
+  await w.runtime.tick();
+  expect(run()).toMatchObject({ state: 'refused', reason: 'no_turn' });
+  expect(sent()).toHaveLength(1);
+  expect(interrupts).not.toHaveBeenCalled();
+});
+
+test('what the chat does after the rule’s turn is not the rule’s, also before the next tick', async () => {
+  const { w, chat, rule, interrupts, run, sent, end } = await chatWithRule();
+  await vi.waitFor(() => expect(sent()).toHaveLength(1));
+  await end(1);
+  // A result somebody waited for, delivered by Station itself.
+  await w.service.dispatch(
+    { type: 'sendTurn', input: { threadId: chat, input: 'your result' } },
+    { clientOrigin: INTERNAL_ORIGIN },
+  );
+  await setRuleMode(w, rule.id, 'off');
+  await w.runtime.tick();
+  expect(sent()).toEqual(['Look at the failure.', 'your result']);
+  expect(interrupts).not.toHaveBeenCalled();
+  expect(run()?.state).toBe('completed');
+});
+
+test('the hours a person waited in their chat before don’t count for the rule', async () => {
+  slowClock();
+  const { w, chat, interrupts, run, sent, end } = await chatWithRule({
+    working: true,
+  });
+  const asks = (method: string, more: object) =>
+    w.adapter.events.push({
+      method,
+      eventId: `${method}-early`,
+      provider: w.adapter.provider,
+      threadId: chat,
+      turnId: 'turn-1',
+      requestId: 'early',
+      createdAt: new Date().toISOString(),
+      ...more,
+    } as unknown as CanonicalRuntimeEvent);
+  asks('request.opened', { requestType: 'approval', title: 'Run a command' });
+  await vi.advanceTimersByTimeAsync(AUTOMATION_PERSON_WAIT_CEILING_MS + MINUTE);
+  asks('request.resolved', { status: 'approved' });
+  await end(1);
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+  await w.runtime.tick();
+  expect(interrupts).not.toHaveBeenCalled();
+  expect(run()).toMatchObject({ state: 'running' });
+  expect(run()?.reason).toBeUndefined();
+});
+
+/** A phone the owner once used. Whose it is can change; the chat stays. */
+const PHONE = 'human:device:old-phone';
+
+/**
+ * A chat started on that phone, and nothing that writes into it yet. `phone`
+ * is what Station knows about it: the owner's, somebody else's, not answered
+ * yet, or nothing because it cannot read it.
+ */
+async function phoneChat(options: Parameters<typeof world>[0] = {}) {
+  let phone: 'owners' | 'anothers' | 'open' | 'unreadable' = 'owners';
+  registerOperatorOwnerSource({
+    isOperatorOwned: (id) => {
+      if (phone === 'unreadable')
+        throw new Error('The devices cannot be read.');
+      return id === PHONE && phone === 'owners';
+    },
+    isOpen: (id) => id === PHONE && phone === 'open',
+    operatorOwnedIds: () => [
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      ...(phone === 'owners' ? [PHONE] : []),
+    ],
+  });
+  cleanup.unshift(async () => registerOperatorOwnerSource(undefined));
+  const w = await world(options);
+  const chat = 'chat-from-the-phone';
+  await w.service.dispatch({
+    type: 'startSession',
+    input: {
+      threadId: chat,
+      provider: w.adapter.provider,
+      cwd: w.home,
+      metadata: { userId: PHONE },
+    },
+  });
+  await vi.waitFor(() =>
+    expect(w.service.sessionRecordedOwnerId(chat)).toBe(PHONE),
+  );
+  await setRuleMode(w, w.rule.id, 'off');
+  await w.previews.setEnabled('github-automation-actions', true);
+  const draft = {
+    name: 'writes in the chat',
+    match: QUALIFICATION_RULE.match,
+    action: {
+      kind: 'post-to-thread' as const,
+      projectId: 'project',
+      agentId: FIXTURE_TASK_AGENT,
+      threadId: chat,
+      instructions: 'Look at the failure.',
+      budget: { maxTurns: 1, maxTokens: 20000, maxWallRuntimeMs: MINUTE },
+    },
+    rateLimit: { maxStartsPerHour: 6 },
+  };
+  /** Everything a rule may leave in a chat, watched from before it runs. */
+  const ask = vi.spyOn(w.service, 'recordAskWhereUndecided');
+  const hold = vi.spyOn(w.eventStore, 'recordAutomationRuleSessionStart');
+  const events = w.eventStore.listEvents(chat).length;
+  const left = () => ({
+    marked: new UntrustedConversationMarks(w.home).isMarked(chat),
+    held: hold.mock.calls.length,
+    asked: ask.mock.calls.length,
+    queued: w.inbox.list(chat).length,
+    turns: w.adapter.sends.length,
+    events: w.eventStore.listEvents(chat).length - events,
+  });
+  /** The run a rule was set off for, also once it is settled and unlisted. */
+  const runOf = (ruleId: string) => {
+    const { intentId } = w.ledger
+      .listActionIntents()
+      .find((intent) => intent.ruleId === ruleId)!;
+    return () => w.ledger.readIntent(intentId);
+  };
+  return {
+    w,
+    chat,
+    draft,
+    left,
+    runOf,
+    phoneIs: (next: typeof phone) => {
+      phone = next;
+    },
+  };
+}
+const UNTOUCHED = {
+  marked: false,
+  held: 0,
+  asked: 0,
+  queued: 0,
+  turns: 0,
+  events: 0,
+};
+const NOT_YOURS = {
+  success: false,
+  code: 'chat-not-owners',
+  error: 'This chat is not yours. A rule can only write in your own chats.',
+};
+
+/** A new issue by somebody outside: the start that marks, holds and asks. */
+function outsideIssueEvent(w: World): AutomationEvent {
+  const at = new Date(Date.now() - 1000).toISOString();
+  return {
+    schemaVersion: 1,
+    eventId: 'evt-issue-11',
+    sourceId: w.source.id,
+    sourceKind: 'github-poll',
+    type: 'github.issue.opened',
+    semanticKey: issueSemanticKey('910011'),
+    occurredAt: at,
+    receivedAt: at,
+    fields: {
+      repository: 'kontourai/station',
+      'issue.id': '910011',
+      'issue.number': '11',
+      'issue.html_url': 'https://github.com/kontourai/station/issues/11',
+      'issue.author_association': 'CONTRIBUTOR',
+      'issue.created_at': at,
+    },
+  };
+}
+
+test.each(['owners', 'anothers'] as const)(
+  'a rule set off from outside runs into a chat that is %s: refused before a mark, a hold or a change to Ask',
+  async (whose) => {
+    const { w, draft, left, runOf, phoneIs } = await phoneChat({
+      newIssue: true,
+    });
+    await w.previews.setEnabled('github-automation-new-items', true);
+    const rule = await w.store.createRule({
+      ...draft,
+      match: ISSUE_RULE.match,
+      sourceId: w.source.id,
+    });
+    await setRuleMode(w, rule.id, 'live');
+    expect(w.intake(outsideIssueEvent(w)).outcome).toBe('matched');
+    const run = runOf(rule.id);
+    phoneIs(whose);
+    await w.runtime.tick();
+    if (whose === 'owners') {
+      // The control: the same rule, in the owner's own chat, leaves all three.
+      await vi.waitFor(() => expect(left().turns).toBe(1));
+      expect(left()).toMatchObject({ marked: true, held: 1, asked: 1 });
+      return;
+    }
+    expect(run()).toMatchObject({
+      state: 'refused',
+      reason: 'target_thread_not_owners',
+    });
+    await w.runtime.tick();
+    expect(left()).toEqual(UNTOUCHED);
+  },
+);
+
+test('no rule is made, changed or switched on for somebody else’s chat, and the list says why one writes nothing', async () => {
+  const { w, chat, draft, phoneIs } = await phoneChat();
+  const { post, put, listRules } = stepRoutes(w);
+  const fingerprint = () => automationConfigurationFingerprint(w.store.read());
+  const made = await post('/automations/rules', {
+    ...draft,
+    sourceId: w.source.id,
+  });
+  expect(made.status, await made.clone().text()).toBe(201);
+  const rule = ((await made.json()) as { data: { id: string } }).data;
+  const listed = async () =>
+    ((await (await listRules()).json()) as { data: AutomationRuleList }).data;
+  expect((await listed()).chatRefusals).toBeUndefined();
+
+  phoneIs('anothers');
+  const before = w.store.read();
+  const refused = [
+    await post('/automations/rules', {
+      ...draft,
+      name: 'another one',
+      sourceId: w.source.id,
+    }),
+    await put(`/automations/rules/${rule.id}`, {
+      ...draft,
+      name: 'changed',
+      expectedFingerprint: fingerprint(),
+    }),
+    await put(`/automations/rules/${rule.id}/enable`, {
+      expectedFingerprint: fingerprint(),
+    }),
+  ];
+  for (const response of refused) {
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual(NOT_YOURS);
+  }
+  expect(w.store.read()).toEqual(before);
+  expect((await listed()).chatRefusals).toEqual({
+    [rule.id]: 'chat-not-owners',
+  });
+  // It can still be switched off.
+  expect((await put(`/automations/rules/${rule.id}/disable`, {})).status).toBe(
+    200,
+  );
+
+  phoneIs('owners');
+  expect((await listed()).chatRefusals).toBeUndefined();
+  const gone = await post('/automations/rules', {
+    ...draft,
+    sourceId: w.source.id,
+    action: { ...draft.action, threadId: `${chat}-that-never-was` },
+  });
+  expect(await gone.json()).toMatchObject({ code: 'chat-missing' });
+});
+
+/** Nobody has said yet whose the phone is, or Station cannot read it. */
+const CANNOT_TELL = ['open', 'unreadable'] as const;
+
+test.each(CANNOT_TELL)(
+  'while Station cannot tell whose chat it is (%s), nothing is written, the next rule runs, and the rule itself stays on',
+  async (whose) => {
+    const { w, chat, draft, runOf, phoneIs } = await phoneChat();
+    const own = 'my-own-chat';
+    await w.service.dispatch({
+      type: 'startSession',
+      input: {
+        threadId: own,
+        provider: w.adapter.provider,
+        cwd: w.home,
+        metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      },
+    });
+    await vi.waitFor(() =>
+      expect(w.service.sessionRecordedOwnerId(own)).toBe(
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+      ),
+    );
+    const rule = await w.store.createRule({ ...draft, sourceId: w.source.id });
+    const next = await w.store.createRule({
+      ...draft,
+      name: 'writes in my own chat',
+      action: { ...draft.action, threadId: own },
+      sourceId: w.source.id,
+    });
+    await setRuleMode(w, rule.id, 'live');
+    await setRuleMode(w, next.id, 'live');
+    w.intake(laterFailure(w));
+    const run = runOf(rule.id);
+    phoneIs(whose);
+    await w.runtime.tick();
+    await w.runtime.tick();
+    await vi.waitFor(() =>
+      expect(w.adapter.sends.map(({ threadId }) => threadId)).toEqual([own]),
+    );
+    expect(run()).toMatchObject({
+      state: 'refused',
+      reason: 'target_thread_unknown',
+    });
+    expect(w.inbox.list(chat)).toEqual([]);
+    expect(w.store.read().rules.find(({ id }) => id === rule.id)?.mode).toBe(
+      'live',
+    );
+  },
+);
+
+test.each(CANNOT_TELL)(
+  'while Station cannot tell whose chat it is (%s), its rule stays as it was, and the whole list is still there',
+  async (whose) => {
+    const { w, draft, phoneIs } = await phoneChat();
+    const { post, put, listRules } = stepRoutes(w);
+    const rule = await w.store.createRule({ ...draft, sourceId: w.source.id });
+    const before = w.store.read();
+    const expectedFingerprint = automationConfigurationFingerprint(before);
+    phoneIs(whose);
+    for (const response of [
+      await post('/automations/rules', { ...draft, sourceId: w.source.id }),
+      await put(`/automations/rules/${rule.id}`, {
+        ...draft,
+        name: 'changed',
+        expectedFingerprint,
+      }),
+      await put(`/automations/rules/${rule.id}/enable`, {
+        expectedFingerprint,
+      }),
+    ]) {
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        success: false,
+        code: 'chat-unknown',
+        error:
+          'Station cannot tell right now whose chat this is, so nothing was changed. Try again.',
+      });
+    }
+    expect(w.store.read()).toEqual(before);
+    const listed = await listRules();
+    expect(listed.status).toBe(200);
+    const { data } = (await listed.json()) as { data: AutomationRuleList };
+    expect(data.rules).toHaveLength(before.rules.length);
+    expect(data.chatRefusals).toEqual({ [rule.id]: 'chat-unknown' });
+  },
+);
+
+test.each(['anothers', ...CANNOT_TELL] as const)(
+  'a rule waiting for its turn writes nothing once the chat is %s',
+  async (whose) => {
+    const { w, chat, draft, left, runOf, phoneIs } = await phoneChat();
+    await say(w, chat, 'a long piece of my own work');
+    await vi.waitFor(() => expect(w.service.hasActiveTurn(chat)).toBe(true));
+    const rule = await w.store.createRule({ ...draft, sourceId: w.source.id });
+    await setRuleMode(w, rule.id, 'live');
+    w.intake(laterFailure(w));
+    const run = runOf(rule.id);
+    await w.runtime.tick();
+    expect(left()).toMatchObject({ queued: 1, turns: 1 });
+
+    phoneIs(whose);
+    w.adapter.events.push({
+      method: 'turn.completed',
+      eventId: 'own-work-done',
+      provider: w.adapter.provider,
+      threadId: chat,
+      turnId: 'turn-1',
+      createdAt: new Date().toISOString(),
+      finishReason: 'stop',
+      invocationId: w.adapter.sends[0]?.invocationId,
+    } as CanonicalRuntimeEvent);
+    await vi.waitFor(() =>
+      expect(w.inbox.list(chat)).toEqual([
+        expect.objectContaining({ state: 'refused' }),
+      ]),
+    );
+    expect(w.adapter.sends).toHaveLength(1);
+    await w.runtime.tick();
+    expect(run()?.state).toBe('refused');
+    expect(w.adapter.sends).toHaveLength(1);
+  },
+);
+
+test.each([true, false])(
+  'the note that it is over reaches the chat only while it is the owner’s (%s)',
+  async (stillOwners) => {
+    const { w, chat, draft, phoneIs } = await phoneChat();
+    const rule = await w.store.createRule({
+      ...draft,
+      episode: QUALIFICATION_RULE.episode,
+      sourceId: w.source.id,
+      action: { ...draft.action, closeMessage: 'It is green again.' },
+    });
+    await setRuleMode(w, rule.id, 'live');
+    expect(w.intake(laterFailure(w)).openedEpisodeIds).toHaveLength(1);
+    await w.runtime.tick();
+    await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(1));
+    w.adapter.events.push({
+      method: 'turn.completed',
+      eventId: 'rule-turn-done',
+      provider: w.adapter.provider,
+      threadId: chat,
+      turnId: 'turn-1',
+      createdAt: new Date().toISOString(),
+      finishReason: 'stop',
+      invocationId: w.adapter.sends[0]?.invocationId,
+    } as CanonicalRuntimeEvent);
+    await vi.waitFor(() => expect(w.service.hasActiveTurn(chat)).toBe(false));
+    const green = normalizeGitHubWorkflowRun(
+      workflowRun({
+        id: 37423043599,
+        conclusion: 'success',
+        updatedAt: new Date(Date.now() - 100).toISOString(),
+      }),
+      { source: w.store.read().sources[0]!, receivedAt: Date.now() },
+    );
+    if (green.kind !== 'event') throw new Error(green.reason);
+    expect(w.intake(green.event).closedEpisodeIds).toHaveLength(1);
+    // Not settled, and not sent, while Station cannot tell.
+    phoneIs('unreadable');
+    await w.runtime.tick();
+    expect(w.ledger.listThreadCloseNotices()).toHaveLength(1);
+    expect(w.adapter.sends).toHaveLength(1);
+    phoneIs(stillOwners ? 'owners' : 'anothers');
+    await w.runtime.tick();
+    if (stillOwners)
+      await vi.waitFor(() =>
+        expect(w.adapter.sends.at(-1)?.input).toContain('It is green again.'),
+      );
+    else {
+      const notes = w.inbox
+        .list(chat)
+        .filter(({ clientTurnId }) =>
+          clientTurnId?.startsWith('automation-close:'),
+        );
+      expect(notes).toEqual([]);
+      expect(w.adapter.sends).toHaveLength(1);
+    }
+    // Settled either way: it is not offered again.
+    expect(w.ledger.listThreadCloseNotices()).toEqual([]);
+  },
+);
+
+// ── A rule that writes in a chat which goes on in a new Session ───────────
+
+/**
+ * A chat whose engine has ended, as after a restart, and a rule that writes
+ * in it: the rule's turn runs in the Session the chat goes on in.
+ */
+async function ruleInMovedChat(
+  maxWallRuntimeMs = 60 * MINUTE,
+  /** Who began the chat. */
+  maker: string = LOCAL_OPERATOR_PRINCIPAL_ID,
+) {
+  const w = await world();
+  const chat = 'somebodys-chat';
+  await w.service.dispatch(
+    {
+      type: 'startSession',
+      input: {
+        threadId: chat,
+        provider: w.adapter.provider,
+        cwd: w.home,
+        metadata: { userId: maker },
+      },
+    },
+    { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+  );
+  const recorded = (method: CanonicalRuntimeEvent['method']) =>
+    vi.waitFor(() =>
+      expect(w.eventStore.latestEventByMethods(chat, [method])).toBeTruthy(),
+    );
+  await recorded('session.started');
+  await say(w, chat, 'my own question');
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(1));
+  for (const event of [
+    {
+      method: 'turn.completed',
+      turnId: w.eventStore.latestEventByMethods(chat, ['turn.started'])?.payload
+        .turnId,
+      finishReason: 'stop',
+      invocationId: w.adapter.sends[0]?.invocationId,
+    },
+    { method: 'session.exited', sessionId: chat, reason: 'stopped' },
+  ])
+    w.adapter.events.push({
+      ...event,
+      eventId: `chat-${event.method}`,
+      provider: w.adapter.provider,
+      threadId: chat,
+      createdAt: new Date().toISOString(),
+    } as CanonicalRuntimeEvent);
+  await recorded('session.exited');
+
+  const rule = await w.store.createRule({
+    name: 'writes in my chat',
+    match: QUALIFICATION_RULE.match,
+    sourceId: w.source.id,
+    action: {
+      kind: 'post-to-thread',
+      projectId: 'project',
+      agentId: FIXTURE_TASK_AGENT,
+      threadId: chat,
+      instructions: 'Look at the failure.',
+      budget: { maxTurns: 2, maxTokens: 20_000, maxWallRuntimeMs },
+    },
+    rateLimit: { maxStartsPerHour: 6 },
+  });
+  await setRuleMode(w, rule.id, 'live');
+  await setRuleMode(w, w.rule.id, 'off');
+  await w.previews.setEnabled('github-automation-actions', true);
+  return { w, chat, rule };
+}
+
+const chatRuns = (w: World) =>
+  w.ledger.listActionIntents({ actionKinds: ['post-to-thread'] });
+
+/** So many messages reached the engine; if not, where the rule's stopped. */
+const sends = (w: World, count: number) =>
+  vi.waitFor(() =>
+    expect(
+      w.adapter.sends,
+      JSON.stringify({
+        runs: w.ledger.listActionIntents().map((run) => ({
+          kind: run.action.kind,
+          state: run.state,
+          reason: run.reason,
+          entry:
+            run.conversationId &&
+            w.inbox.entry(run.conversationId, `automation:${run.intentId}`),
+        })),
+        started: w.successorStarts,
+        warnings: [...w.warnings.mock.calls, ...w.inboxWarnings.mock.calls],
+      }),
+    ).toHaveLength(count),
+  );
+
+/** The rule's first run, with its turn at work in the new Session. */
+async function atWorkInNewSession(maxWallRuntimeMs?: number, maker?: string) {
+  const { w, chat, rule } = await ruleInMovedChat(maxWallRuntimeMs, maker);
+  const interrupts = vi.spyOn(w.service, 'interruptTurn');
+  w.intake(laterFailure(w));
+  await w.runtime.tick();
+  await sends(w, 2);
+  await vi.waitFor(() => expect(chatRuns(w)[0]?.turnId).toBeTruthy());
+  const [session] = w.successorStarts;
+  expect(session).toBeTruthy();
+  expect(session).not.toBe(chat);
+  const { intentId } = chatRuns(w)[0]!;
+  const run = () => w.ledger.readIntent(intentId)!;
+  return { w, chat, rule, session: session!, interrupts, run };
+}
+
+async function endChatTurn(
+  w: World,
+  session: string,
+  end: Record<string, unknown> = {
+    method: 'turn.completed',
+    finishReason: 'stop',
+  },
+) {
+  const { turnId } = w.eventStore.latestEventByMethods(session, [
+    'turn.started',
+  ])!.payload;
+  w.adapter.events.push({
+    eventId: `end-${turnId}`,
+    provider: w.adapter.provider,
+    threadId: session,
+    turnId,
+    createdAt: new Date().toISOString(),
+    invocationId: w.adapter.sends.at(-1)?.invocationId,
+    ...end,
+  } as CanonicalRuntimeEvent);
+  await vi.waitFor(() =>
+    expect(
+      w.eventStore
+        .listEvents(session)
+        .some(({ payload }) => payload.eventId === `end-${turnId}`),
+    ).toBe(true),
+  );
+}
+
+test('a run follows its chat into a new session and ends with its turn', async () => {
+  const { w, session, run } = await atWorkInNewSession();
+  expect(run()).toMatchObject({ state: 'running', sessionId: session });
+  await endChatTurn(w, session);
+  await w.runtime.tick();
+  expect(run().state).toBe('completed');
+
+  expect(w.intake(laterFailure(w, 37423043591)).outcome).toBe('matched');
+  await w.runtime.tick();
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(3));
+  expect(chatRuns(w).map(({ state }) => state)).not.toContain('refused');
+});
+
+test.each([
+  ['the phone', PHONE],
+  ['the sign-in', 'human:tailscale-serve:mira@example.test'],
+])(
+  'a chat begun under %s of somebody else gets no further run, though the newest part is the owner’s',
+  async (_kind, maker) => {
+    let owners = true;
+    registerOperatorOwnerSource({
+      isOperatorOwned: (id) => id === maker && owners,
+      isOpen: () => false,
+      operatorOwnedIds: () => [
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+        ...(owners ? [maker] : []),
+      ],
+    });
+    cleanup.unshift(async () => registerOperatorOwnerSource(undefined));
+    const { w, chat, session, run } = await atWorkInNewSession(
+      undefined,
+      maker,
+    );
+    expect(w.service.sessionRecordedOwnerId(chat)).toBe(maker);
+    expect(w.service.sessionRecordedOwnerId(session)).toBe(
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+    );
+    await endChatTurn(w, session);
+    await w.runtime.tick();
+    expect(run().state).toBe('completed');
+
+    owners = false;
+    expect(w.intake(laterFailure(w, 37423043591)).outcome).toBe('matched');
+    // Found before the tick: a settled run is no longer listed.
+    const { intentId } = w.ledger
+      .listActionIntents()
+      .find((intent) => intent.intentId !== run().intentId)!;
+    await w.runtime.tick();
+    await w.runtime.tick();
+    // The true reason, and it ends there: nothing says "try again".
+    expect(w.ledger.readIntent(intentId)).toMatchObject({
+      state: 'refused',
+      reason: 'target_thread_not_owners',
+    });
+    expect(w.adapter.sends).toHaveLength(2);
+  },
+);
+
+test('a run in a new session ends when its working time is over', async () => {
+  slowClock();
+  const { chat, interrupts, session } = await atWorkInNewSession(10 * MINUTE);
+  await vi.advanceTimersByTimeAsync(9 * MINUTE);
+  expect(interrupts).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(2 * MINUTE);
+  expect(interrupts).toHaveBeenCalledWith(session);
+  // The clock of the session before it is gone.
+  expect(interrupts).not.toHaveBeenCalledWith(chat);
+});
+
+test('a run in a new session ends when its tokens are used up', async () => {
+  const { w, interrupts, session, run } = await atWorkInNewSession();
+  await useTokens(w, run().intentId, 5_000);
+  expect(interrupts).not.toHaveBeenCalled();
+  await useTokens(w, run().intentId, 21_000);
+  await vi.waitFor(() => expect(interrupts).toHaveBeenCalledWith(session));
+});
+
+test('switching the rule off stops its run in the new session', async () => {
+  const { w, interrupts, rule, session } = await atWorkInNewSession();
+  await setRuleMode(w, rule.id, 'off');
+  await w.runtime.tick();
+  expect(interrupts).toHaveBeenCalledWith(session);
+});
+
+test('a Stop by a person in the new session reads as stopped', async () => {
+  const { w, session, run } = await atWorkInNewSession();
+  w.adapter.acknowledgeInterrupts = true;
+  await stopThroughRoute(w, session, OPERATOR);
+  await w.runtime.tick();
+  expect(run().state).toBe('stopped');
+});
+
+test('a restart finds out where a run went on', async () => {
+  const { w, chat } = await ruleInMovedChat();
+  const write = w.ledger.updateIntent.bind(w.ledger);
+  const lost = vi
+    .spyOn(w.ledger, 'updateIntent')
+    .mockImplementation((intentId, update, now) => {
+      if (update.turnId === undefined) write(intentId, update, now);
+    });
+  w.intake(laterFailure(w));
+  await w.runtime.tick();
+  await sends(w, 2);
+  const [session] = w.successorStarts;
+  await vi.waitFor(() =>
+    expect(lost.mock.calls.some(([, update]) => update.turnId)).toBe(true),
+  );
+  const { intentId } = chatRuns(w)[0]!;
+  expect(w.ledger.readIntent(intentId)).toMatchObject({ sessionId: chat });
+  lost.mockRestore();
+  w.rebootController();
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(intentId)).toMatchObject({
+    state: 'running',
+    sessionId: session,
+  });
+  // Written once, and only once, into the chat.
+  expect(w.adapter.sends).toHaveLength(2);
+  await endChatTurn(w, session!);
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(intentId)?.state).toBe('completed');
+});
+
+test('a run recorded in the old session is put right and ends as its turn did', async () => {
+  const { w, chat, session, run } = await atWorkInNewSession();
+  // As an earlier version left it: the right turn, the wrong session.
+  w.ledger.updateIntent(run().intentId, { sessionId: chat }, Date.now());
+  await endChatTurn(w, session, {
+    method: 'turn.aborted',
+    reason: 'interrupted',
+  });
+  w.rebootController();
+  await w.runtime.tick();
+  expect(run()).toMatchObject({ state: 'failed', sessionId: session });
+});
+
+test.each(['anothers', 'open'] as const)(
+  'a queued rule is refused in the next Session when its phone is %s',
+  async (whose) => {
+    const { w, chat, draft, runOf, phoneIs } = await phoneChat();
+    await say(w, chat, 'first turn');
+    await vi.waitFor(() => expect(w.service.hasActiveTurn(chat)).toBe(true));
+    w.inbox.submit({
+      conversationId: chat,
+      clientTurnId: 'from-phone',
+      payload: {
+        message: 'continue here',
+        actor: { userId: PHONE },
+        clientOrigin: PERSON_ORIGIN,
+      },
+    });
+    const rule = await w.store.createRule({ ...draft, sourceId: w.source.id });
+    await setRuleMode(w, rule.id, 'live');
+    w.intake(laterFailure(w));
+    const run = runOf(rule.id);
+    await w.runtime.tick();
+    expect(run()).toMatchObject({ state: 'queued', sessionId: chat });
+
+    w.adapter.events.push({
+      method: 'session.exited',
+      eventId: 'phone-session-ended',
+      provider: w.adapter.provider,
+      threadId: chat,
+      sessionId: chat,
+      reason: 'stopped',
+      createdAt: new Date().toISOString(),
+    } as CanonicalRuntimeEvent);
+    await sends(w, 2);
+    const [session] = w.successorStarts;
+    expect(session).toBeTruthy();
+    expect(session).not.toBe(chat);
+    expect(w.service.currentConversationSessionId(chat)).toBe(session);
+    expect(w.service.sessionRecordedOwnerId(session!)).toBe(PHONE);
+    expect(w.adapter.sends[1]!.input).toContain('continue here');
+    const intent = run()!;
+    expect(intent).toMatchObject({ state: 'queued', sessionId: chat });
+    const clientTurnId = `automation:${intent.intentId}`;
+    const entry = () => w.inbox.entry(chat, clientTurnId);
+    const placement = {
+      conversationId: chat,
+      clientTurnId,
+      payload: stepPayload(entry()!.message!, { intentId: intent.intentId }),
+    };
+    expect(w.runtime.placementRefusal(placement)).toBeUndefined();
+
+    phoneIs(whose);
+    await endChatTurn(w, session!);
+    await vi.waitFor(() => expect(entry()?.state).toBe('refused'));
+    // A later engine refusal would also leave the inbox entry refused.
+    expect(entry()?.reasonCode).toBe('automation_policy_unavailable');
+    await w.runtime.tick();
+    expect(run()?.state).toBe('refused');
+    expect(w.adapter.sends).toHaveLength(2);
+  },
+);
+
+test('a rule that waits gets its turn where the chat has gone on meanwhile', async () => {
+  const { w, chat, interrupts, run, sent } = await chatWithRule({
+    working: true,
+    queued: 'and then this',
+  });
+  expect(run()).toMatchObject({ state: 'queued', sessionId: chat });
+  // The engine is gone. What somebody queued goes on in a new Session.
+  w.adapter.events.push({
+    method: 'session.exited',
+    eventId: 'chat-engine-gone',
+    provider: w.adapter.provider,
+    threadId: chat,
+    sessionId: chat,
+    reason: 'stopped',
+    createdAt: new Date().toISOString(),
+  } as CanonicalRuntimeEvent);
+  await vi.waitFor(() => expect(sent()).toHaveLength(2));
+  const [session] = w.successorStarts;
+  await w.runtime.tick();
+  // Nothing in that chat is the rule's yet.
+  expect(run()?.turnId).toBeUndefined();
+  expect(interrupts).not.toHaveBeenCalled();
+  await endChatTurn(w, session!);
+  await sends(w, 3);
+  expect(w.adapter.sends[1]!.input).toContain('and then this');
+  expect(sent()[2]).toBe('Look at the failure.');
+  await vi.waitFor(() =>
+    expect(run()).toMatchObject({ state: 'running', sessionId: session }),
+  );
+  await endChatTurn(w, session!);
+  await w.runtime.tick();
+  expect(run()?.state).toBe('completed');
+});
+
+test('a rule that waits in one chat gets no turn in another', async () => {
+  const { w, chat, run, sent } = await chatWithRule({ working: true });
+  const other = 'another-chat';
+  await w.service.dispatch({
+    type: 'startSession',
+    input: {
+      threadId: other,
+      provider: w.adapter.provider,
+      cwd: w.home,
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+    },
+  });
+  await vi.waitFor(() =>
+    expect(w.eventStore.conversationForSession(other)).toBeTruthy(),
+  );
+  const { intentId, conversationId } = run()!;
+  const clientTurnId = `automation:${intentId}`;
+  const start = vi.fn(async () => ({ outcome: 'indeterminate' as const }));
+  await expect(
+    w.runtime.runPlacement(
+      {
+        conversationId: conversationId!,
+        threadId: other,
+        clientTurnId,
+        payload: stepPayload(
+          w.inbox.entry(conversationId!, clientTurnId)!.message!,
+          run()!,
+        ),
+      },
+      start,
+    ),
+  ).rejects.toThrow('Automation execution binding changed.');
+  expect(start).not.toHaveBeenCalled();
+  expect(sent()).toHaveLength(1);
+  // It still waits where it did, without a limit.
+  expect(run()).toMatchObject({ state: 'queued', sessionId: chat });
+  expect(run()?.deadlineAt).toBeUndefined();
+});
+
+test('a run whose turn is never found ends after its time and never as worked', async () => {
+  slowClock();
+  const { w, chat, session, run } = await atWorkInNewSession(10 * MINUTE);
+  const inTheChat = { ...run(), sessionId: session };
+  w.ledger.updateIntent(
+    run().intentId,
+    { sessionId: chat, turnId: 'nowhere', firstTurnId: 'nowhere' },
+    Date.now(),
+  );
+  w.rebootController();
+  await w.runtime.tick();
+  expect(run().state).toBe('running');
+  // The chat asks something. It may well be this run that waits for a yes.
+  await openApproval(w, inTheChat, 'maybe-ours');
+  await vi.advanceTimersByTimeAsync(12 * MINUTE);
+  await w.runtime.tick();
+  expect(run().state).toBe('running');
+  await answerApproval(w, inTheChat, 'maybe-ours');
+  await endChatTurn(w, session);
+  await w.runtime.tick();
+  expect(run()).toMatchObject({
+    state: 'failed',
+    reason: 'turn_end_not_found',
+  });
+  // The rule is free again.
+  expect(w.intake(laterFailure(w, 37423043591)).outcome).toBe('matched');
+  await w.runtime.tick();
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(3));
 });

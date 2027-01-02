@@ -43,10 +43,11 @@ HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
 records of this computer. This reveals the node's tailnet MagicDNS name to the
 local network, on any Wi-Fi the computer joins (the setting's description says
 so); nothing listens at the advertised LAN address, and clients connect only to
-`appOrigin`. Withdrawal follows only an answered Tailscale lookup: one that
-fails, times out or finds Tailscale offline keeps the current advertisement, so
-the hint can outlive a removed mapping or Funnel turning on until Tailscale
-answers again. It stays a hint: Origin admission reads ownership on its own (an
+`appOrigin`. Station asks Tailscale about an unchanged address once a minute, and
+withdrawal follows only an answered lookup: one that fails, times out or finds
+Tailscale offline keeps the current advertisement. So the hint can outlive a
+removed mapping or Funnel turning on for up to a minute, or longer until
+Tailscale answers again. It stays a hint: Origin admission reads ownership on its own (an
 answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 
@@ -157,7 +158,7 @@ repository-owned private-tailnet deployment described in the
 [deployment guide](../guides/deployment.md) private, and do not expose it to an
 untrusted network.
 
-Consent decisions are served by a separate listener on its own origin. The
+Browser consent decisions are served by a separate listener on its own origin. The
 `dynamic-route-publications` preview is off by default; while off, legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
 enabled, requests resolve the current approval publication: a persisted operator
@@ -184,9 +185,11 @@ here: the consent cookie is not `Secure`;
 marking it so would break the plain-http consent path. See
 the [deployment guide](../guides/deployment.md#reaching-the-consent-origin-over-https).
 
-The Project sharing setting uses a transaction-bound consent session and the
-separate review page to isolate its decision from app-origin scripts. This is
-not a fresh passkey assertion or proof of human presence or same-machine
+The Project sharing setting uses a transaction-bound consent session. Browsers
+isolate its decision on the separate review page. Native apps retain that exact
+session in the host and review it in OS chrome over the authenticated API
+connection; the renderer receives neither the session secret nor render nonce.
+This is not a fresh passkey assertion or proof of human presence or same-machine
 location: a caller holding the operator credential can automate the HTTP
 review and decision, and a holder of the exact transaction cookie can decide
 that transaction. Browser Origin and Fetch Metadata do not authenticate raw
@@ -249,7 +252,10 @@ admission runs first; an invalid operator cookie cannot block that authority. Fo
 pairing approval, a valid operator session takes precedence so its decision
 requires a separate passkey review. The
 session path verifies the binding Device and enforces alias/account policy.
-The account-binding consent leaf explicitly selects the operator session even
+A Station account signed in on that browser prevents operator passkey sign-in.
+Signing in to or out of an account ends the device's existing operator session
+and pending reviews. The account-binding consent leaf explicitly selects
+the operator session even
 when the Device could otherwise approve pairing, and does not accept the Device
 credential as a substitute for the session or the consent-origin assertion.
 S4 admits exact scope/revoke/removal, group, token, passkey-revocation and
@@ -261,6 +267,17 @@ fresh UV assertion on the consent origin to that exact action. Only
 native consent cannot substitute. The initiating live session may deny through
 the same exact consent-origin and one-use nonce checks without a passkey. Denial
 is terminal and cannot commit a write; a later approval is refused.
+While somebody is signed in with their own account in a browser, the consent
+origin neither shows nor decides this Station's own requests there: not by the
+device's `consent:decide` scope, not by a review cookie from before and not by
+a passkey. The operator's credential and the browser on Station's own computer
+stand, and a person's own usage-sharing reviews stay theirs.
+
+A passkey session proves that the owner confirmed on this device, not who holds
+it now. So it counts nowhere in a request that also carries an account, and a
+sign-in or sign-out on a device ends every passkey session of that device. The
+owner signs out there, or uses another device. A passkey for one single action
+beside an account isn't offered.
 Commit rechecks expected target state and live
 session authority. Account-bound approval also rechecks the provider session,
 issuer and subject before committing the still-pending request. There is no step-up window. Step-up and automatic status or
@@ -288,9 +305,9 @@ to the caller and reads no Project data. A committed enable writes
 through the runtime logger, like `station.device_access.changed`. It adds no
 usage-telemetry event. Two residual risks: app-origin plugin code can open such
 a review, as with other S4 requests, but cannot approve it; and the owner is
-the Device's resolved principal. Behind Tailscale Serve with WhoIs that is the
-tailnet person; a Device with no person binding owns as itself, so revoking
-that Device leaves the Project without a reachable owner.
+the Device's resolved principal. A Device with no person binding is the
+operator's, so the operator owns the Project, whatever WhoIs login rides along;
+a Device bound to a person makes that person the owner.
 
 Sign-out remains on the consent origin with its own one-use page nonce and exact
 Origin/Fetch Metadata checks. Remote revoke-all is a follow-up; both API DELETE
@@ -318,8 +335,11 @@ credential.
 An **allowed address** the operator adds from the Station page is weaker than
 that and is kept apart from it: it is **bearer-only**. The origin policy hands
 it to the credential-free pairing requests (the code request, the bearer
-exchange and the address check) and to any other request that carries an
-`Authorization` bearer. A bearer is never ambient: only script that already
+exchange and the address check), to the public handshake, and to any other
+request that carries an `Authorization` bearer. The handshake names the Station
+by its random identity, its version and what it supports, and no person, device
+or Project; whoever reaches the Station without a browser reads the same. A
+bearer is never ambient: only script that already
 holds a device's own token can send it, so a page on a listed address gains
 nothing the device did not already have. The `Cookie` header is removed from
 such a request before any reader sees it, deployment-account authentication
@@ -600,24 +620,22 @@ The voice listener still accepts its direct-loopback business path without
 the remote first-frame credential check. Browser-shaped upgrades
 must present an allowed Station Origin, while non-browser local clients have
 no Origin requirement. This retained local path is distinct from protected HTTP
-authorization and is not a paired-Device scope boundary. Since #2377 slice D a
-session's Station tools act only for a person. A loopback upgrade carrying the
-local UI's HttpOnly device session cookie authenticates with it (parsed and
-verified as the HTTP boundary does), and only on loopback, where `verifyClient`
-has already held a browser-shaped upgrade to an allowed Station Origin, so
-another site's page cannot ride the browser's ambient cookie. A cookie that
-fails verification is audited and counted against the peer's failure budget,
-and a peer over that budget is refused (4429) before its cookie is verified,
-as an auth frame is. A client holding
-a bearer credential presents it in the auth frame (a loopback one asks with
-`?authenticate=1`). Either way the session's tools act for the person the
-credential resolves to. A credential that verifies but names no person (an
-account-bound device or token), and a session with no credential, keep speech
-with no Station tools; only a credential that fails verification is refused.
-Accepted: a session's tools act with that person's full authority, not the
-presenting device's pairing scope, as an agent session's do. Known gap: the
-desktop app's voice has speech but no Station tools until its Rust host opens
-the voice socket with its own operator credential.
+authorization and is not a paired-Device scope boundary. Such a session has
+speech and no Station tools, whatever cookie its upgrade carries.
+
+Every other voice connection presents a single-use ticket in its auth frame (a
+loopback client asks with `?authenticate=1`). `POST /api/voice/sessions` mints
+it, after every check an HTTP request passes, and the ticket carries whom that
+request was admitted as; the listener itself decides nobody's identity and
+accepts no credential. Station asks again when the ticket is presented, on each
+message and every five seconds, whether that request would still be admitted:
+the device still paired, with the same standing and `orchestration:operate`,
+and the same person at it. Otherwise the connection closes with `4401`. A
+caller the request refuses, and one that may ask but may hold no voice
+connection (an account-bound device or a personal access token), gets no
+ticket. Accepted: a session's tools act with that person's full authority, not
+the presenting device's pairing scope, as an agent session's do. Known gap: the
+desktop app's voice over the pinned listener has speech but no Station tools.
 
 The public handshake is deliberately minimal and contains no credential,
 hostname, username, home directory, workspace, endpoint, process identity, or
@@ -761,9 +779,11 @@ independent. The closed native relay-management and Project access
 administration leaves use a dedicated account host operation. Project IAM
 remains independent; terminal, Agent execution, legacy Agent mutation APIs and
 Task share/unshare authority are excluded. Separately admitted
-[tool-library leaves](../reference/api.md#project-tool-library) permit current
-Project Admin/Owner authoring and source requests, and Owner tool policy. They
-do not grant execution or share personal OAuth credentials. Account-bound relay management now admits only exact native-proof
+[tool-library leaves](../reference/api.md#project-tool-library) let Project
+Admins and Owners request sources and manage teams and maintainers. On a
+personal Station, Agent authoring and tool policy changes require the Station
+owner. Source requests grant no execution or personal OAuth credentials.
+Account-bound relay management now admits only exact native-proof
 leaves with current Device/account binding and separate `relay:manage`. Ordinary
 credential-only account-bound Devices remain refused; capabilities are a neutral
 read with `canManage: false` without management authority.
@@ -857,6 +877,8 @@ rejected `413` before any body read. A lying or absent `Content-Length` is
 caught by a streaming byte counter that aborts past the ceiling and re-buffers
 the bounded body for ordinary handlers. The two media upload paths below
 retain a lazy bounded stream — `Content-Length` alone is not trusted.
+A body that breaks off, as when a connection is lost, is refused with `400`
+`request_incomplete` and never handled as an empty one.
 
 **Rate budget.** The budget key is the **server-derived principal**, never a
 caller-supplied header, body field, or query parameter. A budget keyed on
@@ -1053,13 +1075,27 @@ too. The operator, or the desktop's own local
 grant, lists people (`GET /api/pairing/people`, the pairing family's boundary);
 a group change requires the operator credential directly or an operator session
 with a fresh per-action passkey confirmation. Device scopes may also be changed
-by an explicitly granted `access:devices` administrator.
+by an explicitly granted `access:devices` administrator, except a device bound
+to the operator when that administrator acts for a person (authority model v2
+below).
+
+**A private file others can open costs the owner nothing.** At its start, before
+it reads who may use it, a personal Station takes other users' rights away from
+its `config`, `security` and `authentication` folders and the private files in
+them, and logs which. A home copied back from a backup is the usual case. It does
+so only for what this user owns, never through a link, and not for a file others
+could write: that one is still refused. Whatever stays unreadable means "unknown",
+never "nobody", when Station decides whether somebody else has access.
 
 **Personal access tokens act as their person, never as more (#3557).** A
 person mints a token for a script from their own paired device tied to them
 (`/api/access/tokens`); it carries `orchestration:read`, optionally
 `orchestration:operate`, and never more than the minting device may use at
-that moment. The operator may mint or revoke one for anyone known by such a
+that moment. The owner does the same from a paired device of their own, never
+from the app or browser on the Station's computer, whose credential any program
+there can have. Their token acts as the owner within its scope, ends with that
+device and stands in no group; so does one carrying a login they answered “It's
+mine” for. No Agent's call makes a token. The operator may mint or revoke one for anyone known by such a
 device; that token is bounded by the person's Station group, not by what
 their devices happen to hold. A token resolves as a headless device of its
 person, so request resolution, Project membership and the person's Station
@@ -1126,7 +1162,9 @@ proxy's forwarded-Host and forwarding-evidence attestations still mark its
 requests remote (a real-socket test pins this). An
 SSH local forward still looks local, so the default narrows exposure rather
 than proving locality. Only the operator can create, list or revoke these
-tokens (`access:manage` plus an operator check). Secrets are shown once and
+tokens (`access:manage` plus an operator check; a device of the operator's
+paired with limited access is refused). A token made from a paired device ends
+with it ([access a device prepared](#access-a-device-prepared)). Secrets are shown once and
 stored as a sha256 hash in `<home>/security/telemetry-producers.json` under
 the same owner-only, locked-write and fail-closed rules as personal access
 tokens, with at most 32 stored. Each token records the
@@ -1165,6 +1203,11 @@ There are explicit exceptions in
 [`EnvironmentSecurityService.authorizeCredential`](../../src-server/services/ssh/environment-security-service.ts):
 a Device separately promoted with `access:approve` may list, confirm, and deny
 pending requests, but cannot create offers, enumerate Devices, or revoke them.
+Both exceptions stay within the limits of
+[authority model v2](#principals-and-project-roles-authority-model-v2-2026-12-20):
+an approver bound to a person binds the requester's verified identity, and no
+approver but the operator in person or an owner device grants beyond its own
+scope.
 A Device separately granted `access:devices` may enumerate already-paired
 Devices, change their scopes, revoke them and remove revoked records. Admission
 is an exact method/path allowlist, not the whole pairing family; personal tokens,
@@ -1199,6 +1242,8 @@ scope is shown before the grant is created and again on the resulting offer.
 Operator-created invitations can record approval at creation (`approval:
 'on-create'`). The private offer stores that decision; its challenge authorizes
 one recipient for exactly the recorded scope until expiry or cancellation.
+A signed-in account or a Tailscale sign-in not confirmed as the operator's
+still needs a matching number and approval.
 The requester cannot choose this mode or enlarge that scope. Such invitations
 must be ordinary Devices and cannot carry `access:manage` or protected
 operator-promotion scopes. This service rule applies to operator callers too:
@@ -1230,13 +1275,18 @@ default to the historical four-token grant rather than Standard:
   `station environment access request`, older clients) still gets the
   four-token default including `access:manage`. The operator still sees the
   true requested scope and approves, trims or denies the named request on the
-  host before any credential is issued. The approval surfaces name the grant
-  ("full device access") and keep the request as asked unless narrowed; only
-  the operator credential or the desktop's local grant may keep the two
-  elevated scopes, so a reflexive approval by an `access:approve` device or
-  the unauthenticated floor cannot grant them. The operator accepting a
-  reflexive approval of full device access is the accepted residual: the
-  surfaces show where the request came from and what it grants.
+  host before any credential is issued. The approval surfaces leave the two
+  elevated scopes out unless the approver ticks them, so a reflexive approval
+  grants neither. The confirm route applies the same default to an approval
+  that names no scope, except for scopes the operator put in a pairing code.
+  Such an approval is still judged by what was asked for. Only the operator
+  credential, a local grant, the host browser or an owner device may keep one,
+  or a host shell that would give the new device owner standing, and every
+  other approver is capped at its own scope. A device approved as the
+  operator's own that may work and open a terminal has owner-device standing.
+  The two scopes change nothing there, so the approval says what the device can
+  do instead of offering them. That is the accepted residual of a reflexive
+  approval by the operator.
 
 Beyond the presets, the operator adds elevated scopes to an already-paired
 device, never silently at pairing (a device may ask for `coding:exec` or
@@ -1306,7 +1356,11 @@ middleware, never scattered per-handler checks. Every authenticated HTTP route
 family and both the terminal and voice WebSocket upgrade paths are listed;
 Ordinary GET/HEAD routes require `orchestration:read` and ordinary mutating
 methods require `orchestration:operate`; explicit family and leaf rules can
-require a different tier. All `/api/registry/sources` methods require
+require a different tier. Another Station's connection is also held to a fixed
+[list of calls](../../src-server/security/station-connection-calls.ts), checked
+before any route; any other request gets `403 station_connection_refused`, and
+the connection opens no terminal or voice socket.
+All `/api/registry/sources` methods require
 `access:manage` plus a separate Station operator principal check in the handlers.
 Child-work instruction history inherits `orchestration:read`, but the bounded,
 separately paged read also checks current principal and Session/child ownership
@@ -1349,7 +1403,8 @@ it reaches Station through a same-origin reverse proxy, a tailnet name, the
 relay's HTTP route or a native shell. "Own" is server-derived on every check
 ([`isOperatorsOwnDevice`](../../src-server/security/coding-authority.ts)): a
 `device` credential whose current record is tied to no person, is not a
-delegation grant, is not a personal access token and is not revoked. A device
+delegation grant, is not a personal access token, is live and is not awaiting
+ownership confirmation. A device
 tied to another person (a member, #3557) is refused, as are the internal
 principal and any request that may be an agent's; #2497 confinement for
 non-operator members is a separate program and is not widened here.
@@ -1363,7 +1418,10 @@ non-operator members is a separate program and is not widened here.
   (`station.terminal.v2`, `station.terminal.v1`); the server selects only a
   version, so the ticket is never echoed, never
   enters a URL, access log or referrer, and only its SHA-256 digest is kept.
-  Redemption consumes it whether or not the upgrade then succeeds. An upgrade
+  Redemption consumes it whether or not the upgrade then succeeds. A change
+  of user or loss of access invalidates the ticket. The gateway also checks
+  open sockets on heartbeat and closes them with `1008 terminal_access_ended`
+  if the user changed or lost access. An upgrade
   without exactly one valid ticket gets `401` before any socket, parser or
   timer exists, so an unauthenticated peer cannot hold a pending slot.
 - **Not a credential.** The ticket is not an operator or Device credential: it
@@ -1456,8 +1514,8 @@ non-operator members is a separate program and is not widened here.
 ### Owner-device standing (2026-11-02)
 
 Owner decision (2026-11-02): on a personal Station, the owner's own paired
-devices act as the owner by default, so a single developer never meets an
-"operator required" refusal from their own laptop or phone. Multiplayer
+devices act as the owner within their granted scope. A device paired with
+limited access can still receive an operator-only refusal. Multiplayer
 authority (people, groups, sharing) starts mattering only once the owner
 shares a Project or invites someone.
 
@@ -1466,7 +1524,8 @@ shares a Project or invites someone.
 and bound once at the auth boundary as `standing: 'owner-device'`: a current
 `device` credential that is tied to no person, is not a delegation, a
 personal access token, a relay alias, a home-possession credential or a
-device still finishing relay enrollment, **and whose effective scope already
+device still finishing relay enrollment or awaiting ownership confirmation,
+**and whose effective scope already
 carries `orchestration:operate` and `terminal:operate`**. A hosted tenant
 never grants it. Read-only and single-purpose grants (`read-only`,
 `delegation`, `inference`, `home-transfer`) never hold it. Revoking,
@@ -1580,7 +1639,7 @@ an owner device's app origin can reach the same API the device can; that
 residual is the host launcher browser's, now extended to the owner's other
 devices. Revoke a lost device from any other owner device or from the host.
 
-The voice WebSocket requires `orchestration:operate` and refuses an
+The voice ticket requires `orchestration:operate` and refuses an
 account-bound device and any personal access token whatever its scope (#3586). The terminal socket ticket
 requires `terminal:observe` or `terminal:operate` and refuses the same callers. Pairing-family routes
 have additional credential-kind and explicit approval-leaf rules described
@@ -1690,7 +1749,8 @@ credential callback is still refused (ADR 0013, narrowed by the
 An engine installer (the built-in recipes, Claude Code and Codex) is a
 reviewed command run on the host as the account Station runs as. Only the
 Station operator can start, watch or stop one, from the host's own browser or
-from one of the operator's own paired devices; an agent, an internal caller, an
+from one of the operator's paired devices with owner-device standing (a device
+paired with limited access is refused); an agent, an internal caller, an
 automation or another device is refused with `operator_only`. Station checks
 the credential each request carries, not who is at the keyboard, so a program
 that holds the operator's credential can do the same. The terminal it runs in
@@ -1726,6 +1786,277 @@ for an outbound provider request. An engine-login grant alone admits neither
 quota reads nor account creation or manual enrolment metadata. Activity uses the existing management-scoped rollup API even for local-only
 reads; its engine filter does not lower that floor, grant access to another
 principal's receipts or make them per-account billing.
+
+### Principals and Project roles (authority model v2, 2026-12-20)
+
+Owner decisions RD-1, RD-2, RD-4, RD-7 and RD-10 (see
+[principals](../design/principals.md#principals-and-project-roles-authority-model-v2-2026-12-20)).
+A transport carries a proof; the proof names a principal; the principal's
+policies decide. A device's scope only narrows them.
+
+- **Every device belongs to a principal.** A delegation credential is its
+  remote Station, `station:<deviceId>`, a non-human principal that every
+  human check refuses. A device with a person binding is that person. Every
+  other `device` credential on a personal Station is the operator, narrowed
+  by its scope; owner standing (above) is that binding plus a host shell, and
+  only it passes the operator-in-person checks. There is no anonymous device
+  principal.
+- **Only the operator binds a device to the operator.** Approving a pairing
+  without naming a person means "This is my device" for a request without a
+  Tailscale login or under one recorded as the operator's. Under a login
+  recorded as somebody else's the device waits. Under one nobody has answered
+  for it waits too, once Station has read this computer's own login; until then
+  it acts as the operator's. An approver acting for a
+  person (an `access:approve` administrator's own person-bound device) is
+  refused that answer with `approval_requires_operator`; it may approve only
+  by binding the new device to the requester's verified Tailscale identity,
+  recorded with the administrator as `approvedBy`. A request with no verified
+  identity needs the operator. An administrator acting for a person may not
+  change the scope of a device bound to the operator, so it cannot give one
+  owner standing, and may not open a preapproved or delegation pairing offer,
+  either of which mints a device with no person binding.
+- **A narrower device never widens its principal (RD-1).** The operator's own
+  device without owner standing acts as the operator, narrowed by its scope.
+  Holding `access:approve` or `access:devices`, it may approve or rescope a
+  device of the operator's only without a host shell: a decision that would
+  give that device owner standing is refused with `approval_requires_operator`.
+  Operator-only routes (plugin management, the registry, marketplaces,
+  publishing and commit/push with this computer's git credentials) need owner
+  standing as well as the operator's principal, and so does "This is my
+  device". The Station app's local-grant session may answer it, on that route
+  alone, after the app's own confirmation naming the device: the local grant
+  proves the operator's authority, not their presence.
+- **A device can't hand out what it doesn't hold.** Every approver but the
+  operator in person and an owner device is capped at its own effective
+  scope when it approves a pairing request.
+- **An agent has the powers of the device that sent its work.** A turn sent or
+  steered from a paired device without owner standing runs without
+  bound-operator reach, though the chat stays the operator's; derived work
+  (queued, scheduled, delegated) keeps the standing it was sent with. See
+  [identity and access](../architecture/modules/identity-and-access.md).
+  This rule governs what Station offers and accepts for a turn, not what a
+  process could do by itself: an agent running without confinement runs as
+  the Station OS user and can read the Station home, inside the accepted
+  same-user boundary
+  ([log redaction](#historical-pairing-approval-finding-pre-station2051-station1490),
+  [host enrollment](#pinned-local-listener-and-host-enrollment-preview-2026-12-18)).
+  For a limited device to have truly limited agents, its sessions must run
+  confined ([scope model](#scope-model)).
+- **One phone, one principal.** The operator credential, home possession and
+  a device bound to the operator resolve to the operator whatever WhoIs
+  identity rides along. A person-bound device whose WhoIs names someone else
+  is refused, as before.
+- **Project roles bind every principal but the operator.** A person, however
+  they connect, holds exactly their Project role and sees no Project until
+  added (`accountMemberCaller`). A remote Station holds no Project role and is
+  refused the Project, `/api/coding`, Task and conversation routes; it runs
+  only the work offered to it through the delegation path. Background work
+  checks a session owner or job creator with the same rule; Station's own
+  service work keeps view and execute, never approve.
+- **The Project itself.** `edit` writes the brief (`goal`, `instructions`) and
+  description. A Project owner can rename it. On a personal Station only
+  the Station owner with full standing can delete it. A limited device of
+  the owner gets 403 (`project_delete_owner_only`). Hosted Stations keep
+  their tenant rules.
+  Every other setting is the operator's. A principal-scoped agent request is refused
+  every write to the Project itself, the operator's agents included.
+- **Conversations.** The operator's personal conversations are shared only
+  with the operator's own devices. Renaming, retitling, deleting, adding
+  context to, clearing, forking, summarizing or reading the stats of a stored
+  conversation needs its owner, or the operator outside an agent; a remote
+  Station never may.
+- **Scope still narrows the operator.** An answer kept for the operator that
+  leads to a change (plugin proposals and plugin source statuses lead to an
+  install) needs the change's scope too, so a read-only device bound to the
+  operator does not see it. Relay management takes `relay:manage` alone.
+- **Failures refuse.** A request whose principal cannot be resolved is 403,
+  never a server error, as is another Station asking for the Project
+  catalogue. A person's Task board list is empty, not refused.
+- **Older peers.** A remote Station that does not declare the `station`
+  principal kind reads its own principal as `human:device:<deviceId>` in JSON
+  answers. The rewrite happens after every decision and names only that
+  caller, so it widens nothing.
+- **Notices.** A notice addressed to the owner (an approval request, for
+  example) reaches only the devices bound to the operator; a notice for a
+  session's readers reaches each device whose principal may read it.
+
+**Existing devices.** No registry rewrite. Stored facts and this host's own
+Tailscale login decide, never a request, and each decision is audited beside the
+registry:
+
+- **One record per Tailscale login**, the operator's or somebody else's, answers
+  for everything that came under it: devices tied to it, devices tied to nobody
+  that asked under it, chats, automations and personal access tokens
+  (`DevicePairingService.whoseLogin`). The operator is asked once per login,
+  under Needs you, and a later answer takes the earlier one's place.
+- This computer's own login, as local tailscaled names it first, is the
+  operator's without a question while nothing says that anybody else ever had
+  access (another login, a Project member or invitation, a group assignment, a
+  local account, a connected Station, a lost device list). The first login read
+  is kept: a later one, after somebody else signed this computer in, proves
+  nothing.
+- A device tied to nobody whose login isn't the operator's is *unconfirmed*: it
+  acts as itself (`human:device:<id>`, with no Project access) and administers
+  nothing. While tailscaled gives no answer, one with the owner's standing
+  goes on as before and a limited one waits; nothing is recorded as somebody
+  else's, and Station asks again while it runs.
+- A device without any login (paired with a code) stays the operator's while
+  nobody else is known. Otherwise one without owner standing is unconfirmed until
+  the operator answers "This is my device", or until the answers about the logins
+  leave nobody else.
+- Approving a new device asks whose it is whenever its login isn't recorded as
+  the operator's, also while they are alone, and records the answer.
+- A membership store that cannot be read counts as another person, and a decision
+  that fails anywhere decides as if another person exists.
+
+Only the operator answers (an operator passkey session confirms with a
+passkey); an administrator acting for a person and an agent are refused.
+
+Residual risks of the device owner review:
+
+- Station trusts whatever login the host's own tailscaled names first, and
+  records it for good. A host signed in to Tailscale as a housemate at that
+  moment, with nothing else here that says somebody else was, makes what came
+  under that housemate's login the operator's. A different login read later
+  changes nothing.
+- A verified login comes from the headers Station's own UI server accepts from
+  this computer with Tailscale's marker. Any program on this computer can imitate
+  that. It gives no access without a credential, but it can put the operator's
+  login on a pairing request, which the operator sees when approving.
+- No local account is exempt from counting as another person, because
+  Station cannot tell a guest from the operator by name: an open invitation
+  lets anyone sign up under any email, and `emailVerified` is only an OIDC
+  provider's claim. On a Station with a local account the operator is
+  therefore asked about this computer's own login too.
+- Project sharing being off changes none of this: stored members and guest
+  accounts are read from this home, and a file that can't be read counts as
+  another person.
+
+### Addresses outside Projects
+
+Outside Projects, anyone held to Project roles (every person but the
+operator, on a personal Station, with a credential) reaches only one list
+of addresses,
+[`personRouteAllowed`](../../src-server/runtime/bootstrap/account-bound-device-gate.ts):
+their own Sessions, runs, operations, monitoring rows, usage export and
+appearance; the live streams, whose frames are filtered by reader; member
+search; the apps they may see; and the Agent surfaces the audience gate
+answers for a member. Everything else is closed by default with
+`403 station_owner_only`, decided by the address, never by a record, so it
+reveals nothing about what exists. A person's token keeps the narrower
+list it had. The operator's devices, Station's own server code, hosted
+tenants and other Stations are not held to it. A credential that acts for
+nobody (a principal that cannot be resolved, a token that stopped
+resolving) reaches no more than a person. The gate decides a request with a
+body exactly as one without: the HTTP layer's bounded-body copy of a request
+carries the same principal resolution as the request it replaces. A test
+takes the mounted routes and fails when one opens without review.
+
+On those addresses a person may send only query names reviewed to narrow
+the answer (`PERSON_QUERY_NAMES`); any other name, and the `x-user-id`
+header, is refused the same way, so naming another owner (`userId` on
+monitoring or insights) never widens it. A test collects the names the app
+and the SDK send and fails when one sent to these addresses is not listed.
+Behind the gate, monitoring and insights take a named owner only from the
+operator in person with full standing; anyone else, an Agent included (it is
+pinned to its Session's owner), reads their own rows. Sign-in and the app's own files
+keep their query. A person's run list leaves out direct invocations and
+voice turns, which are the owner's. The gate also runs after the body is
+read: a request whose credential no longer resolves by then (a device or
+token removed, an operator session ended, an account signed out) is
+refused with `401 authentication_required`, never decided as someone it
+can no longer be shown to be.
+
+### Changing a chat
+
+Reading a chat alone gives no right to change it. A caller may change their
+own Sessions. The operator with full standing may also stop, rename or
+remove a Session they can read that has a recorded owner. If the operator
+has identified any part of the conversation as somebody else's, they cannot
+write in it or approve a request there. They can still deny a request.
+Station checks every linked Session for that answer. A send refused for
+this reason returns 403 (`chat-part-somebody-elses`).
+
+The [write check](../../src-server/services/orchestration/session-authorization.ts)
+covers sending, steering, a turn's narrative and
+assessment, moving the chat on the board, its context boundary, an Agent's
+pull-request watch, the conversation id the Agent chat route writes
+under, sharing one of its answers by link, what is pinned on its own board,
+and a Task made from one of its answers, because the Task shows the chat's
+words to everybody who sees the Task. A proposed change belongs to the chat it names: reading it follows
+that chat's read rule, proposing and deciding it the change rule, and a
+bulk decision decides nothing unless the caller may decide every change it
+names; one naming no chat Station knows is the owner's alone, and deciding
+it needs full standing. An ordinary access refusal looks like a missing chat.
+
+Continuing (adopting) a Session follows the same rule when Station runs it.
+A Session of an external engine lies on the owner's computer, so only the
+owner continues it, never through a device paired with limited access; one
+that Station doesn't know yet is treated the same. Nothing about it is
+stored before that check.
+
+Reading a chat is enough to keep one of its answers, messages or tool
+results in a Task, together with the right to edit the Task's Project: each
+reader of the Task still needs the chat's own read right. A Task's board
+needs that edit right too.
+
+### Open streams
+
+A live stream is decided as it opens: who is asking, with what standing,
+and so which records reach it. Before each frame, the general stream, the
+Session stream, Project and Task rooms and monitoring ask again whether the
+connection is still that principal, resolved afresh from the records, with
+the same owner standing, and, where the sign-in provider can re-read a
+session live, still signed in. Any change ends the stream at the next
+record, which never reaches it; the client reconnects and is decided anew.
+That covers a device removed, narrowed, answered as someone else's or
+turned into a Station, and a login signed out. Rooms also ask the reader's
+Project membership before each frame. Voice asks when its ticket is
+presented, on every message and every five seconds. Nothing in
+that check is cached between frames, except the sign-in result of a
+provider that cannot re-read a session, which stands until the session's
+own expiry.
+
+### Access a device prepared
+
+Access a paired device prepares rests on that device's right to manage
+devices at the time it is used, not only when it was prepared.
+[`DevicePairingService`](../../src-server/services/ssh/device-pairing-service.ts)
+records the device that made an invitation (`madeBy`) and the device that
+approved a request (`approvedBy`), each with its owner.
+
+- **Not used yet.** An invitation, a code claimed from it and an approved
+  request nobody has collected hold only while their maker is current: not
+  revoked, still allowed to manage devices (owner standing, or a host-issued
+  browser with `access:manage`; approving also allows `access:approve`), and
+  still the same person's. Every change to device access cancels those that
+  no longer hold, and claiming, approving and collecting each check again.
+  The scope an invitation or approval gives is capped by what its maker still
+  holds.
+- **Tokens.** A personal token or telemetry producer token made from a paired
+  device records it (`madeByDevice`), is checked again as it is saved, and
+  ends when it is on record that the device was removed, given to somebody
+  else or became another Station's connection. It never does more than that
+  device may, and what narrowing took away does not come back. When Station
+  can't tell (a file is missing, or the token is from before makers were
+  kept and somebody else had access), the token opens nothing and stays
+  listed until the owner keeps or revokes it: not knowing never deletes a
+  token and never lets one through. A token the operator made in person, and
+  another device's token of the same person, keep working.
+- **Kept, and named.** Devices it approved or widened, and Autopilot and
+  delegation grants it made, belong to their person and stay. A sidecar
+  (`device-provenance.json`, written atomically, owner-only) records the
+  approver, the devices that widened each device and the grant makers. The
+  device list shows `approvedBy` and `widenedBy`; the removal answer lists
+  the devices and grants in `preparedAccess` so the owner can remove them
+  too.
+- **The person's own work.** Chats, schedules, Agents, tool servers, SSH
+  computers and share links belong to the person, not to the device, and
+  stay.
+
+Records from before Station kept the maker say it is unknown
+(`approvedBy: { kind: 'unknown' }`), and tokens made then name no device, so
+removing a device does not end them; revoke them separately when needed.
 
 ### Canonical usage export
 
@@ -2004,7 +2335,12 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
   holding `coding:exec` (one derivation, `src-server/security/coding-authority.ts`,
   read by both gates). Anyone else gets `403 working-directory-not-granted`
   and nothing is saved; an update that sends the folder the Project already
-  has is not a change, and every other Project edit keeps its operate tier.
+  has is not a change. Turning `copyEngineChats` back on (`false` to `true`) on
+  `PUT /api/projects/:slug` takes the same authority, because Station then
+  copies chats that other tools keep on this computer; without it the answer is
+  `403 copy-engine-chats-not-granted` and nothing is saved. Raising the
+  full-access default has its own check, described below. Every other Project
+  edit keeps its operate tier.
   The same rule is applied, as a separate check per route, to these routes and
   to no others
   ([`working-directory-authority.ts`](../../src-server/routes/working-directory-authority.ts),
@@ -2069,8 +2405,8 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     `POST /api/plugins/:name/update`, `POST /api/registry/plugins/install` (also
     reached through `POST /api/registry/agents/install` for a plugin id) and
     `POST /api/registry/integrations/install` (a marketplace manifest names the
-    command it stores). The existing person-only gate stays; the check is in
-    addition;
+    command it stores). The operator-only plugin gate
+    (`plugin-operator-authority.ts`) runs first; this check is in addition;
   - `POST /api/projects/:slug/flow/runs/:runId/evidence/command`, which runs the
     command line the body names;
   - `PUT /config/app` when `terminalShell` changes. An agent's station-control
@@ -2119,17 +2455,63 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
   (their `config` names no executable that is read; Claude's executable is the
   installed copy), scheduler jobs (a prompt for an Agent), Agent definitions
   (they reference tool servers by id), Skill `command` (a slash-command word),
-  marketplace source management and `POST /api/plugins/preview` (they list
-  and fetch and read a manifest; nothing is executed until an install, which is
-  guarded), `POST /api/projects/:slug/plugin-draft/lease` (it starts a bundler
+  marketplace source management (it lists and fetches; nothing is executed
+  until an install, which is guarded), `POST /api/plugins/preview` (it fetches
+  and reads a manifest; it is operator-only under the plugin lifecycle rule
+  below, because it reads host folders and dependency facts), `POST /api/projects/:slug/plugin-draft/lease` (it starts a bundler
   build of the Project folder: the build is Station's own esbuild run in a
   disposable child (`plugin-draft-build-process.ts`, `plugin-draft-build-child.ts`)
   with a minimal environment (`PATH`, temp and Windows basics), a Station-owned
   plugin list and the tsconfig parsed rather than run (`packages/shared/src/build.ts`),
   so no script, config or package hook from the folder is executed; the bundle is
   only served, and runs when a viewer's tab loads it), `POST /api/plugins/reload` (reconciles plugins already installed),
-  plugin grants, settings and command effects (they act on already-installed
-  code), and the Agent and skill registry installs (prompts and text). Task
+  plugin command effects (they act on already-installed code; plugin grants
+  and settings, which steer it, are operator-only under the plugin lifecycle
+  rule below), and the Agent and skill registry installs (prompts and text).
+
+- **Station plugin lifecycle is the operator's.** Every installed plugin is a
+  Station plugin whose screen code loads in the operator's own window, so
+  preview, install, recovery, update (direct, managed and registry), removal
+  (including through a plugin-provided registry layout or agent id), settings
+  and secret fields, contribution overrides, permission grants and
+  withdrawals, and Turn off and Turn on need the operator in person or one of
+  their own devices with owner-device standing, and never an agent
+  (`src-server/routes/plugins/plugin-operator-authority.ts`, built on
+  `isOperatorInPersonNotAgent`). The check runs before any lookup, so installed,
+  hidden and absent plugins answer a refused caller identically. Another
+  person's device is refused even with `coding:exec`; this narrows the earlier
+  "a person's own device may install" rule (#2323 S5 review M6), which comes
+  back only as user plugins a person installs for themselves. A person asks the
+  operator instead, through the existing plugin proposal; only the operator and
+  Station's own agents may name a host folder as its source. Bundle delivery
+  follows the caller's visibility projection. Turning a plugin off emits
+  `plugins:browser-admission-changed`, and open shells rebuild their plugin
+  registry, so code that is off stops in windows that had already loaded it.
+  Every read addressed by plugin name (settings, changelog, providers,
+  overrides, permissions, the plugin's server routes, Kits inside its folder)
+  answers a hidden plugin exactly as an absent one; retained generations,
+  trusted-permission approvals and layout-catalog and Kit writes are
+  operator-only. `POST /api/plugins/validate` reads a host folder only for the
+  operator or `coding:exec`, otherwise only uploaded `plugin.json` text, and
+  names installed conflicts only to the operator.
+  Withdrawing the Home role, removing by registry agent id, sight grants,
+  marketplace sources and `POST /api/plugins/reload` are the operator's too;
+  Station's internal token resolves as the operator but is refused on them
+  (RD-10).
+  Agents never write a person's apps: every write under `/api/me/layouts`
+  refuses a request that may be an agent's, including Station's internal token.
+  Residual, accepted: JavaScript that already ran in a window cannot be
+  force-unloaded. Withdrawing a plugin (turning it off, removing it, hiding it
+  from a viewer, or it no longer being ready) disposes it in every open shell
+  that receives the change. A shell that missed it re-checks whenever its
+  event stream opens again, including after a long sleep or a rebuilt stream,
+  and retries a check that failed; until that check succeeds, withdrawn code
+  can keep running there. A bundle that ignores disposal keeps running until
+  the window reloads: the window says "{name} is no longer available" with
+  Reload, and tries to reload each time it is hidden, through the browser's
+  normal unload, so an unsaved-work prompt can keep it open.
+  Route tests: `plugin-operator-lifecycle.routes.test.ts` and
+  `personal-layouts-agent-proposes.test.ts`. Task
   `workspaceBinding` paths are not a folder choice either: Task creation
   (including the starter launch's task) derives the binding from the Project and
   refuses a contradicting path (`task-graph-service.ts`, pinned by its test), so
@@ -2205,7 +2587,28 @@ supplies the peer credential store. A missing credential or remote authenticatio
 rejection is reported as `authenticationRequired`; loopback arrival does not
 bypass the remote Station's authentication.
 
-Opening one of those rows reads its history through the same tunnel and
+**Machine load.** A connected Station can read how busy this machine is
+(CPU, memory and disk space levels with the numbers behind them) only while
+the owner shares it with that connection. The
+[load route](../../src-server/routes/system/resource-posture-routes.ts)
+checks the [stored choice](../../src-server/services/peers/machine-load-sharing.ts)
+before and after it samples. Its answer has no process, path, Project or
+Session details. Delegation credentials are refused on
+`GET /api/system/resource-posture`, which their read scope used to admit.
+The choice starts on when the owner approves a new connection with the box
+ticked, and off for every other connection. Only the owner in person can set
+it, at the host, through an operator passkey session, or on one of their own
+devices with owner-device standing. `access:approve` and
+`access:devices` alone cannot, and an agent request is refused. A missing or
+unreadable store shares no load. The choice does not cover the stable facts on
+`GET /api/system/machine`: a grant with `orchestration:read` can read the
+platform, architecture, total memory and CPU count. The [sending
+relay](../../src-server/services/peers/peer-machine-load-service.ts) presents
+its credential only after the saved address identifies itself as the same
+Station. It accepts no caller address, refuses redirects and bounds the
+answer at 4,096 bytes.
+
+Opening one of those SSH session rows reads its history through the same tunnel and
 bearer (`GET /api/environments/ssh/sessions/:environmentId/:threadId/history`,
 [route](../../src-server/routes/operations/ssh-environments.ts)). This
 includes external Claude, Codex, OpenCode and Grok sessions. The remote
@@ -2577,7 +2980,9 @@ Waiting delegation requests follow the same rule. Preapproved offers and
 provider-verified relay enrollment retain their distinct approval paths.
 A requester that cannot display a number is refused before a waiting request
 is created. Current clients check the Station’s capability before starting a
-new access request. An older requester can still redeem a preapproved code from a current Station.
+new access request. An older requester can still redeem a preapproved code when no further
+approval is needed. If the request now needs a number and the device cannot
+show one, Station refuses it with `update_required`.
 Older approvers receive a refusal when they attempt a human approval without
 entry. A requester with a saved numberless request can update and start again.
 
@@ -2816,17 +3221,19 @@ require an exact allowed browser `Origin`; originless mutations fail closed.
 Operator and Device credentials in URLs, query parameters, logs, screenshots, WebSocket negotiated
 subprotocols, or public handshake responses are forbidden.
 
-The voice WebSocket sends this as the first application frame (the terminal
-socket uses a single-use ticket instead; see [Terminal socket on operator devices](#terminal-socket-on-operator-devices-3994)):
+The voice WebSocket sends the single-use ticket from `POST /api/voice/sessions`
+as the first application frame (the terminal socket sends its ticket with the
+upgrade; see [Terminal socket on operator devices](#terminal-socket-on-operator-devices-3994)):
 
 ```json
-{"type":"auth","protocolVersion":1,"credential":"<credential>"}
+{"type":"auth","protocolVersion":1,"credential":"<ticket>"}
 ```
 
 No voice business state is allocated before successful
 authentication. Success returns
 `{"type":"authenticated","protocolVersion":1}`. Invalid, oversized, late,
-or repeated frames close the socket with a deterministic secret-free reason;
+or repeated frames, and a ticket that is unknown, used or older than its short
+life, close the socket with a deterministic secret-free reason;
 rate-limited attempts use close code `4429`. Never paste a real credential into
 a WebSocket URL or diagnostic command.
 
@@ -3077,7 +3484,8 @@ authority grant. The runtime registers both the
 [Claude transcript source](../../src-server/providers/sessions/claude-transcript-session-source.ts)
 and [Codex rollout source](../../src-server/providers/sessions/codex-rollout-session-source.ts).
 Discovery is confined to each source's configured roots;
-it accepts regular non-symlink JSONL files only, applies byte/line/event bounds,
+it accepts regular non-symlink JSONL files only (for Codex also zstd-compressed
+ones, refused when damaged or past 1 GiB decoded), applies byte/line/event bounds,
 and keeps source paths, raw transcript content, and external identifiers out of
 telemetry and public errors. Unknown or incomplete records are ignored or
 deferred rather than interpreted as commands.
@@ -3105,6 +3513,85 @@ credential, authorization header, query string, raw URL, environment ID, user
 path, or workspace details. Public liveness and handshake responses are also
 secret-free.
 
+### What a refused browser keeps
+
+A 401 for this browser's credential removes what the browser saved from that
+Station: cached queries for every person who used it there, offline reading
+copies, and pane layouts naming its Projects. A layout does not record its
+Station, so one whose Project name also appears in another Station's cache is
+kept. An outage, a restart, a 429 or a 503 removes nothing.
+
+This also happens when a refused browser opens the Station again and gets only
+the access screen, in native apps, and for every other saved Station when it is
+opened. The browser first asks the refusing address for its public Station
+identity. If that is not the Station it knew there, or no identity can be read,
+nothing is removed; the next refusal asks again. The same holds when the browser
+knew no identity there and another saved connection already has the one reported.
+
+A Station reset gives the Station a new identity. A browser refused after that
+no longer recognizes it, so what it saved before the reset stays until its site
+data is cleared. To have a browser clear itself, remove its access and let it
+open Station once before the reset.
+
+These stay:
+
+- Unsent Task messages, thread replies and Project room messages, in the tab's
+  session storage until the tab closes. They are the person's own writing, so
+  Station does not delete them. Each is saved under its confirmed writer and
+  offered to nobody else. Until the Station confirms who is there, the words
+  stay on the page only. They go to the person that page last knew or, if it
+  never knew anyone, to the first person it confirms, in every room. When that
+  person already had a draft and the two can't be one message, both are saved
+  under their name and offered one after the other.
+  When somebody signs in or out in one tab, every open page of that Station asks
+  who is there and starts over unless it is the same person. A tab can't hear of
+  a sign-in at another address of that Station; its rooms and Tasks notice when
+  they next answer for somebody else.
+- A chat draft's typed words, in this browser's local storage, whether it is
+  still in its chat or kept under **Saved drafts**. The person's words stay, but
+  on a confirmed refusal the quotes they had added from that Station — its
+  terminal output with the folder it ran in, comments on its changes, and answer
+  excerpts — are removed, and a draft that was only such a quote is removed with
+  it. Other Stations' quotes stay. Files, chats and pull requests picked into
+  the text stay as part of it: a file with its path and the chat's folder, a
+  chat or pull request with its title. A quote records the address it came from,
+  so one saved through an address this browser does not list for that Station
+  stays, for example `localhost` when only `127.0.0.1` is saved. Another open
+  tab that shows a different Station keeps its own copy of a draft, and editing
+  that chat's draft there writes the quote back.
+- Files attached to a draft under **Saved drafts**. The person put them there,
+  and nothing saved with a file says which Station it was meant for. That
+  includes a file they had sent in a chat and took up again with **Edit and
+  resend**.
+- The chats that were open in a tab, in its session storage until the tab closes:
+  their titles, messages still waiting or not sent with anything quoted in them,
+  and for some chats a copy of the conversation.
+- Personal settings, which can include a Project's short name.
+- Anything already copied, photographed or read from the device's disk.
+
+Content from a second Station shown inside a page of the first (a shared Task,
+a linked conversation) is not covered when that second account's session ends;
+the first Station's page stays as it is. Closing or reloading the page clears it.
+
+Clearing depends on the page running again. A browser that never reopens Station
+keeps its saved data until then, or until the browser clears it.
+
+### Account checks with a slow provider
+
+Station verifies an account session before counting anything against its address.
+Each address has its own bounded number of checks in progress. A verified
+session has places of its own and is remembered until it expires, for at most a
+day.
+
+Limits:
+
+- A session that is not remembered shares its address's places. It can wait up
+  to five seconds and then get 503. The page keeps asking by itself.
+- Several people share one address behind one public address, or behind a
+  reverse proxy that is not Station's own.
+- Limits are per address, with none across all addresses. IPv6 callers count by
+  their /64, except on private and link-local networks.
+
 ## Bootstrap, rotation, reset, and recovery
 
 Run lifecycle commands locally from a private terminal. Avoid command tracing,
@@ -3131,6 +3618,17 @@ Use it only for identity
 compromise or intentional re-provisioning: clients see a new environment and
 must be bootstrapped again. Keep local shell access until remote recovery
 succeeds to avoid lockout.
+
+A running Station creates its identity record (`security/environment.json`) only
+when it starts, and reads it without a lock on every request. A rotation or reset
+counts at the next request. If the record goes missing while Station runs,
+discovery answers 503 with `station_identity_missing`, and nothing is created.
+Restarting creates the record again. It keeps the identity the paired devices
+belong to, so they and other Stations keep their access. The operator credential
+is new, and the old one is refused. If the paired-device file is damaged too,
+Station does not start, writes nothing and names both files. Restore both from
+the same backup only, and then review the paired devices: one that was removed
+after the backup was made has its access back.
 
 If remote access is lost, use loopback access or a local shell to inspect the
 environment, reveal/re-enter the credential, and check the public handshake.

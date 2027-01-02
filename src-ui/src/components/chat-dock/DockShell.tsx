@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import type { DockSlotGeometry } from '../../hooks/dock-slot-geometry';
@@ -7,6 +7,7 @@ import {
   useDockShellChrome,
 } from '../../hooks/useDockShellChrome';
 import { useSoftKeyboardTarget } from '../../hooks/useSoftKeyboardTarget';
+import { focusPage } from '../../regions/leave-panel';
 import {
   regionHoldsChat,
   regionLabel,
@@ -114,6 +115,12 @@ export function DockShell({
     shellRef.current?.focus();
     chrome.toggleDockMaximize();
   };
+  const withoutBar = chrome.isClosedWithoutBar;
+  // What disappears cannot keep the keyboard's place, however it was closed.
+  useLayoutEffect(() => {
+    if (withoutBar && shellRef.current?.contains(document.activeElement))
+      focusPage();
+  }, [withoutBar]);
   const keyboardTarget = useSoftKeyboardTarget();
   const hiddenForKeyboard =
     chrome.isMobile &&
@@ -129,6 +136,7 @@ export function DockShell({
       id={holdsChat ? 'chat-dock' : undefined}
       data-keyboard-hidden={hiddenForKeyboard ? '' : undefined}
       data-region={renderedRegion}
+      data-closed-dock={chrome.isClosedWithoutBar ? '' : undefined}
       data-region-rail={folded || undefined}
       tabIndex={preview.enabled && isSidePanel ? -1 : undefined}
       // Chat keeps the parity-pinned "Dock" landmark. A second shell needs a
@@ -225,7 +233,7 @@ export function DockShell({
               <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
             </button>
           ))
-        ) : (
+        ) : chrome.isClosedWithoutBar ? null : (
           <ChatDockResizeHandle
             ariaLabel={resizeLabel}
             mode={chrome.isMobile ? 'mobile-snap' : 'desktop-free'}

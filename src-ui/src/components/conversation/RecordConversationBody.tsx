@@ -41,6 +41,8 @@ export interface RecordConversationBodyProps {
   composer?: {
     input: string;
     onInputChange: (value: string) => void;
+    /** The browser has no room for it: a reload would lose it. */
+    hasNoRoom?: boolean;
     disabled?: boolean;
     reason?: string;
     onSubmit?: () => Promise<void>;
@@ -224,6 +226,7 @@ function RecordBody(
             commandQuery={null}
             slashCommands={[]}
             onInputChange={composer.onInputChange}
+            textHasNoRoom={composer.hasNoRoom}
             onSend={
               composer.onSubmit ??
               (async () => {

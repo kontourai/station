@@ -477,7 +477,6 @@ export class BrowserHumanRecording {
         height: frames[0]!.imageHeight,
       };
       job.bytes = bytes;
-      job.state = 'ready';
     } finally {
       await rm(stage, { recursive: true, force: true }).catch(
         (error: unknown) => {
@@ -486,5 +485,7 @@ export class BrowserHumanRecording {
         },
       );
     }
+    // Only now: a clip that is ready has left no pictures behind.
+    job.state = 'ready';
   }
 }

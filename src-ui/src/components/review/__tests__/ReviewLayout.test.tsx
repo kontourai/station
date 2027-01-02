@@ -16,12 +16,18 @@ import type {
   SurveyFlowReviewItemVM,
   SurveyFlowReviewUnavailableReason,
 } from '@kontourai/station-sdk';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const approve = vi.fn();
 const reject = vi.fn();
-const bulkApprove = vi.fn();
 const bulkReject = vi.fn();
 const runReview = vi.fn();
 let changes: ProposedChange[] = [];
@@ -33,6 +39,14 @@ let unavailableSurveyProjects: Array<{
   reason: SurveyFlowReviewUnavailableReason;
 }> = [];
 let proposedChangesErrored = false;
+/** A failed refresh keeps the rows already held, unlike a failed first read. */
+let proposedChangesRefreshFailed = false;
+let proposedChangesFetchStatus: 'idle' | 'fetching' = 'idle';
+let singleDecisionPending = false;
+let bulkDecisionPending = false;
+const refetchChanges = vi.fn();
+let agentsFailed = false;
+const retryAgents = vi.fn();
 
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -45,19 +59,25 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
 
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({
-    data: [{ slug: 'station' }, { slug: 'sol' }, { slug: 'security' }],
+    data: agentsFailed
+      ? undefined
+      : [
+          { slug: 'station', name: 'Station' },
+          { slug: 'sol', name: 'Sol', available: false },
+          { slug: 'security', name: 'Security' },
+        ],
     isLoading: false,
+    isSuccess: !agentsFailed,
+    isError: agentsFailed,
+    isFetching: false,
+    refetch: retryAgents,
   }),
   useApproveProposedChangeMutation: () => ({
-    isPending: false,
+    isPending: singleDecisionPending,
     mutateAsync: async (...args: unknown[]) => approve(...args),
   }),
-  useBulkApproveProposedChangesMutation: () => ({
-    isPending: false,
-    mutateAsync: async (...args: unknown[]) => bulkApprove(...args),
-  }),
   useBulkRejectProposedChangesMutation: () => ({
-    isPending: false,
+    isPending: bulkDecisionPending,
     mutateAsync: async (...args: unknown[]) => bulkReject(...args),
   }),
   useProjectsQuery: () => ({
@@ -70,7 +90,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   useProposedChangesQuery: () => ({
     data: proposedChangesErrored ? [] : changes,
     isLoading: false,
-    isError: proposedChangesErrored,
+    isError: proposedChangesErrored || proposedChangesRefreshFailed,
+    fetchStatus: proposedChangesFetchStatus,
+    refetch: refetchChanges,
   }),
   useRejectProposedChangeMutation: () => ({
     isPending: false,
@@ -101,12 +123,42 @@ import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { ReviewLayout } from '../ReviewLayout';
 
-function renderLayout(projectSlug = 'project-a') {
-  return render(
+function layout(projectSlug = 'project-a') {
+  return (
     <NavigationProvider>
       <ReviewLayout projectSlug={projectSlug} layoutSlug="review" config={{}} />
-    </NavigationProvider>,
+    </NavigationProvider>
   );
+}
+
+function renderLayout(projectSlug?: string) {
+  return render(layout(projectSlug));
+}
+
+function expectDecisionsHeld(held: boolean) {
+  expect(detailButton('Approve').disabled).toBe(held);
+  expect(detailButton('Reject').disabled).toBe(held);
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Reject all' })
+      .disabled,
+  ).toBe(held);
+}
+
+function openBulk() {
+  fireEvent.click(screen.getByRole('button', { name: 'Reject all' }));
+  return screen.getByRole('alertdialog');
+}
+
+function confirmButton(dialog: HTMLElement) {
+  return within(dialog).getByRole<HTMLButtonElement>('button', {
+    name: 'Reject all',
+  });
+}
+
+function detailButton(name: 'Approve' | 'Reject') {
+  return within(
+    screen.getByTestId('review-queue-detail'),
+  ).getByRole<HTMLButtonElement>('button', { name });
 }
 
 function makeChange(overrides: Partial<ProposedChange> = {}): ProposedChange {
@@ -237,7 +289,6 @@ describe('the review layout kind', () => {
     window.history.replaceState({}, '', '/projects/project-a/layouts/review');
     approve.mockReset();
     reject.mockReset();
-    bulkApprove.mockReset().mockReturnValue([]);
     bulkReject.mockReset().mockReturnValue([]);
     runReview.mockReset();
     changes = [makeChange()];
@@ -246,6 +297,16 @@ describe('the review layout kind', () => {
     unavailableReviewProjects = [];
     unavailableSurveyProjects = [];
     proposedChangesErrored = false;
+    proposedChangesRefreshFailed = false;
+    proposedChangesFetchStatus = 'idle';
+    singleDecisionPending = false;
+    bulkDecisionPending = false;
+    agentsFailed = false;
+    retryAgents.mockReset();
+    // React Query marks the read as fetching before `refetch()` returns.
+    refetchChanges.mockReset().mockImplementation(() => {
+      proposedChangesFetchStatus = 'fetching';
+    });
     vi.restoreAllMocks();
     vi.stubGlobal('matchMedia', () => ({
       addEventListener: vi.fn(),
@@ -319,7 +380,7 @@ describe('the review layout kind', () => {
   });
 
   /** The before/after snapshots, and the two single-change decision controls. */
-  test('opens a ?change= deep link on its snapshots and decides it', () => {
+  test('opens a ?change= deep link on its snapshots and decides it', async () => {
     window.history.replaceState(
       {},
       '',
@@ -329,8 +390,12 @@ describe('the review layout kind', () => {
     renderLayout();
 
     const detail = screen.getByTestId('review-queue-detail');
-    expect(within(detail).getByText('const value = 1;')).toBeTruthy();
-    expect(within(detail).getByText('const value = 2;')).toBeTruthy();
+    // Which lines are marked is drawn: see file-comparison.browser.test.
+    await waitFor(() =>
+      expect(detail.querySelector('.diff-stat')?.textContent).toBe(
+        '+1 −1 lines',
+      ),
+    );
 
     // Custom CSS is held off while this decision is on screen.
     expect(mountedDecisionSurfaces()).toContain('proposed-change');
@@ -373,18 +438,97 @@ describe('the review layout kind', () => {
 
     renderLayout();
 
-    expect(screen.getByRole('status').textContent).toBe(
-      'That review item is no longer pending.',
-    );
+    const notice = screen.getByRole('status');
+    expect(notice.textContent).toBe('That review is no longer waiting.');
+    // The first row of the list, not a line above it or over the page.
+    const list = notice.closest('.split-pane__list')!;
+    expect(list.firstElementChild).toBe(notice);
+    expect(within(list as HTMLElement).getByText('src/index.ts')).toBeTruthy();
     expect(screen.queryByTestId('review-queue-detail')).toBeNull();
   });
 
-  /**
-   * Bulk is the one action the inbox deliberately refuses (it decides one row
-   * at a time). Its home is here, and it is narrowed from the global queue's
-   * every-Project reach to this Project's pending ids.
-   */
-  test('bulk approval applies to the owning Project’s pending changes only', () => {
+  test('an empty list says in its own row that the linked review is gone', () => {
+    changes = [];
+    surveyReviews = [];
+    reviewReceipts = [];
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-decided',
+    );
+    renderLayout();
+    expect(
+      screen.getAllByText('That review is no longer waiting.'),
+    ).toHaveLength(1);
+    expect(screen.getByText('Nothing else to review.')).toBeTruthy();
+    expect(screen.queryByText('Nothing to review')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  test.each([
+    ['picks a review', () => fireEvent.click(screen.getByText('src/index.ts'))],
+    [
+      'searches',
+      () =>
+        fireEvent.change(screen.getByPlaceholderText('Search reviews…'), {
+          target: { value: 'index' },
+        }),
+    ],
+    [
+      'closes it',
+      () => fireEvent.click(screen.getByRole('button', { name: 'Close' })),
+    ],
+  ])(
+    'the notice about a gone review leaves when the person %s',
+    (_case, act) => {
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/project-a/layouts/review?change=change-decided',
+      );
+      renderLayout();
+      expect(
+        screen.getByText('That review is no longer waiting.'),
+      ).toBeTruthy();
+      act();
+      expect(
+        screen.queryByText('That review is no longer waiting.'),
+      ).toBeNull();
+    },
+  );
+
+  /** Unread is not decided: the source notice is the only thing Station knows. */
+  test.each([
+    {
+      link: `receipt=${'b'.repeat(64)}`,
+      notice: 'Independent review evidence is unavailable',
+    },
+    {
+      link: 'review=review-session-gone',
+      notice: 'Flow reviews are unavailable',
+    },
+  ])('does not call a link decided while $notice', ({ link, notice }) => {
+    unavailableReviewProjects = [
+      { projectSlug: 'project-a', reason: 'receipts-unreadable' },
+    ];
+    unavailableSurveyProjects = [
+      { projectSlug: 'project-a', reason: 'workspace-unreadable' },
+    ];
+    window.history.replaceState(
+      {},
+      '',
+      `/projects/project-a/layouts/review?${link}`,
+    );
+
+    renderLayout();
+
+    expect(screen.queryByText('That review is no longer waiting.')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain(notice);
+    expect(screen.getByText('Select an item')).toBeTruthy();
+  });
+
+  /** Rejecting is narrowed to this Project's pending ids. */
+  test('bulk rejection applies to the owning Project’s pending changes only', async () => {
     changes = [
       makeChange(),
       makeChange({ id: 'change-2', path: 'src/two.ts' }),
@@ -393,17 +537,323 @@ describe('the review layout kind', () => {
 
     renderLayout('project-a');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve all' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Approve all',
-      }),
-    );
+    fireEvent.click(confirmButton(openBulk()));
 
-    expect(bulkApprove).toHaveBeenCalledWith(
+    expect(bulkReject).toHaveBeenCalledWith(
       expect.objectContaining({ ids: ['change-1', 'change-2'] }),
     );
+    expect(approve).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  describe('approving one change after another', () => {
+    const files = ['one', 'two', 'three'];
+    const openAt = (name: string) => {
+      changes = files.map((file) =>
+        makeChange({ id: `change-${file}`, path: `src/${file}.ts` }),
+      );
+      window.history.replaceState(
+        {},
+        '',
+        `/projects/project-a/layouts/review?change=change-${name}`,
+      );
+      return renderLayout();
+    };
+    const shown = () =>
+      within(screen.getByTestId('review-queue-detail')).getByRole('heading')
+        .textContent;
+    /** The write answers, and the list has been read again without the change. */
+    const decide = async (
+      view: ReturnType<typeof renderLayout>,
+      action: 'Approve' | 'Reject',
+      id: string,
+    ) => {
+      fireEvent.click(detailButton(action));
+      await act(async () => {});
+      changes = changes.filter((change) => change.id !== id);
+      view.rerender(layout());
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    test('offers no way to approve several at once', () => {
+      openAt('one');
+      expect(screen.queryByRole('button', { name: /approve all/i })).toBeNull();
+      expect(screen.getAllByRole('button', { name: /approve/i })).toHaveLength(
+        1,
+      );
+    });
+
+    test.each(['Approve', 'Reject'] as const)(
+      'opens the next waiting change after %s, read from its top',
+      async (action) => {
+        const view = openAt('two');
+        await decide(view, action, 'change-two');
+        expect(shown()).toBe('src/three.ts');
+        expect(document.activeElement).toBe(
+          screen.getByTestId('review-queue-detail'),
+        );
+        await act(async () => vi.advanceTimersByTime(700));
+        // After the last one, those before it still wait.
+        await decide(view, action, 'change-three');
+        expect(shown()).toBe('src/one.ts');
+        await act(async () => vi.advanceTimersByTime(700));
+        await decide(view, action, 'change-one');
+        expect(screen.queryByTestId('review-queue-detail')).toBeNull();
+        expect(
+          screen.queryByText('That review is no longer waiting.'),
+        ).toBeNull();
+      },
+    );
+
+    test('a double press does not decide the change that opened under it', async () => {
+      const view = openAt('one');
+      await decide(view, 'Approve', 'change-one');
+      expect(shown()).toBe('src/two.ts');
+      expect(detailButton('Approve').disabled).toBe(true);
+      expect(detailButton('Reject').disabled).toBe(true);
+      fireEvent.click(detailButton('Approve'));
+      expect(approve).toHaveBeenCalledTimes(1);
+
+      await act(async () => vi.advanceTimersByTime(700));
+      fireEvent.click(detailButton('Approve'));
+      expect(approve).toHaveBeenCalledTimes(2);
+      expect(approve.mock.lastCall?.[0]).toMatchObject({ id: 'change-two' });
+      await act(async () => {});
+    });
+
+    test('leaves the reader on the change they opened meanwhile', async () => {
+      let answer = () => {};
+      approve.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      openAt('one');
+      fireEvent.click(detailButton('Approve'));
+      fireEvent.click(screen.getByText('src/three.ts'));
+      await act(async () => answer());
+      expect(shown()).toBe('src/three.ts');
+    });
+
+    test('stays on the change when the decision is not confirmed', async () => {
+      approve.mockRejectedValueOnce(new Error('socket hang up'));
+      openAt('one');
+      fireEvent.click(detailButton('Approve'));
+      await act(async () => {});
+      expect(shown()).toBe('src/one.ts');
+      expect(screen.getByText('Approval not confirmed')).toBeTruthy();
+    });
+  });
+
+  /**
+   * A confirmation covers the changes it was opened for. The list can refresh
+   * behind the dialog, and an equal count hides that from the reader.
+   */
+  test.each([
+    {
+      name: 'a same-count replacement',
+      next: ['change-1', 'change-3'],
+    },
+    {
+      name: 'a same-count replacement of every change',
+      next: ['change-3', 'change-4'],
+    },
+    {
+      name: 'a new arrival',
+      next: ['change-1', 'change-2', 'change-3'],
+    },
+  ])(
+    'bulk rejection is refused after $name until it is confirmed again',
+    async ({ next }) => {
+      changes = ['change-1', 'change-2'].map((id) => makeChange({ id }));
+      const view = renderLayout();
+      const dialog = openBulk();
+
+      changes = next.map((id) => makeChange({ id }));
+      view.rerender(layout());
+
+      fireEvent.click(confirmButton(dialog));
+      expect(bulkReject).not.toHaveBeenCalled();
+      expect(within(dialog).getByRole('alert').textContent).toContain(
+        'The pending changes are different now.',
+      );
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      const reopened = openBulk();
+      fireEvent.click(confirmButton(reopened));
+      expect(bulkReject).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ ids: next }),
+      );
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    },
+  );
+
+  test('a bulk confirmation does not follow the reader to another Project', () => {
+    changes = [
+      makeChange(),
+      makeChange({ id: 'change-other', projectId: 'project-b' }),
+    ];
+    const view = renderLayout('project-a');
+    openBulk();
+
+    view.rerender(layout('project-b'));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(bulkReject).not.toHaveBeenCalled();
+  });
+
+  test('a bulk confirmation counts the changes a search is hiding', async () => {
+    changes = [
+      makeChange(),
+      makeChange({ id: 'change-2', path: 'src/two.ts' }),
+    ];
+    renderLayout();
+    fireEvent.change(screen.getByPlaceholderText('Search reviews…'), {
+      target: { value: 'two' },
+    });
+    expect(screen.queryByText('src/index.ts')).toBeNull();
+
+    const dialog = openBulk();
+    expect(dialog.textContent).toContain(
+      '2 proposed changes pending in project-a? This includes 1 hidden by your search.',
+    );
+    fireEvent.click(confirmButton(dialog));
+    expect(bulkReject).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ids: ['change-1', 'change-2'] }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  test('a failed refresh pauses every decision on the rows still shown', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-1',
+    );
+    const view = renderLayout();
+    const dialog = openBulk();
+
+    proposedChangesRefreshFailed = true;
+    view.rerender(layout());
+
+    fireEvent.click(confirmButton(dialog));
+    expect(bulkReject).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expectDecisionsHeld(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchChanges).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(['single', 'bulk'])(
+    'a %s decision in flight holds back both kinds',
+    (inFlight) => {
+      singleDecisionPending = inFlight === 'single';
+      bulkDecisionPending = inFlight === 'bulk';
+      window.history.replaceState(
+        {},
+        '',
+        '/projects/project-a/layouts/review?change=change-1',
+      );
+
+      renderLayout();
+
+      expectDecisionsHeld(true);
+    },
+  );
+
+  /** The write may have landed, so only a fresh read can offer it again. */
+  test('a failed decision is offered again only after the list is read again', async () => {
+    reject.mockRejectedValue(new Error('socket hang up'));
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-1',
+    );
+    const view = renderLayout();
+
+    fireEvent.click(detailButton('Reject'));
+
+    expect(await screen.findByText('Rejection not confirmed')).toBeTruthy();
+    expect(refetchChanges).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText('May still be pending: src/index.ts.'),
+    ).toBeTruthy();
+    expectDecisionsHeld(true);
+
+    proposedChangesFetchStatus = 'idle';
+    view.rerender(layout());
+    expect(screen.getByText('Still pending: src/index.ts.')).toBeTruthy();
+    expectDecisionsHeld(false);
+    expect(reject).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(detailButton('Reject'));
+    expect(reject).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText('Rejection not confirmed')).toBeNull();
+    expect(await screen.findByText('Rejection not confirmed')).toBeTruthy();
+
+    // This time the read shows that the write had landed.
+    changes = [];
+    proposedChangesFetchStatus = 'idle';
+    view.rerender(layout());
+    expect(screen.getByText('No longer pending: src/index.ts.')).toBeTruthy();
+    expect(screen.queryByTestId('review-queue-detail')).toBeNull();
+  });
+
+  test('a late bulk failure is reported in the Project without reopening the dialog', async () => {
+    let fail = (_error: Error) => {};
+    bulkReject.mockReturnValueOnce(
+      new Promise((_resolve, rejectWrite) => {
+        fail = rejectWrite;
+      }),
+    );
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-1',
+    );
+    const view = renderLayout();
+    fireEvent.click(confirmButton(openBulk()));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await act(async () => fail(new TypeError('Failed to fetch')));
+    proposedChangesFetchStatus = 'idle';
+    view.rerender(layout());
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    const notice = screen.getByRole('alert').textContent;
+    expect(notice).toContain('Rejection not confirmed');
+    expect(notice).toContain('Still pending: 1 proposed change.');
+    expect(notice).toContain('Could not reach Station.');
+    expect(screen.getByTestId('review-queue-detail')).toBeTruthy();
+    expect(bulkReject).toHaveBeenCalledTimes(1);
+  });
+
+  test('a failure that arrives after leaving a Project is not shown in the next one', async () => {
+    let fail = (_error: Error) => {};
+    bulkReject.mockReturnValueOnce(
+      new Promise((_resolve, rejectWrite) => {
+        fail = rejectWrite;
+      }),
+    );
+    changes = [
+      makeChange(),
+      makeChange({ id: 'change-other', projectId: 'project-b' }),
+    ];
+    const view = renderLayout('project-a');
+    fireEvent.click(confirmButton(openBulk()));
+    expect(bulkReject).toHaveBeenCalledTimes(1);
+
+    view.rerender(layout('project-b'));
+    await act(async () => fail(new Error('socket hang up')));
+    // The list is still read again: every Project shares it.
+    expect(refetchChanges).toHaveBeenCalledTimes(1);
+    view.rerender(layout('project-b'));
+
+    expect(screen.queryByText('Rejection not confirmed')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   /** The run action, with no project picker to contradict the layout's owner. */
@@ -415,20 +865,127 @@ describe('the review layout kind', () => {
     );
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).queryByLabelText('Project')).toBeNull();
-    fireEvent.change(within(dialog).getByLabelText('Implementing Agent'), {
-      target: { value: 'station' },
+    fireEvent.click(within(dialog).getByLabelText('Implementing agent'));
+    const agents = within(
+      screen.getByRole('dialog', { name: 'Implementing agent' }),
+    );
+    fireEvent.change(agents.getByLabelText('Filter agents'), {
+      target: { value: 'sec' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Reviewer Agent slugs'), {
-      target: { value: 'sol, security' },
+    expect(agents.queryByRole('button', { name: /Sol/ })).toBeNull();
+    fireEvent.click(agents.getByRole('button', { name: /Security/ }));
+    expect(
+      within(dialog)
+        .getByLabelText('Implementing agent')
+        .getAttribute('aria-label'),
+    ).toBe('Implementing agent, Security');
+    fireEvent.change(within(dialog).getByLabelText('Reviewer agent slugs'), {
+      target: { value: 'sol' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Run review' }));
 
     expect(runReview).toHaveBeenCalledWith(
       expect.objectContaining({
         target: expect.objectContaining({ projectSlug: 'project-b' }),
+        implementerAgentSlug: 'security',
       }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
+  });
+
+  test('Back closes only the review form, which keeps what was typed', async () => {
+    // The last test's dialog takes its own step back only after that test.
+    await new Promise((settled) => setTimeout(settled, 50));
+    // Without an item the address belongs to Tasks (`app-shell/routing.ts`).
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/project-a/layouts/review?change=change-1',
+    );
+    changes = [
+      makeChange(),
+      makeChange({ id: 'change-2', path: 'src/two.ts' }),
+    ];
+    renderLayout();
+    const shown = () =>
+      within(screen.getByTestId('review-queue-detail')).getByRole('heading')
+        .textContent;
+    fireEvent.click(screen.getByText('src/two.ts'));
+    expect(shown()).toBe('src/two.ts');
+    const open = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Run independent review' }),
+      );
+    open();
+    fireEvent.change(screen.getByLabelText('Reviewer agent slugs'), {
+      target: { value: 'sol' },
+    });
+    const address = window.location.href;
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.href).toBe(address);
+    // The address still names the first change; the reader had moved on.
+    expect(shown()).toBe('src/two.ts');
+
+    open();
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Reviewer agent slugs').value,
+    ).toBe('sol');
+  });
+
+  test('says the agent list failed to load and offers to try again', () => {
+    agentsFailed = true;
+    renderLayout();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run independent review' }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Couldn't load agents/)).toBeTruthy();
+    // The form still sends this value, so the field keeps showing it.
+    expect(dialog.getByLabelText('Implementing agent').textContent).toBe(
+      'station',
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Retry' }));
+    expect(retryAgents).toHaveBeenCalledTimes(1);
+  });
+
+  /** The form scrolls, so an error is only useful at the field that caused it. */
+  test('a refused review request names and focuses the field to fix', () => {
+    renderLayout();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Run independent review' }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    const refused = (label: string, message: string) => {
+      fireEvent.click(dialog.getByRole('button', { name: 'Run review' }));
+      const field = dialog.getByLabelText(label);
+      expect(document.activeElement).toBe(field);
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      const error = document.getElementById(
+        field.getAttribute('aria-describedby') ?? '',
+      );
+      expect(error?.textContent).toContain(message);
+      return field;
+    };
+
+    const reviewers = refused(
+      'Reviewer agent slugs',
+      'Add at least one reviewer Agent.',
+    );
+    fireEvent.change(reviewers, { target: { value: 'sol, sol' } });
+    expect(reviewers.getAttribute('aria-invalid')).toBeNull();
+    expect(dialog.queryByText('Add at least one reviewer Agent.')).toBeNull();
+    refused('Reviewer agent slugs', 'Use a distinct Agent for each reviewer.');
+    fireEvent.change(reviewers, { target: { value: 'sol' } });
+    fireEvent.click(dialog.getByLabelText('Mode'));
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Delta review' }),
+    );
+    const prior = refused('Prior review ID', 'Add the prior review ID.');
+    fireEvent.change(prior, { target: { value: 'c'.repeat(64) } });
+    refused('Finding IDs', 'Add the finding IDs to check again.');
+
+    expect(runReview).not.toHaveBeenCalled();
   });
 
   /**
@@ -576,6 +1133,11 @@ describe('the review layout kind', () => {
       `/projects/project-a/layouts/review?receipt=${'c'.repeat(64)}`,
     );
     renderLayout();
+
+    expect(
+      screen.getByText('Unfinished review, 0 independent findings'),
+    ).toBeTruthy();
+    expect(screen.getByText('0 independent findings')).toBeTruthy();
 
     detail = screen.getByTestId('independent-review-receipt-detail');
     expect(detail.textContent).toContain(

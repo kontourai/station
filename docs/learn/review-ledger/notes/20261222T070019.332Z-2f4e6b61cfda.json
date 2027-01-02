@@ -1,0 +1,7 @@
+{
+  "revision": "9696bea1a11b4fb0d1ba6ba07c972e7cd3ff3d28",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the new Approve all and Reject all paragraph against ReviewLayout: the confirmation keeps the IDs it opened with, refuses a changed, refreshing or unread list, and reports an unconfirmed decision with whether its changes are still pending.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

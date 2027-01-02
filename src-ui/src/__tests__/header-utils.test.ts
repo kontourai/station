@@ -1,16 +1,42 @@
 import { describe, expect, test } from 'vitest';
 import { getHelpPrompts } from '../components/header/help-prompts';
+import { sectionCrumbs } from '../components/header/section-crumbs';
 import { getHeaderBreadcrumb } from '../components/header/utils';
+import type { NavigationView } from '../types';
+
+/** The whole trail: what the header paints, then what its lazy crumbs add. */
+function sectionTrail(view: NavigationView) {
+  const breadcrumb = getHeaderBreadcrumb(view);
+  return { section: breadcrumb?.section, ...sectionCrumbs(breadcrumb?.view) };
+}
 
 describe('header utils', () => {
-  test.each(['project-files', 'project-edit'] as const)(
-    'keeps the project breadcrumb on %s',
-    (type) => {
-      expect(getHeaderBreadcrumb({ type, slug: 'alpha' })).toEqual({
-        projectSlug: 'alpha',
-      });
-    },
-  );
+  test.each([
+    ['project-files', 'Files'],
+    ['project-edit', 'Settings'],
+    ['project-session-board', 'Session board'],
+  ] as const)('names the project and its page on %s', (type, projectPage) => {
+    expect(getHeaderBreadcrumb({ type, slug: 'alpha' })).toEqual({
+      projectSlug: 'alpha',
+      projectPage,
+    });
+  });
+  test.each<[NavigationView, string | undefined]>([
+    [{ type: 'apps', tab: 'discover' }, 'Apps'],
+    [{ type: 'registry' }, 'Apps'],
+    [{ type: 'registry', tab: 'skills' }, 'Customize'],
+    [{ type: 'registry', tab: 'integrations' }, 'Customize'],
+    [{ type: 'developer' }, 'Developer'],
+    [{ type: 'schedule' }, 'Automations'],
+    [{ type: 'automation', name: 'digest' }, 'Automations'],
+    [{ type: 'settings' }, 'Settings'],
+    [{ type: 'appearance' }, 'Appearance'],
+    [{ type: 'profile' }, 'Profile'],
+    [{ type: 'notifications' }, 'Inbox'],
+    [{ type: 'home' }, undefined],
+  ])('names the section of %o', (view, section) => {
+    expect(getHeaderBreadcrumb(view)?.section).toBe(section);
+  });
   test('offers concrete reads of this Station and scopes project questions', () => {
     expect(getHelpPrompts()[0].prompt).toContain('list_active_work');
     expect(getHelpPrompts()[1].prompt).toContain('system_status');
@@ -36,10 +62,7 @@ describe('header utils', () => {
         projectSlug: 'alpha',
         layoutSlug: 'coding',
       }),
-    ).toEqual({
-      projectSlug: 'alpha',
-      layoutSlug: 'coding',
-    });
+    ).toEqual({ projectSlug: 'alpha' });
     expect(getHeaderBreadcrumb({ type: 'project', slug: 'alpha' })).toEqual({
       projectSlug: 'alpha',
     });
@@ -56,60 +79,85 @@ describe('header utils', () => {
       paneDescriptorId: 'pane:builtin:workspace-preview:browser-preview',
     });
     // Standalone views now carry a section crumb that climbs to its root.
-    expect(getHeaderBreadcrumb({ type: 'agents' })).toEqual({
-      section: 'Agents',
-      sectionRoot: { type: 'agents' },
+    const customize = {
+      section: 'Customize',
+      sectionRoot: { type: 'customize' },
+    };
+    expect(sectionTrail({ type: 'agents' })).toEqual({
+      ...customize,
+      item: { label: 'Agents' },
     });
-    expect(getHeaderBreadcrumb({ type: 'agent-edit', slug: 'a1' })).toEqual({
-      section: 'Agents',
-      sectionRoot: { type: 'agents' },
+    expect(sectionTrail({ type: 'agent-edit', slug: 'a1' })).toEqual({
+      ...customize,
+      item: { label: 'Agents', view: { type: 'agents' } },
+      under: true,
     });
-    expect(getHeaderBreadcrumb({ type: 'settings' })).toEqual({
+    expect(sectionTrail({ type: 'guidance' })).toEqual({
+      ...customize,
+      item: { label: 'Skills' },
+    });
+    expect(sectionTrail({ type: 'registry', tab: 'skills' })).toEqual({
+      ...customize,
+      item: { label: 'Skills', view: { type: 'guidance' } },
+      under: true,
+    });
+    // The overview is the section itself; its pages stand under it.
+    expect(sectionTrail({ type: 'station', section: 'overview' }).under).toBe(
+      undefined,
+    );
+    expect(sectionTrail({ type: 'station', section: 'people' })).toEqual({
+      section: 'This Station',
+      sectionRoot: { type: 'station', section: 'overview' },
+      under: true,
+      heading: 'Station',
+    });
+    expect(sectionTrail({ type: 'settings' })).toEqual({
       section: 'Settings',
       sectionRoot: { type: 'settings' },
     });
     // Connections' parts are Customize items now.
-    expect(getHeaderBreadcrumb({ type: 'connections-tools' })).toEqual({
+    expect(sectionTrail({ type: 'connections-tools' })).toEqual({
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Tools' },
     });
-    expect(getHeaderBreadcrumb({ type: 'customize' })).toEqual({
+    expect(sectionTrail({ type: 'customize' })).toEqual({
       section: 'Customize',
       sectionRoot: { type: 'customize' },
     });
     // A Customize item names itself after "Customize"; a page under its list
-    // links back to the list, and Add engine names itself last.
-    expect(getHeaderBreadcrumb({ type: 'connections-engines' })).toEqual({
+    // links back to the list and names itself last.
+    expect(sectionTrail({ type: 'connections-engines' })).toEqual({
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Engines' },
     });
     expect(
-      getHeaderBreadcrumb({ type: 'connections-engine-edit', id: 'codex' }),
+      sectionTrail({ type: 'connections-engine-edit', id: 'codex' }),
     ).toEqual({
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Engines', view: { type: 'connections-engines' } },
+      under: true,
     });
     expect(
-      getHeaderBreadcrumb({ type: 'connections-engine-edit', id: 'new' }),
+      sectionTrail({ type: 'connections-engine-edit', id: 'new' }),
     ).toEqual({
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Engines', view: { type: 'connections-engines' } },
-      leaf: 'Add an engine',
+      under: true,
     });
     expect(
-      getHeaderBreadcrumb({ type: 'connections-engine-new', providerId: 'x' }),
+      sectionTrail({ type: 'connections-engine-new', providerId: 'x' }),
     ).toEqual({
       section: 'Customize',
       sectionRoot: { type: 'customize' },
       item: { label: 'Engines', view: { type: 'connections-engines' } },
-      leaf: 'Add an engine',
+      under: true,
     });
     // Computers is not a Customize item.
-    expect(getHeaderBreadcrumb({ type: 'connections-computers' })).toEqual({
+    expect(sectionTrail({ type: 'connections-computers' })).toEqual({
       section: 'Computers',
       sectionRoot: { type: 'connections-computers' },
     });

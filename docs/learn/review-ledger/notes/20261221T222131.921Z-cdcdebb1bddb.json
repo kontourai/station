@@ -1,0 +1,9 @@
+{
+  "revision": "2f7fc74829b90398a8aff95971d13808ebfd0961",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the failed-observation section against the updated monitoring guide, shared usage amount formatter and model details. Missing token and cost observations stay absent. Explicit zero rates and nonzero sub-cent spend remain distinct. The architectural finding about omitted placeholder zeroes remains accurate.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the cost and operator sections against UsageDrillDownModal, StationUsagePanel, UsageTable, UsageRollupPanel and OutsideEngineUsage. Explained five visible groups, the complete paginated breakdown, filter scope, individual missing values, zero rates and the distinction between recorded cost, optional estimates and provider billing. Windows and Ubuntu focused suites exercised measured zero, missing rates and tiny positive costs. No live account billing verification.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageDrillDownModal.tsx"]}
+  ]
+}

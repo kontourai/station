@@ -11,12 +11,17 @@ If you need a server-only provider interface such as `IBrandingProvider`, `IAuth
 
 For runtime helpers, use explicit subpaths:
 
+- `@kontourai/station-shared/conversation-message` — `abortReasonForDisplay` explains an unfinished response in live and replayed chats. Use the original event reason for diagnostics.
 - `@kontourai/station-shared/agent-message-frame` — agent-message framing and its read-side inverse; every message line is quoted under a fixed header. The server-recorded `clientOrigin.sender`, rather than framed text, identifies the sender. This grants no Session read, invocation or person authority.
+- `@kontourai/station-shared/conversation-message` — message and part shapes, streamed item matching and tool result files. Live streams can use these helpers without loading the transcript projector.
+- `@kontourai/station-shared/runtime-event-projection` — turns runtime events into messages and exposes `currentTurnObservationLoss` for the latest unresolved receipt. The existing part helper exports remain available here.
 - `@kontourai/station-shared/parsers`
 - `@kontourai/station-shared/delegation-files` — coded file-delivery refusals and batch name/size/data checks for CLI preflight and server materialization; validation supplies no staging or execution authority
 - `@kontourai/station-shared/build`
+- `@kontourai/station-shared/agent-plugin-review` — Node-only `inspectPluginReview(directory, binding?)` reads an [Agent Plugin review](agent-plugins.md#no-code-reviews), checks its Skill files and returns the package identity, choices and changes without reading a Station. `portableReviewSkill(text)` rebuilds selected Markdown with just name, description, license and compatibility in frontmatter. Review the remaining free text before sharing.
 - `@kontourai/station-shared/http-upload` — Node HTTP receive deadlines shared by the API and serialized CLI listener; takes the media route policy as an argument and preserves socket keep-alive timeouts; `configureHttpKeepAlive` holds an idle connection for 65 seconds instead of Node's 5, so a polling client reuses it rather than opening a new one, and a reverse proxy with a 60-second idle limit closes its upstream connection before Node does; also owns the typed `UploadBodyLimitError` used by streamed body budgets and routes
 - `@kontourai/station-shared/ui-document-policy` — the content-hashed build-asset pattern and the document Content-Security-Policy; the serialized CLI UI listener applies both (with its per-request script nonce), and the web build injects them into the service worker so offline caching and the offline shell follow the same rules
+- `@kontourai/station-shared/page-reload` — decides about every reload for a missing file that nobody pressed: only when the page itself can be fetched and the caller doesn't hold it back (the app does once somebody has used the page); three in a run, then one when ten minutes are over or the network or the person is back. Self-contained: the app imports it, and the CLI sends it to the page for the watch over the entry script.
 - `@kontourai/station-shared/visual-viewport` — browser-safe visual viewport geometry (height, page offset and the inset above the keyboard or Android system bars, intersected with the Android shell's reported visible height) as one subscription per window; the app and package dialogs read the same store
 - `@kontourai/station-shared/dialog-surface` and `dialog-surface.css` — the SDK and Connect dialog lifecycle and viewport styling. The package panels declare their own accessible names. The React-free lifecycle supplies backdrop dismissal, background isolation and focus handling.
 - `@kontourai/station-shared/strict-indexeddb` — one transaction against a single-store IndexedDB database that refuses a `readwrite` the browser would not commit with strict durability, closes on a version change and rejects with the caller's own errors; the browser relay authority and TURN credential custody and Connect's broker routing grants use it
@@ -30,6 +35,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/tailscale` — Node-only Tailscale access shared by the server and CLI: the reviewed executable list (the macOS app bundle, then `tailscale` on PATH), a bounded non-throwing runner, and the MagicDNS and Serve-status readers, including `parseServeOwnedOrigins`, the rule for which Serve addresses serve only this Station
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
+- `@kontourai/station-shared/model-names` — browser-safe comparison of two names for a model, so a short name and its full name count as the same, and whether a list of models offers a name
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
 - `@kontourai/station-shared/usage-pricing-snapshot` — prices a usage observation from a captured snapshot for the receipt and reply projections. It preserves currency and price provenance without a catalog read.
 - `@kontourai/station-shared/display-text` — re-exports `@kontourai/station-contracts/display-text` unchanged for existing callers: the browser-safe display form for untrusted text on a one-line surface (bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation)
@@ -52,6 +58,17 @@ The browser-safe `@kontourai/station-shared/html-reply-document` subpath builds
 the restrictive page document and page-only proxy bootstrap used by the
 [HTML reply sandbox](../decisions/html-replies.md). It also validates bounded page references for event-window projection. It
 carries no MCP tool or session bridge and does not publish or store pages.
+
+## Inspect a manifest-only review
+
+The [regular-file reader](../../packages/shared/src/regular-file.ts) exposes
+`readBoundedRegularBytesSync(path, maxBytes)` from
+`@kontourai/station-shared/regular-file`. It returns a Buffer or null.
+After checking that a package contains only its manifest, the review
+inspector uses the exact bytes it parsed for `manifestOnlyPluginDigest(bytes)`
+from `@kontourai/station-shared/plugin-tree-digest`. The digest identifies
+the reviewed content. Inclusion in a distribution gives no permission to
+install it, invoke an Agent or read work.
 
 ## Sample workspace
 
@@ -79,7 +96,7 @@ See [transcript previews](../design/mcp-ui-host.md#transcript-previews).
 `@kontourai/station-shared/product-telemetry` is a Node-only leaf. It renders and
 exports `PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION` for the canonical data
 inventory and `FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION` for that inventory plus
-the Full disclosure wording revision. `USAGE_TELEMETRY_INVENTORY_REVISION`
+the Full disclosure wording revision and the sentence shown for each event. `USAGE_TELEMETRY_INVENTORY_REVISION`
 is the deprecated acknowledgement compatibility export; use the explicit
 acknowledgement name. Wording changes leave batch
 and probe compatibility unchanged. It provides
@@ -197,6 +214,9 @@ person a structured question" source maps into. Types come from
 - `approvalDecisionBody` derives an approval's `decision` body (allow once,
   an optional session allow, deny) from what a session answer would grant;
   `decisionOptionResponse` maps an option to the respond decision.
+- `inputRequestFormRecord` supplies the same text for live and replayed form
+  records. An agent's questions contribute their prompts in order, without
+  answers. Plan reviews and tool server forms keep their message summary.
 - `inputRequestOutcome` maps a `request.resolved` status to the transcript
   record's outcome.
 
@@ -659,6 +679,7 @@ interface KnowledgeDocumentMeta {
   source: 'upload' | 'directory-scan' | 'sync';
   chunkCount: number;
   contentHash?: string;
+  textLost?: true;
   sourceHash?: string;
   createdAt: string;
   updatedAt?: string;
@@ -688,6 +709,7 @@ interface ProjectConfig {
   repositoryDisplay?: string; // full canonical remote of primary resource
   description?: string;
   workingDirectory?: string;
+  copyEngineChats?: boolean; // only false keeps other tools' chats out
   defaultProviderId?: string;
   defaultModel?: string;
   defaultAgent?: AgentId;
@@ -740,17 +762,21 @@ interface ProjectMetadata {
   description?: string;
   hasWorkingDirectory: boolean;
   workingDirectory?: string;
+  copyEngineChats?: boolean; // see ProjectConfig
   layoutCount: number;
   hasKnowledge: boolean;
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
+  defaultAgent?: AgentId; // saved Agent new chats here start on
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
 
-The operator's Project list includes saved approval fields when set. Read
+The operator's Project list includes saved approval fields and the saved
+default Agent when set; an engine page's **Default for** reads that Agent to
+name the Projects that start on the engine. Read
 `GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
 including their last-used mode when the Project uses that setting.
 
@@ -924,6 +950,8 @@ interface SchedulerJob {
   schedule?: SchedulerSchedule;
   agent?: string;
   target?: SchedulerAutomationTarget; // runs in a conversation, any engine
+  projectId?: string;                  // alternative to a conversation target
+  projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off'; // read-only
   createdBy?: { userId: string };      // read-only
   consecutiveFailures?: number;        // read-only, derived from runs
   lastSuccessAt?: string;              // read-only
@@ -947,12 +975,13 @@ interface SchedulerLogEntry {
   output?: string;
   error?: string;
   state?: 'running' | 'completed' | 'failed' | 'indeterminate';
-  skipped?: 'late'; // a targeted occurrence recorded missed, not a failure
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy'; // recorded missed, or taken out of its chat's queue; not a failure
+  interrupted?: 'waiting' | 'working'; // Station restarted during it; state is 'indeterminate', not a failure
 }
 
 interface SchedulerEvent {
   event: 'job.started' | 'job.completed' | 'job.failed' | 'job.retrying'
-    | 'job.deferred' | 'job.missed' | 'monitor.observed' | 'monitor.actionable'
+    | 'job.deferred' | 'job.missed' | 'job.skipped' | 'job.interrupted' | 'monitor.observed' | 'monitor.actionable'
     | 'monitor.blocked' | 'monitor.terminal' | 'monitor.restarted' | 'monitor.resolved';
   job: string;
   provider?: string;
@@ -1034,8 +1063,6 @@ interface AppConfig {
   invokeModel: string;
   structureModel: string;
   runtime?: 'voltagent' | 'strands';
-  defaultMaxTurns?: number;
-  defaultMaxOutputTokens?: number;
   systemPrompt?: string;
   templateVariables?: TemplateVariable[];
   defaultChatFontSize?: number;
@@ -1300,6 +1327,19 @@ const copied = copyPluginIntegrations('/path/to/plugin', '/project/.station/inte
 console.log('installed integrations:', copied);
 ```
 
+### `gitCommand(env?: NodeJS.ProcessEnv): string`
+
+The git program to start with `env`: `git`. On a Mac whose only git is Apple's
+stand-in for the developer tools, it is `MISSING_GIT`, a path that does not
+exist, so starting it fails with `ENOENT` as on a computer without git and
+macOS opens no "install the command line developer tools" window. The tool
+folders are looked at on each call, so tools installed later in Apple's
+standard places are used without a restart. The first `git` on the search path
+that can be started decides, with links followed (`programAt(path)`): a link to
+the stand-in counts as the stand-in, and a relative folder doesn't count.
+Everything in Station that starts git names it through this function.
+`gitProgram(env)` is that program by its full path, except on Windows.
+
 ### `resolveGitInfo(hint?: string)`
 
 Resolves git metadata (root, branch, short hash, remote) from the current working directory or an optional hint path. Falls back through `process.argv` for bundled server environments.
@@ -1383,6 +1423,8 @@ interface MCPConnection {
   close: () => Promise<void>;
   disconnect: () => Promise<void>;
   isUsable?: () => boolean;
+  /** The server's current catalog; undefined while other work is under way. */
+  readTools?: (timeoutMs: number) => Promise<MCPToolInfo[] | undefined>;
 }
 
 interface MCPManagerOptions {

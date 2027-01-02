@@ -1,3 +1,4 @@
+import { taskQuestionTarget } from '@kontourai/station-contracts/task-memory';
 import { matchesTaskReviewFilter } from '@kontourai/station-contracts/task-review';
 import {
   useTaskMemoryQuery,
@@ -7,10 +8,7 @@ import {
 import { type ComponentProps, useState } from 'react';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
-import {
-  taskQuestionTarget,
-  type WorkFacts,
-} from '../../views/home/work-facts';
+import type { WorkFacts } from '../../views/home/work-facts';
 import {
   inboxReviewVersion,
   sameReviewArtifact,
@@ -210,7 +208,7 @@ export function TaskInboxAttention({
   const { item, now, chrome, isSnoozed, onSnoozeWake } = row;
   const reviewEnabled = useSurfaceVisibilityFlags().has('task-review');
   const [expanded, setExpanded] = useState(false);
-  const swipe = useSwipeActions(chrome === 'touch', {
+  const swipe = useSwipeActions(chrome === 'touch' && !row.selectedIds, {
     open: swipeOpen,
     onOpenChange: onSwipeOpenChange,
     triggerSelector: '.inbox-row__open',

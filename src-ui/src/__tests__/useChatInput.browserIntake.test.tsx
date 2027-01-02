@@ -29,7 +29,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useSkillsQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
-  useProviderCommandsQuery: () => ({ data: [] }),
+  useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
   useRunSkill: () => ({ mutateAsync: vi.fn() }),
   useSkillDetailReader: () => vi.fn(),
   agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],
@@ -75,11 +75,9 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
   useCancelMessage: () => vi.fn(),
 }));
 
+import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import {
-  CHAT_DRAFT_MAX_CHARS,
-  chatDraftsStore,
-} from '../contexts/chat-drafts-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { useChatInput } from '../hooks/useChatInput';
 import { requestConversationFileIntake } from '../lib/conversation-file-intake';
@@ -349,11 +347,11 @@ test.each([
 
 test('a full saved draft refuses both the image and context without truncation', async () => {
   const { result } = renderIntake();
-  const input = 'x'.repeat(CHAT_DRAFT_MAX_CHARS);
+  const input = 'x'.repeat(CHAT_INPUT_MAX_CHARS);
   act(() => result.current.chat.handleInputChange(input));
   expect(await attach(result.current.begin)).toEqual(
     expect.objectContaining({
-      message: 'The capture description does not fit in this draft.',
+      message: 'The capture description does not fit in this message.',
     }),
   );
   expect(activeChatsStore.getSnapshot()[CHAT]!.input).toBe(input);

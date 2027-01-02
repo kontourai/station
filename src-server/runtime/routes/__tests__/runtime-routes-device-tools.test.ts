@@ -14,7 +14,7 @@
  * a read-only credential by the pairing scope.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -22,11 +22,15 @@ import { join } from 'node:path';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   pairingScopePresetString,
+  STATION_CONNECTION_REFUSED_CODE,
 } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  removeTempDirs,
+  trackTempDirs,
+} from '../../../__test-utils__/temp-dirs.js';
 import { observedConfinementRecord } from '../../../security/confinement/confinement-provider.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
@@ -41,6 +45,27 @@ import {
   revokeStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
 
 /** Every host tool invocation the tools service asked for. */
 const toolCalls: { tool: string; args: string[] }[] = vi.hoisted(() => []);
@@ -174,8 +199,7 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
     else process.env[HUB_ENV] = originalHub;
     for (const server of servers.splice(0))
       await new Promise((resolve) => server.close(resolve));
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   function pair(
@@ -298,7 +322,7 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
             }
           : {}),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
@@ -408,16 +432,29 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
       },
       LOOPBACK,
     );
-    const delegated = await app.request(
-      actions,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${delegation.credential}`, ...json },
-        body: dark,
-      },
-      REMOTE,
-    );
-    // Agent-originated: the station-control token and a delegation device.
+    const asStation = () =>
+      app.request(
+        actions,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${delegation.credential}`,
+            ...json,
+          },
+          body: dark,
+        },
+        REMOTE,
+      );
+    const stoppedAtGate = await asStation();
+    expect(stoppedAtGate.status).toBe(403);
+    expect(await readJson(stoppedAtGate)).toMatchObject({
+      code: STATION_CONNECTION_REFUSED_CODE,
+    });
+    stationGate.open = true;
+    const delegated = await asStation();
+    stationGate.open = false;
+    // Agent-originated: the station-control token and, behind the gate, a
+    // delegation device.
     // #2377 slice A: no station-control tool reaches this route, so the
     // station-control authority guard refuses the internal token before the
     // route's own `principal-unresolved` refusal can run.

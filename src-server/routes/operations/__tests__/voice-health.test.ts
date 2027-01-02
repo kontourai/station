@@ -45,6 +45,15 @@ async function closesWithin(ws: WebSocket, timeoutMs = 200): Promise<boolean> {
   ]);
 }
 
+/** What a good ticket admits. */
+const ADMITTED = {
+  principalId: 'human:local:operator',
+  narrowed: false,
+  current: () => true,
+};
+const admitsValidTicket = (ticket: string) =>
+  ticket === 'valid-ticket' ? ADMITTED : undefined;
+
 describe('voice websocket health', () => {
   it('closes repeated public health upgrades without creating sessions', async () => {
     const voiceService = {
@@ -80,7 +89,7 @@ describe('voice websocket health', () => {
         path: '/',
         auth: {
           classifyPeer: vi.fn(() => 'remote'),
-          verifyCredential: vi.fn(() => false),
+          redeemTicket: vi.fn(() => undefined),
           authTimeoutMs: 20,
           maxAuthFailures: 1,
         },
@@ -123,7 +132,7 @@ describe('voice websocket health', () => {
       getActiveCount: vi.fn(() => 0),
     };
     const wss = attachVoiceWebSocket(0, voiceService as any, '127.0.0.1', {
-      verifyCredential: vi.fn(),
+      redeemTicket: vi.fn(),
       resolveCapability: () => undefined,
     });
     if (!wss) throw new Error('voice websocket was not created');
@@ -156,7 +165,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn((value: string) => value === 'valid-credential'),
+      redeemTicket: vi.fn(admitsValidTicket),
       authTimeoutMs: 100,
       maxAuthFailures: 1,
       limiter,
@@ -194,7 +203,7 @@ describe('voice websocket remote authentication', () => {
       JSON.stringify({
         type: 'auth',
         protocolVersion: 1,
-        credential: 'valid-credential',
+        credential: 'invalid-again',
       }),
     );
     const [limitedCode, limitedReason] = await once(limited, 'close');
@@ -210,7 +219,7 @@ describe('voice websocket remote authentication', () => {
       JSON.stringify({
         type: 'auth',
         protocolVersion: 1,
-        credential: 'valid-credential',
+        credential: 'valid-ticket',
       }),
     );
     await acknowledgement;
@@ -220,6 +229,165 @@ describe('voice websocket remote authentication', () => {
 
     recovered.close();
     await once(recovered, 'close');
+    await new Promise<void>((resolve) => wss.close(() => resolve()));
+  });
+
+  it('a ticketed session is asked again on every message, and closes once its request would be refused', async () => {
+    const voiceService = {
+      createSession: vi.fn(),
+      getActiveCount: vi.fn(() => 0),
+    };
+    let mayGoOn: () => boolean = () => true;
+    const current = vi.fn(async () => mayGoOn());
+    const wss = attachVoiceWebSocket(0, voiceService as any, '127.0.0.1', {
+      classifyPeer: () => 'remote',
+      redeemTicket: () => ({
+        principalId: 'human:local:operator',
+        narrowed: true,
+        current,
+      }),
+      authTimeoutMs: 1_000,
+    });
+    if (!wss) throw new Error('voice websocket was not created');
+    await once(wss, 'listening');
+    const address = wss.address();
+    if (!address || typeof address === 'string')
+      throw new Error('missing address');
+    const open = async () => {
+      const phone = new WebSocket(`ws://127.0.0.1:${address.port}`);
+      await once(phone, 'open');
+      const acknowledgement = once(phone, 'message');
+      phone.send(
+        JSON.stringify({
+          type: 'auth',
+          protocolVersion: 1,
+          credential: 'valid-ticket',
+        }),
+      );
+      await acknowledgement;
+      return phone;
+    };
+    const phone = await open();
+    await vi.waitFor(() =>
+      expect(voiceService.createSession).toHaveBeenCalledTimes(1),
+    );
+    expect(voiceService.createSession.mock.calls[0]![1]).toEqual({
+      principalId: 'human:local:operator',
+      narrowed: true,
+    });
+
+    // Control: while it is still current, a message keeps the session.
+    expect(current).toHaveBeenCalledTimes(1);
+    phone.send(JSON.stringify({ type: 'ping' }));
+    await vi.waitFor(() => expect(current).toHaveBeenCalledTimes(2));
+    expect(await closesWithin(phone)).toBe(false);
+
+    // Refused, and an answer that can't be had, both end it.
+    const other = await open();
+    for (const [socket, answer] of [
+      [phone, () => false],
+      [
+        other,
+        () => {
+          throw new Error('unreadable');
+        },
+      ],
+    ] as const) {
+      mayGoOn = answer;
+      const closed = once(socket, 'close');
+      socket.send(JSON.stringify({ type: 'ping' }));
+      const [code, reason] = await closed;
+      expect([code, reason.toString()]).toEqual([
+        4401,
+        'authentication_failed',
+      ]);
+    }
+    await new Promise<void>((resolve) => wss.close(() => resolve()));
+  });
+
+  it('a ticket whose request would be refused by now opens nothing, nor does one answered after the socket closed', async () => {
+    const voiceService = {
+      createSession: vi.fn(),
+      getActiveCount: vi.fn(() => 0),
+    };
+    let answer!: (current: boolean) => void;
+    const asked = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const wss = attachVoiceWebSocket(0, voiceService as any, '127.0.0.1', {
+      classifyPeer: () => 'remote',
+      redeemTicket: () => ({ ...ADMITTED, current: asked }),
+      authTimeoutMs: 2_000,
+    });
+    if (!wss) throw new Error('voice websocket was not created');
+    await once(wss, 'listening');
+    const address = wss.address();
+    if (!address || typeof address === 'string')
+      throw new Error('missing address');
+    const present = async () => {
+      const connection = once(wss, 'connection');
+      const ws = new WebSocket(`ws://127.0.0.1:${address.port}`);
+      const closed = once(ws, 'close');
+      await once(ws, 'open');
+      const [server] = await connection;
+      const before = asked.mock.calls.length;
+      ws.send(
+        JSON.stringify({
+          type: 'auth',
+          protocolVersion: 1,
+          credential: 'valid-ticket',
+        }),
+      );
+      await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(before + 1));
+      return { ws, server, closed };
+    };
+
+    const refused = await present();
+    answer(false);
+    const [code] = await refused.closed;
+    expect(code).toBe(4401);
+
+    const left = await present();
+    const serverClosed = once(left.server, 'close');
+    left.ws.close();
+    await Promise.all([left.closed, serverClosed]);
+    answer(true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(voiceService.createSession).not.toHaveBeenCalled();
+    await new Promise<void>((resolve) => wss.close(() => resolve()));
+  });
+
+  it('a device cookie on a loopback upgrade opens speech only', async () => {
+    const voiceService = {
+      createSession: vi.fn(),
+      getActiveCount: vi.fn(() => 0),
+    };
+    const redeemTicket = vi.fn(() => ADMITTED);
+    const wss = attachVoiceWebSocket(0, voiceService as any, '127.0.0.1', {
+      classifyPeer: () => 'loopback',
+      redeemTicket,
+    });
+    if (!wss) throw new Error('voice websocket was not created');
+    await once(wss, 'listening');
+    const address = wss.address();
+    if (!address || typeof address === 'string')
+      throw new Error('missing address');
+    const ws = new WebSocket(`ws://127.0.0.1:${address.port}`, {
+      headers: { Cookie: `station-device=${'o'.repeat(43)}` },
+    });
+    await once(ws, 'open');
+    await vi.waitFor(() =>
+      expect(voiceService.createSession).toHaveBeenCalledWith(
+        expect.anything(),
+        {},
+      ),
+    );
+    expect(redeemTicket).not.toHaveBeenCalled();
+    ws.close();
+    await once(ws, 'close');
     await new Promise<void>((resolve) => wss.close(() => resolve()));
   });
 
@@ -237,80 +405,6 @@ describe('voice websocket remote authentication', () => {
     expect(limiter.retryAfterSeconds('second-peer')).toBe(1);
   });
 
-  it('cannot allocate a voice session when credential verification resolves after close', async () => {
-    let resolveVerification: ((valid: boolean) => void) | undefined;
-    let verificationCalls = 0;
-    const verifyCredential = vi.fn(() => {
-      verificationCalls += 1;
-      if (verificationCalls === 1) {
-        return new Promise<boolean>((resolve) => {
-          resolveVerification = resolve;
-        });
-      }
-      return true;
-    });
-    const voiceService = {
-      createSession: vi.fn(),
-      getActiveCount: vi.fn(() => 0),
-    };
-    const auth = {
-      classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential,
-      authTimeoutMs: 500,
-      maxUnauthenticatedConnectionsPerPeer: 1,
-    };
-    const wss = attachVoiceWebSocket(
-      0,
-      voiceService as any,
-      '127.0.0.1',
-      auth as any,
-    );
-    if (!wss) throw new Error('voice websocket was not created');
-    await once(wss, 'listening');
-    const address = wss.address();
-    if (!address || typeof address === 'string')
-      throw new Error('missing address');
-    const url = `ws://127.0.0.1:${address.port}`;
-    const serverConnection = once(wss, 'connection');
-    const closing = new WebSocket(url);
-    await once(closing, 'open');
-    const [serverSocket] = await serverConnection;
-    closing.send(
-      JSON.stringify({
-        type: 'auth',
-        protocolVersion: 1,
-        credential: 'valid-credential',
-      }),
-    );
-    await vi.waitFor(() => expect(verifyCredential).toHaveBeenCalledTimes(1));
-    const serverClosed = once(serverSocket, 'close');
-    closing.close();
-    await Promise.all([once(closing, 'close'), serverClosed]);
-    resolveVerification?.(true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(voiceService.createSession).not.toHaveBeenCalled();
-
-    // Close cleanup also releases admission before the delayed verifier
-    // settles, so a replacement socket can begin authentication immediately.
-    const replacement = new WebSocket(url);
-    await once(replacement, 'open');
-    const acknowledgement = once(replacement, 'message');
-    replacement.send(
-      JSON.stringify({
-        type: 'auth',
-        protocolVersion: 1,
-        credential: 'valid-credential',
-      }),
-    );
-    await acknowledgement;
-    await vi.waitFor(() =>
-      expect(voiceService.createSession).toHaveBeenCalledTimes(1),
-    );
-    replacement.close();
-    await once(replacement, 'close');
-    await new Promise<void>((resolve) => wss.close(() => resolve()));
-  });
-
   it('preserves direct-loopback voice session creation', async () => {
     const voiceService = {
       createSession: vi.fn(),
@@ -318,7 +412,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'loopback'),
-      verifyCredential: vi.fn(() => false),
+      redeemTicket: vi.fn(() => undefined),
     };
     const wss = attachVoiceWebSocket(
       0,
@@ -345,7 +439,7 @@ describe('voice websocket remote authentication', () => {
     ws.close();
     await once(ws, 'close');
     await new Promise<void>((resolve) => wss.close(() => resolve()));
-    expect(auth.verifyCredential).not.toHaveBeenCalled();
+    expect(auth.redeemTicket).not.toHaveBeenCalled();
   });
 
   it('closes before creating a voice session when remote auth is absent', async () => {
@@ -355,7 +449,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => false),
+      redeemTicket: vi.fn(() => undefined),
       authTimeoutMs: 50,
       maxAuthFailures: 2,
     };
@@ -388,7 +482,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => true),
+      redeemTicket: vi.fn(() => ADMITTED),
       authTimeoutMs: 50,
       maxAuthFailures: 2,
     };
@@ -423,7 +517,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn((value: string) => value === 'valid-credential'),
+      redeemTicket: vi.fn(admitsValidTicket),
       authTimeoutMs: 50,
       maxAuthFailures: 2,
     };
@@ -446,7 +540,7 @@ describe('voice websocket remote authentication', () => {
       JSON.stringify({
         type: 'auth',
         protocolVersion: 1,
-        credential: 'valid-credential',
+        credential: 'valid-ticket',
       }),
     );
     const [rawAcknowledgement] = await acknowledgement;
@@ -471,7 +565,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => false),
+      redeemTicket: vi.fn(() => undefined),
       authTimeoutMs: 100,
       maxAuthFailures: 1,
     };
@@ -497,14 +591,14 @@ describe('voice websocket remote authentication', () => {
     expect(voiceService.createSession).not.toHaveBeenCalled();
   });
 
-  it('rejects oversized auth frames before credential verification', async () => {
+  it('rejects oversized auth frames before trying the ticket', async () => {
     const voiceService = {
       createSession: vi.fn(),
       getActiveCount: vi.fn(() => 0),
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => true),
+      redeemTicket: vi.fn(() => ADMITTED),
       authTimeoutMs: 100,
       maxAuthFrameBytes: 8,
       maxAuthFailures: 2,
@@ -530,7 +624,7 @@ describe('voice websocket remote authentication', () => {
     await new Promise<void>((resolve) => wss.close(() => resolve()));
     expect(code).toBe(4409);
     expect(reason.toString()).toBe('authentication_frame_too_large');
-    expect(auth.verifyCredential).not.toHaveBeenCalled();
+    expect(auth.redeemTicket).not.toHaveBeenCalled();
     expect(voiceService.createSession).not.toHaveBeenCalled();
   });
 
@@ -541,7 +635,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => true),
+      redeemTicket: vi.fn(() => ADMITTED),
       authTimeoutMs: 100,
       maxAuthFrameBytes: 64,
       maxPayloadBytes: 128,
@@ -564,7 +658,7 @@ describe('voice websocket remote authentication', () => {
 
     await new Promise<void>((resolve) => wss.close(() => resolve()));
     expect(code).toBe(1009);
-    expect(auth.verifyCredential).not.toHaveBeenCalled();
+    expect(auth.redeemTicket).not.toHaveBeenCalled();
     expect(voiceService.createSession).not.toHaveBeenCalled();
   });
 
@@ -575,7 +669,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn((value: string) => value === 'valid-credential'),
+      redeemTicket: vi.fn(admitsValidTicket),
       authTimeoutMs: 500,
       maxUnauthenticatedConnections: 2,
       maxUnauthenticatedConnectionsPerPeer: 1,
@@ -610,7 +704,7 @@ describe('voice websocket remote authentication', () => {
       JSON.stringify({
         type: 'auth',
         protocolVersion: 1,
-        credential: 'valid-credential',
+        credential: 'valid-ticket',
       }),
     );
     await acknowledgement;
@@ -627,7 +721,7 @@ describe('voice websocket remote authentication', () => {
       JSON.stringify({
         type: 'auth',
         protocolVersion: 1,
-        credential: 'valid-credential',
+        credential: 'valid-ticket',
       }),
     );
     await secondAcknowledgement;
@@ -649,7 +743,7 @@ describe('voice websocket remote authentication', () => {
     };
     const auth = {
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => false),
+      redeemTicket: vi.fn(() => undefined),
       authTimeoutMs: 500,
       maxUnauthenticatedConnections: 1,
       maxUnauthenticatedConnectionsPerPeer: 2,
@@ -725,7 +819,7 @@ describe('voice websocket browser origin on the credential-free loopback path', 
     const audit = vi.fn();
     // Real peer classification: the test client connects over 127.0.0.1.
     const auth = {
-      verifyCredential: vi.fn(() => false),
+      redeemTicket: vi.fn(() => undefined),
       audit,
       ...authOverrides,
     };
@@ -784,7 +878,7 @@ describe('voice websocket browser origin on the credential-free loopback path', 
     expect(voiceService.createSession).toHaveBeenCalledWith(expect.anything(), {
       agentSlug: 'station-voice',
     });
-    expect(auth.verifyCredential).not.toHaveBeenCalled();
+    expect(auth.redeemTicket).not.toHaveBeenCalled();
   });
 
   it.each([UI_ORIGIN, `http://localhost:${SERVER_PORT}`, 'tauri://localhost'])(
@@ -830,13 +924,13 @@ describe('voice websocket browser origin on the credential-free loopback path', 
     const { voiceService, auth, port, connection, close } = await startVoice({
       browserOrigins,
       classifyPeer: vi.fn(() => 'remote'),
-      verifyCredential: vi.fn(() => true),
+      redeemTicket: vi.fn(() => ADMITTED),
     });
     const outcome = await refusedUpgradeOutcome(port, 'https://evil.example');
     await close();
     expect(outcome).toBe('Unexpected server response: 403');
     expect(connection).not.toHaveBeenCalled();
-    expect(auth.verifyCredential).not.toHaveBeenCalled();
+    expect(auth.redeemTicket).not.toHaveBeenCalled();
     expect(voiceService.createSession).not.toHaveBeenCalled();
   });
 
@@ -856,13 +950,13 @@ describe('voice websocket browser origin on the credential-free loopback path', 
         await startVoice({
           browserOrigins: withAdded,
           classifyPeer: vi.fn(() => 'remote'),
-          verifyCredential: vi.fn(() => true),
+          redeemTicket: vi.fn(() => ADMITTED),
         });
       const outcome = await refusedUpgradeOutcome(port, ADDED);
       await close();
       expect(outcome).toBe('Unexpected server response: 403');
       expect(connection).not.toHaveBeenCalled();
-      expect(auth.verifyCredential).not.toHaveBeenCalled();
+      expect(auth.redeemTicket).not.toHaveBeenCalled();
       expect(voiceService.createSession).not.toHaveBeenCalled();
       expect(audit).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -889,7 +983,7 @@ describe('voice websocket browser origin on the credential-free loopback path', 
           await startVoice({
             browserOrigins: removable,
             classifyPeer: vi.fn(() => peerClass),
-            verifyCredential: vi.fn(() => true),
+            redeemTicket: vi.fn(() => ADMITTED),
           });
         const whileAdded = await refusedUpgradeOutcome(port, ADDED);
         added = [];
@@ -898,7 +992,7 @@ describe('voice websocket browser origin on the credential-free loopback path', 
         expect(whileAdded).toBe('Unexpected server response: 403');
         expect(afterRemoval).toBe('Unexpected server response: 403');
         expect(connection).not.toHaveBeenCalled();
-        expect(auth.verifyCredential).not.toHaveBeenCalled();
+        expect(auth.redeemTicket).not.toHaveBeenCalled();
         expect(voiceService.createSession).not.toHaveBeenCalled();
       },
     );
@@ -928,7 +1022,7 @@ describe('voice websocket browser origin on the credential-free loopback path', 
         const { voiceService, auth, port, close } = await startVoice({
           browserOrigins: withAdded,
           classifyPeer: vi.fn(() => 'remote'),
-          verifyCredential: vi.fn(() => true),
+          redeemTicket: vi.fn(() => ADMITTED),
         });
         const ws = new WebSocket(
           `ws://127.0.0.1:${port}/?agent=station-voice`,
@@ -939,16 +1033,14 @@ describe('voice websocket browser origin on the credential-free loopback path', 
           JSON.stringify({
             type: 'auth',
             protocolVersion: 1,
-            credential: 'a-valid-credential',
+            credential: 'a-valid-ticket',
           }),
         );
         await once(ws, 'message');
         ws.close();
         await once(ws, 'close');
         await close();
-        expect(auth.verifyCredential).toHaveBeenCalledWith(
-          'a-valid-credential',
-        );
+        expect(auth.redeemTicket).toHaveBeenCalledWith('a-valid-ticket');
         expect(voiceService.createSession).toHaveBeenCalledTimes(1);
       },
     );

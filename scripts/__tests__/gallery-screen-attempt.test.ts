@@ -6,14 +6,19 @@ import type {
 } from '../../tests/helpers/gallery-app-error-state';
 import {
   type AttemptOutcome,
+  appErrorSummary,
   attemptScreen,
   captureScreen,
   captureScreens,
   createRetryBudget,
+  failedScreenFields,
+  MAX_LOST_FILE_CAPTURES,
   MAX_SECOND_CAPTURES,
   MAX_SETTLE_WINDOW_MS,
   readSettleWindow,
+  requireEveryScreen,
   type ScreenAttemptPorts,
+  withLostFiles,
 } from '../../tests/helpers/gallery-screen-attempt';
 
 // The per-screen order the Gallery capture runs (tests/screenshots.spec.ts is
@@ -44,6 +49,7 @@ function fakePorts(
     failedRequests?: FailedRequestRecord[];
     controls?: ControlBox[][];
     stepError?: string;
+    leaveError?: string;
     cleanupError?: string;
     settleWindowMs?: number;
     auditMs?: number;
@@ -81,6 +87,10 @@ function fakePorts(
     },
     fallbackScreenshot: async () => {
       calls.push('fallback');
+    },
+    leavePage: async () => {
+      calls.push('leave-page');
+      if (options.leaveError) throw new Error(options.leaveError);
     },
     cleanup: async () => {
       calls.push('cleanup');
@@ -130,7 +140,7 @@ describe('one attempt', () => {
       ).toThrow(/integer from 1 to 5000/);
   });
 
-  it('checks for a surface before the photo and after the audit, then cleans up', async () => {
+  it('checks for a surface before the photo and after the audit, then leaves the page and cleans up', async () => {
     const { ports, calls } = fakePorts();
     const outcome = await attemptScreen(ports);
     expect(outcome.ok).toBe(true);
@@ -144,6 +154,7 @@ describe('one attempt', () => {
       'controls',
       'surfaces',
       'after-audit',
+      'leave-page',
       'cleanup',
     ]);
     if (outcome.ok)
@@ -170,8 +181,35 @@ describe('one attempt', () => {
     });
     expect(calls).not.toContain('screenshot');
     expect(calls).not.toContain('audit');
-    expect(calls).toContain('fallback');
+    // The failed state is photographed before the page is left.
+    expect(calls.slice(-3)).toEqual(['fallback', 'leave-page', 'cleanup']);
+  });
+
+  it('cleans up even when the page cannot be left', async () => {
+    const { ports, calls } = fakePorts({ leaveError: 'page crashed' });
+    await expect(attemptScreen(ports)).rejects.toThrow('page crashed');
     expect(calls.at(-1)).toBe('cleanup');
+  });
+
+  it('fails a screen whose cleanup fails, and keeps what went wrong before it', async () => {
+    const { ports, calls } = fakePorts({ cleanupError: 'room still there' });
+    expect(await attemptScreen(ports)).toEqual({
+      ok: false,
+      message: 'cleanup failed: room still there',
+      appError: null,
+      photoTaken: true,
+      cleanupError: 'cleanup failed: room still there',
+    });
+    expect(calls.slice(-2)).toEqual(['leave-page', 'cleanup']);
+    const both = fakePorts({
+      stepError: 'no Send button',
+      cleanupError: 'room still there',
+    });
+    expect(await attemptScreen(both.ports)).toMatchObject({
+      ok: false,
+      message: 'no Send button',
+      cleanupError: 'cleanup failed: room still there',
+    });
   });
 
   it('fails a surface that appeared after the photo and keeps the photo', async () => {
@@ -224,7 +262,9 @@ const passed: Outcome = {
   controlsAfterPhoto: { changed: false, added: [], removed: [], omitted: 0 },
   controlMovement: { compared: 0, moved: 0, largest: null },
 };
-const surfaceFailure = (failedRequests: FailedRequestRecord[]): Outcome => ({
+const surfaceFailure = (
+  failedRequests: FailedRequestRecord[],
+): Extract<Outcome, { ok: false }> => ({
   ok: false,
   message: 'identity',
   appError: {
@@ -351,10 +391,258 @@ describe('the second capture', () => {
     ]);
   });
 
-  it('lets a first attempt that throws propagate, as before', async () => {
-    await expect(run([new Error('cleanup failed')])).rejects.toThrow(
-      'cleanup failed',
+  it('reports a failed cleanup after the failure before it, and does not capture that screen again', async () => {
+    const { result, attempts } = await run([
+      {
+        ...surfaceFailure([chunkFailure]),
+        cleanupError: 'cleanup failed: room still there',
+      },
+      passed,
+    ]);
+    expect(attempts).toEqual([1]);
+    expect(result.final.ok).toBe(false);
+    expect(result.errorLines).toEqual([
+      'identity',
+      'cleanup failed: room still there',
+    ]);
+  });
+
+  it('lets a first attempt that throws propagate: its page could not be left', async () => {
+    await expect(run([new Error('page crashed')])).rejects.toThrow(
+      'page crashed',
     );
+  });
+});
+
+describe("a screen that comes up without one of Station's own files", () => {
+  const file = {
+    path: '/assets/HeaderBreadcrumb-DDGWUae_.js',
+    error: 'net::ERR_ABORTED',
+  };
+  /** Runs one screen whose attempts lose these files. */
+  const run = async (
+    losses: Array<(typeof file)[]>,
+    budget = createRetryBudget(MAX_LOST_FILE_CAPTURES),
+  ) => {
+    const log: string[] = [];
+    let attempts = 0;
+    const result = await captureScreen(
+      'room',
+      async (n) => {
+        attempts++;
+        const { ports } = fakePorts();
+        const evidence = ports.evidence();
+        return attemptScreen({
+          ...ports,
+          evidence: () => ({ ...evidence, lostOwnFiles: losses[n - 1] ?? [] }),
+        });
+      },
+      createRetryBudget(),
+      { keepFirstImage: () => 'transients/room.png', log: (l) => log.push(l) },
+      budget,
+    );
+    const audit = result.final.ok
+      ? withLostFiles<{ findings: { identity: string; detail: string }[] }>(
+          result.final.audit,
+          result as never,
+        )
+      : null;
+    return {
+      result,
+      attempts,
+      log,
+      findings: audit?.findings.map(({ identity }) => identity),
+      details: audit?.findings.map(({ detail }) => detail),
+    };
+  };
+  const style = { path: '/assets/index-abcdefgh.css', error: 'HTTP 404' };
+
+  it('is captured once more, and passes with a note when the file comes', async () => {
+    const { result, attempts, log, findings } = await run([[file], []]);
+    expect(attempts).toBe(2);
+    expect(result.final.ok).toBe(true);
+    expect(findings).toEqual([]);
+    expect(result.record).toBeNull();
+    expect(result.lostFiles).toEqual({
+      screen: 'room',
+      files: [file],
+      secondFiles: [],
+      firstFile: 'transients/room.png',
+      second: 'passed',
+    });
+    expect(log).toEqual([
+      "::warning title=Gallery lost one of Station's files::room came up without HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); fine on the second capture",
+    ]);
+  });
+
+  it('has a finding with the name when the file is lost again', async () => {
+    const { result, attempts, findings } = await run([[file], [file]]);
+    expect(attempts).toBe(2);
+    expect(result.final.ok).toBe(true);
+    expect(result.lostFiles?.second).toBe('lost-again');
+    expect(findings).toEqual(['lost-file:/assets/HeaderBreadcrumb-<hash>.js']);
+  });
+
+  it('reports another file that only the second capture lost, and not the first', async () => {
+    const { result, findings, details, log } = await run([[file], [style]]);
+    expect(result.lostFiles).toMatchObject({
+      files: [file],
+      secondFiles: [style],
+      second: 'lost-other',
+    });
+    expect(findings).toEqual(['lost-file:/assets/index-<hash>.css']);
+    expect(details).toEqual([
+      "one of Station's own files did not load, on the second capture alone (HTTP 404)",
+    ]);
+    expect(log[0]).toContain(
+      'came up without HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); lost only on the second capture: index-<hash>.css (HTTP 404)',
+    );
+    expect(log[0]).not.toContain('both captures');
+  });
+
+  it('tells a file lost twice from one lost the second time alone', async () => {
+    const { result, findings, details, log } = await run([
+      [file],
+      [file, style],
+    ]);
+    expect(result.lostFiles).toMatchObject({
+      files: [file],
+      secondFiles: [file, style],
+      second: 'lost-again',
+    });
+    expect(findings).toEqual([
+      'lost-file:/assets/HeaderBreadcrumb-<hash>.js',
+      'lost-file:/assets/index-<hash>.css',
+    ]);
+    expect(details).toEqual([
+      "one of Station's own files did not load, on both captures (net::ERR_ABORTED)",
+      "one of Station's own files did not load, on the second capture alone (HTTP 404)",
+    ]);
+    expect(log[0]).toContain(
+      'lost on both captures: HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); lost only on the second capture: index-<hash>.css (HTTP 404)',
+    );
+  });
+
+  it('compares exact files, not names without their hash', async () => {
+    const twin = { ...file, path: '/assets/HeaderBreadcrumb-abcdefgh.js' };
+    const other = await run([[file], [twin]]);
+    expect(other.result.lostFiles?.second).toBe('lost-other');
+    expect(other.details?.[0]).toContain('on the second capture alone');
+    // Two files of one name are one finding, which says both.
+    const both = await run([[file], [file, twin]]);
+    expect(both.findings).toEqual([
+      'lost-file:/assets/HeaderBreadcrumb-<hash>.js',
+    ]);
+    expect(both.details?.[0]).toContain(
+      'on both captures (net::ERR_ABORTED); on the second capture alone (net::ERR_ABORTED)',
+    );
+  });
+
+  /** An error surface with a lost chunk, then a screen that comes up. */
+  const afterAppError = async (
+    first: (typeof file)[],
+    second: (typeof file)[],
+  ) => {
+    const log: string[] = [];
+    const attempts: number[] = [];
+    const result = await captureScreen(
+      'room',
+      async (n) => {
+        attempts.push(n);
+        const { ports } = fakePorts(
+          n === 1 ? { surfaces: [row], failedRequests: [chunkFailure] } : {},
+        );
+        const evidence = ports.evidence();
+        return attemptScreen({
+          ...ports,
+          evidence: () => ({
+            ...evidence,
+            lostOwnFiles: n === 1 ? first : second,
+          }),
+        });
+      },
+      createRetryBudget(),
+      { keepFirstImage: () => 'transients/room.png', log: (l) => log.push(l) },
+    );
+    if (!result.final.ok) throw new Error('the second capture came up');
+    const { findings } = withLostFiles<{ findings: { identity: string }[] }>(
+      result.final.audit,
+      result as never,
+    );
+    return {
+      result,
+      attempts,
+      log,
+      findings: findings.map(({ identity }) => identity),
+    };
+  };
+
+  it('reports a file still lost after an app error, and takes no third capture', async () => {
+    const { result, attempts, log, findings } = await afterAppError(
+      [file],
+      [file],
+    );
+    expect(attempts).toEqual([1, 2]);
+    expect(result.record?.second).toBe('passed');
+    expect(result.lostFiles).toEqual({
+      screen: 'room',
+      files: [file],
+      secondFiles: [file],
+      firstFile: 'transients/room.png',
+      second: 'lost-again',
+    });
+    expect(findings).toEqual(['lost-file:/assets/HeaderBreadcrumb-<hash>.js']);
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatch(
+      /^::warning title=Gallery lost one of Station's files::room came up on its second capture after app-error-surface: /,
+    );
+    expect(log[0]).toContain('lost on both captures: HeaderBreadcrumb');
+  });
+
+  it('reports another file lost after an app error, and none when all came', async () => {
+    const other = await afterAppError([file], [style]);
+    expect(other.attempts).toEqual([1, 2]);
+    expect(other.result.lostFiles?.second).toBe('lost-other');
+    expect(other.findings).toEqual(['lost-file:/assets/index-<hash>.css']);
+    const whole = await afterAppError([file], []);
+    expect(whole.result.lostFiles).toBeUndefined();
+    expect(whole.findings).toEqual([]);
+    expect(whole.log[0]).toMatch(
+      /^::warning title=Gallery transient app error::/,
+    );
+  });
+
+  it('is not counted as passed in the line on app errors', async () => {
+    const short = (await afterAppError([file], [file])).result;
+    const whole = (await afterAppError([file], [])).result;
+    const records = [
+      { ...whole.record!, screen: 'home' },
+      { ...short.record!, screen: 'room' },
+      { screen: 'task', second: 'app-error-surface' as const },
+      { screen: 'chat', second: 'budget-exhausted' as const },
+    ];
+    expect(appErrorSummary(records, [short.lostFiles!])).toBe(
+      "Gallery app error surfaces with a failed chunk request: 4 screen(s); 1 passed a second capture (transient), 1 came up on it without one of Station's own files (a finding), 1 failed it, 1 not captured again (budget of 5).",
+    );
+    expect(appErrorSummary([], [short.lostFiles!])).toBeNull();
+  });
+
+  it('is captured once when nothing was lost', async () => {
+    const { result, attempts, log } = await run([[]]);
+    expect(attempts).toBe(1);
+    expect(result.lostFiles).toBeUndefined();
+    expect(log).toEqual([]);
+  });
+
+  it('keeps the first capture, with a note, once the limit is used up', async () => {
+    const budget = createRetryBudget(1);
+    await run([[file], []], budget);
+    const { result, attempts, findings, log } = await run([[file]], budget);
+    expect(attempts).toBe(1);
+    expect(result.final.ok).toBe(true);
+    expect(result.lostFiles?.second).toBe('budget-exhausted');
+    expect(findings).toEqual([]);
+    expect(log[0]).toContain('not captured again (1 this run)');
   });
 });
 
@@ -365,15 +653,25 @@ describe('every screen of a run', () => {
       name: string;
       afterAudit?: (page: string) => Promise<void>;
     }>,
-    options: { firstFails?: boolean; captureThrows?: string } = {},
+    options: {
+      firstFails?: boolean;
+      cleanupFails?: string;
+      pageStuck?: string;
+      hangs?: { screen: string; at: 'capture' | 'leavePage' | 'cleanup' };
+    } = {},
   ) {
     const events: string[] = [];
     const results = new Map<
       string,
       Awaited<ReturnType<typeof captureScreen>>
     >();
+    const hang = async (screen: string, at: string) => {
+      if (options.hangs?.screen === screen && options.hangs.at === at)
+        await new Promise(() => {});
+    };
     const run = captureScreens('the-page', screens, {
       failedRequests: { reset: () => {} },
+      ...(options.hangs ? { attemptLimitMs: 50 } : {}),
       ports: (screen, attempt) => {
         const fail = options.firstFails && attempt === 1;
         const { ports } = fakePorts({
@@ -385,12 +683,18 @@ describe('every screen of a run', () => {
           ...rest,
           capture: async (photo) => {
             events.push(`${screen.name} attempt ${attempt}`);
-            if (options.captureThrows === screen.name) throw new Error('boom');
+            await hang(screen.name, 'capture');
             await photo();
           },
+          leavePage: async () => {
+            if (options.pageStuck === screen.name)
+              throw new Error('page crashed');
+            await hang(screen.name, 'leavePage');
+          },
           cleanup: async () => {
-            if (options.captureThrows === screen.name)
-              throw new Error('cleanup failed');
+            if (options.cleanupFails === screen.name)
+              throw new Error('room still there');
+            await hang(screen.name, 'cleanup');
           },
         };
       },
@@ -449,12 +753,115 @@ describe('every screen of a run', () => {
     });
   });
 
-  it('finishes a screen whose first attempt throws, and stops there', async () => {
+  it('keeps every other result when one cleanup fails', async () => {
+    const { run, events, results } = await runScreens(
+      [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+      { cleanupFails: 'b' },
+    );
+    await run;
+    expect([...results].map(([name, { final }]) => [name, final.ok])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['c', true],
+    ]);
+    expect(results.get('b')?.errorLines).toEqual([
+      'cleanup failed: room still there',
+    ]);
+    expect(events.at(-1)).toBe('finish c');
+  });
+
+  it('ends the run red, naming the screen whose cleanup failed', async () => {
+    const names = ['a', 'b', 'c'];
+    const verdict = async (cleanupFails?: string) => {
+      const { run, results } = await runScreens(
+        names.map((name) => ({ name })),
+        { cleanupFails },
+      );
+      await run;
+      const logged: string[] = [];
+      const shots = [...results].map(([name, result]) => ({
+        screen: { name },
+        ...(result.final.ok
+          ? { ok: true }
+          : failedScreenFields(result, ['a console line'])),
+      }));
+      return {
+        logged,
+        end: () =>
+          requireEveryScreen(shots, names.length, (line) => logged.push(line)),
+      };
+    };
+    const red = await verdict('b');
+    expect(red.end).toThrow(
+      '2 of 3 did; failed: b: cleanup failed: room still there',
+    );
+    expect(red.logged).toEqual(['b: cleanup failed: room still there']);
+    const green = await verdict();
+    expect(green.end).not.toThrow();
+    expect(green.logged).toEqual([]);
+  });
+
+  it('names the app files a failed screen did not get, with no error surface', async () => {
+    const { ports } = fakePorts({ failedRequests: [chunkFailure] });
+    const outcome = await attemptScreen({
+      ...ports,
+      capture: async () => {
+        throw new Error('three icons are empty');
+      },
+    });
+    const lost = `${chunkFailure.path} ${chunkFailure.errorText}`;
+    expect(outcome).toMatchObject({
+      ok: false,
+      message: 'three icons are empty',
+      lostFiles: [lost],
+    });
+    expect(() =>
+      requireEveryScreen(
+        [
+          {
+            screen: { name: 'a' },
+            ok: false,
+            error: 'three icons are empty',
+            lostFiles: [lost],
+          },
+        ],
+        1,
+        () => {},
+      ),
+    ).toThrow(`a: three icons are empty (did not load: ${lost})`);
+  });
+
+  it('ends the run red when a selected screen left no result', () => {
+    expect(() =>
+      requireEveryScreen([{ screen: { name: 'a' }, ok: true }], 2, () => {}),
+    ).toThrow('1 of 2 did; failed: none recorded');
+  });
+
+  it.each([
+    ['capture', 'being captured'],
+    ['leavePage', 'leaving its page'],
+    ['cleanup', 'running its cleanup'],
+  ] as const)(
+    'stops a screen that hangs in its %s, and names it',
+    async (at, doing) => {
+      const { run, events, results } = await runScreens(
+        [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        { hangs: { screen: 'b', at } },
+      );
+      await expect(run).rejects.toThrow(
+        `Gallery screen "b" was still ${doing} after 0.05 s`,
+      );
+      expect([...results.keys()]).toEqual(['a']);
+      expect(events.at(-1)).toBe('finish b');
+    },
+  );
+
+  it('finishes a screen whose page cannot be left, and stops there', async () => {
     const { run, events } = await runScreens(
       [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
-      { captureThrows: 'b' },
+      { pageStuck: 'b' },
     );
-    await expect(run).rejects.toThrow('cleanup failed');
+    await expect(run).rejects.toThrow('page crashed');
     expect(events).toEqual([
       'start a',
       'a attempt 1',

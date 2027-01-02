@@ -1,3 +1,8 @@
+import {
+  isDocumentVisible,
+  subscribeDocumentVisibility,
+} from '../lib/documentVisibility';
+import { mayReachStation } from '../lib/stationOnline';
 import { ROUTE_PRELOADS } from './AppViewContent';
 import { onIdle } from './after-home-paint';
 import { resolveViewFromPath } from './routing';
@@ -36,16 +41,26 @@ let warming = false;
  * the chunks' evaluation never lands as one long task in front of the
  * person's next press. Skipped offline and when the browser asks to save
  * data; a pointer or focus on a row still warms that one destination.
+ * Paused while the tab is hidden: the browser shares a few connections between
+ * all tabs of one Station, and the tab in use needs them.
  */
 export function warmDestinations(): void {
   const connection = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection;
-  if (warming || !navigator.onLine || connection?.saveData) return;
+  if (warming || !mayReachStation() || connection?.saveData) return;
   warming = true;
   // In the sidebar's order.
   const destinations = Object.values(ROUTE_PRELOADS);
   const warm = (index: number) => {
+    if (!isDocumentVisible()) {
+      const stop = subscribeDocumentVisibility(() => {
+        if (!isDocumentVisible()) return;
+        stop();
+        onIdle(() => warm(index));
+      });
+      return;
+    }
     if (index < destinations.length)
       void preload(destinations[index]).then(() =>
         onIdle(() => warm(index + 1)),

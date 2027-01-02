@@ -1,10 +1,11 @@
+import { constants } from 'node:buffer';
 import type { ProviderSendTurnInput } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
 import { APICallError } from 'ai';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   INTERNAL_TURN_CORRELATION_HEADER,
   readAuthorizedTurnCorrelationHandoff,
@@ -12,6 +13,7 @@ import {
   readSkillExperienceRelayContext,
   runWithAuthorizedTurnCorrelation,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
+import { isOutwardSafeTurnFailureText } from '../../runtime/conversation/chat-error-marker.js';
 import {
   outwardTurnFailureText,
   writeSSEError,
@@ -28,6 +30,12 @@ import {
   STATION_AGENT_STREAM_STALL_TIMEOUT_MS,
   StationAgentAdapter,
 } from '../adapters/station-agent-adapter.js';
+
+// Node freezes its string limit. Give these tests a local, writable copy.
+vi.mock(import('node:buffer'), async (importOriginal) => {
+  const buffer = await importOriginal();
+  return { ...buffer, constants: { ...buffer.constants } };
+});
 
 vi.mock('../../telemetry/metrics.js', () => ({
   approvalDuration: { record: vi.fn() },
@@ -116,6 +124,22 @@ describe('mapStationAgentStreamEvent — tool-result relay (station#3113, #3117)
       error: reason,
       policyDenied: true,
     });
+  });
+
+  test('a tool that answered with an MCP error is recorded as failed, with its answer kept', () => {
+    const output = {
+      content: [{ type: 'text', text: '{"code":"worktree_unavailable"}' }],
+      isError: true,
+    };
+    const result = { type: 'tool-result', toolCallId: 'call-1', toolName: 'x' };
+    expect(run({ ...result, output })[0]).toMatchObject({
+      method: 'tool.completed',
+      status: 'error',
+      output,
+    });
+    expect(
+      run({ ...result, output: { ...output, isError: false } })[0],
+    ).toMatchObject({ status: 'success' });
   });
 
   // archive#3117's original complaint: the relay used to substitute its OWN
@@ -2839,6 +2863,70 @@ describe('StationAgentAdapter', () => {
     ]);
   });
 
+  const prefix = 'data: {"type":"text-delta","text":"';
+  const suffix = '"}\n\ndata: [DONE]\n\n';
+  test.each([
+    { name: 'exact limit', chunks: ['🙂', suffix], terminal: 'turn.completed' },
+    {
+      name: 'overflow on the terminating read',
+      chunks: ['🙂x', suffix],
+      terminal: 'runtime.error',
+    },
+    {
+      name: 'unterminated overflow',
+      chunks: ['x'.repeat(suffix.length + 3)],
+      terminal: 'runtime.error',
+    },
+  ])(
+    'checks the full decoded read before relay dispatch: $name',
+    async ({ chunks, terminal }) => {
+      const original = constants.MAX_STRING_LENGTH;
+      const adapter = new StationAgentAdapter({
+        apiBase: 'http://127.0.0.1:0',
+        hasAgent: () => true,
+        ...approvalDeps(),
+        fetch: async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                for (const chunk of [`: ping\n${prefix}`, ...chunks]) {
+                  controller.enqueue(Buffer.from(chunk));
+                }
+                controller.close();
+              },
+            }),
+          ),
+      });
+      const threadId = 'relay-limit';
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      try {
+        constants.MAX_STRING_LENGTH =
+          prefix.length + '🙂'.length + suffix.length;
+        await adapter.startSession({
+          threadId,
+          provider: 'station-agent',
+          metadata: { agentId: 'reviewer' },
+        });
+        await adapter.sendTurn({ threadId, input: 'go' });
+        const events = await nextEvents(iterator, 6);
+        if (terminal === 'turn.completed') {
+          expect(events[5]).toMatchObject({
+            method: terminal,
+            outputText: '🙂',
+          });
+        } else {
+          expect(events[4]).toMatchObject({
+            method: terminal,
+            code: 'station_agent_turn_unavailable',
+          });
+        }
+      } finally {
+        constants.MAX_STRING_LENGTH = original;
+        await adapter.stopAll();
+      }
+    },
+  );
+
   // archive#1207 — the production trigger is managed chat, which runs
   // through orchestration: before this fix, a silent stall on
   // the inner /chat bridge stream (server crash, dropped connection, no
@@ -3131,6 +3219,44 @@ describe('StationAgentAdapter — inner /chat error frame becomes a classified r
         details: { httpStatus: 429 },
       });
       expect(error?.message).toBe(outwardTurnFailureText(upstream));
+      expect(JSON.stringify(events)).not.toContain(SECRET);
+    },
+  );
+
+  test.each([
+    ['in the middle of its answer', 200, 'UND_ERR_SOCKET'],
+    ['before it answered', undefined, 'ECONNREFUSED'],
+  ])(
+    'a provider that went away %s is named as the reason, live and after a reload',
+    async (_when, statusCode, code) => {
+      const upstream = new APICallError({
+        message: SECRET,
+        url: 'http://127.0.0.1:11434/v1/chat/completions',
+        requestBodyValues: {},
+        statusCode,
+        cause: new TypeError('terminated', {
+          cause: Object.assign(new Error(SECRET), { code }),
+        }),
+      });
+      let wire = '';
+      await writeSSEError(
+        {
+          write: async (text: string) => {
+            wire += text;
+          },
+        },
+        upstream,
+      );
+      const { error, events } = await runFailedTurn(
+        JSON.parse(wire.slice('data: '.length).trim()),
+      );
+      expect(error).toMatchObject({
+        message: 'The model provider stopped answering.',
+        code: 'station_agent_turn_failed',
+        retriable: true,
+      });
+      expect(error?.message).toBe(outwardTurnFailureText(upstream));
+      expect(isOutwardSafeTurnFailureText(error!.message)).toBe(true);
       expect(JSON.stringify(events)).not.toContain(SECRET);
     },
   );

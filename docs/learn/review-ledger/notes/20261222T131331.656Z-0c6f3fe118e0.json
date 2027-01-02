@@ -1,0 +1,11 @@
+{
+  "revision": "28a0b1a1d7c3f1b0b5326c419d6d7e0978df09ab",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked against DiffPanel: the total-count helper is kept for the panel's own toolbar; only the removed inspector's line-count hook is gone, so the context's DiffPanel claims hold.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/components/coding-layout/DiffPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against the Details journey: it now accepts the Details sheet (phone) or the wide Chats inspector (desktop, Close inspector), which matches the page's Details text; no composer claim changes.","inputs":["docs/design/chat-composer.md","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked against TurnWork: three helpers became module-private after ChatWork's removal; the turn patch and checkpoint behaviour the page describes is unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/TurnWork.tsx"]}
+  ]
+}

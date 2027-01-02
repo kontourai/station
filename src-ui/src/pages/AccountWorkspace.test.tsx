@@ -1,11 +1,5 @@
 /** @vitest-environment jsdom */
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { AccountWorkspace } from './AccountWorkspace';
@@ -128,16 +122,7 @@ test('legacy link opens identity alone and navigates to preferences', () => {
   expect(screen.getByText('Alex')).toBeTruthy();
   expect(screen.queryByText('Project rights')).toBeNull();
   expect(screen.queryByText('Overview')).toBeNull();
-  fireEvent.click(screen.getByText('Edit profile on this device'));
-  fireEvent.change(screen.getByLabelText('Display name'), {
-    target: { value: 'Alexandra' },
-  });
-  fireEvent.change(screen.getByLabelText('Avatar'), {
-    target: { value: 'AL' },
-  });
-  click('Save profile');
-  expect(screen.getByText('Alexandra')).toBeTruthy();
-  expect(screen.getByText('AL')).toBeTruthy();
+  expect(screen.queryByText('Edit profile on this device')).toBeNull();
   expect(screen.getByText('@alex')).toBeTruthy();
   click('Appearance →');
   expect(state.navigate).toHaveBeenCalledWith('/appearance');
@@ -176,7 +161,7 @@ test('delegated runs are available without granting operator access', () => {
   expect(screen.queryByText('Across Stations')).toBeNull();
 });
 
-test('daily views filter, compare, persist and restore without exposing operator pages', () => {
+test('daily usage has fixed sections and preset dates without exposing operator pages', () => {
   const page = open('?section=usage');
   expect(screen.queryByText('Breakdown')).toBeNull();
   expect(screen.getByText('43')).toBeTruthy();
@@ -184,72 +169,26 @@ test('daily views filter, compare, persist and restore without exposing operator
     screen.getByRole('img', { name: 'Messages by day, 1 of 30 days recorded' }),
   ).toBeTruthy();
   expect(screen.queryByText('2020-01-03')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Daily metric'), {
-    target: { value: 'Input tokens' },
-  });
-  expect(screen.getByText('71')).toBeTruthy();
-  fireEvent.click(screen.getByText('Customize and save views'));
-  fireEvent.click(screen.getByLabelText('Comparison'));
-  expect(screen.getByText('Previous period')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('View name'), {
-    target: { value: 'Review' },
-  });
-  click('Save view');
-  page.unmount();
-  open('?section=usage');
-  fireEvent.click(screen.getByText('Customize and save views'));
-  click('Review');
-  expect(screen.getByText('71')).toBeTruthy();
-  expect(screen.getByText('Previous period')).toBeTruthy();
-  click('Restore defaults');
-  expect(screen.getByText('43')).toBeTruthy();
-  expect(screen.queryByText('Previous period')).toBeNull();
-});
-
-test('saving and deleting from two open usage editors preserve each other’s changes on reload', () => {
-  function editor() {
-    const page = open('?section=usage');
-    const controls = within(page.container);
-    fireEvent.click(controls.getByText('Customize and save views'));
-    return {
-      save(name: string) {
-        fireEvent.change(controls.getByLabelText('View name'), {
-          target: { value: name },
-        });
-        fireEvent.click(controls.getByRole('button', { name: 'Save view' }));
-      },
-      controls,
-    };
-  }
-  const first = editor();
-  const second = editor();
-  first.save('Review');
-  second.save('Planning');
-  expect(second.controls.getByRole('button', { name: 'Review' })).toBeTruthy();
-  first.save('Weekly');
-  fireEvent.click(
-    second.controls.getByRole('button', { name: 'Delete Review' }),
-  );
-  fireEvent.click(second.controls.getByLabelText('Compact rows'));
-  second.save('Review');
-  fireEvent.click(
-    first.controls.getByRole('button', { name: 'Delete Review' }),
-  );
-  expect(first.controls.getByText(/Saved views changed/)).toBeTruthy();
-  fireEvent.click(first.controls.getByRole('button', { name: 'Review' }));
   expect(
-    first.controls.getByLabelText<HTMLInputElement>('Compact rows').checked,
-  ).toBe(true);
-  fireEvent.click(
-    second.controls.getByRole('button', { name: 'Delete Review' }),
-  );
-  first.save('Monthly');
-  cleanup();
-  deviceSettingsStore.reloadFromStorage();
-  const { controls } = editor();
-  for (const name of ['Planning', 'Weekly', 'Monthly'])
-    expect(controls.getByRole('button', { name })).toBeTruthy();
-  expect(controls.queryByRole('button', { name: 'Review' })).toBeNull();
+    page.container.querySelector('select, input[type=checkbox]'),
+  ).toBeNull();
+  click('Daily metric, Messages');
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Input tokens' }));
+  expect(screen.getByText('71')).toBeTruthy();
+  expect(screen.queryByText(/Customize and save views/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Reorder/ })).toBeNull();
+  expect(screen.queryByLabelText('View name')).toBeNull();
+  click('Period (UTC), 30 days');
+  expect(screen.queryByRole('menuitemradio', { name: 'Custom' })).toBeNull();
+  fireEvent.click(screen.getByRole('menuitemradio', { name: '7 days' }));
+  expect(
+    screen.getByRole('img', { name: /Input tokens by day, 1 of 7 days/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Export JSON' })).toBeTruthy();
+  fireEvent.click(screen.getByText('Display'));
+  fireEvent.click(screen.getByRole('switch', { name: 'Show bars' }));
+  expect(screen.queryByRole('img', { name: /Input tokens by day/ })).toBeNull();
+  expect(screen.getByText('71')).toBeTruthy();
 });
 
 test('switching between operator Stations resets the selected administration panel', () => {

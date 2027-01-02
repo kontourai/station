@@ -61,6 +61,31 @@ describe('FeedbackService', () => {
     expect(svc.getRatings()).toHaveLength(1);
   });
 
+  test('what the owner prefers is learned from the owner’s chats alone', async () => {
+    const read: string[] = [];
+    svc.setAnalyzeCallback(async (prompt) => {
+      read.push(prompt);
+      return modelReply(prompt);
+    });
+    svc.setOwnersChat((conversationId) => {
+      if (conversationId === 'cannot-tell') throw new Error('store is busy');
+      return conversationId === 'owners';
+    });
+    for (const conversationId of ['guests', 'owners', 'cannot-tell'])
+      svc.rateMessage({
+        ...ratingInput,
+        conversationId,
+        messagePreview: `from ${conversationId}`,
+      });
+    await svc.runAnalysisPipeline();
+    expect(read.join('\n')).toContain('from owners');
+    expect(read.join('\n')).not.toMatch(/from (?:guests|cannot-tell)/);
+    // Nobody's rating is lost, and none is said to be still waiting.
+    expect(svc.getRatings()).toHaveLength(3);
+    expect(svc.getStatus().pendingAnalysis).toBe(0);
+    expect(svc.getSummary()?.analyzedCount).toBe(1);
+  });
+
   test('rateMessage upserts on same message', () => {
     svc.rateMessage({
       agentSlug: 'a',
@@ -771,4 +796,35 @@ test('request-local evidence capture parses once and refuses changed, deleted, o
   expect(service.captureRatingEvidence().get(first.id)).toBeUndefined();
   service.stop();
   rmSync(root, { recursive: true, force: true });
+});
+
+test('a deleted chat takes its ratings and their words along, and no other chat’s', () => {
+  const root = temp('feedback-forget-');
+  const service = new FeedbackService(root);
+  const file = () =>
+    readFileSync(join(root, 'feedback', 'feedback.json'), 'utf8');
+  for (const conversationId of ['going', 'staying'])
+    service.rateMessage({
+      ...ratingInput,
+      conversationId,
+      messagePreview: `preview of ${conversationId}`,
+      reason: `reason in ${conversationId}`,
+    });
+  // Rated again: the earlier words are in the history.
+  service.rateMessage({
+    ...ratingInput,
+    conversationId: 'going',
+    messagePreview: 'preview of going',
+    reason: 'going, second reason',
+  });
+  expect(file()).toContain('going');
+  service.forget(['going']);
+  expect(file()).not.toContain('going');
+  expect(service.getRatings().map((rating) => rating.reason)).toEqual([
+    'reason in staying',
+  ]);
+  const before = file();
+  service.forget(['going', 'never rated']);
+  expect(file()).toBe(before);
+  service.stop();
 });

@@ -21,6 +21,7 @@ import {
   buildMuseServeArgs,
   MuseAdapter,
 } from '../../../providers/adapters/muse-adapter.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -103,9 +104,12 @@ describe('#2452 a Muse workflow subagent approval through OrchestrationService',
           threadId: THREAD,
           provider: 'muse',
           modelOptions: { approvalMode: 'ask' },
+          // Recorded as the owner's, so the owner's turn may change it.
+          metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         },
       },
-      { userId: 'owner-user' },
+      // The Station's owner starts it: a coding engine works only for them.
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     );
     started.catch(() => undefined);
     const host = await eventually(() => hosts[0]);
@@ -115,10 +119,13 @@ describe('#2452 a Muse workflow subagent approval through OrchestrationService',
       {
         onDrivenRequest: (method, occurrence) => {
           if (method === 'turn/start') {
-            return service.dispatch({
-              type: 'sendTurn',
-              input: { threadId: THREAD, input: 'launch one subagent' },
-            });
+            return service.dispatch(
+              {
+                type: 'sendTurn',
+                input: { threadId: THREAD, input: 'launch one subagent' },
+              },
+              { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+            );
           }
           if (method === 'approval/decide' && occurrence === 0) {
             return (async () => {
@@ -126,13 +133,16 @@ describe('#2452 a Muse workflow subagent approval through OrchestrationService',
                 persisted().find((event) => event.method === 'request.opened'),
               );
               if (opened.method !== 'request.opened') throw new Error();
-              await service.dispatch({
-                type: 'respondToRequest',
-                threadId: opened.threadId,
-                requestId: opened.requestId,
-                expectedRequestEventId: opened.eventId,
-                decision: 'accept',
-              });
+              await service.dispatch(
+                {
+                  type: 'respondToRequest',
+                  threadId: opened.threadId,
+                  requestId: opened.requestId,
+                  expectedRequestEventId: opened.eventId,
+                  decision: 'accept',
+                },
+                { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+              );
             })();
           }
           return undefined;

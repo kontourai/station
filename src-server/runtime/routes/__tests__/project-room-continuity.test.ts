@@ -1,7 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { projectDeletionBlock } from '../../../services/projects/project-room-deletion.js';
 import { pairedRoomHosts } from './fixtures/project-room-continuity.js';
+
+// Each host also ticks by itself every 10 real seconds, while these tests move
+// their own clock and run every tick themselves. On a slow runner a background
+// source heartbeat could reach the standby after `advance()`, so the standby
+// looked fresh and its takeover tick returned instead of refusing (#6688).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function fixture() {
   const pair = await pairedRoomHosts();
@@ -106,6 +118,75 @@ describe('Project room continuity over paired Station HTTP', () => {
     await f.target.mirror.tick();
     expect(await f.status()).toMatchObject({ phase: 'active' });
   });
+  test('a deleted original stays deleted: its channels go on only at the Station that takes over', async () => {
+    const f = await fixture();
+    await f.source.mirror.tick();
+    const message = post('written before the deletion');
+    await f.source.append(message);
+    const project = {
+      stationId: f.sourceStationId,
+      localProjectId: f.source.projectId,
+    };
+    expect(f.source.store.copiesOf(project)).toEqual([
+      {
+        stationId: f.targetStationId,
+        here: 'original',
+        moving: false,
+        unconfirmed: false,
+        takesOver: true,
+      },
+    ]);
+    await f.deleteSourceProject();
+    f.source.store.deleteProject(project);
+    // No sign of life goes out any more, so the other Station takes over.
+    await expect(f.source.mirror.tick()).rejects.toBeDefined();
+    f.advance();
+    await f.target.mirror.tick();
+    expect(await f.status()).toMatchObject({ phase: 'active' });
+    expect(await f.target.history()).toEqual([message.text]);
+    await f.target.append(post('goes on here'));
+
+    // Nothing comes back: not by itself, not after a restart, and not when a
+    // Project of the same name and identity is added again.
+    const nothing = (source: typeof f.source) => {
+      expect(source.store.remainsOf(project).rooms).toEqual([]);
+      expect(source.store.countOf(project, 'nobody')).toEqual({
+        messages: 0,
+        byOtherPeople: 0,
+      });
+    };
+    nothing(f.source);
+    const restarted = f.restartSource();
+    const again = await f.addSourceProjectAgain();
+    expect(again.id).not.toBe(again.wasId);
+    for (let tick = 0; tick < 3; tick += 1) {
+      f.advance();
+      await restarted.mirror.tick().catch(() => {});
+      await f.target.mirror.tick().catch(() => {});
+    }
+    nothing(restarted);
+    await expect(restarted.discover(false)).rejects.toThrow('404');
+    expect(await f.target.history()).toEqual([message.text, 'goes on here']);
+  });
+  test('an original whose last messages the copy has not confirmed can’t be deleted', async () => {
+    const f = await fixture();
+    await f.source.mirror.tick();
+    const project = {
+      stationId: f.sourceStationId,
+      localProjectId: f.source.projectId,
+    };
+    const block = () =>
+      projectDeletionBlock(f.source.store.copiesOf(project), false);
+    expect(block()).toBeUndefined();
+    f.interrupt('before-publish');
+    await f.source.append(post('not there yet')).catch(() => {});
+    expect(block()).toBe('unconfirmed');
+    expect(f.source.store.copiesOf(project)[0]?.takesOver).toBe(false);
+    // Why: without its original, the copy would never open.
+    f.interrupt(undefined);
+    await f.source.mirror.tick();
+    expect(block()).toBeUndefined();
+  });
   test('refuses changed bytes, revoked pairings and disabled previews', async () => {
     const f = await fixture();
     f.interrupt('tamper');
@@ -148,6 +229,23 @@ describe('Project room continuity with an independent witness', () => {
       expect(await f.status()).toMatchObject({ phase: 'waiting' });
     },
   );
+  test('can’t be deleted while only the witness knows the last message', async () => {
+    const f = await witnessed();
+    const block = () =>
+      projectDeletionBlock(
+        f.source.store.copiesOf({
+          stationId: f.sourceStationId,
+          localProjectId: f.source.projectId,
+        }),
+        false,
+      );
+    await f.source.mirror.tick();
+    expect(block()).toBeUndefined();
+    await f.source.append(post('only here so far'));
+    expect(block()).toBe('unconfirmed');
+    await f.source.mirror.tick();
+    expect(block()).toBeUndefined();
+  });
   test('keeps writing during standby loss, then requires an exact copy before takeover', async () => {
     const f = await witnessed();
     expect(await f.status()).toMatchObject({

@@ -30,9 +30,12 @@
   border: 1px solid var(--st-line);
   border-radius: var(--st-radius-card);
   background: var(--st-overlay);
+  /* Over a landscape a decision keeps the panel's own ground. */
+  --decision-surface: var(--st-overlay);
   box-shadow: var(--st-elev-2);
   color: var(--k-text);
-  font-family: var(--k-font-ui);
+  /* The page's, not the buttons': the same entries stand in both. */
+  font-family: inherit;
 }
 
 .notification-history-overlay {
@@ -79,10 +82,13 @@
 .notification-history__header-actions {
   display: flex;
   align-items: center;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
 }
 
+/* Rows fold by the panel's own width, as they do on the page. */
 .notification-history__content {
+  container-type: inline-size;
+  font-size: var(--k-text-md);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -239,18 +245,6 @@
   display: none;
 }
 
-/* In the tray the context line is one line; the page shows it in full. */
-.notification-history .inbox-context {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-/* Keep the machine legible when a long project or agent shares the tray. */
-.notification-history .inbox-context__part--station {
-  flex: none;
-  max-inline-size: 40%;
-}
-
 .notification-history__actions {
   display: flex;
   flex-wrap: wrap;
@@ -272,6 +266,7 @@
 
 .notification-history__action {
   display: inline-flex;
+  gap: var(--k-space-1);
   min-width: var(--touch-target-min, 32px);
   min-height: var(--touch-target-min, 32px);
   align-items: center;
@@ -318,19 +313,21 @@
   font-size: var(--k-text-sm);
 }
 
-.notification-history__done,
 .notification-history__updates-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
+  /* As high without its button, which goes once all are marked. */
+  min-block-size: calc(
+    max(32px, var(--touch-target-min, 0px)) +
+    2 *
+    var(--k-space-2)
+  );
+  box-sizing: border-box;
   padding: var(--k-space-2) var(--k-space-4);
   border-top: 1px solid var(--k-line);
   font-size: var(--k-text-sm);
-}
-
-.notification-history__done {
-  color: var(--k-text-muted);
 }
 
 .notification-history__updates-heading h3 {
@@ -343,9 +340,12 @@
   border-radius: 0;
 }
 
-.notification-history .inbox-source-notice {
+.notification-history .chat-needs + :is(.chat-needs, .needs-list) {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
+.notification-history__unavailable {
   margin-inline: var(--k-space-4);
-  font-size: var(--k-text-sm);
 }
 
 /**
@@ -361,12 +361,15 @@
   overflow-wrap: anywhere;
 }
 
-.notification-history__row {
-  position: relative;
+.notification-history__row[data-swipe] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  touch-action: pan-y;
 }
 
-.notification-history__row[data-swipe] {
-  touch-action: pan-y;
+/* Both layers size the row, including when a button label wraps. */
+.notification-history__row[data-swipe] > * {
+  grid-area: 1 / 1;
 }
 
 .notification-history__row-content {
@@ -381,13 +384,20 @@
 }
 
 .notification-history__swipe-actions {
-  position: absolute;
-  inset: 0 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  align-content: center;
+  justify-self: end;
   width: var(--swipe-action-width);
-  align-items: center;
-  justify-content: space-evenly;
+  padding: var(--k-space-1);
+  gap: var(--k-space-1);
   background: var(--k-panel-raised);
+}
+
+.notification-history__swipe-actions > .button.notice-action {
+  height: auto;
+  padding-inline: var(--k-space-1);
+  white-space: normal;
 }
 
 .notification-history__swipe-actions[hidden] {
@@ -420,9 +430,4 @@
   :is(button, summary, a:not(.notification-row-title-link), input, textarea) {
   position: relative;
   z-index: 1;
-}
-
-.notification-history__done .button {
-  min-width: var(--touch-target-min, 44px);
-  min-height: var(--touch-target-min, 44px);
 }

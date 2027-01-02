@@ -1,0 +1,9 @@
+{
+  "revision": "0dd61292c0f71d51804f5bf732b8b4a474a46457",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"Scoped review of the cited test change. promotion-full-regression-workflow.test.ts now expects five process-heavy groups and fourteen jobs, which is what this page says.","inputs":["docs/guides/releasing.md","scripts/__tests__/promotion-full-regression-workflow.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review of the cited test change. ci-workflow-contract.test.ts now expects five process-heavy groups. This page does not state the number of groups.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

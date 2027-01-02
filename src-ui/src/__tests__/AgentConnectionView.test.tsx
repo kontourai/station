@@ -33,6 +33,32 @@ const defaultChoices = vi.hoisted(() => ({
   canChange: false,
   record: vi.fn(),
 }));
+vi.mock('../components/engine-sign-in/EngineAccountSignInSheet', () => ({
+  EngineAccountSignInSheet: ({
+    engineId,
+    hostName,
+    command,
+    onClose,
+    onSignedIn,
+  }: {
+    engineId: string;
+    hostName: string;
+    command: string;
+    onClose: () => void;
+    onSignedIn: () => void;
+  }) => (
+    <div role="dialog" aria-label={engineId}>
+      {command} on {hostName}
+      <button type="button" onClick={onClose}>
+        Cancel
+      </button>
+      <button type="button" onClick={onSignedIn}>
+        Complete sign-in
+      </button>
+    </div>
+  ),
+}));
+
 vi.mock('../components/NewChatDefaultChooser', () => ({
   useNewChatDefaultChoices: () => defaultChoices,
 }));
@@ -40,6 +66,12 @@ vi.mock('../components/NewChatDefaultChooser', () => ({
 import { hostActionCopy } from '../components/host-action/host-action-copy';
 
 const removeAcp = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn() }));
+
+const accountScoped = vi.hoisted(() => ({
+  appHome: vi.fn(),
+  importAppHome: vi.fn(),
+  clearAppHome: vi.fn(),
+}));
 
 const operatorScope = {
   apiBase: 'https://operator.example.test',
@@ -71,6 +103,9 @@ afterEach(() => {
 });
 
 const save = vi.fn();
+const claim = vi.fn();
+let completeSave: (() => void) | undefined;
+let holdSave = false;
 const clearMutate = vi.fn();
 const applyMutate = vi.fn();
 const enrollmentMutate = vi.fn();
@@ -106,6 +141,10 @@ vi.mock('../hooks/useNewChatDefaultEngineId', async (importOriginal) => ({
     typeof import('../hooks/useNewChatDefaultEngineId')
   >()),
   useNewChatDefaultEngineId: () => undefined,
+}));
+// The Details card's Default for row reads Projects; its own test owns it.
+vi.mock('../hooks/useEngineDefaultFor', () => ({
+  useEngineDefaultFor: () => [],
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => devicePresentation,
@@ -437,10 +476,13 @@ vi.mock('@kontourai/station-sdk', () => ({
         connectionQueryData = saveResult ?? variables.connection;
         return connectionQueryData;
       },
-      mutate: (variables: unknown) => {
+      mutate: (variables: unknown, callbacks = options) => {
         save(variables);
-        if (saveFailure) options?.onError?.(saveFailure, variables);
-        else if (saveResult) options?.onSuccess?.(saveResult);
+        completeSave = () => {
+          if (saveFailure) callbacks?.onError?.(saveFailure, variables);
+          else if (saveResult) callbacks?.onSuccess?.(saveResult);
+        };
+        if (!holdSave) completeSave();
       },
       isPending: false,
       variables: undefined,
@@ -450,7 +492,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     mutate: defaultChoices.record,
     isPending: false,
   }),
-  useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
+  useMaterializeEngineAgentMutation: () => ({ mutate: claim }),
   useConnectAndMaterializeEngineMutation: () => ({
     mutate: (
       id: string,
@@ -500,7 +542,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
     isPending: false,
   }),
-  useAppHomeProfileQuery: () => ({ data: appHomeProfileQueryData }),
+  useAppHomeProfileQuery: (_id: string, config: unknown) => {
+    accountScoped.appHome(config);
+    return { data: appHomeProfileQueryData };
+  },
   useCredentialRecoveryQuery: () => ({
     data: credentialRecoveryQueryData,
     isLoading: false,
@@ -551,14 +596,15 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useApplyCredentialProfileMutation: () => ({
     mutate: applyMutate,
+    mutateAsync: async (input: unknown) => applyMutate(input),
     isPending: false,
     error: applyMutationError,
     data: null,
   }),
-  useImportAppHomeSnapshotMutation: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
+  useImportAppHomeSnapshotMutation: (options: unknown) => {
+    accountScoped.importAppHome(options);
+    return { mutate: vi.fn(), isPending: false };
+  },
   useCreateSetupImportPreviewMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
@@ -569,11 +615,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
     data: null,
   }),
-  useClearAppHomeProfileMutation: () => ({
-    mutate: clearMutate,
-    isPending: false,
-    error: null,
-  }),
+  useClearAppHomeProfileMutation: (options: unknown) => {
+    accountScoped.clearAppHome(options);
+    return { mutate: clearMutate, isPending: false, error: null };
+  },
 }));
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -669,7 +714,7 @@ describe('AgentConnectionView', () => {
               status: {
                 state: 'unauthenticated',
                 source: 'refusal',
-                checkable: false,
+                checkable: true,
               },
               methods: signInMethodsError ? undefined : [],
               ...(signInMethodsError
@@ -716,7 +761,11 @@ describe('AgentConnectionView', () => {
     defaultChoices.canChange = false;
     defaultChoices.record.mockClear();
     resetMutate.mockClear();
+    checkConnection.mockClear();
     save.mockReset();
+    claim.mockReset();
+    holdSave = false;
+    completeSave = undefined;
     clearMutate.mockReset();
     applyMutate.mockReset();
     enrollmentMutate.mockReset();
@@ -904,6 +953,71 @@ describe('AgentConnectionView', () => {
     expect(screen.queryByText('Station engine')).toBeNull();
   });
 
+  test.each(['success', 'failure'])(
+    'a native Add %s after authority loss cannot claim an Agent, navigate or show an old error',
+    async (outcome) => {
+      holdSave = true;
+      saveResult = {
+        ...(DEFAULT_AGENT_CATALOG[0] as object),
+        addedBy: 'station',
+      };
+      if (outcome === 'failure') saveFailure = new Error('previous account');
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+      expect(save).toHaveBeenCalledOnce();
+      expect(completeSave).toBeDefined();
+      const current = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(false);
+      try {
+        act(() => completeSave?.());
+        expect(claim).not.toHaveBeenCalled();
+        expect(onNavigate).not.toHaveBeenCalled();
+        expect(screen.queryByText(/couldn't be added/i)).toBeNull();
+      } finally {
+        current.mockRestore();
+      }
+    },
+  );
+
+  test.each([true, false])(
+    'a Station-added engine opens only after its explicit Add receipt, with current access %s',
+    async (current) => {
+      saveResult = {
+        ...(DEFAULT_AGENT_CATALOG[0] as object),
+        addedBy: 'station',
+      };
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView selectedRuntimeId="new" onNavigate={onNavigate} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+      expect(claim).toHaveBeenCalledOnce();
+      expect(claim.mock.calls[0][0]).toEqual({
+        engineId: 'claude',
+        explicitAdd: true,
+      });
+      expect(onNavigate).not.toHaveBeenCalled();
+      const access = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(current);
+      try {
+        act(() => claim.mock.calls[0][1].onSuccess());
+        if (current)
+          expect(onNavigate).toHaveBeenCalledWith({
+            type: 'connections-engine-edit',
+            id: 'claude',
+          });
+        else expect(onNavigate).not.toHaveBeenCalled();
+      } finally {
+        access.mockRestore();
+      }
+    },
+  );
+
   // The one-click add: a found engine is saved at once, and the page goes on to
   // the engine's own page.
   test('a found engine is added in one click, and its page opens', async () => {
@@ -959,6 +1073,101 @@ describe('AgentConnectionView', () => {
     // No route jump on the way: the result is in the add pane.
     expect(onNavigate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onNavigate).toHaveBeenCalledWith({
+      type: 'connections-engine-edit',
+      id: 'claude',
+    });
+  });
+
+  test.each([
+    ['claude', 'Claude Code', 'claude auth login'],
+    ['codex', 'Codex', 'codex login'],
+  ])(
+    'Add opens %s sign-in in place and keeps the result on cancellation',
+    async (id, name, command) => {
+      devicePresentation = { deviceClass: 'paired', hostName: 'studio-mac' };
+      const engine = {
+        ...(DEFAULT_AGENT_CATALOG[0] as object),
+        id,
+        type: id,
+        name,
+      };
+      agentConnections = DEFAULT_AGENT_CONNECTIONS.filter(
+        (row) => row.id !== id,
+      );
+      agentCatalog = [engine];
+      saveResult = {
+        ...engine,
+        prerequisites: [
+          { id: `${id}-cli`, name, status: 'installed', category: 'required' },
+          { id: `${id}-auth`, name, status: 'missing', category: 'required' },
+        ],
+        setup: { state: 'configured', detected: true, configured: true },
+      };
+      const onNavigate = vi.fn();
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="new"
+          addChoiceId={id}
+          onNavigate={onNavigate}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: `Add ${name}` }));
+      const open = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      open();
+      expect(screen.getByRole('dialog', { name: id }).textContent).toContain(
+        `${command} on studio-mac`,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog', { name: id })).toBeNull();
+      expect(onNavigate).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /Start a chat/ })).toBeNull();
+      open();
+      fireEvent.click(screen.getByRole('button', { name: 'Complete sign-in' }));
+      expect(onNavigate).toHaveBeenCalledWith({
+        type: 'connections-engine-edit',
+        id,
+      });
+      expect(save).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.each([
+    { proxyConnectionId: 'gateway' },
+    { configHome: 'custom' },
+    { envConfigured: ['CLAUDE_CONFIG_DIR'] },
+  ])('Add keeps custom credentials on the engine page (%j)', async (config) => {
+    saveResult = {
+      ...(DEFAULT_AGENT_CATALOG[0] as object),
+      config,
+      prerequisites: [
+        {
+          id: 'claude-cli',
+          name: 'Claude',
+          status: 'installed',
+          category: 'required',
+        },
+        {
+          id: 'claude-auth',
+          name: 'Sign in',
+          status: 'missing',
+          category: 'required',
+        },
+      ],
+      setup: { state: 'configured', detected: true, configured: true },
+    };
+    const onNavigate = vi.fn();
+    await render(
+      <AgentConnectionView
+        selectedRuntimeId="new"
+        addChoiceId="claude"
+        onNavigate={onNavigate}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add Claude Code' }));
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(onNavigate).toHaveBeenCalledWith({
       type: 'connections-engine-edit',
       id: 'claude',
@@ -1035,11 +1244,26 @@ describe('AgentConnectionView', () => {
     );
     expect(screen.getByRole('button', { name: 'Add Muse Code' })).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
+    saveResult = {
+      ...museMissingBinaryConnection(),
+      status: 'ready',
+      prerequisites: [],
+      setup: { state: 'ready', detected: true, configured: true },
+    };
     fireEvent.click(screen.getByRole('button', { name: 'Add Muse Code' }));
     expect(save).toHaveBeenCalledWith({
       connection: expect.objectContaining({ id: 'muse' }),
       isNew: false,
     });
+    // The catalog may drop the newly added engine or return a stale miss.
+    agentCatalog = DEFAULT_AGENT_CATALOG;
+    view.rerender(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    expect(screen.queryByTestId('native-engine-install')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Start a chat with Muse Code' }),
+    ).toBeTruthy();
     view.unmount();
   });
 
@@ -1460,7 +1684,7 @@ describe('AgentConnectionView', () => {
       .getByRole('heading', { name: /^Not connected yet/ })
       .closest('section') as HTMLElement;
     expect(
-      within(saved).getByRole('button', { name: 'Retry check Kiro CLI' }),
+      within(saved).getByRole('button', { name: 'Connect again Kiro CLI' }),
     ).toBeTruthy();
     // One repair for the id: no second Add anywhere, and no second Retry.
     expect(screen.queryByRole('button', { name: 'Add Kiro CLI' })).toBeNull();
@@ -2013,7 +2237,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     expect(reconnectMutate).toHaveBeenCalledWith('opencode');
   });
 
@@ -2047,8 +2271,8 @@ describe('AgentConnectionView', () => {
       {
         state: 'off',
         engine: { enabled: false, status: 'disabled' },
-        shows: ['Check again'],
-        hides: ['Retry check', 'Check connection', 'New chat'],
+        shows: ['Check sign-in'],
+        hides: ['Connect again', 'Check connection', 'New chat'],
       },
       {
         state: 'ready',
@@ -2057,14 +2281,14 @@ describe('AgentConnectionView', () => {
           status: 'ready',
           setup: { state: 'ready', detected: true, configured: true },
         },
-        shows: ['Check again', 'Check connection', 'New chat'],
-        hides: ['Retry check'],
+        shows: ['Check sign-in', 'Check connection', 'New chat'],
+        hides: ['Connect again'],
       },
       {
         state: 'failing',
         engine: { enabled: true, status: 'degraded' },
-        shows: ['Retry check'],
-        hides: ['Check again', 'Check connection', 'New chat'],
+        shows: ['Connect again'],
+        hides: ['Check sign-in', 'Check again', 'Check connection', 'New chat'],
       },
     ])(
       'an $state engine offers one check, not two: $shows',
@@ -2085,33 +2309,37 @@ describe('AgentConnectionView', () => {
       },
     );
 
-    test('a failing engine page lists only Retry check among its checks, and not the message that Check connection sends', async () => {
+    test('a failing engine page lists only Connect again among its checks, and not the message that Check connection sends', async () => {
       await open();
-      await screen.findByRole('button', { name: 'Retry check' });
+      await screen.findByRole('button', { name: 'Connect again' });
       const checks = screen
         .getAllByRole('button')
         .map((button) => (button.textContent ?? '').trim())
-        .filter((label) => /check/i.test(label));
-      expect(checks).toEqual(['Retry check']);
-      expect(screen.queryByText(/Sends one short message/)).toBeNull();
+        .filter((label) => /check|connect again/i.test(label));
+      expect(checks).toEqual(['Connect again']);
+      expect(screen.queryByText(/sends one short message/)).toBeNull();
     });
 
-    test('points to Retry check, which is on the page, and offers no Check again beside it', async () => {
+    test('points to Connect again, which is on the page, and offers no Check sign-in beside it', async () => {
       await open();
       const line = await screen.findByText(/didn't list its sign-in options/);
       expect(line.textContent).toContain(
-        'Choose Retry check to ask once more.',
+        'Choose Connect again to ask once more.',
       );
-      expect(line.textContent).not.toContain('Check again');
-      expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+      expect(line.textContent).not.toContain('Check sign-in');
+      expect(
+        screen.getByRole('button', { name: 'Connect again' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Check sign-in' }),
+      ).toBeNull();
     });
 
-    test('Retry check asks for the sign-in options again, not only the reconnect', async () => {
+    test('Connect again asks for the sign-in options again, not only the reconnect', async () => {
       await open();
       await screen.findByText(/didn't list its sign-in options/);
       const before = signInChecks.length;
-      fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
       expect(reconnectMutate).toHaveBeenCalledWith('opencode');
       await waitFor(() => expect(signInChecks.length).toBeGreaterThan(before));
       await waitFor(() =>
@@ -2331,7 +2559,7 @@ describe('AgentConnectionView', () => {
     );
 
     expect(
-      await screen.findByRole('button', { name: 'Check again' }),
+      await screen.findByRole('button', { name: 'Check sign-in' }),
     ).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(posted.filter((path) => path.endsWith('/sign-in/check'))).toEqual(
@@ -2339,10 +2567,10 @@ describe('AgentConnectionView', () => {
     );
   });
 
-  // A Ready engine has one check action. Retry check is the repair for a
+  // A Ready engine has one check action. Connect again is the repair for a
   // failed check; beside Check connection it was a second button for the
   // same question.
-  test('a Ready command engine offers Check connection, not Retry check', async () => {
+  test('a Ready command engine offers Check connection, not Connect again', async () => {
     acpBridgeConnections = [{ id: 'opencode', name: 'OpenCode' }];
     connectionQueryData = {
       id: 'opencode',
@@ -2364,7 +2592,7 @@ describe('AgentConnectionView', () => {
     expect(
       screen.getByRole('button', { name: 'Check connection' }),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
   });
 
   // #5871: New chat beside the check opens New chat on this engine through
@@ -2423,7 +2651,7 @@ describe('AgentConnectionView', () => {
     lab.unmount();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('Timed out after 10000ms')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     // A custom engine (no catalogue entry names it) can be edited too.
     expect(screen.getByRole('button', { name: 'Edit setup' })).toBeTruthy();
   });
@@ -2580,7 +2808,7 @@ describe('AgentConnectionView', () => {
     expect(
       screen.getByRole('button', { name: 'Sign in to Lab Engine' }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
 
     connectionQueryError = null;
@@ -2619,7 +2847,7 @@ describe('AgentConnectionView', () => {
     ).toBeTruthy();
   });
 
-  test('Add engine lists a saved engine that never connected, and Retry check runs in place', async () => {
+  test('Add engine lists a saved engine that never connected, and Connect again runs in place', async () => {
     unregisteredConnections = [failedAdd];
     acpCheck.mockReturnValue(new Promise(() => {}));
     await render(
@@ -2631,7 +2859,7 @@ describe('AgentConnectionView', () => {
       .closest('section') as HTMLElement;
     expect(within(saved).getByText('Lab Engine')).toBeTruthy();
     fireEvent.click(
-      within(saved).getByRole('button', { name: 'Retry check Lab Engine' }),
+      within(saved).getByRole('button', { name: 'Connect again Lab Engine' }),
     );
 
     await waitFor(() => expect(acpCheck).toHaveBeenCalledWith('lab'));
@@ -2658,7 +2886,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
   });
 
   test('a refused reconnect reports the engine observation in place', async () => {
@@ -2686,7 +2914,7 @@ describe('AgentConnectionView', () => {
     );
 
     refetchAgentConnections.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     // The status beside it is re-read, so it does not keep claiming Ready.
     expect(refetchAgentConnections).toHaveBeenCalled();
@@ -3069,45 +3297,140 @@ describe('AgentConnectionView', () => {
       );
       expect(checkConnection).not.toHaveBeenCalled();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Check' }));
-      expect(checkConnection).toHaveBeenCalledWith({
-        id: 'claude',
-        confirmed: true,
-      });
+      expect(checkConnection).toHaveBeenCalledWith(
+        { id: 'claude', confirmed: true },
+        expect.anything(),
+      );
     });
 
-    test.each([
-      ['passed', 'Connected. Claude Code answered.'],
-      [
-        'failed',
-        "Claude Code didn't answer. Check its settings under Advanced, then try again.",
-      ],
-    ] as const)(
-      'B8: a %s check says one status line at the top of the main column',
-      async (status, words) => {
-        const tested = '2026-12-01T10:00:00.000Z';
-        smokeData = { smoke: { status, testedAt: tested } };
-        const { container } = await openClaude({
-          readinessEvidence: {
-            evidenceVersion: 1,
-            level: 'catalog-ready',
-            observedAt: tested,
+    const TESTED = '2026-12-01T10:00:00.000Z';
+    /** Claude Code as Station's record of its last check leaves it. */
+    const openChecked = (
+      smoke: Record<string, unknown>,
+      detail?: string,
+      testedAt = TESTED,
+    ) => {
+      smokeData = {
+        smoke: { ...smoke, testedAt, ...(detail ? { detail } : {}) },
+      };
+      return openClaude({
+        readinessEvidence: {
+          evidenceVersion: 1,
+          level: 'catalog-ready',
+          observedAt: TESTED,
+          freshness: 'fresh',
+          summary: '',
+          smoke: {
             freshness: 'fresh',
-            summary: '',
-            smoke: {
-              status,
-              freshness: 'fresh',
-              testedAt: tested,
-              turnLimit: 1,
-            },
+            testedAt: TESTED,
+            turnLimit: 1,
+            ...smoke,
           },
-        });
-        const line = screen.getByText(words);
-        expect(line.getAttribute('role')).toBe('status');
-        expect(
-          container.querySelector('.page-columns__main')?.firstElementChild,
-        ).toBe(line);
-      },
-    );
+        },
+      });
+    };
+
+    test('B8: a passed check says one status line at the top of the main column', async () => {
+      const { container } = await openChecked({ status: 'passed' });
+      const line = screen.getByText('Connected. Claude Code answered.');
+      expect(line.getAttribute('role')).toBe('status');
+      expect(
+        container.querySelector('.page-columns__main')?.firstElementChild,
+      ).toBe(line);
+    });
+
+    test('a failed check says why once, and Check again sends one message at once however often it is pressed', async () => {
+      const reason = "Claude Code couldn't start. Look under Advanced.";
+      await openChecked({
+        status: 'failed',
+        reasonCode: 'start-failed',
+        reason,
+      });
+      expect(screen.getAllByText(reason)).toHaveLength(1);
+      expect(
+        screen.getByText(
+          'Check again sends one short message, which can cost a little.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /Check connection/ }),
+      ).toBeNull();
+      const again = screen.getByRole('button', { name: 'Check again' });
+      fireEvent.click(again);
+      fireEvent.click(again);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(checkConnection).toHaveBeenCalledExactlyOnceWith(
+        { id: 'claude', confirmed: true },
+        expect.anything(),
+      );
+    });
+
+    test('a failed check opens the part of the page its sentence names', async () => {
+      await openChecked({
+        status: 'failed',
+        reasonCode: 'start-failed',
+        reason: "Claude Code couldn't start. Look under Advanced.",
+      });
+      const callout = screen.getByRole('region', {
+        name: 'Claude Code readiness',
+      });
+      expect(
+        within(callout).queryByRole('button', { name: 'Models' }),
+      ).toBeNull();
+      expect(
+        within(callout).queryByRole('button', { name: 'Details' }),
+      ).toBeNull();
+      const [link, toggle] = screen.getAllByRole('button', {
+        name: 'Advanced',
+      });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(link);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(toggle);
+    });
+
+    test('an unclear answer can be used, and Details shows what the engine said', async () => {
+      const { container } = await openChecked(
+        {
+          status: 'failed',
+          reasonCode: 'unexpected-response',
+          reason: 'Claude Code answered, but not as asked.',
+        },
+        'Hello! How can I help?',
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Unclear answer' }),
+      ).toBeTruthy();
+      expect(container.querySelector('.page-callout--error')).toBeNull();
+      expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
+      expect(screen.queryByText('Hello! How can I help?')).toBeNull();
+      const details = screen.getByRole('button', { name: 'Details' });
+      // The shared disclosure: its caret turns with the state it announces.
+      expect(details.querySelector('.disclosure-toggle__caret')).toBeTruthy();
+      expect(details.getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(details);
+      expect(details.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        document.getElementById(details.getAttribute('aria-controls') ?? '')
+          ?.textContent,
+      ).toBe('Hello! How can I help?');
+      fireEvent.click(details);
+      expect(details.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByText('Hello! How can I help?')).toBeNull();
+    });
+
+    test('what an engine said to an earlier check is not shown beside a later one', async () => {
+      await openChecked(
+        {
+          status: 'failed',
+          reasonCode: 'unexpected-response',
+          reason: 'Claude Code answered, but not as asked.',
+        },
+        'Hello! How can I help?',
+        '2026-12-01T09:00:00.000Z',
+      );
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    });
 
     test('the default model saves with the existing environment names and launch settings', async () => {
       const config = {
@@ -3440,7 +3763,7 @@ describe('AgentConnectionView', () => {
         'Uses the address and key saved for Team proxy',
       );
       expect(notes[1]).toBe(
-        'Changing this affects every Claude Code chat on this Station, including ones already open.',
+        'Changing providers affects every Claude Code chat on this Station, including ones already open.',
       );
       const details = screen
         .getByRole('heading', { name: 'Details' })
@@ -3806,7 +4129,7 @@ describe('AgentConnectionView', () => {
       const panel = await open();
       expect(
         within(panel).getByText(
-          'Changing this affects every Claude Code chat on this Station, including ones already open.',
+          'Changing providers affects every Claude Code chat on this Station, including ones already open.',
         ),
       ).toBeTruthy();
       // Nothing to save until something changes here.
@@ -3820,13 +4143,39 @@ describe('AgentConnectionView', () => {
         { target: { value: 'work' } },
       );
       expect(applyMutate).not.toHaveBeenCalled();
-      expect(screen.getByText('Switch to this account')).toBeTruthy();
+      expect(screen.getByText('Use Work for Claude Code?')).toBeTruthy();
       expect(applyMutate).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
-      expect(applyMutate).toHaveBeenCalledWith(
-        { id: 'claude', ref: 'work', confirmed: true },
-        expect.anything(),
-      );
+      expect(applyMutate).toHaveBeenCalledExactlyOnceWith({
+        id: 'claude',
+        ref: 'work',
+        confirmed: true,
+      });
+    });
+
+    test('the account check cancels without a billable request when access changes', async () => {
+      const panel = await open();
+      const picker = await within(panel).findByRole('combobox', {
+        name: 'Account',
+      });
+      fireEvent.change(picker, { target: { value: 'work' } });
+      const warning = screen.getByRole('dialog');
+      expect(warning.textContent).toContain('may be billed');
+      fireEvent.click(within(warning).getByRole('button', { name: 'Cancel' }));
+      expect(applyMutate).not.toHaveBeenCalled();
+      fireEvent.change(picker, { target: { value: 'work' } });
+      const access = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(false);
+      try {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Check and switch' }),
+        );
+        expect(applyMutate).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+      } finally {
+        access.mockRestore();
+      }
     });
 
     test('names the way back to Providers as a link, not a button', async () => {
@@ -4049,6 +4398,20 @@ describe('AgentConnectionView', () => {
     );
 
     await openAdvanced();
+    // The read and both writes belong to the account this page is open for.
+    expect(accountScoped.appHome).toHaveBeenLastCalledWith({
+      readTarget: {
+        targetApiBase: operatorScope.apiBase,
+        requestScope: operatorScope,
+      },
+      enabled: true,
+    });
+    for (const write of [
+      accountScoped.importAppHome,
+      accountScoped.clearAppHome,
+    ]) {
+      expect(write).toHaveBeenLastCalledWith({ requestScope: operatorScope });
+    }
     // Disabled while the toggle is on — must be turned off and saved first.
     const clearButton = screen.getByRole('button', {
       name: 'Clear this app home',
@@ -4073,46 +4436,60 @@ describe('AgentConnectionView', () => {
     expect(clearMutate).toHaveBeenCalledWith('claude');
   });
 
-  test('removing a connected ACP engine requires confirmation and names affected Agents', async () => {
-    removeAcp.mutate.mockClear();
-    connectionQueryData = {
-      id: 'agy',
-      kind: 'agent',
-      type: 'acp',
-      name: 'Antigravity',
-      enabled: true,
-      status: 'ready',
-      capabilities: [],
-      prerequisites: [],
-      config: { icon: 'brand:antigravity' },
-      setup: { state: 'ready', detected: true, configured: true },
-    };
-    acpBridgeConnections = [{ id: 'agy', name: 'Antigravity' }];
-    await render(
-      <AgentConnectionView
-        selectedRuntimeId="agy"
-        onNavigate={vi.fn()}
-        agents={[
-          {
-            slug: agentId('drafting'),
-            name: 'Drafting',
-            execution: { agentConnectionId: engineConnectionId('agy') },
-          },
-        ]}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Antigravity' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove engine' }));
-    const confirmation = screen.getByRole('alertdialog', {
-      name: 'Remove Antigravity?',
-    });
-    expect(confirmation.textContent).toContain('Drafting');
-    expect(removeAcp.mutate).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(confirmation).getByRole('button', { name: 'Remove' }),
-    );
-    expect(removeAcp.mutate).toHaveBeenCalledWith('agy');
-  });
+  test.each([true, false])(
+    'removing a connected ACP engine requires confirmation and names affected Agents (current access %s)',
+    async (current) => {
+      removeAcp.mutate.mockClear();
+      connectionQueryData = {
+        id: 'agy',
+        kind: 'agent',
+        type: 'acp',
+        name: 'Antigravity',
+        enabled: true,
+        status: 'ready',
+        capabilities: [],
+        prerequisites: [],
+        config: { icon: 'brand:antigravity' },
+        setup: { state: 'ready', detected: true, configured: true },
+      };
+      acpBridgeConnections = [{ id: 'agy', name: 'Antigravity' }];
+      await render(
+        <AgentConnectionView
+          selectedRuntimeId="agy"
+          onNavigate={vi.fn()}
+          agents={[
+            {
+              slug: agentId('drafting'),
+              name: 'Drafting',
+              execution: { agentConnectionId: engineConnectionId('agy') },
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Manage Antigravity' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove engine' }));
+      const confirmation = screen.getByRole('alertdialog', {
+        name: 'Remove Antigravity?',
+      });
+      expect(confirmation.textContent).toContain('Drafting');
+      expect(removeAcp.mutate).not.toHaveBeenCalled();
+      const access = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(current);
+      try {
+        fireEvent.click(
+          within(confirmation).getByRole('button', { name: 'Remove' }),
+        );
+        if (current)
+          expect(removeAcp.mutate).toHaveBeenCalledExactlyOnceWith('agy');
+        else expect(removeAcp.mutate).not.toHaveBeenCalled();
+      } finally {
+        access.mockRestore();
+      }
+    },
+  );
 
   test('credential recovery is manual-first, safely exposes credential entry labels, and requires explicit enrollment', async () => {
     connectionQueryData = {
@@ -4241,35 +4618,57 @@ describe('AgentConnectionView', () => {
   // archive#771 regression: a settled credential-recovery error used to fall
   // through to the same management UI a genuinely-empty response renders
   // ("No credential entries added yet."), with no indication the read failed.
-  test('renders an error state with retry when the credential-recovery query fails', async () => {
-    connectionQueryData = {
-      id: 'codex',
-      kind: 'agent',
-      type: 'codex',
-      name: 'Codex',
-      enabled: true,
-      status: 'ready',
-      capabilities: ['agent-runtime'],
-      prerequisites: [],
-      config: { useAppHome: true },
-      setup: { state: 'ready', detected: true, configured: false },
-    };
-    credentialRecoveryQueryData = undefined;
-    credentialRecoveryQueryError = new Error('credential recovery unavailable');
+  test.each([false, true])(
+    'a failed recovery read hides profile actions and offers retry (cached %s)',
+    async (cached) => {
+      connectionQueryData = {
+        id: 'codex',
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: true,
+        status: 'ready',
+        capabilities: ['agent-runtime'],
+        prerequisites: [],
+        config: { useAppHome: true },
+        setup: { state: 'ready', detected: true, configured: false },
+      };
+      credentialRecoveryQueryData = cached
+        ? {
+            profiles: [{ ref: 'private-profile' }],
+            group: {
+              profileRefs: ['private-profile'],
+              enrolledProfileRefs: [],
+            },
+            policy: { automatic: true },
+            application: {
+              capability: 'restart_resume',
+              activeProfileRef: 'private-profile',
+            },
+          }
+        : undefined;
+      credentialRecoveryQueryError = new Error(
+        'credential recovery unavailable',
+      );
 
-    await render(
-      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
-    );
-    await openAdvanced();
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
 
-    expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('credential recovery unavailable')).toBeNull();
-    expect(screen.queryByText('None added yet.')).toBeNull();
+      expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
+      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.queryByText('credential recovery unavailable')).toBeNull();
+      expect(screen.queryByText(/private-profile/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Switch to this account' }),
+      ).toBeNull();
+      expect(screen.queryByText('None added yet.')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchCredentialRecovery).toHaveBeenCalledTimes(1);
-  });
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetchCredentialRecovery).toHaveBeenCalledTimes(1);
+    },
+  );
 
   // One gate: recovery is unsupported unless group, policy, and application
   // state are all present AND the capability is restart_resume. The enabled
@@ -4641,8 +5040,8 @@ describe('AgentConnectionView', () => {
     expect(screen.queryByRole('button', { name: 'Add variable' })).toBeNull();
   });
 
-  // Retry check repairs a failed check; it cannot lift a policy refusal.
-  test('a policy-refused engine that is otherwise ready offers no Retry check', async () => {
+  // Connect again repairs a failed check; it cannot lift a policy refusal.
+  test('a policy-refused engine that is otherwise ready offers no Connect again', async () => {
     managedPolicy.summary = {
       organization: 'Acme',
       supportUrl: null,
@@ -4669,7 +5068,7 @@ describe('AgentConnectionView', () => {
       <AgentConnectionView selectedRuntimeId="opencode" onNavigate={vi.fn()} />,
     );
     expect(detailStatus().tile).toBe('Not allowed');
-    expect(screen.queryByRole('button', { name: 'Retry check' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
 
@@ -4746,10 +5145,16 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
   });
-  // The scope warning is in view before this change can be saved.
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Route Codex',
+    }),
+  );
+  // The scope warning stays in view on the page, too.
   expect(
     within(runsThroughCard()).getByText(
-      'Changing this affects every Codex chat on this Station, including ones already open.',
+      'Changing providers affects every Codex chat on this Station, including ones already open.',
     ),
   ).toBeTruthy();
   expect(
@@ -4817,7 +5222,7 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   );
   const panel = runsThroughCard();
   const warning =
-    'Changing this affects every Codex chat on this Station, including ones already open.';
+    'Changing providers affects every Codex chat on this Station, including ones already open.';
   // Saved on a proxy, nothing changed yet: the route line and the warning.
   expect(
     within(panel).getByText(/Uses the address and key saved for home-media/),
@@ -4832,6 +5237,14 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-work' },
   });
+  const question = screen.getByRole('dialog');
+  expect(question.textContent).toContain('Route Codex through work?');
+  expect(question.textContent).toContain(
+    "It also clears Codex's saved environment variables.",
+  );
+  fireEvent.click(
+    within(question).getByRole('button', { name: 'Route Codex' }),
+  );
   expect(within(panel).getByText(warning)).toBeTruthy();
   expect(await within(panel).findByText('Saved')).toBeTruthy();
   const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));

@@ -37,6 +37,9 @@ vi.mock('../../../contexts/ToastContext', () => ({
     showToolApproval: () => showToolApproval(),
     // `notifyTurnTerminal` reports a settled turn; not under test here.
     showTurnActivity: vi.fn(),
+    settleTurns: vi.fn(),
+    hasTurns: () => false,
+    getSnapshot: () => [],
   },
   // Read by the delayed turn-terminal notice.
   stripAnsi: (text: string) => text,

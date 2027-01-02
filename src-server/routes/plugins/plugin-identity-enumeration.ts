@@ -19,10 +19,12 @@
  * pass that test without somebody deleting a row, which is a visible act in a
  * diff rather than an omission nobody sees.
  */
+
 import { RESERVED_EVENT_SENTINEL_PLUGIN_NAMES } from '@kontourai/station-contracts/plugin-visibility';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { Context } from 'hono';
+import { isOperatorWithStanding } from '../../security/narrowed-operator-device.js';
 import {
   LOCAL_OPERATOR_PRINCIPAL_ID,
   PrincipalUnresolvedError,
@@ -88,6 +90,27 @@ export const PLUGIN_IDENTITY_ROUTES: readonly PluginIdentityRoute[] = [
     disposition: 'projected',
     rationale:
       'Adds a plugin layout as the caller’s own app (#5462). A plugin outside the caller’s projection is refused with the same 404 body as a name nobody installed, before its layout is resolved, so the answer cannot tell hidden from absent.',
+  },
+  {
+    method: 'GET',
+    path: '/api/plugins/:name/permissions',
+    disposition: 'projected',
+    rationale:
+      "The plugin's declared and granted permissions. Hidden equals absent: the same 404, before the installation or its grants are read.",
+  },
+  {
+    method: 'GET',
+    path: '/api/plugins/:name/bundle.js',
+    disposition: 'projected',
+    rationale:
+      'Serves the screen code of a plugin in the caller’s projection (authority model E-6). A plugin outside it answers with the same 404 as a name nobody installed, before the turned-off marker or the installed tree is read.',
+  },
+  {
+    method: 'GET',
+    path: '/api/plugins/:name/bundle.css',
+    disposition: 'projected',
+    rationale:
+      'The stylesheet beside bundle.js. A plugin outside the caller’s projection answers as an absent one does here: an empty stylesheet, with nothing read.',
   },
   {
     method: 'GET',
@@ -318,7 +341,9 @@ export function operatorOnly(
           );
         }
         const caller = resolution.resolvePrincipal(c);
-        if (caller.id !== LOCAL_OPERATOR_PRINCIPAL_ID) {
+        // RD-1: a narrower-paired device of the operator resolves to the
+        // operator but lacks the operator's standing (no host shell).
+        if (!isOperatorWithStanding(c.req.raw, caller.id)) {
           throw new PluginOperatorOnlyError(what);
         }
       } catch (error) {

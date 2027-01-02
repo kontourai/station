@@ -5,12 +5,14 @@ import { execFileSync } from 'node:child_process';
  * object (unknown revision or path) is undefined.
  * @param {string} root
  * @param {string[]} specs
+ * @param {NodeJS.ProcessEnv} [env]
  * @returns {(Buffer | undefined)[]}
  */
-export function readGitObjects(root, specs) {
+export function readGitObjects(root, specs, env) {
   if (!specs.length) return [];
   const output = execFileSync('git', ['cat-file', '--batch'], {
     cwd: root,
+    env,
     input: specs.map((spec) => `${spec}\n`).join(''),
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],

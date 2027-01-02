@@ -1,10 +1,10 @@
 import type { StationBasisPaneScope } from '@kontourai/station-basis-pane/station-basis-pane';
 import type { SessionInventoryScope } from '@kontourai/station-contracts/session-inventory';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
-import { lazy, type ReactNode, Suspense, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog } from '../components/Dialog';
-import { SkeletonBlock } from '../components/state';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   commitSessionInventorySelection,
@@ -13,12 +13,14 @@ import {
 import { useWorkspacePaneHostOpenAction } from './WorkspacePaneHostOpenContext';
 import './BasisPaneLauncher.css';
 
-const LazyConnectedBasisFallbackPane = lazy(() =>
-  import('./BasisPaneFallbackContent').then(
-    ({ ConnectedBasisFallbackPane }) => ({
-      default: ConnectedBasisFallbackPane,
-    }),
-  ),
+const LazyConnectedBasisFallbackPane = latePart(
+  () =>
+    import('./BasisPaneFallbackContent').then(
+      ({ ConnectedBasisFallbackPane }) => ({
+        default: ConnectedBasisFallbackPane,
+      }),
+    ),
+  inItsPlace('Basis'),
 );
 export type BasisPaneHostScope =
   | StationBasisPaneScope
@@ -116,13 +118,11 @@ export function useBasisPaneLauncher(): {
       returnFocusTarget={fallbackState.returnFocusTarget}
       onClose={closeFallback}
     >
-      <Suspense fallback={<SkeletonBlock count={3} label="Loading Basis" />}>
-        <LazyConnectedBasisFallbackPane
-          scope={fallbackState.scope}
-          currentProjectId={fallbackState.currentProjectId}
-          onDismiss={closeFallback}
-        />
-      </Suspense>
+      <LazyConnectedBasisFallbackPane
+        scope={fallbackState.scope}
+        currentProjectId={fallbackState.currentProjectId}
+        onDismiss={closeFallback}
+      />
     </Dialog>
   ) : null;
   // Fallback Basis can be launched from ChatDock, whose transformed and

@@ -35,9 +35,11 @@ import '@/components/chat-dock/ChatDockInboxPanel.css';
 import '@/components/chat-dock/DockShell.css';
 import '@/components/chat-dock/SessionContextCard.css';
 import '@/components/inbox-row/InboxRow.css';
+import '@/components/chat-dock/ChatListBar.css';
+import '@/components/page-frame/page-frame.css';
 import '@/views/HomeView.css';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
-import { LandscapeSlot } from '@/components/CustomAppearanceBridge';
+import { LandscapeSlot } from '@/components/LandscapeSlot';
 import { deriveDockSlotGeometry } from '@/hooks/dock-slot-geometry';
 import { setActiveCustomAppearance } from '@/lib/custom-appearance/controller';
 import { reportRegionClearance } from '@/regions/region-clearance';
@@ -46,11 +48,20 @@ import { reportRegionClearance } from '@/regions/region-clearance';
 const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=';
 const phone = window.matchMedia('(max-width: 768px), (max-height: 540px) and (pointer: coarse)').matches;
 
+// PageFrame's own boxes, as Settings has them: the route stands inside.
+function Frame({ on, children }) {
+  return on ? (
+    <div className="page-frame page-frame--flow">
+      <div className="page-frame__body" data-testid="frame-body">{children}</div>
+    </div>
+  ) : children;
+}
+
 function Shell() {
   const [dock, setDock] = React.useState({
     state: 'collapsed', dragging: false, height: 380, live: null,
     composer: 76, scene: 'coast', strength: 0.65, palette: {}, region: 'bottom',
-    draft: false, columns: false,
+    draft: false, columns: false, framed: false,
   });
   // scene: 'none' is the plain workspace, 'photo' a picture of the person's own.
   const visual = dock.scene === 'photo'
@@ -73,6 +84,7 @@ function Shell() {
   React.useLayoutEffect(() => {
     reportRegionClearance(dock.region, deriveDockSlotGeometry({
       placement: dock.region, isOpen: !collapsed, height: dock.height, width: 400, liveDragHeight: dock.live,
+      closedSize: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-closed-size')),
     }));
     return () => reportRegionClearance(dock.region, null);
   });
@@ -84,6 +96,7 @@ function Shell() {
           <header className="app-toolbar" data-testid="toolbar"><span>Station</span></header>
           <main className="main-content" id="station-main" data-testid="page" {...covered}>
             <div className="content-view" data-testid="scroller">
+              <Frame on={dock.framed}>
               <div className="route-transition" data-testid="route">
               <section className="home-view" data-testid="content">
                 <h1>Recent work</h1>
@@ -108,6 +121,7 @@ function Shell() {
                 </ul>
               </section>
               </div>
+              </Frame>
             </div>
           </main>
           <div className="detail-footer-slot" data-testid="footer-slot" {...covered} />
@@ -168,6 +182,7 @@ function Shell() {
               {dock.columns && (
                 <aside className="chat-dock-inbox" data-testid="list" style={{ flex: 'none', width: 300 }}>
                   <div className="chat-dock-inbox__scroll">
+                    <p className="chat-list-note" data-ink="list note">Older chats are searched by name only.</p>
                     <section className="chat-dock-inbox__group">
                       <div className="chat-dock-inbox__section-header">
                         <span className="work-group-label" data-ink="list section">Idle</span>
@@ -204,7 +219,7 @@ function Shell() {
                     </div>
                     <div className="chat-input" data-surface="composer" data-testid="composer"
                       style={{ flex: 'none', height: dock.composer, padding: 16, background: 'var(--k-panel)', borderTop: '1px solid var(--k-line)' }}>
-                      <div className="chat-input__capsule" data-testid="capsule" style={{ padding: 12 }}>Write a message…</div>
+                      <div className="chat-input__capsule" data-testid="capsule" style={{ padding: 12 }}>Type a message…</div>
                     </div>
                   </div>
                 </div>
@@ -248,10 +263,15 @@ type FixtureWindow = typeof window & {
   scenePicture: boolean;
 };
 
-async function open(width: number, height: number, theme: Theme) {
+async function open(
+  width: number,
+  height: number,
+  theme: Theme,
+  phone = width < 769 || height <= 540,
+) {
   const result = await scrollBrowserFixture(fixture, [], {
     viewport: { width, height },
-    ...(width < 769 || height <= 540 ? { hasTouch: true, isMobile: true } : {}),
+    ...(phone ? { hasTouch: true, isMobile: true } : {}),
   });
   mkdirSync(artifacts, { recursive: true });
   // The entry sheet first, then the owners' own sheets, as the app loads them.
@@ -467,8 +487,9 @@ async function pixels(page: Page, css = '') {
   };
 }
 
-// The picture as the page shows it: nothing of the route or the dock over it.
-const PICTURE_ONLY = '.home-view, #chat-dock { visibility: hidden !important }';
+// The picture alone: nothing of the route, its page colour or the dock over it.
+const PICTURE_ONLY =
+  '.home-view, .main-content::before, .main-content::after, #chat-dock { visibility: hidden !important }';
 // The surfaces behind the replies' text, without the text.
 const NO_REPLY_TEXT =
   '[data-surface="message"] * { color: transparent !important }';
@@ -708,6 +729,9 @@ test.each(
 
 // What the visual sheet leaves of the panel in a scene's chrome.
 const SHARE = 0.72;
+/** The desktop list's own cover, at full strength and at the stock one. */
+const LIST_FULL = 0.6;
+const LIST_STOCK = 0.45;
 const HIDE_ALL = '.app { visibility: hidden !important }';
 
 test.each(
@@ -907,15 +931,22 @@ test.each(THEMES)(
           const panel = (await token(page, '--k-panel')) as Rgb;
           const list = await column(page, 'list');
           const details = await column(page, 'details');
-          // The list is the chrome's share of the panel, and the picture is
-          // really behind it; the details column is the panel itself.
-          expect(list.alpha, `${label}: list`).toBeCloseTo(SHARE, 2);
-          expect(list.colour, `${label}: list`).toEqual(panel);
+          // The list lets more of the picture through than the chrome, on the
+          // page's colour (white in a light theme); the details column is the
+          // panel itself.
+          const cover =
+            theme === 'light' ? panel : ((await token(page, '--k-bg')) as Rgb);
+          expect(list.alpha, `${label}: list`).toBeCloseTo(LIST_FULL, 2);
+          expect(list.colour, `${label}: list`).toEqual(cover);
           expect(details.alpha, `${label}: details`).toBe(1);
           expect(details.colour, `${label}: details`).toEqual(panel);
           const picture = await pixels(page, PICTURE_ONLY);
           const behind = await pixels(page, NO_INK);
-          const shown = over(panel, SHARE, picture(list.point.x, list.point.y));
+          const shown = over(
+            cover,
+            LIST_FULL,
+            picture(list.point.x, list.point.y),
+          );
           for (const channel of [0, 1, 2])
             expect(
               Math.abs(
@@ -936,6 +967,7 @@ test.each(THEMES)(
             'list project',
             'list status',
             'list time',
+            'list note',
             'details heading',
             'details label',
             'details value',
@@ -969,12 +1001,20 @@ test.each(THEMES)(
           if (size === 'open') {
             const colours = await pictureColours(page);
             for (const ink of marked) {
-              const share = ink.name.startsWith('details') ? 1 : SHARE;
+              const inList = ink.name.startsWith('list');
+              const share = ink.name.startsWith('details')
+                ? 1
+                : inList
+                  ? LIST_FULL
+                  : SHARE;
               let least = Number.POSITIVE_INFINITY;
               for (const colour of colours)
                 least = Math.min(
                   least,
-                  contrast(ink.colour as Rgb, over(panel, share, colour)),
+                  contrast(
+                    ink.colour as Rgb,
+                    over(inList ? cover : panel, share, colour),
+                  ),
                 );
               const key = `${scene} ${ink.name} anywhere`;
               lowest[key] = Math.min(
@@ -990,6 +1030,27 @@ test.each(THEMES)(
 
           // As a person sees it at the stock strength.
           await setDock(page, { strength: 0.65 });
+          if (size === 'open') {
+            // The list covers less of a scene at this strength.
+            expect(
+              (await column(page, 'list')).alpha,
+              `${label}: list at the stock strength`,
+            ).toBeCloseTo(LIST_STOCK, 2);
+            const colours = await pictureColours(page);
+            for (const ink of marked.filter(({ name }) =>
+              name.startsWith('list'),
+            )) {
+              const least = Math.min(
+                ...colours.map((colour) =>
+                  contrast(ink.colour as Rgb, over(cover, LIST_STOCK, colour)),
+                ),
+              );
+              expect(
+                least,
+                `${scene}: ${ink.name} at the stock strength`,
+              ).toBeGreaterThanOrEqual(ink.ratio);
+            }
+          }
           await shot(page, `columns-${scene}-${size}-1440-${theme}`);
         }
       }
@@ -1008,6 +1069,32 @@ test.each(THEMES)(
 // What visual-css.ts leaves of a scene behind a phone page's content.
 const PAGE_PICTURE = 0.2;
 const NO_PAGE_INK = '[data-page-ink] { color: transparent !important }';
+
+// A Mac with a mouse keeps room for its scroll bar beside the page.
+const CLASSIC_SCROLL_BAR =
+  '.content-view { scrollbar-width: auto !important; scrollbar-color: auto !important } .content-view::-webkit-scrollbar { width: 11px !important }';
+const NO_SCROLL_THUMB =
+  '.content-view::-webkit-scrollbar-thumb { background: transparent !important }';
+const SHORT_PAGE =
+  '[data-testid^="row-"]:not([data-testid="row-1"]) { display: none !important }';
+
+/** The page's area in the window, its scroll bar's room and its content's end. */
+function pageArea(page: Page) {
+  return page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>(
+      '[data-testid="scroller"]',
+    )!;
+    const { left, right } = scroller.getBoundingClientRect();
+    return {
+      left: Math.round(left),
+      right: Math.round(right),
+      bar: scroller.offsetWidth - scroller.clientWidth,
+      contentBottom: document
+        .querySelector('[data-testid="content"]')!
+        .getBoundingClientRect().bottom,
+    };
+  });
+}
 
 /** The page's veil, its content's edges, and each marked line of a row. */
 function pageContent(page: Page) {
@@ -1075,10 +1162,11 @@ test.each(
   THEMES.flatMap((theme) => [
     [390, 844, theme] as const,
     [360, 740, theme] as const,
+    [1024, 768, theme] as const,
     [1440, 900, theme] as const,
   ]),
 )(
-  'at %ix%i %s a phone page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
+  'at %ix%i %s a page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
   async (width, height, theme) => {
     const { browser, page, errors } = await open(width, height, theme);
     try {
@@ -1088,16 +1176,103 @@ test.each(
         expect((await pageContent(page)).veil, scene).toBe('none');
       }
       if (width > 768) {
-        // A wide window shows the scene as drawn, and the page as it was:
-        // the veil there is clear, so the page is the picture's own pixels.
-        await setDock(page, { scene: 'valley', strength: 1 });
-        const wide = await pageContent(page);
-        expect(wide.share, 'wide').toBe(0);
-        const picture = await pixels(page, PICTURE_ONLY);
-        const drawn = await pixels(page, NO_PAGE_INK);
-        expect(drawn(wide.gutter, wide.bottom - 4), 'wide').toEqual(
-          picture(wide.gutter, wide.bottom - 4),
-        );
+        // A wide window's page stands on the page colour from edge to edge,
+        // whole at any strength, the scroll bar's room included. It is drawn
+        // behind the scroller, which stays clear itself.
+        await page.addStyleTag({ content: CLASSIC_SCROLL_BAR });
+        const ground = (await token(page, '--k-bg')) as Rgb;
+        const isGround = (colour: Rgb, where: string) => {
+          for (const channel of [0, 1, 2])
+            expect(
+              Math.abs(colour[channel] - ground[channel]),
+              `${where} is rgb(${colour})`,
+            ).toBeLessThanOrEqual(3);
+        };
+        for (const scene of SCENES) {
+          for (const strength of [0.65, 1]) {
+            await setDock(page, { scene, strength, state: 'collapsed' });
+            const found = await pageContent(page);
+            expect(found.share, `${scene} at ${strength}`).toBe(1);
+            expect(found.scroller, `${scene}: scroller`).toBe('none');
+            expect(found.route, `${scene}: route frame`).toBe('none');
+          }
+          const names = new Set<string>();
+          for (const step of [0, 1, 2, 3]) {
+            await page.evaluate((part) => {
+              const scroller = document.querySelector(
+                '[data-testid="scroller"]',
+              )!;
+              scroller.scrollTop =
+                ((scroller.scrollHeight - scroller.clientHeight) * part) / 3;
+            }, step);
+            const found = await pageContent(page);
+            const area = await pageArea(page);
+            expect(area.bar, 'room for the scroll bar').toBe(11);
+            const behind = await pixels(
+              page,
+              `${NO_PAGE_INK} ${NO_SCROLL_THUMB}`,
+            );
+            for (const y of [found.top + 40, found.bottom - 4])
+              for (const x of [
+                area.left + 4,
+                found.gutter,
+                area.right - area.bar - 4,
+                area.right - 5,
+              ])
+                isGround(behind(x, y), `${scene}: (${x}, ${y})`);
+            for (const ink of found.inks) {
+              names.add(ink.name);
+              let least = Number.POSITIVE_INFINITY;
+              for (let y = ink.top; y < ink.bottom; y += 1)
+                for (let x = ink.left; x < ink.right; x += 1)
+                  least = Math.min(
+                    least,
+                    contrast(ink.colour as Rgb, behind(x, y)),
+                  );
+              expect(
+                least,
+                `${scene}: ${ink.name} as drawn at (${ink.left}, ${ink.top})`,
+              ).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+          expect([...names].sort(), scene).toEqual([
+            'project',
+            'status',
+            'time',
+            'title',
+          ]);
+          // A short page: its colour ends with its content, fades out below
+          // it, over no text, and the scene shows from there on.
+          const short = await page.addStyleTag({ content: SHORT_PAGE });
+          await expect
+            .poll(() => pageArea(page).then((area) => area.contentBottom))
+            .toBeLessThan(height / 2);
+          await page.evaluate(
+            () => new Promise((done) => requestAnimationFrame(done)),
+          );
+          const area = await pageArea(page);
+          const fade = Math.min(160, Math.max(24, width * 0.15 - 130));
+          const picture = await pixels(page, PICTURE_ONLY);
+          const behind = await pixels(page, NO_PAGE_INK);
+          const end = Math.floor(area.contentBottom) - 2;
+          const open = Math.ceil(area.contentBottom + fade) + 4;
+          for (const x of [area.left + 4, area.right - 5]) {
+            isGround(
+              behind(x, end),
+              `${scene}: the content's end (${x}, ${end})`,
+            );
+            expect(behind(x, open), `${scene}: below the page`).toEqual(
+              picture(x, open),
+            );
+          }
+          await setDock(page, { strength: 0.65 });
+          await shot(
+            page,
+            `page-veil-short-${scene}-${width}x${height}-${theme}`,
+          );
+          await short.evaluate((element) => (element as Element).remove());
+          await shot(page, `page-veil-${scene}-${width}x${height}-${theme}`);
+        }
         expect(errors).toEqual([]);
         return;
       }
@@ -1210,6 +1385,200 @@ test.each(
     }
   },
   180_000,
+);
+
+// The page's colour once reached below the page area. That let the area itself
+// scroll when a field took the focus or a chat went to its last message, and
+// its top, with the title and the menu, could not be scrolled back.
+test.each(
+  THEMES.flatMap((theme) => [
+    [1440, 900, theme] as const,
+    [1024, 768, theme] as const,
+    [390, 844, theme] as const,
+  ]),
+)(
+  'the page area itself never scrolls at %ix%i (%s)',
+  async (width, height, theme) => {
+    const { browser, page, errors } = await open(width, height, theme);
+    try {
+      await page.evaluate(() => {
+        const field = document.createElement('input');
+        field.id = 'last-field';
+        document.querySelector('[data-testid="content"]')!.append(field);
+      });
+      const top = () =>
+        page.evaluate(() => {
+          const area = document.querySelector('.main-content')!;
+          return {
+            scrolled: area.scrollTop,
+            room: area.scrollHeight - area.clientHeight,
+            page:
+              document.querySelector('.content-view')!.getBoundingClientRect()
+                .top - area.getBoundingClientRect().top,
+          };
+        });
+      const back = () =>
+        page.evaluate(() => {
+          (document.activeElement as HTMLElement | null)?.blur();
+          for (const element of document.querySelectorAll(
+            '.main-content, .main-content *',
+          ))
+            element.scrollTop = 0;
+        });
+      const last = page.locator('#last-field');
+      const ways: [string, () => Promise<unknown>][] = [
+        ['focus', () => last.evaluate((element) => element.focus())],
+        ...(['start', 'center', 'end'] as const).map(
+          (block): [string, () => Promise<unknown>] => [
+            `scrollIntoView to the ${block}`,
+            () =>
+              last.evaluate(
+                (element, to) => element.scrollIntoView({ block: to }),
+                block,
+              ),
+          ],
+        ),
+        [
+          'the keyboard',
+          async () => {
+            await page.getByRole('button', { name: 'Automation 14' }).focus();
+            await page.keyboard.press('Tab');
+            await expect(
+              page.evaluate(() => document.activeElement?.id),
+            ).resolves.toBe('last-field');
+          },
+        ],
+        [
+          'an address with an anchor',
+          () =>
+            page.evaluate(() => {
+              window.location.hash = '';
+              window.location.hash = '#last-field';
+            }),
+        ],
+        [
+          'scrollTop',
+          () =>
+            page.evaluate(() => {
+              document.querySelector('.main-content')!.scrollTop = 1_000;
+            }),
+        ],
+      ];
+      // Home is longer than the window. A Task fills it and scrolls inside.
+      for (const kind of ['a long page', 'a page that scrolls inside']) {
+        if (kind !== 'a long page')
+          await page.addStyleTag({
+            content:
+              '.content-view > .route-transition { flex: 1; min-height: 0; overflow: hidden } [data-testid="content"] { box-sizing: border-box; height: 100%; min-height: 0; overflow: auto }',
+          });
+        for (const scene of SCENES) {
+          await setDock(page, { scene, strength: 1, state: 'collapsed' });
+          for (const [way, go] of ways) {
+            await back();
+            await go();
+            await page.evaluate(
+              () => new Promise((done) => requestAnimationFrame(done)),
+            );
+            expect(await top(), `${scene}, ${kind}, ${way}`).toEqual({
+              scrolled: 0,
+              room: 0,
+              page: 0,
+            });
+          }
+        }
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
+// A phone's scroll bar takes no room. In a narrow window on a computer it may,
+// and that room shows the page's veil, not the bare scene. The page area goes
+// on under the collapsed chat bar, which shows nothing of the veil.
+test.each(
+  THEMES.flatMap((theme) => [[390, theme] as const, [700, theme] as const]),
+)(
+  'in a window %ipx wide (%s) the room beside the page looks like the page',
+  async (width, theme) => {
+    const { browser, page, errors } = await open(width, 844, theme, false);
+    try {
+      await page.addStyleTag({
+        content: `${CLASSIC_SCROLL_BAR} .chat-dock__header > * { visibility: hidden }`,
+      });
+      for (const framed of [false, true])
+        for (const scene of SCENES) {
+          await setDock(page, {
+            scene,
+            framed,
+            strength: 1,
+            state: 'collapsed',
+          });
+          const context = `${scene}${framed ? ', framed' : ''}`;
+          const area = await pageArea(page);
+          expect(area.bar, 'room for the scroll bar').toBe(11);
+          const {
+            room,
+            page: end,
+            bar,
+            veils,
+          } = await page.evaluate(() => {
+            const box = (selector: string) =>
+              document.querySelector(selector)!.getBoundingClientRect();
+            const area = document.querySelector('.main-content')!;
+            return {
+              room: area.scrollHeight - area.clientHeight,
+              page: Math.floor(box('.content-view').bottom),
+              bar: Math.ceil(box('.chat-dock__header').top),
+              veils: [
+                ...document.querySelectorAll('.page-frame, .home-view'),
+              ].filter(
+                (element) =>
+                  getComputedStyle(element).backgroundImage !== 'none',
+              ).length,
+            };
+          });
+          expect(room, `${context}: the area itself never scrolls`).toBe(0);
+          expect(veils, `${context}: one veil`).toBe(1);
+          const { top } = await pageContent(page);
+          const drawn = await pixels(page, `${NO_PAGE_INK} ${NO_SCROLL_THUMB}`);
+          const x = area.right - area.bar;
+          const same = (y: number, where: string) => {
+            for (const channel of [0, 1, 2])
+              expect(
+                Math.abs(drawn(x + 1, y)[channel] - drawn(x - 2, y)[channel]),
+                `${context}: ${where} at ${y}`,
+              ).toBeLessThanOrEqual(4);
+          };
+          for (let y = top + 8; y < end - 4; y += 20)
+            same(y, 'beside the page');
+          same(end - 4, 'at the end of the page');
+          for (let y = bar + 4; y < 840; y += 8) same(y, 'in the chat bar');
+        }
+      // A short page ends in the window: the strip fades out with it.
+      await page.addStyleTag({ content: SHORT_PAGE });
+      for (const scene of SCENES) {
+        await setDock(page, { scene, framed: false });
+        const area = await pageArea(page);
+        const drawn = await pixels(page, `${NO_PAGE_INK} ${NO_SCROLL_THUMB}`);
+        const x = area.right - area.bar;
+        const end = Math.round(area.contentBottom);
+        expect(end, `${scene}: a short page`).toBeLessThan(700);
+        for (let y = end - 40; y < end + 24; y += 4)
+          for (const channel of [0, 1, 2])
+            expect(
+              Math.abs(drawn(x + 1, y)[channel] - drawn(x - 2, y)[channel]),
+              `${scene}: at a short page's end, ${y - end}`,
+            ).toBeLessThanOrEqual(6);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
 );
 
 /** The scene's box and its marked subjects, as the dock's layer draws them. */
@@ -1397,7 +1766,7 @@ function edge(page: Page) {
       backTop: back.top - dock.top,
       backHeight: back.height,
       backTakesItsTopEdge: hit?.getAttribute('data-testid') === 'back',
-      // The strip takes a press on the band and just above the dock.
+      // Check the strip and the page immediately above it separately.
       stripTakesBand:
         document.elementFromPoint(centre, dock.top + band.height / 2) ===
         handle,
@@ -1451,9 +1820,10 @@ test.each(THEMES)(
         expect(measured.backHeight, `${name}: control height`).toBe(44);
         expect(measured.backTakesItsTopEdge, `${name}: control hit`).toBe(true);
         expect(measured.stripTakesBand, `${name}: strip hit`).toBe(true);
-        // Under the toolbar a full-screen dock has no page above it to reach.
-        if (name !== 'full')
-          expect(measured.stripTakesAbove, `${name}: reach above`).toBe(true);
+        // A resting bar must leave visible page controls tappable right to its edge.
+        expect(measured.stripTakesAbove, `${name}: reach above`).toBe(
+          name !== 'full' && name !== 'collapsed',
+        );
         // The band is a surface of its own, and the grip reads on it.
         expect(measured.bandFill, `${name}: band fill`).not.toBe(
           measured.rowFill,
@@ -1638,6 +2008,196 @@ test('at 390x844 the page scrolls its last row clear of the collapsed bar, home 
     expect(found.scrollerBottom).toBeLessThanOrEqual(found.dockTop);
     expect(found.lastRowBottom).toBeLessThanOrEqual(found.dockTop);
     await shot(page, 'collapsed-last-row-390-dark');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test.each(THEMES)(
+  'at 390x844 %s a row scrolled up to the collapsed bar keeps 4.5:1 under its top edge',
+  async (theme) => {
+    const { browser, page, errors } = await open(390, 844, theme);
+    try {
+      for (const scene of ['none', 'coast']) {
+        await setDock(page, { scene, strength: 0.65, state: 'collapsed' });
+        const names = new Set<string>();
+        for (const name of ['title', 'project', 'status', 'time']) {
+          // That line of the last row, its foot 4px above the bar's edge:
+          // inside the band where a sheet's shadow would fall.
+          const found = await page.evaluate((ink) => {
+            const element = document.querySelector<HTMLElement>(
+              `[data-testid="row-14"] [data-page-ink="${ink}"]`,
+            )!;
+            const scroller = document.querySelector(
+              '[data-testid="scroller"]',
+            )!;
+            const edge = document
+              .querySelector('#chat-dock')!
+              .getBoundingClientRect().top;
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            scroller.scrollTop +=
+              range.getBoundingClientRect().bottom - (edge - 4);
+            const rect = range.getBoundingClientRect();
+            // `rgb(r, g, b)` or `color(srgb r g b)`.
+            const value = getComputedStyle(element).color;
+            const scale = value.startsWith('color(') ? 255 : 1;
+            return {
+              edge,
+              colour: value
+                .match(/[\d.]+/g)!
+                .slice(0, 3)
+                .map((part) => Math.round(Number(part) * scale)),
+              left: Math.ceil(rect.left),
+              right: Math.floor(rect.right),
+              top: Math.max(Math.ceil(rect.top), Math.ceil(edge - 40)),
+              bottom: Math.floor(Math.min(rect.bottom, edge)),
+            };
+          }, name);
+          expect(found.bottom, name).toBeGreaterThan(found.top);
+          const behind = await pixels(page, NO_PAGE_INK);
+          let least = Number.POSITIVE_INFINITY;
+          for (let y = found.top; y < found.bottom; y += 1)
+            for (let x = found.left; x < found.right; x += 1)
+              least = Math.min(
+                least,
+                contrast(found.colour as Rgb, behind(x, y)),
+              );
+          names.add(name);
+          expect(
+            least,
+            `${scene}: ${name} under the bar's edge at y ${found.top}-${found.bottom}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(names.size).toBe(4);
+        await shot(page, `collapsed-edge-${scene}-390-${theme}`);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
+/** Where the sky's stars show: pixels that change when they are taken away. */
+async function starPixels(page: Page) {
+  const drawn = PNG.sync.read(await page.screenshot());
+  const style = await page.addStyleTag({
+    content: '.station-sky__stars { display: none !important }',
+  });
+  const starless = PNG.sync.read(await page.screenshot());
+  await style.evaluate((element) => (element as Element).remove());
+  const shown: [number, number][] = [];
+  for (let index = 0; index < drawn.data.length; index += 4)
+    if (
+      [0, 1, 2].some(
+        (channel) =>
+          Math.abs(
+            drawn.data[index + channel] - starless.data[index + channel],
+          ) > 2,
+      )
+    )
+      shown.push([
+        (index / 4) % drawn.width,
+        Math.floor(index / 4 / drawn.width),
+      ]);
+  return shown;
+}
+
+test.each([
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+] as const)(
+  'at %ix%i the sky’s stars stay in open sky, off the sidebar, the toolbar, the content column and the dock',
+  async (width, height) => {
+    const { browser, page, errors } = await open(width, height, 'dark');
+    try {
+      // A window's sidebar beside the page, as App.tsx places it: chrome a
+      // scene shows through (visual-css.ts), with the sky's stars behind it.
+      const sidebar = width > 768;
+      if (sidebar)
+        await page.evaluate(() => {
+          const aside = document.createElement('aside');
+          aside.dataset.surface = 'sidebar';
+          aside.dataset.testid = 'sidebar';
+          aside.style.cssText = 'flex: none; width: 216px; height: 100%';
+          document.querySelector('.app')!.prepend(aside);
+        });
+      // The stars sit high in the sky and a wide window's page covers its
+      // whole width, so only an empty page leaves them open sky.
+      if (width >= 1440)
+        await page.addStyleTag({
+          content: '[data-testid="content"] > * { display: none !important }',
+        });
+      for (const scene of SCENES) {
+        await setDock(page, { scene, strength: 1, state: 'collapsed' });
+        const boxes = await page.evaluate(
+          (names) =>
+            Object.fromEntries(
+              names.map((testId) => {
+                const rect = document
+                  .querySelector(`[data-testid="${testId}"]`)!
+                  .getBoundingClientRect();
+                return [testId, rect.toJSON() as DOMRect];
+              }),
+            ),
+          sidebar
+            ? ['sidebar', 'toolbar', 'content', 'dock']
+            : ['toolbar', 'content', 'dock'],
+        );
+        const shown = await starPixels(page);
+        const over = Object.entries(boxes).flatMap(([name, box]) =>
+          shown
+            .filter(
+              ([x, y]) =>
+                x >= box.left &&
+                x < box.right &&
+                y >= box.top &&
+                y < box.bottom,
+            )
+            .map(([x, y]) => `${name} (${x}, ${y})`),
+        );
+        expect(over.slice(0, 8), scene).toEqual([]);
+        // A wide window has open sky below an empty page, and the stars are
+        // drawn there; a phone's page spans the window.
+        if (width >= 1440) expect(shown.length, scene).toBeGreaterThan(0);
+        if (width <= 768) expect(shown.length, scene).toBe(0);
+      }
+      await shot(page, `stars-${width}x${height}-dark`);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
+test('centering a desktop row uses the visible space above the inline chat', async () => {
+  const { browser, page, errors } = await open(1440, 844, 'light');
+  try {
+    await setDock(page, { state: 'half', height: 380 });
+    const row = page.getByTestId('row-7');
+    await row.evaluate((node) =>
+      node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    );
+    const bounds = await row.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const top = document
+        .querySelector('.app-toolbar')!
+        .getBoundingClientRect().bottom;
+      const bottom = document
+        .querySelector('#chat-dock')!
+        .getBoundingClientRect().top;
+      return {
+        above: rect.top - top,
+        below: bottom - rect.bottom,
+      };
+    });
+    expect(bounds.above).toBeGreaterThan(0);
+    expect(Math.abs(bounds.above - bounds.below)).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

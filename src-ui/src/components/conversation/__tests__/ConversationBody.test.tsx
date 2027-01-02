@@ -10,7 +10,14 @@ import {
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -246,6 +253,7 @@ afterEach(() => {
     activeChatsStore.removeChat(id);
 });
 
+const forkDraft = vi.fn();
 function Harness({
   route,
   denyContinue = false,
@@ -300,6 +308,7 @@ function Harness({
   const transport = createConversationTransport(connection);
   const chatInput: ReturnType<typeof useChatInput> = {
     textareaRef,
+    askParent: async () => ({ kind: 'queued' }),
     canSendLiveImages: flags.has('visual-assistance'),
     quotes: [],
     quotedDraftText: input,
@@ -312,19 +321,23 @@ function Harness({
       quotes: [],
     }),
     input: stored?.input ?? input,
-    attachments: [],
+    attachments: session.attachments,
     attachmentError: null,
     refusedAttachments: [],
     dismissRefusedAttachment: () => {},
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,
+    textFromBefore: false,
+    textHasNoRoom: false,
     attachUnavailableReason: undefined,
     removalUnblocksSend: false,
     currentModel: undefined,
     canModelSelect: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    commandNotice: undefined,
+    modelNotice: undefined,
     modelQuery: null,
     commandQuery: null,
     slashCommands: [],
@@ -398,14 +411,13 @@ function Harness({
     >
       <ConversationBody
         activeSession={session}
+        onResendFromMessage={forkDraft}
         chatFontSize={14}
         dockHeight={600}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput}
-        setShowStatsPanel={() => {}}
       />
     </ConversationConnectionProvider>
   );
@@ -430,7 +442,6 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
         activeSession={session}
         chatFontSize={14}
         dockHeight={600}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={modelCommandModels}
@@ -443,15 +454,14 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
           },
         ]}
         chatInput={chatInput}
-        setShowStatsPanel={() => {}}
       />
     </ConversationConnectionProvider>
   );
 }
 
-test('the Chats slash model picker excludes other engines and closes after a local choice', async () => {
+function renderCommandChat(id: string, facts: Partial<ChatSession> = {}) {
   const session: ChatSession = {
-    id: 'model-command',
+    id,
     title: 'Model choices',
     agentSlug: agent.slug,
     agentName: agent.name,
@@ -467,6 +477,7 @@ test('the Chats slash model picker excludes other engines and closes after a loc
     createdAt: 0,
     updatedAt: 0,
     executionMode: EXECUTION_MODE.STATION,
+    ...facts,
   };
   activeChatsStore.initChat(session.id, {
     agentSlug: session.agentSlug,
@@ -477,10 +488,6 @@ test('the Chats slash model picker excludes other engines and closes after a loc
     providerId: 'same-provider',
     model: 'small',
   });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json({ success: true, data: [] })),
-  );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -505,6 +512,202 @@ test('the Chats slash model picker excludes other engines and closes after a loc
       </PreviewProvider>
     </QueryClientProvider>,
   );
+  return session;
+}
+
+test('a command that was not sent says why on the box, once, until the line changes or it is dismissed', async () => {
+  const session = renderCommandChat('command-notice');
+  const user = userEvent.setup();
+  const box = await screen.findByRole('textbox');
+  const line = '/help "x';
+  const text = 'Nothing was sent. A quote (") is opened and never closed.';
+  const refused = (attempt: number) =>
+    act(() =>
+      activeChatsStore.updateChat(session.id, {
+        input: line,
+        commandNotice: { line, text, attempt },
+      }),
+    );
+  refused(1);
+  refused(2);
+  expect(screen.getAllByText(text)).toHaveLength(1);
+  expect(screen.queryByText(/Tried/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText(text)).toBeNull();
+  refused(1);
+  expect(screen.getByText(text)).toBeTruthy();
+  await user.type(box, '"');
+  expect(screen.queryByText(text)).toBeNull();
+});
+
+test.each(['engine_starting', 'engine_removed'])(
+  'the chat explains %s using its own engine and live queue',
+  async (reasonCode) => {
+    const scope = {
+      ...conversationConnection('host').requestScope,
+      isCurrent: () => true,
+    };
+    hostAuthority.current = scope;
+    setClientCredentialResolver(() => ({
+      origin: scope.apiBase,
+      credential: 'fixture-token',
+      requestAuthority: scope,
+    }));
+    unavailableAgent = {
+      ...agent,
+      available: false,
+      unavailableReason: 'Reconnect the engine.',
+      unavailableFix: { kind: 'connection-broken', target: agent.slug },
+    };
+    const waiting = reasonCode === 'engine_starting';
+    const message = {
+      conversationId: 'conversation-model-command',
+      kind: 'follow-up',
+      state: waiting ? 'queued' : 'refused',
+      clientTurnId: 'map',
+      ownedByCaller: true,
+      reasonCode,
+      reason: waiting
+        ? 'Waiting for Harbor to start'
+        : 'This engine was removed.',
+      message: 'Check the ferry schedule',
+      createdAt: '2026-12-27T01:00:00Z',
+      updatedAt: '2026-12-27T01:00:00Z',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) => {
+        const path = new URL(String(input), scope.apiBase).pathname;
+        if (path.endsWith('/inbox'))
+          return Response.json({
+            success: true,
+            data: { queueControls: true, entries: [message] },
+          });
+        if (path === '/api/terminal/runs')
+          return Response.json({ success: true, data: { runs: [] } });
+        if (path.endsWith('/agent-schedule/conversation-model-command'))
+          return Response.json({
+            success: true,
+            data: { wakeUps: [], jobProposals: [], jobs: [] },
+          });
+        if (path === '/api/agents')
+          return Response.json({ success: true, data: [unavailableAgent] });
+        throw new Error('Unexpected request ' + path);
+      }),
+    );
+    renderCommandChat('model-command', {
+      agentName: 'Harbor',
+      agentConnectionId: engineConnectionId(agent.slug),
+      provider: 'acp',
+    });
+    if (waiting) {
+      expect(
+        await screen.findByText('Waiting for Harbor to start'),
+      ).toBeTruthy();
+      expect(screen.queryByText('This agent is unavailable.')).toBeNull();
+      expect(screen.queryByText('Open engine settings')).toBeNull();
+    } else {
+      await userEvent
+        .setup()
+        .click(await screen.findByRole('button', { name: 'Not sent · 1' }));
+      expect(await screen.findByText(/^Harbor was removed\./)).toBeTruthy();
+    }
+  },
+);
+
+test('Edit copies a refused message with a missing file into an empty draft and keeps the original', async () => {
+  const scope = {
+    ...conversationConnection('host').requestScope,
+    isCurrent: () => true,
+  };
+  hostAuthority.current = scope;
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: scope,
+  }));
+  const writes = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      if (init?.method && init.method !== 'GET') writes(init.method);
+      const path = new URL(String(input), scope.apiBase).pathname;
+      if (path === '/api/terminal/runs')
+        return Response.json({ success: true, data: { runs: [] } });
+      if (
+        path === '/api/orchestration/agent-schedule/conversation-model-command'
+      )
+        return Response.json({
+          success: true,
+          data: { wakeUps: [], jobProposals: [], jobs: [] },
+        });
+      return Response.json({
+        success: true,
+        data: path.endsWith('/inbox')
+          ? {
+              queueControls: true,
+              entries: [
+                {
+                  conversationId: 'conversation-model-command',
+                  kind: 'follow-up',
+                  state: 'refused',
+                  clientTurnId: 'old',
+                  ownedByCaller: true,
+                  canResend: true,
+                  reasonCode: 'attachment_unavailable',
+                  reason: 'A file is missing.',
+                  message: 'Check the route',
+                  attachments: [
+                    {
+                      kind: 'file',
+                      name: 'routes.txt',
+                      mimeType: 'text/plain',
+                      size: 2,
+                    },
+                  ],
+                  createdAt: '2026-12-27T01:00:00Z',
+                  updatedAt: '2026-12-27T01:00:00Z',
+                },
+              ],
+            }
+          : [],
+      });
+    }),
+  );
+  const session = renderCommandChat('model-command');
+  const user = userEvent.setup();
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+  await user.type(field, 'An earlier draft');
+  const open = () => screen.findByRole('button', { name: 'Not sent · 1' });
+  await user.click(await open());
+  const warning =
+    'Your message box already has text. Send or clear it, then edit this one.';
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  expect(await screen.findByText(warning)).toBeTruthy();
+  expect(activeChatsStore.getSnapshot()[session.id]?.input).toBe(
+    'An earlier draft',
+  );
+  await user.keyboard('{Escape}');
+  expect(field.value).toBe('An earlier draft');
+  await user.clear(field);
+  await user.click(await open());
+  expect(screen.queryByText(warning)).toBeNull();
+  await user.click(await screen.findByRole('button', { name: 'Edit' }));
+  await waitFor(() => expect(field.value).toBe('Check the route'));
+  expect(activeChatsStore.getSnapshot()[session.id]?.input).toBe(
+    'Check the route',
+  );
+  expect(await open()).toBeTruthy();
+  expect(writes).not.toHaveBeenCalled();
+  await user.clear(field);
+});
+
+test('the Chats slash model picker excludes other engines and closes after a local choice', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ success: true, data: [] })),
+  );
+  const session = renderCommandChat('model-command');
   const user = userEvent.setup();
   await user.type(await screen.findByRole('textbox'), '/model ');
   await screen.findByRole('option', { name: /Large/ });
@@ -585,6 +788,117 @@ test('a writable host composer withdraws live pictures on access loss', async ()
     expect(view.container.querySelector('output')?.textContent).toBe(
       'No live chat',
     ),
+  );
+});
+
+test('Continue in a new chat takes the current text to a fork without sending it', async () => {
+  const connection = conversationConnection('host');
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+  }));
+  const sent = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      if (init?.method === 'POST' && String(input).endsWith('/chat')) sent();
+      return Response.json({
+        success: true,
+        data: String(input).endsWith('/api/agents') ? [agent] : [],
+      });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  const notice =
+    "Station can't tell if this chat is still starting. Your new message wasn't sent.";
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          sessionFacts={{
+            conversationId: 'chat',
+            attachments: [
+              {
+                id: 'note',
+                name: 'routes.txt',
+                type: 'text/plain',
+                size: 2,
+                data: 'data:text/plain;base64,aGk=',
+              },
+              {
+                id: 'staged',
+                name: 'harbor.pdf',
+                type: 'application/pdf',
+                size: 10,
+                data: '',
+              },
+            ],
+            messages: [
+              {
+                role: 'assistant',
+                content: 'Done',
+                timestamp: 1,
+                turnId: 'last',
+                agentSlug: agent.slug,
+                answerEligible: true,
+              },
+              {
+                id: 'notice',
+                role: 'system',
+                content: notice,
+                timestamp: 2,
+                ephemeral: true,
+                sendFailure: true,
+                continueInNewChat: { targetAgent: 'agent-b' },
+              },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');
+  await waitFor(() => expect(composer.disabled).toBe(false));
+  await user.type(composer, 'Check the route');
+  expect(composer.value).toBe('Check the route');
+  expect(screen.getAllByText(notice)).toHaveLength(1);
+  // Only the file whose bytes this browser doesn't have is left behind.
+  expect(
+    screen.getByText(
+      'harbor.pdf stays in this chat. Attach it again in the new one.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('button', { name: 'Send' })
+      .classList.contains('chat-input__send-btn--active'),
+  ).toBe(false);
+  expect(forkDraft).not.toHaveBeenCalled();
+  await user.click(
+    screen.getByRole('button', { name: 'Continue in a new chat' }),
+  );
+  expect(sent).not.toHaveBeenCalled();
+  expect(forkDraft).toHaveBeenCalledWith(
+    expect.objectContaining({
+      fork: expect.objectContaining({ turnId: 'last' }),
+      mode: 'continue',
+      parts: [
+        {
+          type: 'file',
+          name: 'routes.txt',
+          mediaType: 'text/plain',
+          url: 'data:text/plain;base64,aGk=',
+        },
+      ],
+      targetAgent: 'agent-b',
+      text: 'Check the route',
+    }),
   );
 });
 
@@ -681,7 +995,9 @@ test('a suggested follow-up waits for a writable empty composer, inserts for edi
                     ? 'Ready.'
                     : turnId === 'second'
                       ? 'Would you like me to run the tests?'
-                      : 'Fixed.\n\nNext step: Run the tests.',
+                      : turnId === 'assistant-voice'
+                        ? 'Fixed.\n\nNext step: I can add a test for slow searches.'
+                        : 'Fixed.\n\nNext step: Run the tests.',
                 sessionId: 'tab-host',
                 turnId,
                 answerEligible: true,
@@ -721,16 +1037,25 @@ test('a suggested follow-up waits for a writable empty composer, inserts for edi
   await user.keyboard('{Escape}');
   expect(suggestion()).toBeNull();
   expect(sent).toEqual([]);
-  view.rerender(tree('native', true));
-  const key = [
+  const key = (turnId: string) => [
     'prompt-suggestion',
     connection.targetApiBase,
     connection.requestScope.authorityKey,
     'tab-host',
-    'native',
+    turnId,
   ];
+  // Sending the assistant's own words would put them in the person's mouth.
+  view.rerender(tree('assistant-voice'));
+  expect(suggestion()).toBeNull();
   act(() => {
-    client.setQueryData(key, 'Review the patch.');
+    client.setQueryData(key('assistant-voice'), 'Add that test.');
+  });
+  await screen.findByRole('button', {
+    name: 'Insert suggestion: Add that test.',
+  });
+  view.rerender(tree('native', true));
+  act(() => {
+    client.setQueryData(key('native'), 'Review the patch.');
   });
   expect(suggestion()).toBeNull();
   view.rerender(tree('native'));
@@ -1069,13 +1394,15 @@ test.each(['host', 'direct', 'relay'] as const)(
       'peer_chat_target_refused: insufficient_scope',
     );
     expect(diagnostic.closest('details')?.open).toBe(false);
-    expect(
-      container.querySelector('.message__sender')?.textContent ?? '',
-    ).not.toMatch(/via/i);
     expect(container.textContent).not.toMatch(/via Source|via Receiver/i);
-    await user.click(screen.getByRole('button', { name: /^Retry$/ }));
+    await user.click(screen.getByRole('button', { name: /^Send now$/ }));
     expect(retry).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole('button', { name: /^Edit$/ }));
+    await user.click(
+      within(bubble as HTMLElement).getByRole('button', {
+        name: 'More message actions',
+      }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
     await waitFor(() =>
       expect(container.querySelector('.message--delivery-not-sent')).toBeNull(),
     );
@@ -1289,13 +1616,14 @@ describe('a conversation this person settled', () => {
       defaultOptions: { queries: { retry: false } },
     });
     clients.push(client);
-    return render(
+    const tree = (tab?: string) => (
       <QueryClientProvider client={client}>
         <PreviewProvider>
           <ConversationCompanionContext.Provider value={companion}>
             <Harness
               route={route}
               sessionFacts={{
+                ...(tab ? { id: tab } : {}),
                 conversationId: 'conversation-1',
                 messages: [
                   { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
@@ -1310,8 +1638,11 @@ describe('a conversation this person settled', () => {
             />
           </ConversationCompanionContext.Provider>
         </PreviewProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
+    const view = render(tree());
+    // The same body, showing another of this device's chats.
+    return { ...view, openTab: (tab: string) => view.rerender(tree(tab)) };
   }
 
   test('the dock shares only the host transcript and draft with its dashboard, even for matching conversation IDs', async () => {
@@ -1427,6 +1758,37 @@ describe('a conversation this person settled', () => {
     await speakOver('');
     await waitFor(() => expect(posted()).toBe(true));
     expect(voice.spoken).not.toHaveBeenCalled();
+  });
+
+  test('a recording ends with its chat and never lands in the next one', async () => {
+    voice.on = true;
+    onTestFinished(() => {
+      voice.on = false;
+      voice.input.cancelListening();
+    });
+    const view = renderSettled('host', false);
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    const dictate = async (words: string) => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Dictate message' }),
+      );
+      expect(voice.input.state).toBe('listening');
+      return () =>
+        act(() => {
+          voice.input.transcript = words;
+          voice.input.stopListening();
+        });
+    };
+    (await dictate('Kept words'))();
+    await waitFor(() => expect(field.value).toBe('Kept words'));
+
+    const finishLate = await dictate('Meant for the other chat');
+    view.openTab('tab-other');
+    expect(voice.input.state).toBe('idle');
+    finishLate();
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe(
+      'Kept words',
+    );
   });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {

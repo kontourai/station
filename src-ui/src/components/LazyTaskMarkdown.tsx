@@ -1,6 +1,7 @@
-import { lazy, type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
+import { LazyBoundary } from './LazyBoundary';
 
-const TaskMarkdown = lazy(() => import('./TaskMarkdown'));
+const loadTaskMarkdown = () => import('./TaskMarkdown');
 
 export function LazyTaskMarkdown({
   children,
@@ -9,9 +10,15 @@ export function LazyTaskMarkdown({
   children: string;
   loadingProjection?: ReactNode;
 }) {
+  // The words are readable before, and without, the code that formats them.
+  const plain = loadingProjection ?? <div>{children}</div>;
   return (
-    <Suspense fallback={loadingProjection ?? <div>{children}</div>}>
-      <TaskMarkdown>{children}</TaskMarkdown>
-    </Suspense>
+    <LazyBoundary
+      load={loadTaskMarkdown}
+      componentProps={{ children }}
+      pending={plain}
+      unavailable={() => plain}
+      shareAcrossMounts
+    />
   );
 }

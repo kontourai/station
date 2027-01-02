@@ -1,0 +1,7 @@
+{
+  "revision": "82bdbc5bdb04b4092a9bd3fae78fdfc7c75721f2",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Checked the added pointer to the Nightly channel decision. It says the change has not shipped; the guide's identifiers, builds and delivery text are unchanged and still describe the current separate app.","inputs":["docs/guides/nightly.md"]}
+  ]
+}

@@ -68,7 +68,6 @@
 
 .station-routes__add {
   display: flex;
-  justify-content: flex-end;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
@@ -78,23 +77,18 @@
 .station-routes__input {
   flex: 1 1 12rem;
   min-width: 0;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0 var(--k-space-3);
   font: inherit;
-  font-size: var(--st-field-size, var(--st-body));
+  font-size: var(--k-text-md);
   color: var(--k-text);
   background: var(--k-bg);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
+  border-radius: var(--k-radius-md);
 }
 
 .station-routes__add-route {
-  align-self: flex-end;
-}
-
-.station-routes__add-route,
-.station-routes__add .button {
-  min-height: 44px;
+  align-self: flex-start;
 }
 
 .station-routes__error {

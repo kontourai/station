@@ -1,14 +1,38 @@
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reportCliError, runCli } from '../packages/cli/src/cli.js';
-import { promptYN } from '../packages/cli/src/commands/platform.js';
-import { PeerCredentialStore } from '../src-server/services/peers/peer-credential-store.js';
-import { EnvironmentSecurityService } from '../src-server/services/ssh/environment-security-service.js';
-import { SshEnvironmentProfileStore } from '../src-server/services/ssh/ssh-environment-profile-store.js';
+import {
+  type CliDependencies,
+  reportCliError,
+  runCli,
+} from '../packages/cli/src/cli.js';
 
 export async function runStationCliImplementation(): Promise<void> {
-  await runCli(process.argv.slice(2), {
+  const argv = process.argv.slice(2);
+  let environmentDeps: Partial<CliDependencies> = {};
+  if (argv[0] === 'environment') {
+    const [
+      { promptYN },
+      { PeerCredentialStore },
+      { EnvironmentSecurityService },
+      { SshEnvironmentProfileStore },
+    ] = await Promise.all([
+      import('../packages/cli/src/commands/platform.js'),
+      import('../src-server/services/peers/peer-credential-store.js'),
+      import('../src-server/services/ssh/environment-security-service.js'),
+      import('../src-server/services/ssh/ssh-environment-profile-store.js'),
+    ]);
+    environmentDeps = {
+      createEnvironmentSecurityService: (homeDir) =>
+        new EnvironmentSecurityService({ homeDir }),
+      createPeerCredentialStore: (homeDir) => new PeerCredentialStore(homeDir),
+      createSshEnvironmentProfileStore: (homeDir) =>
+        new SshEnvironmentProfileStore(homeDir),
+      confirm: promptYN,
+    };
+  }
+  await runCli(argv, {
+    ...environmentDeps,
     configureProfileCredentialStore: async () => {
       const [{ setProfileCredentialStore }, { createProfileKeyringStore }] =
         await Promise.all([
@@ -17,8 +41,6 @@ export async function runStationCliImplementation(): Promise<void> {
         ]);
       setProfileCredentialStore(createProfileKeyringStore());
     },
-    createEnvironmentSecurityService: (homeDir) =>
-      new EnvironmentSecurityService({ homeDir }),
     // `station doctor --migrate-playbooks`. Server source, so it is injected
     // here rather than imported by the CLI package — the published tarball must
     // not carry `src-server/`.
@@ -46,10 +68,6 @@ export async function runStationCliImplementation(): Promise<void> {
       const revision = result.status === 0 ? result.stdout.trim() : '';
       return /^[0-9a-f]{40}$/i.test(revision) ? revision : undefined;
     },
-    createPeerCredentialStore: (homeDir) => new PeerCredentialStore(homeDir),
-    createSshEnvironmentProfileStore: (homeDir) =>
-      new SshEnvironmentProfileStore(homeDir),
-    confirm: promptYN,
     isInteractive: Boolean(process.stdin.isTTY),
   }).catch((error: unknown) => {
     reportCliError(error);

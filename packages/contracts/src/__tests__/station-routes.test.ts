@@ -356,7 +356,7 @@ describe('isLoopbackOrUnspecifiedUrl', () => {
 
   it.each([
     'https://station.example.com',
-    'https://anderson.python-smelt.ts.net:8443',
+    'https://studio.example.ts.net:8443',
     'https://100.101.102.103',
     'https://192.168.1.20:3141',
     'https://128.0.0.1',

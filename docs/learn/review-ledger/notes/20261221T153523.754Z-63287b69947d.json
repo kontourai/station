@@ -1,0 +1,27 @@
+{
+  "revision": "83863dc4b005d56acb26ef2897e6d37adac15da4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked dispatch failure handling against the Task, integration and resume references. Withdrawal before the provider call now uses the existing definite start refusal and releases the reservation. It preserves the separate handling of uncertain provider starts, Task membership, resume and request shapes.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the dispatch fixture against the last callback before provider startup. It asserts the refused Task returns to todo without a Session and that the provider never ran.","inputs":["src-server/services/projects/__tests__/task-graph-service.test.ts"]}
+  ]
+}

@@ -16,9 +16,8 @@ const TRANSPORT_FAILURE_PATTERNS = [
   /Station host could not be resolved/i,
   /TLS connection to Station failed/i,
   /refused the connection/i,
-  /reset before a response arrived/i,
-  /unreachable on the current network/i,
-  /Connection to Station timed out/i,
+  /unreachable (?:on the current network|while receiving)/i,
+  /Connection to Station (?:timed out|was reset|ended before)/i,
   /^(?:TypeError:\s*)?(?:Failed to fetch|fetch failed|NetworkError|Load failed)/i,
   /^(?:ECONNREFUSED|ECONNRESET|EHOSTUNREACH)\b/i,
 ] as const;

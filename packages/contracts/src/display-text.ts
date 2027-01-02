@@ -74,7 +74,11 @@ export function displayText(value: string): string {
  * not shown.
  */
 export function displayLines(value: string): string[] {
-  return value.split(LINE_BREAK).filter((line) => displayText(line) !== '');
+  // Printable ASCII other than space always survives displayText. Keep the
+  // original line either way so callers can still inspect its whitespace.
+  return value
+    .split(LINE_BREAK)
+    .filter((line) => /[!-~]/.test(line) || displayText(line) !== '');
 }
 
 /** What joins the lines of a value shown whole on one line. */

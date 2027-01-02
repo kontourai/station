@@ -1,5 +1,5 @@
 import { StationHttpError } from '@kontourai/station-sdk';
-import { getAccountSession } from '@kontourai/station-sdk/account-authentication';
+import { checkAccountSession } from './account-session-check';
 
 export class GuestApprovalRequired extends Error {}
 export class GuestAccountRequired extends Error {}
@@ -15,7 +15,7 @@ function queueCheck(key: string, apiBase: string) {
   const result = Promise.resolve().then(() => {
     queued.delete(key);
     if (!check.readers) return null;
-    return getAccountSession(apiBase, { signal: controller.signal });
+    return checkAccountSession(apiBase, controller.signal);
   });
   const check = { controller, result, readers: 0 };
   return check;

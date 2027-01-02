@@ -1,0 +1,11 @@
+{
+  "revision": "a52b1947b31b82b993058c8551da385015b65bcb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the preview phone account control against AccountIdentity and the profile edit journey. Its accessible name now includes the displayed avatar. The composer and Station controls, connection menu actions, catalog behavior and authority are unchanged. The dated sidebar and manager focus observations remain historical.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the preview phone account control against AccountIdentity and the profile edit journey. Its accessible name now includes the displayed avatar. The composer and Station controls, connection menu actions, catalog behavior and authority are unchanged. The dated sidebar and manager focus observations remain historical.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the preview phone account control against AccountIdentity and the profile edit journey. Its accessible name now includes the displayed avatar. The composer and Station controls, connection menu actions, catalog behavior and authority are unchanged. The dated sidebar and manager focus observations remain historical.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

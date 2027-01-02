@@ -6,10 +6,7 @@ import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { unanswerableRequestNotice } from '@kontourai/station-contracts/orchestration';
-import {
-  isFirstSendFailure,
-  SESSION_STATUS_WORDS,
-} from '@kontourai/station-contracts/session-attention';
+import { isFirstSendFailure } from '@kontourai/station-contracts/session-attention';
 import type {
   OrchestrationSessionSummary,
   SessionControlMode,
@@ -64,7 +61,6 @@ export interface HomeWorkItem {
   conversationId?: string;
   kind: 'task' | 'chat' | 'orchestration' | 'remote-session';
   kindLabel:
-    | 'Durable Task'
     | `Task · ${string}`
     | 'Direct chat'
     | 'Session'
@@ -278,6 +274,23 @@ function latestChatTimestamp(chat: ChatUIState): number {
 }
 
 /**
+ * When something last happened in a chat. Opening it is not that: the tab's
+ * own stamp counts only until its Session says when. Otherwise reading an old
+ * chat would date it "now" and move its row to the top. A Draft's Session
+ * clocks move by themselves, so a Draft keeps the tab's.
+ */
+function chatRecency(
+  chat: ChatUIState,
+  session: ChatSessionCorrelation | undefined,
+): number {
+  if (!session || session.draft) return latestChatTimestamp(chat);
+  return Math.max(
+    latestChatTimestamp({ ...chat, createdAt: undefined }),
+    timestamp(session.updatedAt),
+  );
+}
+
+/**
  * The agent a row is attributed to.
  *
  * When nothing resolves — no cached name, no assigned slug, i.e. exactly the
@@ -417,7 +430,12 @@ export function buildHomeWorkItems({
     sessions.map((session) => [session.threadId, session]),
   );
   const taskItems = taskStatus
-    ? tasks.map((task) => buildDurableTaskItem(task, sessionsById, taskStatus))
+    ? tasks.map((task) =>
+        buildDurableTaskItem(
+          task,
+          taskStatus(task, sessionsById, agents, tasks),
+        ),
+      )
     : [];
   const orchestrationItems = buildOrchestrationItems(
     sessions,
@@ -503,8 +521,8 @@ function buildSessionWorkItem(
     // Home carried a private copy with a different taskId regex that
     // Title-Cased the result ("Delegated Review" against the canonical
     // "Worker task · delegated review") and fell back to `${agentLabel} task`
-    // so one attached Claude session read "Claude Code task" on Home and
-    // "Claude Code session" one click away in the list.
+    // so one attached Claude session had another name on Home than one click
+    // away in the list.
     title: sessionTitle(session),
     // archive#3227 A3: `session.projectSlug || 'No project'` DROPPED
     // `delegation.projectSlug` entirely and, worse, rendered the literal
@@ -749,7 +767,7 @@ function mergeHomeWorkItems(
       id: key,
       // A chat's title is the durable conversation projection. The current
       // execution can supply Agent/model/status without replacing it with a
-      // child-session fallback such as "Claude Code session" after handoff.
+      // child-session fallback such as "New chat" after handoff.
       // #4266: unless it is low-content ("Continue"); then the server's
       // title for the execution, which skips such prompts, names it.
       title:
@@ -956,33 +974,11 @@ function isPersistedTaskCorrelation(
   );
 }
 
-/**
- * #4003: a live Task with an open Task-memory question. Its word is the
- * question's, whatever its status says, because the answer is what a person
- * can act on; the status returns once the question is answered.
- */
-export const TASK_AWAITS_ANSWER_LABEL =
-  `Task · ${SESSION_STATUS_WORDS.answer}` as const;
-
-/**
- * The board's words for a Task that is blocked (`deriveTaskLane`: a run that
- * is blocked, a watched pull request out of fix attempts, or a person's
- * mark), which the status ladder gives the lock. `work-status.test.ts` pins
- * them to the board's derivation.
- */
-export const TASK_BLOCKED_LABELS: ReadonlySet<string> = new Set([
-  `Task · ${SESSION_STATUS_WORDS.blocked}`,
-  'Task · Fix attempts used',
-  'Task · Marked blocked',
-]);
-
 /** A durable Task, worded by the Tasks board's derivation (#5057). */
 function buildDurableTaskItem(
   task: TaskListRecord,
-  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
-  taskStatus: HomeTaskStatus,
+  { word, lifecycleLabel }: ReturnType<HomeTaskStatus>,
 ): HomeWorkItem {
-  const { word, lifecycleLabel } = taskStatus(task, sessionsById);
   return {
     id: task.id,
     kind: 'task',
@@ -1321,7 +1317,7 @@ export function buildActiveChatTaskItems({
         // chat takes its correlated session's name — the server's
         // `displayTitle`, through `sessionTitle`, the one name Activity and
         // Home list that session under. Only when the session HAS one:
-        // `sessionTitle`'s own fallbacks ("Station session") say less than
+        // `sessionTitle`'s own fallback ("New chat") says less than
         // "<Agent> Chat".
         title:
           (chat.title !== 'New chat' ? chat.title?.trim() : undefined) ||
@@ -1336,7 +1332,7 @@ export function buildActiveChatTaskItems({
         // derivation of this, and a consumer that needs the model (reopen)
         // must not have to parse a display string back into one.
         model,
-        updatedAt: latestChatTimestamp(chat),
+        updatedAt: chatRecency(chat, correlated),
         lifecycleLabel,
         ...(lifecycleLabel === 'Running'
           ? {

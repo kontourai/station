@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   symlinkSync,
@@ -11,8 +12,12 @@ import {
   PROJECT_LIBRARY_MAX_UPLOAD_BYTES,
   PROJECT_LIBRARY_UPLOAD_MAX_BYTES,
 } from '@kontourai/station-contracts/project-library';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  ProjectLibraryUnavailableError,
+  ProjectLibraryUploads,
+} from '../../../services/projects/project-library-uploads.js';
 import { libraryStation, PROJECT } from './helpers/project-library-fixture.js';
 
 const makeTempDir = trackTempDirs();
@@ -157,3 +162,60 @@ test('delete rechecks the admitted operator before removing the bytes', async ()
     existsSync(join(home, 'project-library', PROJECT.id, 'note.txt')),
   ).toBe(true);
 });
+
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'an upload the host refuses answers a permission refusal, not an invalid path',
+  async () => {
+    const { app, home } = libraryStation();
+    const folder = join(home, 'project-library', PROJECT.id, 'locked');
+    mkdirSync(folder, { recursive: true });
+    chmodSync(folder, 0o555);
+    try {
+      const response = await app.request(`${upload}?path=locked%2Fnote.txt`, {
+        method: 'PUT',
+        body: 'note',
+      });
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        code: 'library-permission-denied',
+        persisted: false,
+      });
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+    expect(existsSync(join(folder, 'note.txt'))).toBe(false);
+  },
+);
+
+test.each([
+  ['filesystem-unsupported', '0x6969'],
+  ['proc-unavailable', undefined],
+  ['coarse-timestamps', 'hfs'],
+] as const)(
+  'a host that cannot verify Library files answers 503 library-%s with its filesystem',
+  async (reason, fsType) => {
+    const { app } = libraryStation();
+    const read = vi
+      .spyOn(ProjectLibraryUploads.prototype, 'read')
+      .mockRejectedValueOnce(
+        new ProjectLibraryUnavailableError('cannot verify', reason, fsType),
+      );
+    try {
+      const response = await app.request(`${upload}/content?path=note.txt`);
+      expect(response.status).toBe(503);
+      const body = (await response.json()) as {
+        fsType?: string;
+        error: string;
+      };
+      expect(body).toMatchObject({
+        success: false,
+        code: `library-${reason}`,
+        persisted: false,
+      });
+      expect(body.fsType).toBe(fsType);
+      expect(body.error).toMatch(/Library can't verify files/);
+    } finally {
+      read.mockRestore();
+    }
+  },
+);

@@ -1,10 +1,14 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { ChatSession, FileAttachment } from '../../types';
+import type { MarkdownLinkContextValue } from '../chat/MarkdownLinkContext';
+import { useConversationFileOpener } from '../chat/useConversationFileOpener';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty } from '../state';
+import './ActiveWorkContextFrame.css';
+import { branchHeading, branchLabel } from '../../utils/branchLabel';
 
 export type ActiveWorkPanel = 'files' | 'context';
 
@@ -13,10 +17,10 @@ interface ActiveWorkContextFrameProps {
   isMobile: boolean;
   session: ChatSession;
   gitStatus: GitStatusResult | null | undefined;
-  canOpenFiles: boolean;
+  /** The conversation whose files these are, as its transcript links open. */
+  link: MarkdownLinkContextValue;
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
-  onOpenFile: (path: string) => void;
   onOpenProjectContext: () => void;
 }
 
@@ -32,8 +36,17 @@ interface ChangedFileEntry {
  * subset that cannot contain quoting, rename delimiters, traversal, or control
  * characters. Ambiguous paths stay visible with navigation disabled.
  */
+/** Git's two status letters in one word; the index and folder can differ. */
+function changedFileStatus(code: string): string {
+  if (/U|AA|DD/.test(code)) return 'Conflict';
+  if (code.includes('D')) return 'Deleted';
+  if (/[?A]/.test(code)) return 'New';
+  if (/[RC]/.test(code)) return 'Moved';
+  return 'Changed';
+}
+
 function changedFileEntry(change: string): ChangedFileEntry {
-  const status = change.slice(0, 2).trim() || 'M';
+  const status = changedFileStatus(change.slice(0, 2));
   const displayPath = (change.length > 3 ? change.slice(3) : change).trim();
   const pathSegments = displayPath.split('/');
   const isTrusted =
@@ -64,12 +77,12 @@ export function ActiveWorkContextFrame({
   isMobile,
   session,
   gitStatus,
-  canOpenFiles,
+  link,
   returnFocusTarget,
   onClose,
-  onOpenFile,
   onOpenProjectContext,
 }: ActiveWorkContextFrameProps) {
+  const openFile = useConversationFileOpener(link);
   const attachments = collectAttachedContext(session);
   const panelContent = (
     <aside
@@ -87,11 +100,16 @@ export function ActiveWorkContextFrame({
       {panel === 'files' ? (
         <FilesPanel
           gitStatus={gitStatus}
-          canOpenFiles={canOpenFiles}
-          onOpenFile={(path) => {
-            if (isMobile) onClose();
-            onOpenFile(path);
-          }}
+          onOpenFile={
+            openFile &&
+            ((path, trigger) => {
+              if (isMobile) onClose();
+              openFile(
+                path,
+                isMobile ? (returnFocusTarget ?? trigger) : trigger,
+              );
+            })
+          }
         />
       ) : (
         <TaskContextPanel
@@ -130,15 +148,21 @@ export function ActiveWorkContextFrame({
 
 function FilesPanel({
   gitStatus,
-  canOpenFiles,
   onOpenFile,
 }: {
   gitStatus: GitStatusResult | null | undefined;
-  canOpenFiles: boolean;
-  onOpenFile: (path: string) => void;
+  onOpenFile: ((path: string, trigger: HTMLElement) => void) | null;
 }) {
   // A folder with no Git repository is a fact about the project, not a failure
   // to read: one line, and nothing to retry.
+  if (gitStatus?.isRepo === false && gitStatus.folderMissing)
+    return (
+      <Empty
+        variant="compact"
+        label="This chat’s folder is gone"
+        description="It was removed, so there are no changes to show."
+      />
+    );
   if (gitStatus && !gitStatus.isRepo) {
     return (
       <Empty variant="compact" label="This project has no Git repository" />
@@ -168,7 +192,8 @@ function FilesPanel({
     <ul className="active-work-frame__files">
       {gitStatus.changes.map((change) => {
         const entry = changedFileEntry(change);
-        const canNavigate = canOpenFiles && entry.editorPath !== null;
+        const { editorPath } = entry;
+        const canNavigate = onOpenFile !== null && editorPath !== null;
         return (
           <li key={change}>
             <button
@@ -177,18 +202,18 @@ function FilesPanel({
               disabled={!canNavigate}
               aria-label={
                 canNavigate
-                  ? `Open ${entry.displayPath} in editor`
+                  ? `Open ${entry.displayPath}`
                   : `Changed file ${entry.displayPath}`
               }
-              onClick={() => {
-                if (entry.editorPath) onOpenFile(entry.editorPath);
+              onClick={(event) => {
+                if (canNavigate) onOpenFile(editorPath, event.currentTarget);
               }}
               title={
-                !canOpenFiles
-                  ? 'A coding layout is unavailable for this project'
+                !onOpenFile
+                  ? 'This chat’s files cannot open here'
                   : entry.editorPath === null
-                    ? 'Editor navigation is unavailable for this path'
-                    : `Open ${entry.displayPath} in editor`
+                    ? 'This path cannot be opened from the list'
+                    : `Open ${entry.displayPath}`
               }
             >
               <span className="active-work-frame__file-status">
@@ -222,8 +247,8 @@ function TaskContextPanel({
           <dd>{session.title || 'Untitled task'}</dd>
         </div>
         <div>
-          <dt>Branch</dt>
-          <dd>{gitStatus?.isRepo ? gitStatus.branch : 'Unavailable'}</dd>
+          <dt>{branchHeading(gitStatus?.isRepo ? gitStatus : undefined)}</dt>
+          <dd>{gitStatus?.isRepo ? branchLabel(gitStatus) : 'Unavailable'}</dd>
         </div>
         <div>
           <dt>Changed files</dt>

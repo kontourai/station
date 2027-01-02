@@ -13,6 +13,8 @@ import type {
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod/v3';
+import { accountCheckNetworkKey } from '../../security/account-session-checks.js';
+import { changesSignedInAccount } from '../../security/device-person.js';
 import {
   attestedBrowserVisibleHost,
   attestedProxyPeerAddress,
@@ -24,28 +26,21 @@ import {
 import { readVerifiedNativeVirtualApplicationRequest } from '../../services/connections/virtual-application.js';
 import { localAccountSignOutOrigin } from '../../services/identity/account-signout-origins.js';
 import type { LoadedDeploymentAuthentication } from '../../services/identity/deployment-authentication-loader.js';
-import type { LoadedLocalAccounts } from '../../services/identity/local-account-runtime.js';
 import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
-
-const invitationPreview = z
-  .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
-  .strict();
-const invitationAcceptance = invitationPreview.extend({
-  // Existing native and relay clients use token-only requests.
-  expectedActor: z.string().min(1).max(2048).optional(),
-});
 
 /** Narrow account endpoint owner. Loading this surface grants no personal-device API scope. */
 export function createDeploymentAuthenticationRoutes(
-  authentication?: LoadedDeploymentAuthentication | LoadedLocalAccounts,
+  authentication?: LoadedDeploymentAuthentication,
   acceptInvitation?: (
     request: Request,
     token: string,
     environment: unknown,
-    expectedActor?: string,
   ) => Promise<ProjectMembershipScope>,
   previewInvitation?: (token: string) => Promise<ProjectInvitationPreview>,
   signOutBrowserOrigins: readonly string[] = [],
+  /** Somebody signed in or out where this request came from. */
+  signedInOrOut?: (request: Request) => void,
+  dynamicRoutesEnabled?: () => boolean,
 ) {
   const app = new Hono();
   const attempts = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
@@ -148,27 +143,48 @@ export function createDeploymentAuthenticationRoutes(
       return c.json({ error: { code: 'origin_required' } }, 403);
     const peer = nativeDeviceId
       ? `native-device:${nativeDeviceId}`
-      : (attestedProxyPeerAddress({
-          environment: c.env,
-          header: (name) => c.req.header(name),
-        }) ??
-        getDirectSocketAddress(c.env) ??
-        '<absent>');
+      : accountCheckNetworkKey(
+          attestedProxyPeerAddress({
+            environment: c.env,
+            header: (name) => c.req.header(name),
+          }) ??
+            getDirectSocketAddress(c.env) ??
+            '<absent>',
+        );
+    const sessionRead =
+      c.req.method === 'GET' &&
+      c.req.path === `${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/session`;
+    // The page's own description is answered from memory and costs nothing, so
+    // other people's failed sign-ins never keep someone from the sign-in page.
+    // Everything else here, reads included, can reach the provider: it spends
+    // the address's allowance (a session read, its own below).
+    const description =
+      c.req.method === 'GET' &&
+      c.req.path === DEPLOYMENT_AUTHENTICATION_BASE_PATH;
+    const charged = !sessionRead && !description;
     const retryAfter = attempts.retryAfterSeconds(peer);
-    if (retryAfter !== undefined) {
+    if (sessionRead && retryAfter !== undefined) {
+      // A session that verifies is answered even over the address's limit. A
+      // provider that cannot answer is 503, so the account page keeps retrying
+      // rather than reading the limit as a refusal.
+      const result = await authentication.service.authenticate(c.req.raw);
+      if (result.kind === 'unavailable')
+        return c.json({ error: { code: 'authentication_unavailable' } }, 503);
+      if (result.kind !== 'authenticated') {
+        c.header('Retry-After', String(retryAfter));
+        return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+      }
+    } else if (charged && retryAfter !== undefined) {
       c.header('Retry-After', String(retryAfter));
       return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
     }
     // Reserve before the asynchronous adapter so concurrent attempts are bounded.
-    if (
-      c.req.method === 'GET' &&
-      c.req.path === `${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/session`
-    ) {
+    if (sessionRead) {
       sessionReservations.set(c.req.raw, {
         peer,
         release: attempts.reserveAttempt(peer),
       });
-    } else {
+    } else if (charged) {
       attempts.recordFailure(peer);
     }
     await next();
@@ -177,6 +193,10 @@ export function createDeploymentAuthenticationRoutes(
     const provider = authentication!;
     const data = provider.service.describe();
     if (!('accountDirectory' in provider)) return c.json({ data });
+    // An approved address can still be opened with the picker off. Provider
+    // sign-in always requires the public origin for its callback.
+    const pickerEnabled = dynamicRoutesEnabled?.() === true;
+    if (!pickerEnabled && !data.externalLogins?.length) return c.json({ data });
     // Same-origin GETs usually have no Origin header. The Station UI proxy
     // attests the browser-facing authority. These hints only narrow the menu,
     // never admit a request or alter a provider's ceremony checks.
@@ -199,7 +219,7 @@ export function createDeploymentAuthenticationRoutes(
         externalLogins: [],
         endpoints: data.endpoints.filter(
           ({ operation, path }) =>
-            !operation.startsWith('passkey-') &&
+            (!pickerEnabled || !operation.startsWith('passkey-')) &&
             !path.startsWith('/oidc/') &&
             operation !== 'callback',
         ),
@@ -240,15 +260,14 @@ export function createDeploymentAuthenticationRoutes(
         issuer: result.issuer,
         expiresAt: result.session.expiresAt,
         contacts: result.session.contacts,
+        stationName: authentication!.stationName?.(),
       },
     });
   });
   const invitationOperation = async (
     c: Context,
-    schema: z.ZodType<z.infer<typeof invitationAcceptance>>,
     operation?: (
       token: string,
-      expectedActor?: string,
     ) => Promise<
       | ProjectInvitationPreview
       | { scope: ProjectMembershipScope; grantsDeviceAccess: false }
@@ -257,8 +276,11 @@ export function createDeploymentAuthenticationRoutes(
     if (!operation)
       return c.json({ error: { code: 'project_sharing_unavailable' } }, 501);
     try {
-      const body = schema.parse(await c.req.json());
-      return c.json({ data: await operation(body.token, body.expectedActor) });
+      const body = z
+        .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+        .strict()
+        .parse(await c.req.json());
+      return c.json({ data: await operation(body.token) });
     } catch (error) {
       if (error instanceof z.ZodError || error instanceof SyntaxError)
         return c.json({ error: { code: 'invalid_invitation_request' } }, 400);
@@ -275,31 +297,37 @@ export function createDeploymentAuthenticationRoutes(
     }
   };
   app.post('/invitation-preview', (c) =>
-    invitationOperation(c, invitationPreview, previewInvitation),
+    invitationOperation(c, previewInvitation),
   );
   app.post('/accept-invitation', (c) =>
     invitationOperation(
       c,
-      invitationAcceptance,
       acceptInvitation
-        ? async (token, expectedActor) => ({
-            scope: await acceptInvitation(
-              c.req.raw,
-              token,
-              c.env,
-              expectedActor,
-            ),
+        ? async (token) => ({
+            scope: await acceptInvitation(c.req.raw, token, c.env),
             grantsDeviceAccess: false,
           })
         : undefined,
     ),
   );
-  const forward = (c: Context) => {
+  const forward = async (c: Context) => {
     // The mounted route path is stripped only at its fixed, Station-owned base.
     const path = new URL(c.req.url).pathname.slice(
       DEPLOYMENT_AUTHENTICATION_BASE_PATH.length,
     );
-    return authentication!.service.handle(c.req.raw, path);
+    const { service } = authentication!;
+    const request = c.req.raw;
+    const response = await service.handle(request, path);
+    const { sessionCookies, endpoints } = service.describe();
+    const signsOut = endpoints.some(
+      (endpoint) => endpoint.path === path && endpoint.operation === 'logout',
+    );
+    if (
+      (signsOut && response.ok) ||
+      changesSignedInAccount(request, response, sessionCookies)
+    )
+      signedInOrOut?.(request);
+    return response;
   };
   app.get('/*', forward);
   app.post('/*', forward);

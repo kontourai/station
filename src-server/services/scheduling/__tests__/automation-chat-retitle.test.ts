@@ -147,6 +147,9 @@ describe('a legacy dedicated automation chat is renamed by its next run', () => 
     retitle?: ScheduledConversationRunsPorts['retitleConversation'],
   ) {
     const runner = new ScheduledConversationRuns({
+      withdraw: () => false,
+      personWait: () => ({ waitedMs: 0 }),
+      waitsForPerson: () => false,
       submit: () =>
         ({ outcome: 'queued', entry: { state: 'queued' } }) as never,
       entry: () =>

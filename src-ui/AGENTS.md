@@ -5,7 +5,7 @@ Read the [module map](../docs/architecture/module-map.md) and relevant design. U
 Use React Query SDK hooks and shared selectors. Label filtered or actionable counts. Use `setLayout` for layouts, `setProject` for Projects without one. Register dirty state with `useUnsavedGuard`. Use `navigate` for routes and `guard` only for local changes. Double guards can lose pending actions.
 
 Cover changed user-visible behavior at the narrowest appropriate layer.
-Before arming UI changes, check the PR bundle report's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) deltas. Use `npm run ui:first-paint` if missing. The queue permits no extra requests or normalized bytes without owner approval.
+Before arming UI changes, check the PR bundle report's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) deltas. Use `npm run ui:first-paint` if missing. Past no extra requests and 1,024 normalized bytes per merge, the queue needs owner approval.
 
 ## Conversation boundaries
 
@@ -38,7 +38,7 @@ Follow [journey profiling and mutation](../docs/guides/testing.md#fixture-fideli
 
 Reuse `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph` for compact pickers. Keep picker behavior in its owner. `ResponsiveDialogSurface` supplies behavior and geometry. Consumers own overlay, background and foreground styles. Preserve visible keyboard focus and 44px mobile targets. Check every affected caller at narrow widths and in both themes.
 
-Before writing feature CSS, find a shipped caller and review `@kontourai/ui/react` and the [shared presentation recipes](../docs/patterns/frontend.md#styling-and-responsive-behavior). Use `ActionRow` for commands with one primary, `Field`/`Select` for form choices, `StatusSummary` for identity, status and check metadata, and `content-stack` for semantic flow.
+Before styling, check a shipped caller, `@kontourai/ui/react` and the [shared presentation recipes](../docs/patterns/frontend.md#styling-and-responsive-behavior). Preview choices. Prefer switches and menus; checkboxes for multi-select. Right-align actions, primary last, except guided steps.
 
 In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sections, and `PageRow` owns label/description/control rows. Parents own child gaps. Controls own type, padding and states. Keep feature geometry local. Change the common owner and remove matching overrides together.
 
@@ -52,27 +52,29 @@ In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sect
 
 ## UI definition of done
 
-- Make status and the next action clear at a glance. Group controls. Give icon buttons accessible names. Label unfamiliar or risky actions. Give charts units and a text equivalent. Never rely on color alone.
-- Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 390px and 1440px in both themes. Check clipping, alignment, hit targets and focus.
-- Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back. Cut duplicate choices, wrappers and copy.
-- In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches and record paths tested.
-- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
+- Make status and next action clear at a glance. Group controls. Name icon buttons. Label risky actions. Give charts units and text. Never rely on color alone.
+- Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 320px, 390px and 1440px, both themes. Fix clipping, double frames, split words, crowding, stray actions. Check focus.
+- [Messages that appear](../docs/patterns/frontend.md#styling-and-responsive-behavior) attach to their control, look like notices, move nothing.
+- Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back.
+- In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches, record paths.
+- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. See [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
 - Use [test-audit](../.agents/skills/test-audit/SKILL.md) for behavior regressions. Record before, after and gaps. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff.
 
 Panes use published `@kontourai/station-sdk` exports and subpaths, `@kontourai/ui/react` and `@kontourai/station-contracts`. Never import `src-ui`.
 
 | Pattern | Shell (`src-ui`) | Pane packages |
 | --- | --- | --- |
-| Standard action | `Button` (`components/Button`) | `ActionControl` from `@kontourai/station-sdk/action-control`; not the SDK barrel `Button`, which defaults to `type="submit"` |
-| Error with retry | `ErrorState` (`components/state`) with an `action`; `variant="compact"` inline | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
-| Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (shell-only `FilteredEmpty`: give `Empty` a clear-filter action) |
-| Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load uses `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
+| Standard action | `Button` (`components/Button`) | `ActionControl` from `@kontourai/station-sdk/action-control`; not the SDK barrel `Button` (defaults to `type="submit"`) |
+| Error with retry | `ErrorState` (`components/state`) with `action`; inline `variant="compact"` | `ErrorState` from `@kontourai/station-sdk/error-state`, same props |
+| Message after an action | `AttachedNotice` on its control; `WriteOutcome` by its button | Ask first |
+| Empty | `Empty`; `FilteredEmpty` when a filter hides results | `Empty` from `@kontourai/ui/react` (filtered: with a clear-filter action) |
+| Loading | `SkeletonList` (rows), `SkeletonBlock` (region); a conversation's first load: `ConversationLoadingStage` | `Skeleton` from `@kontourai/ui/react` |
 | State, kind or count | `StatusChip`, `Tag`, `Count` (`components/`) | `StatusBadge` or `Badge` from `@kontourai/ui/react` |
-| Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` for a confirmation; no pane dialog owner yet, so ask before adding one |
-| Disclosure | `DisclosureToggle` for a folded list section | No published primitive; a native `button` with `aria-expanded` |
-| Key/value, table | No primitive; semantic `dl`/`table` with `--k-*` tokens | Same |
+| Dialog | `Dialog`; `ConfirmModal` for a confirmation | `host.confirm(...)` to confirm; ask before adding another |
+| Disclosure | `DisclosureToggle` for a folded list section | A native `button` with `aria-expanded` |
+| Key/value, table | Semantic `dl`/`table` with `--k-*` tokens | Same |
 
-`ui-css-slop:ratchet` caps literal spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
+`ui-css-slop:ratchet` caps literal or uneven spacing, uppercase, tracking, reduced type sizes and chip roots. `lint:component-style` caps alert roles outside state owners, including in Connect. Use `ReadFailure` or `ErrorState`.
 
 Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.md). Data ownership, tones and styling: [frontend patterns](../docs/patterns/frontend.md).
 

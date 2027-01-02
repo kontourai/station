@@ -1,5 +1,3 @@
-import { copyFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { nextOccurrences } from '@kontourai/ephemeris';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
@@ -9,7 +7,7 @@ import {
   schedulerJobSlugCandidates,
 } from '@kontourai/station-contracts/scheduler';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -22,12 +20,18 @@ import {
   installMockOrchestrationSse,
   seedActiveChats,
 } from './helpers/orchestration';
+import { captureSchedule } from './helpers/schedule-screenshots';
 import {
   storeConversation,
   THREAD_ID,
 } from './helpers/stored-conversation-fixture';
 
+// The pages say times in the reader's zone; the fixtures' zone is UTC. Without
+// this the test reads 9:00 AM only on a computer that is set to UTC itself.
+test.use({ timezoneId: 'UTC' });
+
 type ScheduleJobRecord = {
+  unattendedPrincipal: { kind: 'scheduled-job'; jobId: string };
   name: string;
   displayName?: string;
   provider: string;
@@ -54,6 +58,7 @@ function makeJob(
 ): ScheduleJobRecord {
   const cron = overrides.cron ?? '0 9 * * *';
   return {
+    unattendedPrincipal: { kind: 'scheduled-job', jobId: crypto.randomUUID() },
     provider: 'built-in',
     cron,
     schedule: { kind: 'cron', expr: cron } as const,
@@ -320,6 +325,11 @@ async function seedScheduleCrudApi(page: Page) {
     }
 
     const current = jobs.get(target);
+    if (current && ['PUT', 'DELETE'].includes(request.method())) {
+      expect(new URL(request.url()).searchParams.get('jobId')).toBe(
+        current.unattendedPrincipal.jobId,
+      );
+    }
 
     if (action === 'run' && request.method() === 'POST') {
       runCalls.push(target);
@@ -459,7 +469,10 @@ test.describe('Automation save recovery', () => {
 });
 
 test.describe('Schedule Page', () => {
-  test('on a phone the automation form opens full height with pinned actions and 44px weekday chips', async ({
+  // The rows name a time zone only when it is not the viewer's.
+  test.use({ timezoneId: 'America/Denver' });
+
+  test('the full-height phone form keeps actions pinned and weekday and preset targets at least 44px tall', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -496,6 +509,62 @@ test.describe('Schedule Page', () => {
     await expect(dialog.getByLabel('Name')).toBeInViewport();
     await expect.poll(async () => (await create.boundingBox())?.y).toBe(y);
     await expect(cancel).toBeInViewport();
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const presets = dialog.getByRole('group', { name: 'Schedule preset' });
+    await presets.scrollIntoViewIfNeeded();
+    const options = presets.getByRole('button');
+    await expect(options).toHaveCount(6);
+    for (const option of await options.all()) {
+      // The shared control extends its hit area beyond the button. Check
+      // both edges where the next row could intercept a tap.
+      const target = await option.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        return {
+          fits: button.scrollWidth <= button.clientWidth,
+          reachable: [-21.5, 21.5].every((offset) =>
+            button.contains(document.elementFromPoint(x, y + offset)),
+          ),
+        };
+      });
+      expect.soft(target, await option.innerText()).toEqual({
+        fits: true,
+        reachable: true,
+      });
+    }
+    await presets.getByRole('button', { name: 'Every few hours' }).click();
+    await expect(dialog.getByLabel('Hours between runs')).toBeVisible();
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await presets.getByRole('button', { name: 'Weekdays' }).click();
+    await presets.getByRole('button', { name: 'Custom' }).click();
+    const weekday = dialog.getByRole('textbox', { name: 'weekday' });
+    await expect(weekday).toHaveValue('1-5');
+    const fields = dialog.getByRole('textbox', {
+      name: /^(minute|hour|day|month|weekday)$/,
+    });
+    await expect(fields).toHaveCount(5);
+    const rows = () =>
+      fields.evaluateAll(
+        (inputs) =>
+          new Set(inputs.map((el) => el.getBoundingClientRect().top)).size,
+      );
+    expect(await rows()).toBeLessThanOrEqual(2);
+    expect(
+      await weekday.evaluate((field) => field.scrollWidth - field.clientWidth),
+    ).toBe(0);
+    await weekday.fill('1-8');
+    await expect(weekday).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('range must be 0-7')).toBeVisible();
+    await weekday.fill('1-7');
+    await expect(weekday).not.toHaveAttribute('aria-invalid', 'true');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(rows).toBe(1);
   });
 
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({
@@ -752,7 +821,7 @@ test.describe('Schedule Page', () => {
       name: 'New automation',
     });
     await expect(
-      duplicateDialog.locator('.agent-picker__trigger'),
+      duplicateDialog.locator('.searchable-choice__trigger'),
     ).toContainText('Codex');
     await expect(duplicateDialog.getByLabel('Name')).toHaveValue(
       'daily-report copy',
@@ -815,14 +884,14 @@ test.describe('Schedule Page', () => {
     });
     await expect(editDialog).toBeHidden({ timeout: 15_000 });
     // The name opens the automation's own page, which shows the edited
-    // instructions; the back link returns to the list.
+    // instructions; the way back in the top bar returns to the list.
     await weekly
       .getByRole('link', { name: 'Weekly brief', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations\/weekly-brief$/);
     await expect(page.getByText(instructions)).toBeVisible();
     await page
-      .locator('#station-main')
+      .locator('.app-toolbar__breadcrumb')
       .getByRole('link', { name: 'Automations', exact: true })
       .click();
     await expect(page).toHaveURL(/\/automations$/);
@@ -862,6 +931,75 @@ test.describe('Schedule Page', () => {
   });
 });
 
+for (const width of [360, 390]) {
+  test(`the new form holds still while Station answers, at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await seedScheduleCrudApi(page);
+    await page.goto('/automations');
+    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    // What the form asks is answered only when the places were read once.
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let held = 0;
+    for (const asked of [
+      '**/.well-known/station/v1',
+      '**/scheduler/jobs/preview-schedule*',
+    ])
+      await page.route(asked, async (route) => {
+        held += 1;
+        await answered;
+        await route.fallback();
+      });
+    await page
+      .getByRole('button', { name: 'New automation', exact: true })
+      .click();
+    const form = page.getByRole('dialog', { name: 'New automation' });
+    const waiting = form.getByRole('status', {
+      name: 'Loading where results go',
+    });
+    const places = async () => {
+      const top = async (target: Locator) =>
+        Math.round((await target.boundingBox())?.y ?? Number.NaN);
+      return {
+        results: await top(
+          form.getByRole('heading', { name: 'Where results go' }),
+        ),
+        when: await top(form.getByRole('heading', { name: 'When' })),
+        time: await top(form.getByText('Time', { exact: true })),
+        name: await top(form.getByLabel('Name', { exact: true })),
+        cancel: await top(form.getByRole('button', { name: 'Cancel' })),
+        create: await top(
+          form.getByRole('button', { name: 'Create automation' }),
+        ),
+      };
+    };
+    // Once the sheet has come up, and before anything is answered.
+    await expect(waiting).toBeVisible();
+    let before = await places();
+    await expect
+      .poll(async () => {
+        const last = before;
+        before = await places();
+        return JSON.stringify(last) === JSON.stringify(before);
+      })
+      .toBe(true);
+    await expect(waiting).toBeVisible();
+    expect(held).toBeGreaterThan(0);
+    await captureSchedule(testInfo, 'automation-form-waiting', form);
+    answer();
+    await expect(form.getByText('Its own chat')).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    await expect(form.getByText('Add instructions')).toBeVisible();
+    await expect(form.getByText(/^Next:/)).toBeVisible();
+    await captureSchedule(testInfo, 'automation-form-answered', form);
+    expect(await places()).toEqual(before);
+  });
+}
+
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -881,32 +1019,19 @@ for (const viewport of [
     const detailForecast = page.getByText(/^Next:/);
     await expect(detailForecast).toHaveClass('schedule-read-back__next');
     const detailTimes =
-      (await detailForecast.textContent())?.split(' · ') ?? [];
+      // "9:00" and "AM" are kept on one line by a no-break space.
+      (await detailForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(detailTimes).toHaveLength(3);
     expect(detailTimes.every((time) => time.includes('9:00 AM'))).toBe(true);
-    const directory = process.env.STATION_S4_SHOT_DIR;
-    async function capture(
-      screen: string,
-      surface: ReturnType<Page['locator']>,
-    ) {
-      if (!directory) return;
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.setAttribute('data-theme', value),
-          theme,
-        );
-        const filename = `${screen}-${viewport.width}-${theme}.png`;
-        await surface.screenshot({
-          path: testInfo.outputPath(filename),
-          animations: 'disabled',
-        });
-        await copyFile(
-          testInfo.outputPath(filename),
-          join(directory, filename),
-        );
-      }
+    if (viewport.width === 390) {
+      // Stacked under the page's column, Who runs it reaches the same edge.
+      const column = await page.locator('.automation-page__main').boundingBox();
+      const who = await page.locator('.automation-page__who').boundingBox();
+      expect(who?.width).toBeCloseTo(column?.width ?? 0, 0);
     }
-    await capture('automation-page', page.getByRole('main'));
+    await captureSchedule(testInfo, 'automation-page', page.getByRole('main'));
     await page.goto('/automations');
     await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
     const upcoming = viewport.width === 390 ? 'Next up' : 'Next 7 days';
@@ -916,7 +1041,7 @@ for (const viewport of [
         .getByText('daily-report')
         .first(),
     ).toBeVisible();
-    await capture('automations-list', page.getByRole('main'));
+    await captureSchedule(testInfo, 'automations-list', page.getByRole('main'));
     await page
       .getByRole('button', { name: 'New automation', exact: true })
       .click();
@@ -936,9 +1061,7 @@ for (const viewport of [
       expect(box?.width).toBe(44);
       expect(box?.height).toBe(44);
     }
-    const timeLabel = form
-      .locator('.schedule-mode-editor__time-row > label')
-      .filter({ hasText: /^At/ });
+    const timeLabel = form.getByText('Time', { exact: true });
     await expect(timeLabel).toBeVisible();
     const timeLabelStyle = await timeLabel.evaluate((label) => {
       const view = getComputedStyle(label);
@@ -953,7 +1076,10 @@ for (const viewport of [
     expect(timeLabelStyle[0]).not.toBe(valueStyle[0]);
     const formForecast = form.getByText(/^Next:/);
     await expect(formForecast).toHaveClass('schedule-read-back__next');
-    const formTimes = (await formForecast.textContent())?.split(' · ') ?? [];
+    const formTimes =
+      (await formForecast.textContent())
+        ?.replace(/\u00a0/g, ' ')
+        .split(' · ') ?? [];
     expect(formTimes).toHaveLength(3);
     expect(
       formTimes.every((time) => /(?:Mon|Tue|Wed|Thu|Fri).*8:00 AM/.test(time)),
@@ -967,7 +1093,7 @@ for (const viewport of [
     await expect(
       form.getByText('What should it do?', { exact: true }),
     ).toBeInViewport();
-    await capture('automation-form', form);
+    await captureSchedule(testInfo, 'automation-form', form);
     await form.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     await mockChatShell(page);
@@ -1070,7 +1196,7 @@ for (const viewport of [
     )?.x;
     const factsX = (await card.locator('dl').boundingBox())?.x;
     expect(actionX).toBe(factsX);
-    await capture('automation-proposal', card);
+    await captureSchedule(testInfo, 'automation-proposal', card);
     await expect(
       card.getByRole('button', { name: 'Show all', exact: true }),
     ).toHaveCount(0);
@@ -1109,6 +1235,6 @@ for (const viewport of [
     await expect(
       form.getByText('Uses this chat’s agent: Station', { exact: true }),
     ).toBeVisible();
-    await capture('automation-edited-copy', form);
+    await captureSchedule(testInfo, 'automation-edited-copy', form);
   });
 }

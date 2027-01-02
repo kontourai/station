@@ -1,0 +1,7 @@
+{
+  "revision": "ed125214244dc7411b949e0d609ef26183620c5d",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked Stop, Resume, Retry, Remove and the removal confirmation against the shared touch sizing token. The token covers narrow and wide touch screens. Mouse controls retain their standard heights. No SSH connection, authorization or storage changes.","inputs":["src-ui/src/views/connections-hub/ComputersSection.css"]}
+  ]
+}

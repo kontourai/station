@@ -53,6 +53,8 @@ export interface ConnectionHealth extends ResourceStatus {
  */
 const READINESS_VERDICT: Record<ProviderReadiness, ConnectionVerdict> = {
   Ready: 'ready',
+  'Checking…': 'waiting',
+  'No answer yet': 'waiting',
   [ACP_SLOW_LABEL]: 'degraded',
   Unavailable: 'failing',
   'Sign in required': 'setup',
@@ -68,10 +70,15 @@ const READINESS_VERDICT: Record<ProviderReadiness, ConnectionVerdict> = {
   'Unreachable — retrying': 'degraded',
   Limited: 'degraded',
   'Check failed': 'failing',
+  // It may still work, so it stops nobody; `health` keeps its own words.
+  'Unclear answer': 'ready',
   'Cannot reach provider': 'failing',
   Unreachable: 'failing',
   Disabled: 'off',
 };
+
+/** An engine that can be used and still has something to look at. */
+export const UNCLEAR_ANSWER = 'Unclear answer';
 
 export interface ConnectionHealthEvidence {
   /**
@@ -92,6 +99,7 @@ export function engineHealthInput(
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     prerequisites: connection.prerequisites,
     addedBy: connection.addedBy,
     ...(acpProbeStatus === 'slow' || acpProbeStatus === 'unavailable'
@@ -170,7 +178,10 @@ function health(
   return {
     verdict,
     label: presentation.readiness,
-    tone: connectionVerdictTone(verdict),
+    tone:
+      presentation.readiness === UNCLEAR_ANSWER
+        ? 'caution'
+        : connectionVerdictTone(verdict),
     // An engine's limited status is an observation the server recorded; a
     // model connection's degraded verdicts are all resting or transient.
     needsAttention:
@@ -178,7 +189,7 @@ function health(
       verdict === 'failing' ||
       (input.kind === 'agent' && verdict === 'degraded'),
     // Ready needs no reason and offers no fix; "Details" is not a fix.
-    ...(verdict === 'ready'
+    ...(verdict === 'ready' && presentation.readiness !== UNCLEAR_ANSWER
       ? {}
       : {
           reason: presentation.detail,
@@ -206,7 +217,8 @@ function statusPresentation(input: ProviderCatalogInput): Presentation {
 }
 
 /**
- * The verdict, in this order: not allowed by policy, or turned off (off); a
+ * The verdict, in this order: not allowed by policy, or turned off (off); not
+ * answered yet (waiting); a
  * blocking prerequisite (setup, with its fix); a failed check or an
  * unreachable endpoint (failing); otherwise the resolver's label — except
  * that an engine the server would not dispatch is never ready.
@@ -226,8 +238,11 @@ export function deriveConnectionHealth(
       reason: 'Your organization does not allow this engine.',
     };
   const presentation = resolveProviderPresentation(input);
-  if (READINESS_VERDICT[presentation.readiness] === 'off')
-    return health(input, 'off', presentation, false);
+  const resting = READINESS_VERDICT[presentation.readiness];
+  // Turned off, or not answered yet: what else is known of it was said by an
+  // earlier answer, or by none.
+  if (resting === 'off' || resting === 'waiting')
+    return health(input, resting, presentation, false);
   const brokenOverride = programOverrideMissing(input);
   if (brokenOverride)
     return {

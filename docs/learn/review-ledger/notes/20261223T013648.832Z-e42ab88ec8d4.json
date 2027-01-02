@@ -1,0 +1,23 @@
+{
+  "revision": "0e33b2c7db7187c218286c37eb98b72f272483cb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Location line: added that No project's folder help (i) wraps together with the Uses name (StartComposer tipBesideModel wrapper, StartComposer.css model-help rule, start-composer-phone-row width sweep). Other location-line and bar claims unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/guides/android-build.md","note":"Added the system-bar icon paragraph: StationAndroidInsetsBridge.setLightSystemBars (template and generated copy match) driven by androidSafeArea's data-theme observer; enableEdgeToEdge launch-time choice and uiMode configChanges checked in MainActivity/manifest. Safe-area and IME claims unchanged.","inputs":["docs/guides/android-build.md","scripts/templates/android/StationAndroidInsetsBridge.kt","src-ui/src/platform/androidSafeArea.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"control-surfaces.css: the composer mention chip row hides its scrollbar under pointer: coarse only; the row still scrolls. No responsive claim here describes that scrollbar.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"StartComposer.tsx gained a local wrapper span for the model name and folder help; module ownership and boundaries unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"StartComposer.tsx only regroups the Uses name with the No project help button; the getting-started steps and labels are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Android insets bridge gained setLightSystemBars and androidSafeArea follows data-theme; nothing in the desktop build guide covers either.","inputs":["docs/guides/desktop-build.md","scripts/templates/android/StationAndroidInsetsBridge.kt","src-ui/src/platform/androidSafeArea.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Android insets bridge and androidSafeArea change only system-bar icon appearance on Android; no tray claim affected.","inputs":["docs/guides/desktop-tray.md","scripts/templates/android/StationAndroidInsetsBridge.kt","src-ui/src/platform/androidSafeArea.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The bridge template and its checked-in generated copy changed together (android-window-insets reproducibility test passes); release steps unchanged.","inputs":["docs/guides/mobile-release.md","scripts/templates/android/StationAndroidInsetsBridge.kt","src-desktop/gen/android/app/src/main/java/io/kontourai/station/StationAndroidInsetsBridge.kt"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Android system-bar appearance only; no channel or port claim affected.","inputs":["docs/guides/release-channel-ports.md","scripts/templates/android/StationAndroidInsetsBridge.kt","src-ui/src/platform/androidSafeArea.ts"]}
+  ]
+}

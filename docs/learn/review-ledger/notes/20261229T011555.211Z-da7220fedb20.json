@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Traced kept deliverables, support and inspection. Overview can reveal a specific answer’s evidence in the Details host. Task creation, approvals and verification ownership remain unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskOverview.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

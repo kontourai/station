@@ -24,6 +24,7 @@ import {
   continuityRegistry,
   TerminalHandoffAdapter,
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { nativeSessionIdentityKey } from '../../../providers/adapters/native-resume-binding.js';
 import {
   createConversationHandoffIntent,
@@ -39,6 +40,8 @@ import { createSessionAgentResolver } from '../../../services/orchestration/sess
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'handoff-qualification-owner';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 const ENVIRONMENT = 'handoff-qualification-station';
 const CONTEXT_TOKEN = 'HANDOFF-CARRY-731';
 
@@ -231,6 +234,14 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
       failFirstHandoffSeed: 'turn.aborted' as const,
       failRedeliveredSeed: true,
     },
+    {
+      label: 'Codex to Claude Code whose engine refused the start',
+      source: CODEX,
+      target: CLAUDE,
+      nativeReturn: true,
+      preserveProfile: false,
+      refuseHandoffStart: true,
+    },
   ])(
     '$label preserves one Conversation across an explicit, replay-safe Session handoff and an ordinary target turn',
     async ({
@@ -253,6 +264,7 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         | undefined,
       rebindBeforeDispatch = false,
       refusalCodes = false,
+      refuseHandoffStart = false,
     }) => {
       const targetProfileId = preserveProfile ? source.agent : target.agent;
       const targetRef = preserveProfile
@@ -860,6 +872,37 @@ describe('scripted provider Agent handoff qualification (#3912/#731/#3307)', () 
         } finally {
           duringCapture.mockRestore();
         }
+      }
+      if (refuseHandoffStart) {
+        try {
+          targetAdapter.refuseNextStart = true;
+          const refused = await post(handoffPath, handoffBody);
+          expect(refused.status, await refused.clone().text()).not.toBe(200);
+          const refusedSession = targetAdapter.starts.at(-1)!.threadId;
+          await eventually(() =>
+            expect(store.readSessionByThread(refusedSession)?.status).toBe(
+              'closed',
+            ),
+          );
+          // No turn could carry the switch's context, so the next ordinary
+          // send does, in a Session of its own on the same target.
+          const next = await post('/api/orchestration/chat', {
+            conversationId,
+            clientTurnId: 'after-refused-start',
+            message: 'Continue on the engine I switched to.',
+            target: { environment: { kind: 'current' }, agent: target.agent },
+          });
+          expect(next.status, await next.clone().text()).toBe(200);
+          await eventually(() => expect(targetAdapter.turns).toHaveLength(1));
+          const carried = targetAdapter.turns[0]!;
+          expect(carried.threadId).not.toBe(refusedSession);
+          expect(carried.ambientContext).toContain(CONTEXT_TOKEN);
+          expect(sourceAdapter.turns).toHaveLength(1);
+        } finally {
+          await service.shutdown();
+          store.close();
+        }
+        return;
       }
       const handoff = await post(handoffPath, handoffBody);
       expect(handoff.status, await handoff.clone().text()).toBe(200);

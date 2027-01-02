@@ -7,6 +7,7 @@ import {
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import type { ClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -47,7 +48,10 @@ import {
   wakeOrchestrationEventStreams,
 } from '../ensureOrchestrationEventStream';
 import { subscribeSharedOrchestrationStream } from '../sharedStreamListeners';
-import { getStreamConnectionState } from '../streamConnectionState';
+import {
+  getStreamConnectionState,
+  subscribeStreamConnectionState,
+} from '../streamConnectionState';
 
 const encoder = new TextEncoder();
 
@@ -373,6 +377,53 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     },
   );
 
+  // The server ends a stream on purpose when its caller must be decided
+  // afresh (every five minutes for some sign-ins). Somebody watching quietly
+  // for an hour of those must see no interruption, and each reconnect resumes
+  // from the cursor the app already had.
+  test('planned ends are never an interruption, and each reconnect resumes from its cursor', async () => {
+    const apiBase = 'http://recovery.test/planned-end';
+    const PLANNED_ENDS = 12;
+    let served = 0;
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.startsWith(apiBase) && served < PLANNED_ENDS) {
+          served += 1;
+          return new Response(
+            `${CAUGHT_UP}event: station:reconnect\ndata: {"afterMs":0}\n\n`,
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        return openSseResponse(CAUGHT_UP, init?.signal);
+      },
+    );
+    const phases: string[] = [];
+    const unsubscribe = subscribeStreamConnectionState(() => {
+      phases.push(getStreamConnectionState(apiBase).phase);
+    });
+    try {
+      ensureOrchestrationEventStream(apiBase);
+      await vi.waitFor(
+        () => expect(requestsTo(apiBase)).toHaveLength(PLANNED_ENDS + 1),
+        { timeout: 5_000 },
+      );
+      await settle();
+      expect(phases).not.toContain('interrupted');
+      expect(phases).not.toContain('closed');
+      expect(getStreamConnectionState(apiBase).phase).toBe('caught-up');
+      expect(getStreamConnectionState(apiBase).disruptedSince).toBeUndefined();
+      for (const [, init] of requestsTo(apiBase).slice(1))
+        expect(
+          new Headers((init as RequestInit | undefined)?.headers).get(
+            'Last-Event-ID',
+          ),
+        ).toBe('5');
+    } finally {
+      unsubscribe();
+    }
+  });
+
   test('a stream ended by a non-persisted pagehide is replaced by the next ensure', async () => {
     const apiBase = 'http://recovery.test/pagehide';
     ensureOrchestrationEventStream(apiBase);
@@ -476,6 +527,41 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     signal();
     await settle();
     expect(requestsTo(apiBase)).toHaveLength(2);
+  });
+
+  test('coming back to the window reads a folder on screen once, however the browser says it', async () => {
+    const apiBase = 'http://recovery.test/folders';
+    const client = new QueryClient();
+    const read = vi.fn(async () => 'read');
+    const stop = new QueryObserver(client, {
+      queryKey: ['git-status', '/work/harbor', 'harbor'],
+      queryFn: read,
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => {});
+    const release = ensureOrchestrationEventStream(apiBase, client);
+    try {
+      await settle();
+      read.mockClear();
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+      // The page has only just loaded: there is nothing it could have missed.
+      window.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: false }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(read).not.toHaveBeenCalled();
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      release();
+      client.clear();
+    }
   });
 
   test('a hidden page is not re-ensured by a visibilitychange', async () => {

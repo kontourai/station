@@ -10,6 +10,31 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+const repos = vi.hoisted(() => ({
+  asked: [] as unknown[],
+  data: undefined as
+    | {
+        folderMissing?: true;
+        gitMissing?: true;
+        workspaceIsRepo: boolean;
+        repos: unknown[];
+      }
+    | undefined,
+}));
+vi.mock('@kontourai/station-sdk', () => ({
+  useReposQuery: (location: unknown) => {
+    repos.asked.push(location);
+    return { data: repos.data };
+  },
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: () => undefined }),
+}));
+vi.mock('../TrackChangesCard', () => ({
+  TrackChangesCard: ({ fallback }: { fallback: React.ReactNode }) => (
+    <section data-testid="track-changes">{fallback}</section>
+  ),
+}));
 vi.mock('../BranchToolbar', () => ({
   BranchToolbar: ({
     leading,
@@ -27,6 +52,9 @@ vi.mock('../BranchToolbar', () => ({
       </button>
     </div>
   ),
+}));
+vi.mock('../../git-install/GitMissingCard', () => ({
+  GitMissingCard: () => <p data-testid="git-missing" />,
 }));
 vi.mock('../DiffPanel', () => ({
   DiffPanel: ({ workingDir }: { workingDir: string }) => (
@@ -78,6 +106,72 @@ const mount = () =>
   render(<CodingDiffPaneBody projectSlug="repo" workingDir="/repo" />);
 
 describe('CodingDiffPaneBody', () => {
+  test('a folder that is gone is reported', () => {
+    const onFolderMissing = vi.fn();
+    const view = (
+      <CodingDiffPaneBody
+        projectSlug="repo"
+        workingDir="/copies/fix-tide"
+        onFolderMissing={onFolderMissing}
+      />
+    );
+    repos.asked = [];
+    const { rerender } = render(view);
+    // About the folder itself, not a repository pinned inside it.
+    fireEvent.click(screen.getByRole('button', { name: 'pin nested' }));
+    expect(new Set(repos.asked.map((asked) => JSON.stringify(asked)))).toEqual(
+      new Set([
+        JSON.stringify({ projectSlug: 'repo', workingDir: '/copies/fix-tide' }),
+      ]),
+    );
+    expect(onFolderMissing).not.toHaveBeenCalled();
+    repos.data = { folderMissing: true, workspaceIsRepo: false, repos: [] };
+    try {
+      rerender(
+        <CodingDiffPaneBody
+          projectSlug="repo"
+          workingDir="/copies/fix-tide"
+          onFolderMissing={onFolderMissing}
+        />,
+      );
+      expect(onFolderMissing).toHaveBeenCalledTimes(1);
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
+  test('a folder without a repository offers to track changes, one with repositories inside shows them', async () => {
+    repos.data = { workspaceIsRepo: false, repos: [] };
+    try {
+      const { unmount } = mount();
+      expect((await screen.findByTestId('track-changes')).textContent).toBe(
+        'This folder has no Git repository',
+      );
+      unmount();
+      repos.data = { workspaceIsRepo: false, repos: [{ root: '/repo/api' }] };
+      mount();
+      expect(screen.queryByTestId('track-changes')).toBeNull();
+      expect(screen.getByTestId('diff')).toBeTruthy();
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
+  test('repositories on a computer without Git offer to get it, not an empty diff', async () => {
+    repos.data = {
+      gitMissing: true,
+      workspaceIsRepo: true,
+      repos: [{ root: '/repo' }],
+    };
+    try {
+      mount();
+      expect(await screen.findByTestId('git-missing')).toBeTruthy();
+      expect(screen.queryByTestId('diff')).toBeNull();
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
   test('starts on Changes: the diff alone, at the full width, with the switch pressed', () => {
     mount();
     expect(screen.getByTestId('diff').dataset.workingDir).toBe('/repo');

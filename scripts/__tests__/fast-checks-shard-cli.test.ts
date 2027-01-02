@@ -410,7 +410,7 @@ describe('fast-checks shard runner (child process)', () => {
     });
     expect(slice.status, slice.stderr).toBe(0);
     expect(readFileSync(output, 'utf8')).toBe(
-      'empty=true\nrequires-zsh=false\n',
+      'empty=true\nrequires-zsh=false\nrequires-chromium=false\n',
     );
 
     const run = cli(
@@ -479,7 +479,54 @@ describe('fast-checks shard runner (child process)', () => {
       );
       expect(slice.status, slice.stderr).toBe(0);
       expect(readFileSync(output, 'utf8'), file).toBe(
-        `empty=false\nrequires-zsh=${requiresZsh}\n`,
+        `empty=false\nrequires-zsh=${requiresZsh}\nrequires-chromium=false\n`,
+      );
+    }
+  });
+
+  test('reports requires-chromium only for slices that touch browser/Playwright tests or helpers', () => {
+    const { directory, head } = repository();
+    mkdirSync(join(directory, 'src-ui/src/__tests__'), { recursive: true });
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/plain.test.ts'),
+      'export const x = 1;\n',
+    );
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/direct-pw.test.tsx'),
+      "import { chromium } from '@playwright/test';\nexport const b = chromium;\n",
+    );
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/helper.ts'),
+      "import { chromium } from '@playwright/test';\nexport const launch = () => chromium.launch();\n",
+    );
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/via-helper.test.tsx'),
+      "import { launch } from './helper.js';\nexport const run = launch;\n",
+    );
+    const fixtures = [
+      ['src-ui/src/__tests__/plain.test.ts', false],
+      ['src-ui/src/__tests__/widget.browser.test.tsx', true],
+      ['src-ui/src/__tests__/layout.chromium.test.tsx', true],
+      ['src-ui/src/__tests__/direct-pw.test.tsx', true],
+      ['src-ui/src/__tests__/via-helper.test.tsx', true],
+    ] as const;
+    const files = fixtures.map(([file]) => file);
+    writeFileSync(
+      join(directory, 'plan.json'),
+      JSON.stringify({ ...planFor(head, files), shardCount: files.length }),
+    );
+    for (const [index, [file, requiresChromium]] of fixtures.entries()) {
+      const output = join(directory, `chromium-output-${index}`);
+      const slice = cli(
+        ['slice', '--plan=plan.json', `--shard=${index + 1}/${files.length}`],
+        {
+          cwd: directory,
+          env: { GITHUB_OUTPUT: output },
+        },
+      );
+      expect(slice.status, slice.stderr).toBe(0);
+      expect(readFileSync(output, 'utf8'), file).toBe(
+        `empty=false\nrequires-zsh=false\nrequires-chromium=${requiresChromium}\n`,
       );
     }
   });
@@ -869,6 +916,7 @@ describe('fast-checks shard runner (in process)', () => {
                   failed: 0,
                   infrastructureErrors: 0,
                 },
+                executions: [{ resourceGroup: 'ordinary', exitCode: 0 }],
               });
             signal.addEventListener('abort', completed);
             setTimeout(completed, 16 * 60_000);
@@ -1033,6 +1081,182 @@ describe('fast-checks shard execution verdicts', () => {
       },
     );
     expect(result.status).toBe(expected);
+  });
+
+  describe('a slice of three resource groups', () => {
+    const heavy = 'scripts/__tests__/fast-checks-shard-cli.test.ts';
+    const matrix =
+      'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-0.test.ts';
+    const groups = [
+      ...slice.groups,
+      { resourceGroup: 'process-heavy', files: [heavy] },
+      { resourceGroup: 'dogfood-reconcile', files: [matrix] },
+    ];
+    const reportFor = (file: string, failed: number) =>
+      JSON.stringify({
+        numTotalTestSuites: 1,
+        numTotalTests: 2,
+        numPassedTests: 2 - failed,
+        numFailedTests: failed,
+        testResults: [{ name: resolve(root, file), assertionResults: [] }],
+      });
+
+    /** `children` answers for each group's Vitest child by the file it is given. */
+    async function runGroups(
+      children: Record<string, { failed: number; signal?: string }>,
+    ) {
+      const { directory, head } = repository();
+      writeFileSync(
+        join(directory, 'plan.json'),
+        JSON.stringify({
+          ...planFor(head, [...slice.files, heavy, matrix]),
+          shardCount: 1,
+          groups,
+        }),
+      );
+      const started: string[] = [];
+      const run = vi.fn(async (_command: string, args: string[]) => {
+        const file = Object.keys(children).find((candidate) =>
+          args.includes(`./${candidate}`),
+        )!;
+        started.push(file);
+        const progress = args.filter((arg) =>
+          arg.endsWith('vitest-process-progress.mjs'),
+        );
+        expect(progress).toHaveLength(
+          file === heavy && process.platform !== 'win32' ? 1 : 0,
+        );
+        const { failed, signal } = children[file];
+        if (signal) return { status: null, signal, launch: { started: true } };
+        const output = args.find((arg) => arg.startsWith('--outputFile='))!;
+        writeFileSync(
+          output.slice('--outputFile='.length),
+          reportFor(file, failed),
+        );
+        return { status: failed ? 1 : 0, launch: { started: true } };
+      });
+      const lines: string[] = [];
+      const status = await runFastChecksShardCli(
+        ['run', '--plan=plan.json', '--shard=1/1', '--receipt=receipt.json'],
+        {
+          cwd: directory,
+          report: (line) => lines.push(String(line)),
+          env: {
+            GITHUB_RUN_ID: '4242',
+            GITHUB_RUN_ATTEMPT: '1',
+            npm_execpath: '/npm/bin/npm-cli.js',
+          },
+          runShard: (selected, group, options) =>
+            runChangedVerificationShard(selected, group, {
+              ...options,
+              root,
+              run,
+              vitestPath: 'vitest.mjs',
+              prepareExecution: boundExecution,
+            }),
+        },
+      );
+      return {
+        status,
+        started,
+        summary: lines.find((line) => line.includes('test(s) executed')),
+        receipt: JSON.parse(
+          readFileSync(join(directory, 'receipt.json'), 'utf8'),
+        ),
+      };
+    }
+
+    test.skipIf(process.platform === 'win32')(
+      'streams progress from the real process-heavy Vitest child and preserves its verdict',
+      async () => {
+        const directory = realpathSync(makeTempDir('station-shard-progress-'));
+        const file = 'example.test.ts';
+        symlinkSync(
+          join(root, 'node_modules'),
+          join(directory, 'node_modules'),
+        );
+        writeFileSync(
+          join(directory, file),
+          'import { test, expect } from "vitest"; test("sample", () => expect(2 + 2).toBe(4));\n',
+        );
+        const files = [file];
+        const output = vi.spyOn(process.stderr, 'write');
+        try {
+          const result = await runChangedVerificationShard(
+            { deferredLanes: [] },
+            { files, groups: [{ resourceGroup: 'process-heavy', files }] },
+            {
+              root: directory,
+              assertDependencyProvenance: () => {},
+              vitestPath: join(root, 'node_modules/vitest/vitest.mjs'),
+              prepareExecution: () => ({ env: { ...process.env } }),
+            },
+          );
+          expect(result.status).toBe('completed');
+          expect(result.counts.executed).toBe(1);
+          const lines = output.mock.calls
+            .map(([part]) => String(part))
+            .filter((line) => line.startsWith('[process-heavy]'));
+          expect(lines).toEqual([
+            '[process-heavy] start example.test.ts\n',
+            expect.stringMatching(
+              /^\[process-heavy\] end example\.test\.ts \d+ms\n$/,
+            ),
+          ]);
+        } finally {
+          output.mockRestore();
+        }
+      },
+    );
+
+    test('a test failure does not keep the groups after it from running', async () => {
+      const result = await runGroups({
+        [slice.files[0]]: { failed: 1 },
+        [heavy]: { failed: 2 },
+        [matrix]: { failed: 0 },
+      });
+      expect(result.status).toBe(1);
+      expect(result.started).toEqual([slice.files[0], heavy, matrix]);
+      expect(result.receipt).toMatchObject({
+        status: 'failed',
+        filesRun: 3,
+        groupsNotRun: [],
+        counts: { executed: 6, passed: 3, failed: 3 },
+      });
+      expect(result.summary).toBe(
+        '[fast-checks] shard 1/1: failed; 3 file(s), 6 test(s) executed, 3 failed\n',
+      );
+    });
+
+    test('a killed child ends the slice, and the summary and receipt name what has no result', async () => {
+      const result = await runGroups({
+        [slice.files[0]]: { failed: 1 },
+        [heavy]: { failed: 0, signal: 'SIGKILL' },
+        [matrix]: { failed: 0 },
+      });
+      expect(result.status).toBe(1);
+      expect(result.started).toEqual([slice.files[0], heavy]);
+      expect(result.receipt).toMatchObject({
+        status: 'infrastructure_error',
+        files: [slice.files[0], heavy, matrix],
+        filesRun: 1,
+        groupsNotRun: [
+          {
+            resourceGroup: 'process-heavy',
+            files: 1,
+            reason: 'no complete result',
+          },
+          {
+            resourceGroup: 'dogfood-reconcile',
+            files: 1,
+            reason: 'not started',
+          },
+        ],
+      });
+      expect(result.summary).toContain(
+        'infrastructure_error; 1 of 3 file(s) (not run: process-heavy, 1 file(s), no complete result; dogfood-reconcile, 1 file(s), not started), 2 test(s) executed, 1 failed',
+      );
+    });
   });
 
   test('a skipped group after a passing group leaves a failing receipt even on a deferred plan', async () => {
@@ -1376,16 +1600,13 @@ describe('sharding a real selection', () => {
   });
 });
 
-describe('transitional legacy path: the base-controlled shell in ci.yml (child process, #2709)', () => {
+describe('aggregate part-result enforcement in ci.yml (child process)', () => {
   type Step = { id?: string; name?: string; run?: string };
   const jobs = (
     load(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')) as {
       jobs: Record<string, { steps: Step[] }>;
     }
   ).jobs;
-  const detectRun = jobs['fast-checks-plan'].steps.find(
-    (step) => step.id === 'mode',
-  )?.run;
   const partResultsRun = jobs['fast-checks'].steps.find(
     (step) => step.name === 'Require every fast-checks part job to succeed',
   )?.run;
@@ -1400,75 +1621,94 @@ describe('transitional legacy path: the base-controlled shell in ci.yml (child p
     return runWorkflowShell(script, cwd, env, 30_000);
   }
 
-  function detect(withScript: boolean) {
-    const { directory } = repository();
-    if (!withScript) rmSync(join(directory, 'scripts/fast-checks-shard.mjs'));
-    const output = join(directory, 'github-output');
-    writeFileSync(output, '');
-    const result = bash(detectRun, directory, { GITHUB_OUTPUT: output });
-    expect(result.status, result.stderr).toBe(0);
-    return readFileSync(output, 'utf8');
-  }
-
   const needs = (
-    legacy: string | undefined,
-    results: Partial<Record<string, string>> = {},
+    results: Partial<{
+      plan: string;
+      empty: string;
+      shard: string;
+      statics: string;
+      journeys: string;
+      heavy: string;
+      admitted: string;
+      fullChecks: string;
+    }> = {},
   ) => ({
     classify: { result: 'skipped', outputs: {} },
+    'pr-admission': {
+      result: 'success',
+      outputs: {
+        admitted: results.admitted ?? 'true',
+        heavy: results.heavy ?? 'true',
+        'full-checks': results.fullChecks ?? 'false',
+      },
+    },
     'fast-checks-plan': {
       result: results.plan ?? 'success',
-      outputs: legacy === undefined ? {} : { legacy },
+      outputs: { empty: results.empty ?? 'false' },
     },
     'fast-checks-shard': { result: results.shard ?? 'success', outputs: {} },
     'fast-checks-statics': {
       result: results.statics ?? 'success',
       outputs: {},
     },
+    'fast-checks-journeys': {
+      result: results.journeys ?? 'skipped',
+      outputs: {},
+    },
   });
-  const partResults = (value: unknown) =>
-    bash(partResultsRun, root, { NEEDS: JSON.stringify(value) }).status;
+  const aggregateReason = 'The Ubuntu aggregate step requires Bash and jq.';
+  const partResults = (value: unknown, event = 'pull_request_target') =>
+    bash(partResultsRun, root, {
+      NEEDS: JSON.stringify(value),
+      EVENT: event,
+    }).status;
 
-  test('a candidate with the sharded lane is never legacy', () => {
-    expect(detect(true)).toBe('legacy=false\n');
-  });
-
-  test('a candidate without the sharded lane is legacy', () => {
-    expect(detect(false)).toBe('legacy=true\n');
-  });
-
-  test('the sharded branch requires every part, shards included', () => {
-    expect(partResults(needs('false'))).toBe(0);
+  test('slim PR inner loop requires plan, shards and statics, and allows skipped journeys', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
+    expect(partResults(needs({ journeys: 'skipped' }))).toBe(0);
+    expect(partResults(needs({ journeys: 'success' }))).toBe(0);
+    for (const journeys of ['failure', 'cancelled'])
+      expect(partResults(needs({ journeys })), journeys).toBe(1);
     for (const shard of ['skipped', 'cancelled', 'failure'])
-      expect(partResults(needs('false', { shard })), shard).toBe(1);
+      expect(partResults(needs({ shard })), shard).toBe(1);
   });
 
-  test('a legacy candidate passes only when its unsharded ci:fast and the statics passed', () => {
-    expect(partResults(needs('true', { shard: 'skipped' }))).toBe(0);
-    // A failing legacy ci:fast fails fast-checks-plan, and so the check.
-    for (const plan of ['failure', 'cancelled'])
-      expect(partResults(needs('true', { plan, shard: 'skipped' })), plan).toBe(
-        1,
-      );
+  test('empty plan allows skipped shards while requiring plan and statics', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
+    expect(partResults(needs({ empty: 'true', shard: 'skipped' }))).toBe(0);
     expect(
-      partResults(needs('true', { statics: 'failure', shard: 'skipped' })),
+      partResults(
+        needs({ empty: 'true', shard: 'skipped', statics: 'failure' }),
+      ),
     ).toBe(1);
-    // Shards that ran on a legacy candidate mean the gating broke.
-    expect(partResults(needs('true'))).toBe(1);
   });
 
-  test.each([
-    ['missing', undefined],
-    ['empty', ''],
-    ['garbled', 'yes'],
-    ['padded', 'true '],
-  ])('a %s legacy output is not legacy and fails', (_name, legacy) => {
-    expect(partResults(needs(legacy, { shard: 'skipped' }))).toBe(1);
-    expect(partResults(needs(legacy))).toBe(1);
+  test('merge_group, push, workflow_dispatch and full-checks PRs require journeys to succeed', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
+    for (const event of ['merge_group', 'push', 'workflow_dispatch']) {
+      expect(partResults(needs({ journeys: 'success' }), event), event).toBe(0);
+      expect(partResults(needs({ journeys: 'skipped' }), event), event).toBe(1);
+    }
+    expect(
+      partResults(needs({ fullChecks: 'true', journeys: 'success' })),
+    ).toBe(0);
+    expect(
+      partResults(needs({ fullChecks: 'true', journeys: 'skipped' })),
+    ).toBe(1);
   });
 
-  test('a sharded candidate whose shards were skipped fails, end to end from detection', () => {
-    const legacy = detect(true).trim().split('=')[1];
-    expect(partResults(needs(legacy, { shard: 'skipped' }))).toBe(1);
+  test('zero-compute deferred PR runs require plan, shards, statics and journeys all skipped', (ctx) => {
+    ctx.skip(process.platform === 'win32', aggregateReason);
+    const deferred = {
+      heavy: 'false',
+      plan: 'skipped',
+      shard: 'skipped',
+      statics: 'skipped',
+      journeys: 'skipped',
+    };
+    expect(partResults(needs(deferred))).toBe(0);
+    expect(partResults(needs({ ...deferred, plan: 'success' }))).toBe(1);
+    expect(partResults(needs({ ...deferred, statics: 'success' }))).toBe(1);
   });
 });
 
@@ -1907,6 +2147,33 @@ describe('the plan records its related-discovery cost (#2803)', () => {
 });
 
 describe('hosted mapped tests beside broad deferred obligations', () => {
+  test('hosted discovery agrees with Vitest for shared, cyclic, dynamic and direct dependencies', async () => {
+    const directory = realpathSync(makeTempDir('station-shared-graph-'));
+    symlinkSync(join(root, 'node_modules'), join(directory, 'node_modules'));
+    for (const [name, source] of Object.entries({
+      'leaf.ts': 'export const leaf = 1;',
+      'hub.ts': 'import "./cycle"; export * from "./leaf";',
+      'cycle.ts': 'import "./hub";',
+      'first.test.ts': 'import "./hub";',
+      'second.test.ts': 'export const load = () => import("./cycle");',
+      'direct.test.ts': 'export {};',
+      'unrelated.test.ts': 'export {};',
+    }))
+      writeFileSync(join(directory, name), source);
+    const paths = ['leaf.ts', 'direct.test.ts'];
+    const native = await discoverRelatedTestFiles(directory, paths);
+    expect(native).toEqual([
+      'direct.test.ts',
+      'first.test.ts',
+      'second.test.ts',
+    ]);
+    expect(
+      await discoverRelatedTestFiles(directory, paths, {
+        deferGlobalTriggers: true,
+      }),
+    ).toEqual(native);
+  });
+
   test.each([false, true])(
     'keeps mapped caller feedback and defers resolved global triggers, custom=%s',
     async (custom) => {

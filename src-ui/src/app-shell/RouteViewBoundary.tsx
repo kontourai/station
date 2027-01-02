@@ -10,12 +10,19 @@ import {
 } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
+import {
+  addFailedPart,
+  failedImport,
+  failedLazyBoundaries,
+} from '../components/LazyBoundary';
 import { ErrorState } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useOnline } from '../hooks/useOnline';
 import { type LocaleContextValue, useLocale } from '../i18n/LocaleContext';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
+import { reloadStation } from '../lib/reload-station';
+import { missingFile } from '../lib/startup-wait';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeTransitionStore } from './route-transition-store';
@@ -29,9 +36,11 @@ import { routeTransitionStore } from './route-transition-store';
 export type RouteFailureKind = 'chunk' | 'authority' | 'view';
 
 const CHUNK_LOAD_MESSAGE =
-  /dynamically imported module|importing a module script failed|chunkloaderror|failed to fetch dynamically/i;
+  /dynamically imported module|importing a module script failed|chunkloaderror|failed to fetch dynamically|unable to preload css/i;
 
 export function classifyRouteFailure(error: unknown): RouteFailureKind {
+  // The page's own download, code or styles, whatever the browser called it.
+  if (failedImport(error)) return 'chunk';
   // The status is the only fact that separates "you may not see this" from
   // "this broke": a 401/403 does not get better by retrying the same request
   // with the same credential.
@@ -67,17 +76,26 @@ export function routeFailureTroubleshootRequest(error: unknown): {
 
 interface RouteErrorBoundaryState {
   error: unknown;
+  gone: boolean;
 }
 
 /**
- * A view whose code did not download. Reloading fetches the current build,
- * but a reload while offline replaces the whole workspace with the offline
- * reader, so the action appears only once the browser has a network again.
+ * A page whose code did not download. Retry asks for it again in place, and
+ * `recoverLazyBoundaries` does so once when the Station returns. Reloading
+ * fetches the current build, which is what an updated Station needs. While
+ * offline it would replace the whole workspace with the offline reader, so the
+ * actions appear only once the browser has a network again.
  */
 function RouteChunkFailure({
   message,
+  gone,
+  onRetry,
 }: {
   message: LocaleContextValue['message'];
+  /** The page belongs to an older version: only a reload brings it. */
+  gone: boolean;
+  /** Absent when the import belongs to something inside the page. */
+  onRetry?: () => void;
 }) {
   const online = useOnline();
   if (!online)
@@ -92,13 +110,30 @@ function RouteChunkFailure({
   return (
     <ErrorState
       title={message('route.chunk.title')}
-      description={message('route.chunk.description', {
-        product: 'Station',
-      })}
+      description={
+        gone
+          ? message('route.chunk.goneDescription', { product: 'Station' })
+          : message('route.chunk.description', { product: 'Station' })
+      }
       action={
-        <Button variant="primary" onClick={() => window.location.reload()}>
-          {message('route.chunk.action')}
-        </Button>
+        <ActionRow
+          overflowLabel={message('route.moreActions')}
+          primary={
+            onRetry && (
+              <Button variant="primary" onClick={onRetry}>
+                {message('route.retryAction')}
+              </Button>
+            )
+          }
+          secondary={
+            <Button
+              variant={onRetry ? 'secondary' : 'primary'}
+              onClick={reloadStation}
+            >
+              {message('route.chunk.action')}
+            </Button>
+          }
+        />
       }
     />
   );
@@ -112,20 +147,40 @@ class RouteErrorBoundary extends Component<
   },
   RouteErrorBoundaryState
 > {
-  state: RouteErrorBoundaryState = { error: null };
+  state: RouteErrorBoundaryState = { error: null, gone: false };
 
   static getDerivedStateFromError(error: unknown) {
-    return { error };
+    return { error, gone: missingFile(error) === 'gone' };
   }
 
   componentDidUpdate(previous: Readonly<{ routeKey: string }>) {
     if (previous.routeKey !== this.props.routeKey && this.state.error) {
-      this.setState({ error: null });
+      this.retry();
     }
+  }
+
+  componentWillUnmount() {
+    this.renew();
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Route view failed to load:', error, info);
+    const failed = failedImport(error);
+    if (!failed) return;
+    this.recovery = {
+      props: { load: failed.load, retry: this.retry },
+      // Its message offers the reload for any other reason as well.
+      onNeedsReload: (needs) => this.setState({ gone: needs === true }),
+    };
+    addFailedPart(this.recovery, error);
+  }
+
+  private recovery?: Parameters<typeof addFailedPart>[0];
+
+  /** The next mount asks for a page that failed instead of replaying it. */
+  private renew() {
+    failedImport(this.state.error)?.renew?.();
+    if (this.recovery) failedLazyBoundaries.delete(this.recovery);
   }
 
   /**
@@ -134,21 +189,30 @@ class RouteErrorBoundary extends Component<
    * the error mounts the route again from scratch — while the shell, the
    * sidebar, every other open surface and the whole client cache survive.
    *
-   * It is deliberately NOT offered for a rejected chunk import: React caches
-   * a `lazy` rejection for the life of the module, so mounting the same
-   * lazy component replays the same rejected promise (the reason
-   * `LazyBoundary` has to construct a fresh one). Offering "Retry" there
-   * would be a button that cannot work.
+   * React caches a `lazy` rejection for the life of the component, so a page
+   * whose import failed is renewed first (`routeLazy`). An import that failed
+   * inside the page is not ours to renew, and gets no Retry.
    */
   retry = () => {
-    this.setState({ error: null });
+    this.renew();
+    this.setState({ error: null, gone: false });
   };
 
   render() {
     if (this.state.error) {
       const kind = classifyRouteFailure(this.state.error);
       if (kind === 'chunk')
-        return <RouteChunkFailure message={this.props.message} />;
+        return (
+          <RouteChunkFailure
+            message={this.props.message}
+            gone={this.state.gone}
+            onRetry={
+              this.state.gone
+                ? undefined
+                : failedImport(this.state.error)?.renew && this.retry
+            }
+          />
+        );
       if (kind === 'authority') {
         return (
           <ErrorState
@@ -260,9 +324,7 @@ function RouteViewPending({
         <Button
           variant="primary"
           onClick={
-            reviewConnection
-              ? () => openConnectionsModal()
-              : () => window.location.reload()
+            reviewConnection ? () => openConnectionsModal() : reloadStation
           }
         >
           {reviewConnection

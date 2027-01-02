@@ -1,0 +1,8 @@
+.panel-project {
+  padding-inline: var(--k-space-3);
+}
+
+.panel-project__choice {
+  inline-size: 100%;
+  max-inline-size: 280px;
+}

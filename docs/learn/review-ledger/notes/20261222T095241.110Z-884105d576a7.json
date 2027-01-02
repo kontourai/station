@@ -1,0 +1,7 @@
+{
+  "revision": "acdadfc00f5072000520621f88799e663ef36c83",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the guide. Only the empty state's label changed, and the guide does not quote it.","inputs":["src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx"]}
+  ]
+}

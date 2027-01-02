@@ -1,0 +1,17 @@
+{
+  "revision": "fa8adec5ff66be9a60b2f68133927335ab5857cd",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"The Project terminal and package script requests moved unchanged from client/projects.ts to client/terminal-runs.ts. Read the terminal, scope and Project read passages of each page: they describe routes, scopes and typed results, not which SDK file holds a call. The request code and the client export names are identical before and after.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The Project terminal and package script requests moved unchanged from client/projects.ts to client/terminal-runs.ts. Read the terminal, scope and Project read passages of each page: they describe routes, scopes and typed results, not which SDK file holds a call. The request code and the client export names are identical before and after.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The Project terminal and package script requests moved unchanged from client/projects.ts to client/terminal-runs.ts. Read the terminal, scope and Project read passages of each page: they describe routes, scopes and typed results, not which SDK file holds a call. The request code and the client export names are identical before and after.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The Project terminal and package script requests moved unchanged from client/projects.ts to client/terminal-runs.ts. Read the terminal, scope and Project read passages of each page: they describe routes, scopes and typed results, not which SDK file holds a call. The request code and the client export names are identical before and after.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Project terminal and package script requests moved unchanged from client/projects.ts to client/terminal-runs.ts. Read the terminal, scope and Project read passages of each page: they describe routes, scopes and typed results, not which SDK file holds a call. The request code and the client export names are identical before and after.","inputs":["packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The Project terminal and package script requests moved unchanged from client/projects.ts to client/terminal-runs.ts. Read the terminal, scope and Project read passages of each page: they describe routes, scopes and typed results, not which SDK file holds a call. The request code and the client export names are identical before and after.","inputs":["packages/sdk/src/client/projects.ts"]}
+  ]
+}

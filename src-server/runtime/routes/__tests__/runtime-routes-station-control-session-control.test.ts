@@ -41,6 +41,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -265,6 +266,13 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         canUserReadSession: (threadId: string, authority: { userId: string }) =>
           ownerOf(threadId) !== undefined &&
           ownerOf(threadId) === authority.userId,
+        ownerWritesInSomebodyElses: () => false,
+        canUserMutateSession: (
+          threadId: string,
+          userId: string | undefined,
+          _tenant: unknown,
+          narrowed: boolean,
+        ) => !narrowed && userId !== undefined && ownerOf(threadId) === userId,
         hasActiveTurn: (threadId: string) => support.busy.has(threadId),
         dispatchWithReceipt: async (command: Record<string, unknown>) => {
           support.commands.push(command);
@@ -311,7 +319,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         },
       }),
       projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => [],
         getProject: (slug: string) => ({ slug }),

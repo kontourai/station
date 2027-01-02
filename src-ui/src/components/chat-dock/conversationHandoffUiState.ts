@@ -111,6 +111,7 @@ export function acceptConversationHandoffUiState(
     unacknowledgedDecisions: [],
     abortController: undefined,
     stopPending: undefined,
+    stoppingTurnId: undefined,
     pendingClientTurnId: undefined,
     // The engine's reports belong to the predecessor. The recorded posture
     // is the conversation's, and the server applies it to the successor; a

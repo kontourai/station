@@ -8,7 +8,7 @@ import { requestTroubleshoot } from '../lib/troubleshootEvents';
 import type { BundledServerStatus } from '../platform/native';
 
 /** Post-boot desktop local-owner state: informative and actionable, never a gate. */
-export function BundledServiceBanner({
+export default function BundledServiceBanner({
   status,
   onRestart,
   onOpenConnections,

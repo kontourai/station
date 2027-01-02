@@ -50,6 +50,7 @@ function createSmartRoutingApp() {
 
   const app = new Hono();
   registerPluginPublicRoutes(app, {
+    canSeePlugin: () => true,
     logger: {
       debug: vi.fn(),
       error: vi.fn(),

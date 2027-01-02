@@ -2,6 +2,7 @@ import type { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { EngineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import { agentHoldMessage } from '@kontourai/station-contracts/agent-stewardship';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -18,6 +19,8 @@ import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { createLocalKnowledgeSourceObservationPolicy } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import { MonitoringEmitter } from '../../monitoring/emitter.js';
+import { claudeLoginChangedAt } from '../../providers/auth/claude-auth.js';
+import { codexLoginChangedAt } from '../../providers/auth/codex-auth.js';
 import {
   createProviderAdapterRegistry,
   providerAdapterLaunchabilitySource,
@@ -28,11 +31,13 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { ACPManager } from '../../services/acp/acp-bridge.js';
 import { engineLaunchFactsFor } from '../../services/acp/acp-engine-descriptors.js';
+import { onEngineAccountChanged } from '../../services/acp/engine-auth-status.js';
 import {
   EngineCredentials,
   registerEngineCredentials,
 } from '../../services/acp/engine-credentials.js';
 import { AgentService } from '../../services/agents/agent-service.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import { SkillService } from '../../services/agents/skill-service.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { ConnectionService } from '../../services/connections/connection-service.js';
@@ -50,7 +55,7 @@ import {
 import { MANAGED_INSTALL_DEFINITIONS } from '../../services/engines/managed-install-pins.js';
 import { registerManagedRuntimeInstalls } from '../../services/engines/managed-runtime-installs.js';
 import { FeedbackService } from '../../services/feedback/feedback-service.js';
-import { resolveCanonicalSkillSources } from '../../services/flow/flow-agents-skills-source.js';
+import { operatorSkillSources } from '../../services/flow/flow-agents-skills-source.js';
 import { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -60,7 +65,9 @@ import { scanPluginCommandSkills } from '../../services/plugins/plugin-command-s
 import { FileTreeService } from '../../services/projects/file-tree-service.js';
 import { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
+import { ProjectPlaces } from '../../services/projects/project-places.js';
 import { ProjectService } from '../../services/projects/project-service.js';
+import { stationShortNames } from '../../services/projects/project-short-names.js';
 import { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
 import {
   FileSecretBindingAdministration,
@@ -68,8 +75,13 @@ import {
 } from '../../services/secrets/secret-binding-administration.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import { SshEnvironmentService } from '../../services/ssh/ssh-environment-service.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { NovaSonicProvider } from '../../voice/providers/nova-sonic.js';
 import { VoiceSessionService } from '../../voice/voice-session.js';
+import {
+  type ToolServerConnectionStatus,
+  toolServerConnectionsFor,
+} from '../mcp/tool-server-connections.js';
 import type { IAgentHooks } from '../types.js';
 import { createPersonalRuntimeRequestGuard } from './runtime-tenant-context.js';
 
@@ -93,6 +105,8 @@ interface RuntimeServiceBootstrapContext {
   approvalRegistry: ApprovalRegistry;
   eventBus: EventBus;
   orchestrationEventStore: EventStore;
+  /** Asked only while a Project is made: the Tasks open after this. */
+  tasks: () => readonly { projectId: string }[];
   environmentSecurityService: Pick<
     EnvironmentSecurityService,
     | 'verifyCredential'
@@ -111,7 +125,7 @@ interface RuntimeServiceBootstrapContext {
   agentHooks: Map<string, IAgentHooks>;
   mcpConfigs: Map<string, any>;
   mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -168,6 +182,14 @@ export function createRuntimeServiceBundle(
     ? undefined
     : new RuntimeAuthHealthMonitor(context.eventBus, {
         persistPath: join(context.projectHomeDir, 'runtime-auth-health.json'),
+        accountKeyOf: (threadId) =>
+          context.orchestrationEventStore.readSessionAccountKey(threadId),
+        loginChangedAt: async (engine) =>
+          engine === 'claude'
+            ? claudeLoginChangedAt()
+            : engine === 'codex'
+              ? codexLoginChangedAt()
+              : undefined,
       });
   const getEngineReadiness = async (engineConnectionId: string) => {
     if (engineConnectionId === 'default') {
@@ -225,9 +247,6 @@ export function createRuntimeServiceBundle(
   const skillService =
     factories.createSkillService?.(context.configLoader, context.logger) ??
     new SkillService(context.configLoader, context.logger, {
-      // Canonical Flow Agents skills (deliver, plan-work, verify-work, …)
-      // from the installed package become browsable/assignable Station
-      // skills — a read-only source adapter, no copied content (S3 item 3).
       ...(agentPluginLoader
         ? {
             experienceSource: (identity, effect, permission) =>
@@ -242,7 +261,7 @@ export function createRuntimeServiceBundle(
         agentPluginLoader?.listSkillExperiences() ??
         Promise.resolve({ experiences: [], diagnostics: [] }),
       canonicalSources: (composition) => [
-        ...resolveCanonicalSkillSources(),
+        ...operatorSkillSources(),
         ...(agentPluginLoader?.skillSources(composition) ?? []),
       ],
       pluginCommandSource: (projectHomeDir, takenNames) =>
@@ -253,7 +272,13 @@ export function createRuntimeServiceBundle(
 
   const secretBindingAdministration = new FileSecretBindingAdministration(
     context.projectHomeDir,
-    { logger: context.logger },
+    {
+      logger: context.logger,
+      onIntegrationValuesChanged: (integrationIds) => {
+        const connections = toolServerConnectionsFor(context.mcpCustody);
+        for (const id of integrationIds) connections.renew(id);
+      },
+    },
   );
   const secretBindingIntegrationAdministration =
     new SecretBindingIntegrationService(
@@ -310,6 +335,15 @@ export function createRuntimeServiceBundle(
       // wiring is: an operator's edit applies to the next save.
       async () =>
         (await context.configLoader.loadAppConfig()).defaultWorkspaceIsolation,
+      stationShortNames({
+        homeDir: context.projectHomeDir,
+        events: context.orchestrationEventStore,
+        tasks: context.tasks,
+        report: (message, meta) => context.logger.warn(message, meta),
+      }),
+      new ProjectPlaces(context.projectHomeDir, () =>
+        storageAdapter.listProjects(),
+      ),
     );
 
   const providerService =
@@ -356,6 +390,13 @@ export function createRuntimeServiceBundle(
   const fileTreeService =
     factories.createFileTreeService?.() ?? new FileTreeService();
   const ptyAdapter = factories.createPtyAdapter?.() ?? new NodePtyAdapter();
+  // #6397: voice runs an Agent without crossing the turn admission.
+  const agentHoldReason = (slug: string) =>
+    agentHoldMessage(
+      new AgentStewardshipStore(
+        context.configLoader.getProjectHomeDir(),
+      ).record(slug),
+    );
   const voiceService =
     factories.createVoiceService?.({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -365,6 +406,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
+      agentHoldReason,
     }) ??
     new VoiceSessionService({
       providerFactory: () => new NovaSonicProvider({ region: 'us-east-1' }),
@@ -374,6 +416,7 @@ export function createRuntimeServiceBundle(
       voiceAgentSlug: 'station-voice',
       onFirstSession: () => context.bootstrapVoiceAgent(),
       voiceTurnRuns: context.orchestrationEventStore.voiceTurnRunAuthority(),
+      agentHoldReason,
     });
 
   const monitoringEmitter =
@@ -420,6 +463,18 @@ export function createRuntimeServiceBundle(
       (await context.configLoader.loadAppConfig()).agentConnections?.acp
         ?.enabled !== false,
   );
+
+  const engineChecks = new FileConnectionSmokeEvidenceStore(
+    context.projectHomeDir,
+  );
+  onEngineAccountChanged((connectionId) => {
+    engineChecks.forget(connectionId).catch((error: unknown) => {
+      context.logger.warn('An old engine check could not be removed', {
+        connectionId,
+        error: errorMessage(error),
+      });
+    });
+  });
 
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(
@@ -473,7 +528,7 @@ export function createRuntimeServiceBundle(
         (updates) => context.configLoader.updateAppConfig(updates),
         context.orchestrationEventStore.createCredentialApplicationFactory(),
         runtimeAuthHealthMonitor,
-        new FileConnectionSmokeEvidenceStore(context.projectHomeDir),
+        engineChecks,
         [
           providerService,
           context.configLoader,

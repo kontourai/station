@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import {
   clearSnooze,
@@ -9,7 +9,10 @@ import {
 } from '../../utils/activity-snooze-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
-import { useConversationWorkState } from './useConversationWorkState';
+import {
+  type PersonalWork,
+  useConversationWorkState,
+} from './useConversationWorkState';
 
 export function useWorkSnoozes(
   items: HomeWorkItem[],
@@ -23,6 +26,10 @@ export function useWorkSnoozes(
     snoozesVersion,
     snoozesVersion,
   );
+  useEffect(() => {
+    void version;
+    snoozes?.takeOver(items, facts);
+  }, [items, facts, snoozes, version]);
   return useMemo(() => {
     void version;
     const local = readSnoozes(now, namespace);
@@ -36,10 +43,19 @@ export function useWorkSnoozes(
 export function useChangeWorkSnooze() {
   const { namespace } = useAuthorityPersistence();
   const { snoozes } = useConversationWorkState();
-  return (item: HomeWorkItem, until: number | null, facts?: WorkFacts) => {
+  return (item: PersonalWork, until: number | null, facts?: WorkFacts) => {
     if (snoozes?.change(item, until, facts)) return;
     const now = Date.now();
     if (until === null) clearSnooze(item.id, now, namespace);
     else writeSnooze(item.id, until, now, namespace);
   };
+}
+
+/**
+ * Whether a snooze of this row stays on this device although the Station keeps
+ * the others: the row belongs to another Station or app.
+ */
+export function useSnoozeOnlyHere(item: PersonalWork, facts?: WorkFacts) {
+  const { snoozes } = useConversationWorkState();
+  return snoozes ? !snoozes.keeps(item, facts) : false;
 }

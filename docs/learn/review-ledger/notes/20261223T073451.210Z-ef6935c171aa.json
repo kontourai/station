@@ -1,0 +1,37 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]}
+  ]
+}

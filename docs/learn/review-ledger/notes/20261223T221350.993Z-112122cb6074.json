@@ -1,0 +1,7 @@
+{
+  "revision": "7000f6f889dd4693ad781d4080d9abb06f347898",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the passage on tests that list real folders: a suite is a repository scan or is named in path-read-pin-boundary.test.ts with its reason. The change names the host engine suite, which lists only temporary folders it makes; the rule and the page's claims are unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

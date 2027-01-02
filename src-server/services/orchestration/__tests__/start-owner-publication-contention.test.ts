@@ -32,6 +32,14 @@ import {
   OrchestrationService,
 } from '../orchestration-service.js';
 
+// Here it is about what the service does with a run, whoever it is for: most
+// runs below name nobody, or a made-up person. Who may run an engine at all is
+// asked in `coding-engine-for-others(.service).test.ts`.
+vi.mock('../coding-engine-for-others.js', async (original) => ({
+  ...(await original<typeof import('../coding-engine-for-others.js')>()),
+  engineRunRefusal: () => undefined,
+}));
+
 const makeTempDir = trackTempDirs();
 const threadId = 'delegated-session';
 const tenantOne: TenantExecutionContext = {
@@ -360,7 +368,7 @@ function fixture(
         },
       );
   const admits = (userId: string, tenant?: TenantExecutionContext) =>
-    sessions.canUserMutateSession(thread, userId, tenant);
+    sessions.canUserMutateSession(thread, userId, tenant, false);
   return {
     store,
     adapter,

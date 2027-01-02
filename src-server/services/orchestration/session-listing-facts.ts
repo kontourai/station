@@ -214,6 +214,37 @@ export abstract class SessionListingReader extends ConversationHistoryQuery {
   }
 
   /**
+   * The name a person gave each thread's conversation; a thread whose
+   * conversation has none is absent. One chunked query for the whole set, like
+   * the reads around it.
+   */
+  conversationNamesForThreads(
+    threadIds: readonly string[],
+  ): Map<string, string> {
+    const result = new Map<string, string>();
+    for (const chunk of this.chunkArray(
+      [...new Set(threadIds)],
+      EVENT_STORE_BATCH_CHUNK_SIZE,
+    )) {
+      const rows = this.db
+        .prepare(
+          `SELECT ids.value AS thread_id, n.name
+           FROM json_each(?) ids
+           LEFT JOIN orchestration_conversation_sessions s
+             ON s.session_id = ids.value
+           JOIN orchestration_conversation_names n
+             ON n.conversation_id = COALESCE(s.conversation_id, ids.value)`,
+        )
+        .all(JSON.stringify(chunk)) as Array<{
+        thread_id: string;
+        name: string;
+      }>;
+      for (const row of rows) result.set(row.thread_id, row.name);
+    }
+    return result;
+  }
+
+  /**
    * #2310: what the store knows about each thread's whole CONVERSATION that
    * the thread's own events cannot say — the lineage half of the Draft
    * derivation (`deriveSessionDraft`). Over every Session of the conversation
@@ -366,7 +397,37 @@ export abstract class SessionListingReader extends ConversationHistoryQuery {
         });
       }
     }
+    // Only a conversation without a turn needs its words from the prepared
+    // send, so this reads for those few and not for the whole list.
+    for (const [threadId, facts] of result) {
+      if (facts.activityObserved) continue;
+      const firstWords = this.firstPreparedWords(threadId);
+      if (firstWords) facts.firstWords = firstWords;
+    }
     return result;
+  }
+
+  /** The person's own text of the conversation's first send, without what Station adds to it. */
+  private firstPreparedWords(threadId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT substr(COALESCE(
+             json_extract(envelope_json, '$.input.personText'),
+             json_extract(envelope_json, '$.input.displayInput'),
+             json_extract(envelope_json, '$.input.text')
+           ), 1, 2000) AS words
+         FROM orchestration_prepared_turns
+         WHERE thread_id = ?1 OR thread_id IN (
+           SELECT sibling.session_id
+           FROM orchestration_conversation_sessions lineage
+           INNER JOIN orchestration_conversation_sessions sibling
+             ON sibling.conversation_id = lineage.conversation_id
+           WHERE lineage.session_id = ?1
+         )
+         ORDER BY prepared_at LIMIT 1`,
+      )
+      .get(threadId) as { words: string | null } | undefined;
+    return row?.words ?? undefined;
   }
 
   pendingCascadeStops(
@@ -804,10 +865,61 @@ export class WorkerProjectionReader extends SessionListingReader {
 
   rankHistory(query: HistoryQuery) {
     const page = this.listConversationHistoryPage(query);
-    const lineage = this.conversationLineageForThreads(
-      page.records.map((row) => row.threadId),
+    const ids = page.records.map((row) => row.threadId);
+    const lineage = this.conversationLineageForThreads(ids);
+    return {
+      revision: inventoryRevision(this.db),
+      stamp: this.historyStamp(ids, lineage),
+      page,
+      lineage,
+    };
+  }
+
+  /**
+   * #6915: what a ranked page depends on. The inventory revision also moves on
+   * every stored event, because each one touches its session row, so a page
+   * read beside a stream compares this instead. It leaves out timestamps and
+   * the resume cursor, and counts sessions so one added or removed elsewhere
+   * still restarts the read.
+   */
+  historyStamp(
+    ids: readonly string[],
+    lineage = this.conversationLineageForThreads(ids),
+  ): string {
+    // Earlier Sessions can supply the title, counts and creation date even
+    // when the winning Session stays visible. Check their scope too.
+    const members = new Set(ids);
+    for (const { sessionIds } of lineage.values())
+      for (const id of sessionIds) members.add(id);
+    const rows = this.fetchInChunks(
+      [...members].sort(),
+      (chunk, placeholders) =>
+        this.db
+          .prepare(
+            `SELECT h.thread_id, h.owner_user_id, h.tenant_id, h.agent_slug,
+                    s.provider, s.status, s.model, s.cwd, s.control_mode,
+                    s.tenant_execution_context,
+                    (SELECT e.sequence FROM orchestration_events e
+                     WHERE e.thread_id = h.thread_id
+                       AND e.method IN ('session.started', 'session.configured')
+                     ORDER BY e.sequence DESC LIMIT 1) AS configured
+             FROM orchestration_conversation_history h
+             LEFT JOIN provider_session_state s ON s.thread_id = h.thread_id
+             WHERE h.thread_id IN (${placeholders})
+             ORDER BY h.thread_id`,
+          )
+          .all(...chunk),
     );
-    return { revision: inventoryRevision(this.db), page, lineage };
+    const sessions = this.db
+      .prepare(
+        'SELECT COUNT(*) AS count FROM orchestration_conversation_sessions',
+      )
+      .get();
+    return JSON.stringify([
+      sessions,
+      rows,
+      [...lineage].sort(([a], [b]) => (a < b ? -1 : 1)),
+    ]);
   }
 
   historyFacts(
@@ -829,7 +941,6 @@ export class WorkerProjectionReader extends SessionListingReader {
     );
     const activity = this.activitySeeds(cold);
     return {
-      revision: inventoryRevision(this.db),
       tails,
       accepted,
       providers,

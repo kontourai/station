@@ -43,6 +43,8 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
     'Could not reach the Station at that address. Check that it is running and that this device can reach it.',
   rate_limited:
     'This Station is refusing further pairing attempts for now. Wait a minute, then try again.',
+  account_identity_conflict:
+    "An account is signed in here that doesn't belong to this device. Sign out of it, then try again.",
   invalid_offer:
     'This Station has no open pairing offer matching that code. Create a new code on the Station.',
   offer_expired:
@@ -54,7 +56,7 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   insufficient_scope:
     'This Station refused this access request. Ask its operator to review permissions.',
   origin_forbidden:
-    'This page’s address isn’t on the Station’s allowed addresses, so nothing was sent. Use the Station app instead (scan the QR code with your phone’s Camera app), or allow this address on the Station: Station › Devices with access › Allowed addresses.',
+    'This page’s address isn’t on the Station’s allowed addresses, so nothing was sent. Use the Station app instead (scan the QR code with your phone’s Camera app), or allow this address in Manage Station › Devices with access › Allowed addresses.',
   invalid_request:
     'This Station rejected these pairing details. Check the code and the device name, then try again.',
   request_denied:
@@ -64,11 +66,11 @@ const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   request_not_confirmed:
     'Nobody has approved this request yet. Approve it on the Station, then try again.',
   approval_requires_operator:
-    'This request has to be approved on the Station itself: in the Station desktop app under Station › Devices with access, or with its CLI’s “environment access approve”.',
+    'This request has to be approved on the Station itself: in the Station desktop app in Manage Station › Devices with access, or with its CLI’s “environment access approve”.',
   identity_credential_quota_reached:
-    'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
+    'This Station has already granted you as many devices as it allows. Remove one in Manage Station › Devices with access, then try again.',
   unattributed_credential_quota_reached:
-    'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.',
+    'This Station has already granted as many devices as it allows. Remove one in Manage Station › Devices with access, then try again.',
   // #4519: the Station's managed policy allows no remote clients.
   'managed-policy-remote-clients':
     'This Station’s organization allows only its own computer to connect. Ask its administrator for help.',

@@ -1,0 +1,7 @@
+{
+  "revision": "98be56d214a5ae73feb13854536b83542c1f49f9",
+
+  "notes": [
+    {"path":"docs/design/agent-engine-unification.md","note":"Traced the added sentence to settleBuiltinEngineAdoption, called before the revision capture in reloadAgentsFromDisk and reloadDefaultAgent, and to startup's resolveBuiltinEngineBinding before its own capture. The write rechecks absence under the config lock, so a choice saved meanwhile is kept. Focused tests cover both reloads, a real ConfigLoader race and an engine that becomes ready mid-reload.","inputs":["docs/design/agent-engine-unification.md"]}
+  ]
+}

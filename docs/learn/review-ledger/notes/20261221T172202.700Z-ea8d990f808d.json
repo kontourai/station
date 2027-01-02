@@ -1,0 +1,13 @@
+{
+  "revision": "97901c70472a803e5c330c8cacde79d070d435bd",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations coverage row against the added 320px cron checks and the existing phone actions, preset, proposal and desktop cases. The range and correction use the browser form fixture. They make no native scheduler or provider claim.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Custom and Once with the job editor. Each cron field and caption now wrap as a unit. Fitting the weekday range, keeping the date inside the form and reflowing presets do not change agent setup, draft restoration, the underlying schedule or when a save is sent.","inputs":["src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The phone form case now selects Weekdays and Custom at 320 by 640, checks the whole 1-5 range fits, enters 1-7, checks the error on the exact field and corrects it. The range on the earlier build overflowed by 11px. Existing operation and history paths are unchanged.","inputs":["tests/schedule.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Traced UX-08 to the added narrow Custom editor assertions. The test uses the same job fixture and real editor. INT-09 still requires integrated proof of delivery, exact output and cancellation across restart.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

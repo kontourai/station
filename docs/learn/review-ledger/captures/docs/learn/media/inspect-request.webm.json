@@ -16,10 +16,6 @@
 
     "src-ui/src/index.css",
 
-    "src-ui/src/pages/NotificationsPage.css",
-
-    "src-ui/src/pages/NotificationsPage.tsx",
-
     "src-ui/src/views/page-layout.css",
 
     "tests/helpers/exact-request-backend.ts",
@@ -30,7 +26,11 @@
 
     "src-ui/src/components/attention/InboxApprovalDecision.tsx",
 
-    "src-ui/src/components/attention/AttentionCard.tsx"
+    "src-ui/src/components/attention/AttentionCard.tsx",
+
+    "src-ui/src/pages/inbox/InboxPage.css",
+
+    "src-ui/src/pages/inbox/InboxPage.tsx"
   ],
 
   "reviewNotes": []

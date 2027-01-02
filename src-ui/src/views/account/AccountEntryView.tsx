@@ -1,6 +1,5 @@
 import {
   getAccountAuthentication,
-  getAccountSession,
   getProjectInvitationPreview,
   runAccountOperation,
 } from '@kontourai/station-sdk/account-authentication';
@@ -22,7 +21,8 @@ import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
-import { clearOfflineReading } from '../../lib/offlineReading';
+import { announceAccountChange } from '../../lib/accountChange';
+import { clearOfflineReading } from '../../lib/offlineReadingShelf';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { formatDateTime } from '../../utils/relativeTime';
 import { StationUiError } from '../../utils/StationUiError';
@@ -34,6 +34,10 @@ import {
   saveSignInDestination,
   sharedWorkDestination,
 } from './account-entry-continuation';
+import {
+  checkAccountSession,
+  useAccountCheckWaiting,
+} from './account-session-check';
 import './account-entry.css';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { AccountSignInChoices } from './AccountSignInChoices';
@@ -125,6 +129,7 @@ export function AccountEntryView({
     authenticationError?: boolean;
     invalidInvitation?: boolean;
     invalidDiscussion?: boolean;
+    lostSignInLink?: boolean;
   };
 }) {
   const client = useQueryClient();
@@ -167,12 +172,19 @@ export function AccountEntryView({
   });
   const session = useQuery({
     queryKey: ['account', apiBase, 'session'],
-    queryFn: () => getAccountSession(apiBase),
+    queryFn: ({ signal }) => checkAccountSession(apiBase, signal),
     enabled: descriptor.isSuccess,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: true,
   });
+  const checkWaiting = useAccountCheckWaiting();
+  // A workspace waiting for this sign-in on another tab can return at once,
+  // and one opened for somebody else must not stay on screen.
+  const signedInAs = session.data?.principal.id;
+  useEffect(() => {
+    if (signedInAs) announceAccountChange();
+  }, [signedInAs]);
   const preview = useQuery({
     queryKey: ['account', apiBase, 'invitation', entryId],
     queryFn: () => getProjectInvitationPreview(apiBase, invitation!),
@@ -183,6 +195,9 @@ export function AccountEntryView({
     refetchOnWindowFocus: true,
   });
   const invitationView = preview.isSuccess ? preview.data : undefined;
+  const projectGone =
+    preview.error instanceof StationHttpError &&
+    preview.error.code === 'project_access_project_gone';
   const mutation = useMutation({
     gcTime: 0,
     mutationFn: (input: {
@@ -423,13 +438,12 @@ export function AccountEntryView({
   }
 
   async function join() {
-    const expectedActor = session.data?.principal.id;
-    if (!invitation || !expectedActor || wrongAccount) return;
+    if (!invitation) return;
     setError(undefined);
     try {
       const result = await mutation.mutateAsync({
         path: '/accept-invitation',
-        body: { token: invitation, expectedActor },
+        body: { token: invitation },
       });
       if (
         !result ||
@@ -460,24 +474,18 @@ export function AccountEntryView({
       if (!active.current) return;
       if (
         cause instanceof StationHttpError &&
-        (cause.status === 401 || cause.status === 403)
+        (cause.code === 'project_access_invitation_invalid' ||
+          cause.code === 'project_access_project_gone')
       ) {
-        // Drop the stale identity before offering another explicit acceptance.
-        const queryKey = ['account', apiBase, 'session'];
-        await client.resetQueries({ queryKey });
-        const current = client.getQueryData<typeof session.data>(queryKey);
-        if (current === null) {
-          setError('Sign in again to accept this invitation.');
-          return;
-        }
-        if (current && current.principal.id !== expectedActor) {
-          setError(
-            'Your account changed. Check who’s signed in before joining.',
-          );
-          return;
-        }
+        const latest = await preview.refetch();
+        if (!active.current || latest.isError) return;
       }
-      setError(userFacingErrorMessage(cause));
+      setError(
+        cause instanceof StationHttpError &&
+          cause.code === 'project_access_invitation_invalid'
+          ? 'This invitation no longer works. Ask for a new one.'
+          : userFacingErrorMessage(cause),
+      );
     } finally {
       mutation.reset();
     }
@@ -490,7 +498,12 @@ export function AccountEntryView({
     try {
       await clearOfflineReading();
       clearTranscriptWindowCache();
-      await mutation.mutateAsync({ path, body: {} });
+      try {
+        await mutation.mutateAsync({ path, body: {} });
+      } finally {
+        // Even without an answer it may have happened. Other tabs ask.
+        announceAccountChange();
+      }
       // Signed out: a definite "no person", so this device's own appearance
       // replaces the account's cached one (lib/appearance-cache.ts).
       deviceSettingsStore.releaseBootAppearance();
@@ -557,9 +570,11 @@ export function AccountEntryView({
     recover: 'Add a passkey instead',
   };
 
+  const { origin } = new URL(apiBase);
+  const stationName = session.data?.stationName;
   const stationAddress = (
     <span className="account-entry__address">
-      Station address <bdi>{new URL(apiBase).origin}</bdi>
+      Station address <bdi>{origin}</bdi>
     </span>
   );
   const signOutButton = endpoint('logout') && (
@@ -614,7 +629,15 @@ export function AccountEntryView({
               ? 'Station'
               : (descriptor.data?.displayName ?? 'Station'),
             title: pageTitle(),
-            subtitle: stationAddress,
+            // Who is signed in knows it by the name its owner gave it. Where
+            // the page has an Account section, the address is said there only.
+            subtitle: stationName ? (
+              <>
+                On <bdi>{stationName}</bdi>
+              </>
+            ) : guestHome && destination?.projectId ? undefined : (
+              stationAddress
+            ),
             width: 'narrow',
             body: 'flow',
             className: guestHome
@@ -622,6 +645,9 @@ export function AccountEntryView({
               : undefined,
           }}
         >
+          {initialFlow.lostSignInLink && !destination && (
+            <p role="status">Open the link you were sent again.</p>
+          )}
           {invitationView && invitation && mode !== 'reset' && (
             <div className="account-entry__invitation">
               <p>
@@ -666,11 +692,19 @@ export function AccountEntryView({
             <ErrorState
               className="account-entry__recovery"
               variant="compact"
-              title="Invitation unavailable"
-              description="If you already joined, open Shared Projects. Otherwise, ask the sender for a new link."
+              title={
+                projectGone
+                  ? 'This Project no longer exists'
+                  : 'Invitation unavailable'
+              }
+              description={
+                projectGone
+                  ? 'It was deleted after you were invited. Ask the person who sent you the link.'
+                  : 'If you already joined, open Shared Projects. Otherwise, ask the sender for a new link.'
+              }
               action={
                 <div className="account-entry__actions">
-                  {invitation && (
+                  {invitation && !projectGone && (
                     <Button
                       variant="ghost"
                       tone="link"
@@ -724,7 +758,7 @@ export function AccountEntryView({
                     {signOutButton}
                     <Button
                       variant="primary"
-                      pending={busy}
+                      pending={busy || (mutation.isError && preview.isFetching)}
                       pendingLabel="Joining…"
                       onClick={() => void join()}
                     >
@@ -970,6 +1004,11 @@ export function AccountEntryView({
             <p>
               This provider uses its own sign-in interface. Contact the Station
               operator for its login link.
+            </p>
+          )}
+          {checkWaiting && (
+            <p role="status">
+              Station is busy checking sign-ins. Trying again in a moment.
             </p>
           )}
           {notice && <p role="status">{notice}</p>}

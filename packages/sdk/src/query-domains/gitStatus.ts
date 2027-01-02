@@ -1,11 +1,23 @@
 import { _getApiBase } from '../api';
 import { getJson, readJsonBody } from '../client/http';
-import { type QueryConfig, useApiQuery } from '../query-core';
+import {
+  type QueryConfig,
+  useApiQueryRefetchingInvalidatedOnMount,
+} from '../query-core';
 
 export type GitStatusResult =
-  | { isRepo: false }
+  | {
+      isRepo: false;
+      /** Nothing is there: the folder was removed, or its disk is away. */
+      folderMissing?: true;
+    }
   | {
       isRepo: true;
+      /**
+       * `jj` where the repository is worked with jj (Jujutsu); absent for
+       * git. jj leaves git on no branch, so `branch` then names nothing.
+       */
+      versionControl?: 'jj';
       branch: string;
       changes: string[];
       staged: number;
@@ -19,6 +31,11 @@ export type GitStatusResult =
       } | null;
       ahead: number;
       behind: number;
+      /**
+       * Commits still to be pushed: `ahead`, or for a branch that follows
+       * none yet, what no remote has.
+       */
+      unpushed?: number;
       /** Distance to the Project repository's recorded origin default branch. */
       projectBase?: { ref: string; ahead: number; behind: number } | null;
       /**
@@ -62,7 +79,7 @@ export function useGitStatusQuery(
   location: GitReadLocation | null | undefined,
   config?: QueryConfig<any>,
 ) {
-  return useApiQuery<GitStatusResult | null>(
+  return useApiQueryRefetchingInvalidatedOnMount<GitStatusResult | null>(
     ['git-status', location?.workingDir ?? '', location?.projectSlug ?? ''],
     async () => {
       if (!isGitReadLocation(location)) {
@@ -72,10 +89,12 @@ export function useGitStatusQuery(
       const response = await getJson(
         `${apiBase}/api/coding/git/status?${gitReadQuery(location)}`,
       );
-      if (!response.ok) return null;
-      const result = (await readJsonBody(response)) as
-        | { success?: boolean; data?: GitStatusResult }
+      const result = (await readJsonBody(response).catch(() => undefined)) as
+        | { success?: boolean; data?: GitStatusResult; code?: string }
         | undefined;
+      if (result?.code === 'folder-missing')
+        return { isRepo: false, folderMissing: true };
+      if (!response.ok) return null;
       return result?.success === true ? (result.data ?? null) : null;
     },
     {

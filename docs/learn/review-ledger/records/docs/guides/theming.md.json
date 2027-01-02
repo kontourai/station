@@ -126,15 +126,11 @@
 
     "package.json#/dependencies/@pierre~1diffs",
 
-    "src-ui/src/lib/font-preferences.ts",
-
-    "src-ui/src/__tests__/text-size-fonts.browser.test.tsx",
-
     "src-ui/src/lib/display-preferences.ts",
 
     "src-ui/public/startup-theme.js",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1",
 
     "src-ui/src/lib/reduced-motion.ts",
 

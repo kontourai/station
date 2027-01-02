@@ -31,6 +31,7 @@ import type { AuthorityObservation } from '@kontourai/station-contracts/authorit
 import { useUserLookup } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
+  focusManager,
   onlineManager,
   QueryClient,
   QueryClientProvider,
@@ -53,6 +54,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // under test is the real one.
 import { _getApiBase } from '../../../packages/sdk/src/api-core';
 import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
+import {
   ApiBaseProvider,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
@@ -66,12 +71,15 @@ import {
 } from '../contexts/AuthorityQueryContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import {
   readTranscriptWindow,
   transcriptWindowCacheKey,
   writeTranscriptWindow,
 } from '../hooks/orchestration/transcriptWindowCache';
+import { publishStationReachability } from '../hooks/useOwnFailure';
+import { confirmedPerson } from '../lib/accessDoubt';
 import {
   AUTHORITY_CACHE_KEY_PREFIX,
   authorityPersistenceKey,
@@ -85,6 +93,14 @@ import {
 } from '../lib/queryPersistence';
 import { recordStationUse } from '../lib/recentStations';
 
+// What it removes is proved over real storage in forgetStation.test.ts. Here:
+// which Station it is told to forget, and that nothing short of a refusal does.
+const forgetStation = vi.hoisted(() =>
+  vi.fn(async (_refusal: { apiBase: string; proven?: string }) => true),
+);
+vi.mock('../lib/forgetStation', () => ({
+  forgetRefusingStation: forgetStation,
+}));
 vi.mock('../lib/local-ui-bootstrap', () => ({
   resolveLocalUiSession: vi.fn(async () => ({ kind: 'host-unavailable' })),
 }));
@@ -365,6 +381,7 @@ function renderTree(
   harness: Harness,
   options?: {
     localUiApiBase?: string;
+    localBrowser?: boolean;
     /**
      * Use the PRODUCTION observation read (real `getAuthorityObservation`
      * through the stubbed global fetch) instead of the harness wire double,
@@ -389,21 +406,25 @@ function renderTree(
   const rendered = render(
     <ApiBaseProvider>
       <ConnectionsProbe />
-      <QueryClientProvider client={bootstrap}>
-        <AuthorityQueryProvider
-          {...(options?.defaultObservation
-            ? {}
-            : { fetchObservation: harness.fetchObservation })}
-          storage={harness.asyncStorage.storage}
-          localUiApiBase={options?.localUiApiBase ?? 'http://127.0.0.1:9'}
-          persistThrottleTimeMs={0}
-          observationTimeoutMs={options?.observationTimeoutMs}
-        >
-          <Probe />
-          {harness.mountReloadProbe ? <ReloadProbe /> : null}
-          <UserProbe />
-        </AuthorityQueryProvider>
-      </QueryClientProvider>
+      <BrowserSessionRemoved.Provider
+        value={options?.localBrowser ? vi.fn() : null}
+      >
+        <QueryClientProvider client={bootstrap}>
+          <AuthorityQueryProvider
+            {...(options?.defaultObservation
+              ? {}
+              : { fetchObservation: harness.fetchObservation })}
+            storage={harness.asyncStorage.storage}
+            localUiApiBase={options?.localUiApiBase ?? 'http://127.0.0.1:9'}
+            persistThrottleTimeMs={0}
+            observationTimeoutMs={options?.observationTimeoutMs}
+          >
+            <Probe />
+            {harness.mountReloadProbe ? <ReloadProbe /> : null}
+            <UserProbe />
+          </AuthorityQueryProvider>
+        </QueryClientProvider>
+      </BrowserSessionRemoved.Provider>
     </ApiBaseProvider>,
   );
   return Object.assign(rendered, { bootstrap });
@@ -480,6 +501,7 @@ afterEach(async () => {
     }
   });
   connections = undefined;
+  forgetStation.mockClear();
   vi.unstubAllGlobals();
   vi.mocked(resolveLocalUiSession).mockReset();
   vi.mocked(resolveLocalUiSession).mockResolvedValue({
@@ -1043,6 +1065,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     await waitFor(() =>
       expect(probe().getAttribute('data-namespace')).toBe(NS_A),
     );
+    expect(confirmedPerson(idA)).toBe(OBS_A.principal.id);
     // Establish the persistence prerequisite before rotating. Verification
     // renders before the async persister writes; rotating immediately can
     // legitimately retire A before any shelf was created, which reads as a
@@ -1067,6 +1090,9 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       expect(harness.observationCalls.length).toBeGreaterThan(callsBefore),
     );
     expect(screen.queryByTestId('probe')).toBeNull();
+    // Nobody confirmed: the page is gone, so nothing on it can send, and
+    // writes name no one, not the last one known.
+    expect(confirmedPerson(idA)).toBeUndefined();
     await act(async () => {
       rotatedObservation.resolve(OBS_A_ROTATED);
     });
@@ -1401,7 +1427,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     ["the observation fetcher's 401", UNAUTHORIZED],
     ['a 401 worded differently', new StationHttpError(401, 'Sign in again.')],
   ])(
-    'revocation (%s) re-observes, quarantines persistence, and retains the blob (no silent loss)',
+    'revocation (%s) re-observes, serves nothing, and forgets only the Station that refused',
     async (_name, refusal) => {
       // The production revocation loop, end to end: a live scoped read gets
       // a 401 → the SDK reports it through the installed resolver → the
@@ -1471,10 +1497,14 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       await waitFor(() =>
         expect(reloadProbe().getAttribute('data-reload')).toBe('error'),
       );
-      // …and the authorized blob is retained verbatim — quarantine, not deletion.
-      expect(harness.asyncStorage.data.has(authorityPersistenceKey(NS_A))).toBe(
-        true,
-      );
+      // …and what was saved from this Station, and only this one, is removed:
+      // it is asked who it is, against the identity this page proved.
+      await waitFor(() => expect(forgetStation).toHaveBeenCalled());
+      for (const [refusal] of forgetStation.mock.calls)
+        expect(refusal).toMatchObject({
+          apiBase: urlA,
+          proven: OBS_A.environmentId,
+        });
       unmount();
     },
   );
@@ -1560,6 +1590,86 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(
       (Probe as unknown as { reobserve?: () => void }).reobserve,
     ).toBeUndefined();
+    const refusedReads = harness.observationCalls.length;
+    try {
+      act(() => onlineManager.setOnline(false));
+      await act(async () => onlineManager.setOnline(true));
+      expect(harness.observationCalls).toHaveLength(refusedReads);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it.each([
+    // The protected-route form carries the account code.
+    new StationHttpError(401, 'refused', {
+      code: 'account_authentication_invalid',
+    }),
+    // The authority route's form: a plain code, flagged by the account header
+    // (a session that ended mid-request or at shutdown — finding 10).
+    new StationHttpError(401, 'refused', {
+      code: 'authentication_required',
+      accountFailure: true,
+    }),
+  ])(
+    'an ended account session is no refusal of this browser, and forgets nothing',
+    async (refusal) => {
+      const harness = createHarness();
+      harness.observationPlan.set('default', async () => {
+        throw refusal;
+      });
+      renderTree(harness);
+      await waitFor(() =>
+        expect(probe().getAttribute('data-status')).toBe('unverified'),
+      );
+      expect(probe().getAttribute('data-refused')).toBe('false');
+      expect(forgetStation).not.toHaveBeenCalled();
+      // Signing in again is enough to start.
+      harness.observationPlan.set('default', async () => OBS_DEFAULT);
+      act(() => (Probe as unknown as { reobserve?: () => void }).reobserve?.());
+      await waitFor(() =>
+        expect(probe().getAttribute('data-status')).toBe('verified'),
+      );
+    },
+  );
+
+  it('keeps a rejected browser session refused through a throttled observation, but a 429 alone is transient', async () => {
+    const harness = createHarness();
+    const throttled = async () => {
+      throw new StationHttpError(429, 'Try later');
+    };
+    harness.observationPlan.set('default', throttled);
+    renderTree(harness, { localBrowser: true });
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('unverified'),
+    );
+    expect(forgetStation).not.toHaveBeenCalled();
+    const { id } = await addHome('throttled');
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    await act(async () => connections?.markDeviceSession(id));
+    await switchTo(id);
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('verified'),
+    );
+    harness.observationPlan.set('default', throttled);
+    await act(async () => connections?.markCredentialRequired(id));
+    await waitFor(() =>
+      expect(probe().getAttribute('data-refused')).toBe('true'),
+    );
+    expect(probe().getAttribute('data-namespace')).toBe('');
+    const reads = harness.observationCalls.length;
+    try {
+      act(() => onlineManager.setOnline(false));
+      await act(async () => onlineManager.setOnline(true));
+      expect(harness.observationCalls).toHaveLength(reads);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    await act(async () => connections?.markDeviceSession(id));
+    await waitFor(() =>
+      expect(probe().getAttribute('data-status')).toBe('verified'),
+    );
   });
 
   it('offline with no observation shows zero A rows and retains the blob byte-identical', async () => {
@@ -1611,6 +1721,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(harness.asyncStorage.data.get(authorityPersistenceKey(NS_A))).toBe(
       retainedBlob,
     );
+    expect(forgetStation).not.toHaveBeenCalled();
   });
 
   it('a black-holed observation read fails bounded onto the repair path with nothing restored', async () => {
@@ -1868,6 +1979,164 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     );
     expect(persistKeys).toEqual([authorityPersistenceKey(NS_A)]);
     unmount();
+  });
+
+  function waitingDeviceClock() {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const intervals = vi.spyOn(window, 'setInterval');
+    return {
+      // Verification can finish before the waiting probe's import resolves.
+      async waitForStart() {
+        await vi.waitFor(() =>
+          expect(intervals).toHaveBeenCalledWith(expect.any(Function), 5000),
+        );
+        intervals.mockClear();
+      },
+      restore() {
+        intervals.mockRestore();
+        vi.useRealTimers();
+      },
+    };
+  }
+
+  it.each(['human:local:operator', 'human:tailscale-serve:ben@example.test'])(
+    'an open waiting page reads Projects as %s without focus or a reload, then stops checking',
+    async (principal) => {
+      let confirmed = false;
+      stubFetch(async (url) => {
+        if (!url.endsWith('/api/projects'))
+          return new Response(null, { status: 404 });
+        return confirmed
+          ? listResponse([{ slug: 'notes', name: 'Notes' }])
+          : Response.json(waitingDeviceReply.body, {
+              status: waitingDeviceReply.status,
+            });
+      });
+      const harness = createHarness();
+      harness.mountReloadProbe = true;
+      harness.observationPlan.set('default', async () =>
+        phoneObservation(confirmed ? principal : undefined),
+      );
+      const clock = waitingDeviceClock();
+      const tick = async () =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(5000);
+        });
+      const { unmount } = renderTree(harness);
+      const projects = () =>
+        screen.getByTestId('reload-probe').getAttribute('data-reload');
+      try {
+        await waitFor(() => expect(projects()).toBe('error'));
+        await clock.waitForStart();
+        const client = harness.activeClient;
+        const reads = harness.observationCalls.length;
+        const visibility = vi
+          .spyOn(document, 'hidden', 'get')
+          .mockReturnValue(true);
+        await tick();
+        visibility.mockRestore();
+        act(() => publishStationReachability(false));
+        await tick();
+        expect(harness.observationCalls).toHaveLength(reads);
+        act(() => publishStationReachability(true));
+        await clock.waitForStart();
+        await tick();
+        expect(harness.observationCalls).toHaveLength(reads + 1);
+        expect(harness.activeClient).toBe(client);
+        confirmed = true;
+        await tick();
+        await waitFor(() => expect(projects()).toContain('Notes'));
+        expect(probe().getAttribute('data-namespace')).toBe(
+          buildAuthorityNamespace(phoneObservation(principal)),
+        );
+        const settled = harness.observationCalls.length;
+        await tick();
+        expect(harness.observationCalls).toHaveLength(settled);
+      } finally {
+        unmount();
+        publishStationReachability(true);
+        clock.restore();
+      }
+    },
+  );
+
+  it('a waiting page stops checking when the credential is refused', async () => {
+    const harness = createHarness();
+    let signedOut = false;
+    harness.observationPlan.set('default', async () => {
+      if (signedOut) throw UNAUTHORIZED;
+      return phoneObservation();
+    });
+    const clock = waitingDeviceClock();
+    const { unmount } = renderTree(harness);
+    try {
+      await waitFor(() =>
+        expect(probe().getAttribute('data-status')).toBe('verified'),
+      );
+      await clock.waitForStart();
+      signedOut = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      await waitFor(() =>
+        expect(probe().getAttribute('data-refused')).toBe('true'),
+      );
+      expect(probe().getAttribute('data-namespace')).toBe('');
+      expect(probe().getAttribute('data-status')).toBe('unavailable');
+      expect(
+        (Probe as unknown as { reobserve?: () => void }).reobserve,
+      ).toBeUndefined();
+      const reads = harness.observationCalls.length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15000);
+      });
+      expect(harness.observationCalls).toHaveLength(reads);
+    } finally {
+      unmount();
+      clock.restore();
+    }
+  });
+
+  it('returning to the same phone after confirmation reads Projects under the owner', async () => {
+    let confirmed = false;
+    stubFetch(async (url) => {
+      if (!url.endsWith('/api/projects'))
+        return new Response(null, { status: 404 });
+      return confirmed
+        ? listResponse([{ slug: 'notes', name: 'Notes' }])
+        : Response.json(waitingDeviceReply.body, {
+            status: waitingDeviceReply.status,
+          });
+    });
+    const harness = createHarness();
+    harness.observationPlan.set('default', async () => OBS_DEFAULT);
+    harness.mountReloadProbe = true;
+    const { unmount } = renderTree(harness);
+    const { id, url } = await addHome('homea');
+    harness.observationPlan.set(url, async () =>
+      phoneObservation(confirmed ? 'human:local:operator' : undefined),
+    );
+    await switchTo(id);
+    const projects = () =>
+      screen.getByTestId('reload-probe').getAttribute('data-reload');
+    await waitFor(() =>
+      expect(probe().getAttribute('data-namespace')).toBe(
+        buildAuthorityNamespace(phoneObservation()),
+      ),
+    );
+    await waitFor(() => expect(projects()).toBe('error'));
+    try {
+      focusManager.setFocused(false);
+      confirmed = true;
+      await act(async () => focusManager.setFocused(true));
+      await waitFor(() => expect(projects()).toContain('Notes'));
+      expect(probe().getAttribute('data-namespace')).toBe(
+        buildAuthorityNamespace(phoneObservation('human:local:operator')),
+      );
+    } finally {
+      unmount();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it('a real scoped Project read restores across a fresh activation without refetch (stable data identity)', async () => {

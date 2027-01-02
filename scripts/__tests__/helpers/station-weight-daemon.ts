@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { execFileSyncBounded } from '../../lib/bounded-capture.mjs';
+import { execFileSync } from './test-process.js';
 
 // Detached daemons the station-weight tests start have no ChildProcess handle
 // in the test, so nothing there can end them if the test worker is killed.
@@ -35,7 +35,7 @@ const birthOf = (pid) => {
 
 /** The birth token of `pid`, read the way a daemon reads it. */
 export function birthOf(pid: number) {
-  const birth = execFileSyncBounded(
+  const birth = execFileSync(
     process.execPath,
     ['-e', `${BIRTH_SOURCE} process.stdout.write(birthOf(${pid}));`],
     { encoding: 'utf8', windowsHide: true },

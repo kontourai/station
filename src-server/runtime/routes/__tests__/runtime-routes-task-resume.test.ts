@@ -10,13 +10,16 @@
  * paired devices from a real `DevicePairingService`) and the assignment
  * claim provider, which grants every claim.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
+import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
 import { TASK_RESUME_WINDOW_MS } from '@kontourai/station-contracts/task-resume';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
@@ -135,6 +138,10 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       },
     };
     const taskGraph = new TaskGraphService(homeDir, {
+      recordedChanges: {
+        store: store.recordedChangesStore(),
+        stationId: () => 'station-1',
+      },
       projectService: projectService as never,
       orchestrationService: orchestration,
       resolveProjectWorkspace: () => workspace,
@@ -176,6 +183,8 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     const pairing = new DevicePairingService({
       homeDir: pairingHome,
       environmentId: '33333333-3333-4333-8333-333333333333',
+      // As on a personal Station: a standard device of the owner is the owner.
+      ownerDeviceStanding: true,
     });
     const pairDevice = (
       scope: string,
@@ -263,6 +272,10 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
             : pairing.identifyDevice(credential)?.scope,
         identifyDevice: (credential: string) =>
           pairing.identifyDevice(credential),
+        credentialHasOwnerStanding: (credential: string) =>
+          pairing.credentialHasOwnerStanding(credential),
+        deviceHasOwnerStanding: (deviceId: string) =>
+          pairing.deviceHasOwnerStanding(deviceId),
         credentialLocality: (credential: string) =>
           pairing.credentialLocality(credential),
         credentialMintKind: (credential: string) =>
@@ -308,10 +321,12 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
 
     /** A done GitHub Task an earlier dispatch led, through the real routes. */
     const doneTask = async (status: 'done' | 'canceled' = 'done') => {
-      const { task } = await taskGraph.createTaskForWorkItem(
-        { projectId: PROJECT, title: 'Fix it', workItemRef: REF },
-        AT,
-      );
+      const { task } = await taskGraph
+        .by(TEST_AUTHOR)
+        .createTaskForWorkItem(
+          { projectId: PROJECT, title: 'Fix it', workItemRef: REF },
+          AT,
+        );
       const dispatched = await asOperator(
         'POST',
         `/api/tasks/${task.id}/dispatch`,
@@ -345,7 +360,15 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     });
     const graphBytes = () =>
       readFileSync(join(homeDir, 'task-graph.json'), 'utf8');
+    /** From which devices the history says that changes came. */
+    const recordedDevices = () =>
+      (Reflect.get(store, 'db') as DatabaseSync)
+        .prepare('SELECT device_id FROM recorded_change_devices')
+        .all()
+        .map((row) => (row as { device_id: string }).device_id);
     return {
+      homeDir,
+      recordedDevices,
       taskGraph,
       featurePreviews,
       taskFollowUps,
@@ -380,6 +403,38 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       json: { code: 'task_resume_unavailable' },
     });
     expect(e.graphBytes()).toBe(bytes);
+  });
+
+  test('a personal Station checks the current Factory policy on dispatch and resume', async () => {
+    const e = await setup();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const directory = join(e.homeDir, 'open-factory');
+    mkdirSync(directory, { recursive: true });
+    const requireReview = (projectId: string) =>
+      writeFileSync(
+        join(directory, 'runs.json'),
+        JSON.stringify({
+          version: 1,
+          grants: [],
+          runs: [],
+          policies: [{ projectId, slug: projectId, runId: 'missing', at: AT }],
+        }),
+      );
+    // With a store present, an unbound graph refuses even unrelated Tasks.
+    requireReview('another-project');
+    const done = await e.doneTask();
+    const resume = () =>
+      e.asOperator('POST', `/api/tasks/${done.id}/resume`, e.body(done));
+    const bytes = e.graphBytes();
+    requireReview(PROJECT);
+    expect(await resume()).toMatchObject({
+      status: 403,
+      json: { code: 'task_resume_not_permitted' },
+    });
+    expect(e.graphBytes()).toBe(bytes);
+    requireReview('another-project');
+    expect((await resume()).status).toBe(200);
+    expect(e.taskGraph.readTask(done.id)?.status).toBe('ready');
   });
 
   test('the operator in person resumes, the retry replays, and a dispatch starts a new lead', async () => {
@@ -614,6 +669,8 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       e.body(done),
     );
     expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
+    // Paired at the computer itself, which is no other device.
+    expect(e.recordedDevices()).toEqual([]);
     e.pairing.revokeDevice(device.device.id, 'operator-credential');
     const replay = await e.call(
       e.bearer(device.credential),
@@ -624,6 +681,30 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     expect(replay.status).toBeGreaterThanOrEqual(401);
     expect(replay.status).toBeLessThan(404);
     expect(JSON.stringify(replay.json)).not.toContain('resumedBy');
+  });
+
+  test("the owner's phone from elsewhere resumes, and only the history knows that it was the phone", async () => {
+    const e = await setup();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const done = await e.doneTask();
+    const phone = e.pairDevice(pairingScopePresetString('standard'), 'Phone', {
+      atHost: false,
+    });
+    const resumed = await e.call(
+      e.bearer(phone.credential),
+      'POST',
+      `/api/tasks/${done.id}/resume`,
+      e.body(done),
+    );
+    expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
+    expect(e.recordedDevices()).toEqual([phone.device.id]);
+    const history = await e.call(
+      e.bearer(phone.credential),
+      'GET',
+      `/api/tasks/${done.id}/history?taskCreatedAt=${encodeURIComponent(done.createdAt)}`,
+    );
+    expect(history.status, JSON.stringify(history.json)).toBe(200);
+    expect(JSON.stringify(history.json)).not.toContain(phone.device.id);
   });
 
   // #6294 qualification: the live switch is read per request, so turning the
@@ -723,10 +804,12 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
   test('an in-progress Task is shown not done and refused; an unknown Task learns nothing', async () => {
     const e = await setup();
     await e.featurePreviews.setEnabled('task-resume', true);
-    const { task } = await e.taskGraph.createTaskForWorkItem(
-      { projectId: PROJECT, title: 'Still going', workItemRef: REF },
-      AT,
-    );
+    const { task } = await e.taskGraph
+      .by(TEST_AUTHOR)
+      .createTaskForWorkItem(
+        { projectId: PROJECT, title: 'Still going', workItemRef: REF },
+        AT,
+      );
     const dispatched = await e.asOperator(
       'POST',
       `/api/tasks/${task.id}/dispatch`,

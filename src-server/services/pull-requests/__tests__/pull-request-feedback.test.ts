@@ -515,6 +515,155 @@ describe('pull request agent feedback reaches the owning conversation', () => {
     expect(t.feedbackPrompts()).toHaveLength(1);
   });
 
+  /** The recorded answer, changed as GitHub would send it. */
+  type Answer = any;
+  const comment = (pr: Answer, at: number) => {
+    const { nodes } = pr.reviewThreads.nodes[0].comments;
+    return nodes.at(at);
+  };
+  /** A second open thread, so the message quotes more than one comment. */
+  const secondThread = (pr: Answer, by: object) => {
+    const copy = structuredClone(pr.reviewThreads.nodes[0]);
+    copy.id = 'PRRT_second';
+    copy.comments.nodes = [
+      { ...copy.comments.nodes.at(-1), databaseId: 9900, ...by },
+    ];
+    pr.reviewThreads.nodes.push(copy);
+  };
+  const user = (login: string) => ({ author: { __typename: 'User', login } });
+  const NOBODYS = ['unknown', 'unattributed-agent'];
+  const STATIONS = ['internal', undefined];
+
+  it.each<[string, (pr: Answer) => void, (string | undefined)[]]>([
+    ['every quoted comment is a member’s', () => {}, STATIONS],
+    [
+      'the second quoted comment is a contributor’s',
+      (pr) =>
+        secondThread(pr, {
+          ...user('mallory'),
+          authorAssociation: 'CONTRIBUTOR',
+        }),
+      NOBODYS,
+    ],
+    [
+      'the first quoted comment is somebody else’s and the second a member’s',
+      (pr) => {
+        secondThread(pr, {});
+        Object.assign(comment(pr, -1), {
+          ...user('mallory'),
+          authorAssociation: 'NONE',
+        });
+      },
+      NOBODYS,
+    ],
+    [
+      'a quoted comment is a bot’s, whatever it belongs to',
+      (pr) =>
+        secondThread(pr, {
+          author: { __typename: 'Bot', login: 'reviewer' },
+          authorAssociation: 'MEMBER',
+        }),
+      NOBODYS,
+    ],
+    [
+      'a quoted comment is a deleted account’s',
+      (pr) => secondThread(pr, { author: null, authorAssociation: 'NONE' }),
+      NOBODYS,
+    ],
+    [
+      'GitHub did not say what a quoted author is to the repository',
+      (pr) =>
+        secondThread(pr, { ...user('mallory'), authorAssociation: undefined }),
+      NOBODYS,
+    ],
+    [
+      'a requested change is a contributor’s',
+      (pr) => {
+        Object.assign(pr.latestReviews.nodes[0], {
+          ...user('mallory'),
+          authorAssociation: 'CONTRIBUTOR',
+        });
+      },
+      NOBODYS,
+    ],
+    [
+      'an outsider wrote earlier in the thread, and only a member is quoted',
+      (pr) => {
+        Object.assign(comment(pr, 0), {
+          ...user('mallory'),
+          authorAssociation: 'NONE',
+        });
+      },
+      STATIONS,
+    ],
+    [
+      'the pull request’s own author answers, from the repository’s branch',
+      (pr) => {
+        pr.author = { login: 'carol' };
+        secondThread(pr, { ...user('carol'), authorAssociation: 'NONE' });
+      },
+      STATIONS,
+    ],
+    [
+      'it comes from somebody else’s fork, whose checks have names too',
+      (pr) => {
+        pr.isCrossRepository = true;
+        pr.headRepositoryOwner = { login: 'mallory' };
+      },
+      NOBODYS,
+    ],
+    [
+      'the author of somebody else’s fork answers',
+      (pr) => {
+        pr.isCrossRepository = true;
+        pr.headRepositoryOwner = { login: 'mallory' };
+        pr.author = { login: 'mallory' };
+        pr.commits.nodes[0].commit.statusCheckRollup = null;
+        secondThread(pr, { ...user('mallory'), authorAssociation: 'NONE' });
+      },
+      NOBODYS,
+    ],
+    [
+      'it comes from this Station’s own fork',
+      (pr) => {
+        pr.isCrossRepository = true;
+        pr.headRepositoryOwner = { login: 'station-bot' };
+      },
+      STATIONS,
+    ],
+    [
+      'GitHub did not say where the branch lives',
+      (pr) => {
+        delete pr.isCrossRepository;
+      },
+      NOBODYS,
+    ],
+  ])(
+    'counts the message as its quoted writers’: %s',
+    async (_when, change, [kind, attribution]) => {
+      const t = await setup();
+      t.claim();
+      const answer = structuredClone(recorded);
+      change(answer.data.repository.pullRequest);
+      t.observe(
+        normalizeGitHubFeedbackObservation(
+          answer,
+          IDENTITY,
+          '2026-11-10T12:00:00.000Z',
+        )!,
+      );
+      const delivery = t.use(new PullRequestFeedbackDelivery(t.ports()));
+      const key = await t.deliverPlaced(delivery);
+      const payload = decodePayload(
+        t.h.store.threadInboxStore().read(CONVERSATION, key)!.payload,
+      )!;
+      expect(payload.clientOrigin?.actor.kind).toBe(kind);
+      // A session it has to start acts for nobody either way.
+      expect(payload.actor.ownerAttribution).toBe(attribution);
+      expect(payload.clientOrigin?.sender?.kind).toBe('pull-request-feedback');
+    },
+  );
+
   it('(i) the message is Station-framed: internal origin, labelled as pull request feedback, no person, no Automation', async () => {
     const t = await setup();
     t.claim();

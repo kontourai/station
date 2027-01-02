@@ -10,6 +10,8 @@ import { Hono } from 'hono';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { afterEach, describe, expect, test } from 'vitest';
 import { z } from 'zod/v3';
+import { createDeploymentAuthenticationRoutes } from '../../../routes/system/deployment-authentication-routes.js';
+import { localAccountDirectory } from '../account-directory.js';
 import { DeploymentAuthenticationService } from '../deployment-authentication-service.js';
 import { createLocalAccountProvider } from '../local-account-provider.js';
 
@@ -18,6 +20,8 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 const stationOrigin = 'http://127.0.0.1:48999';
+const alternateOrigin = 'https://guests.example.test';
+const allowedBrowserOrigins = [stationOrigin, alternateOrigin];
 const basePath = '/api/account-auth';
 const invitation = 'invitation-valid-fixture-0001';
 
@@ -185,6 +189,7 @@ async function fixture(
     {
       stationId: 'oidc-test',
       publicOrigin: stationOrigin,
+      allowedBrowserOrigins,
       stateDirectory,
       basePath,
     },
@@ -275,9 +280,6 @@ async function fixture(
     signInReturn = value.data.signInReturn;
     if (signInReturn) expect(value.data.url).not.toContain(signInReturn);
     expect(value.data.url).not.toContain(invitation);
-    expect(new URL(value.data.url).searchParams.getAll('prompt')).toEqual(
-      token ? ['login'] : [],
-    );
     const authorize = await fetch(value.data.url, { redirect: 'manual' });
     const callback = authorize.headers.get('location');
     if (!callback) throw new Error('Issuer did not return a callback');
@@ -307,6 +309,15 @@ async function fixture(
       tokenIssuer = value;
     },
     description: service.describe(),
+    accounts: {
+      service,
+      publicOrigin: stationOrigin,
+      allowedBrowserOrigins,
+      accountDirectory: localAccountDirectory(
+        provider.issuer,
+        provider.administration,
+      ),
+    },
     stateDirectory,
     authority: { stateDirectory, secret },
     clearCookies: () => jar.clear(),
@@ -342,19 +353,87 @@ async function fixture(
 }
 
 describe('local accounts with a real HTTP OIDC issuer', () => {
+  test('an alternate password address refuses a direct provider login', async () => {
+    const { accounts } = await fixture();
+    const app = new Hono();
+    let pickerEnabled = false;
+    app.route(
+      basePath,
+      createDeploymentAuthenticationRoutes(
+        accounts,
+        undefined,
+        undefined,
+        [],
+        undefined,
+        () => pickerEnabled,
+      ),
+    );
+    const begin = (origin: string, invited: boolean) =>
+      app.request(`${origin}${basePath}/oidc/test-idp/begin`, {
+        method: 'POST',
+        headers: {
+          Origin: origin,
+          'Content-Type': 'application/json',
+          ...(invited ? { 'x-station-invitation': invitation } : {}),
+        },
+        body: '{}',
+      });
+    for (const enabled of [false, true]) {
+      pickerEnabled = enabled;
+      const home = await app.request(`${stationOrigin}${basePath}`);
+      expect(await home.json()).toMatchObject({
+        data: { externalLogins: [{ id: 'test-idp' }] },
+      });
+      for (const menu of [
+        await app.request(`${alternateOrigin}${basePath}`),
+        await app.request(`${stationOrigin}${basePath}`, {
+          headers: { Origin: alternateOrigin },
+        }),
+      ]) {
+        expect(menu.status).toBe(200);
+        expect(await menu.json()).toMatchObject({
+          data: {
+            login: { kind: 'username-password' },
+            externalLogins: [],
+            endpoints: expect.not.arrayContaining([
+              expect.objectContaining({
+                path: expect.stringMatching(/^\/(oidc|callback)\//),
+              }),
+            ]),
+          },
+        });
+      }
+    }
+    for (const invited of [true, false]) {
+      const refused = await begin(alternateOrigin, invited);
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toEqual({
+        error: { code: 'origin_forbidden' },
+      });
+      expect(refused.headers.has('set-cookie')).toBe(false);
+    }
+    const allowed = await begin(stationOrigin, true);
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject({
+      data: { url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:/) },
+    });
+  });
+
   test('only Station chooses the return address and ties each login or retry to a fresh marker', async () => {
     const f = await fixture();
     const refused = await f.call('/oidc/test-idp/begin', {
       body: { callbackURL: 'https://other.example.test/' },
     });
     expect(refused.status).toBe(400);
-    await f.call('/callback/test-idp', { url: await f.begin() });
+    const joined = await f.call('/callback/test-idp', { url: await f.begin() });
+    expect(joined.status).toBe(302);
+    expect(f.signInReturn()).toBeUndefined();
     const url = await f.begin('');
     const first = f.signInReturn();
     expect(first).toBeDefined();
     const success = await f.call('/callback/test-idp', { url });
     expect(success.headers.get('location')).toBe(
-      stationOrigin + '/account?signInReturn=' + first,
+      `${stationOrigin}/account?signInReturn=${first}`,
     );
     const cancelled = new URL(await f.begin(''));
     expect(f.signInReturn()).toBeDefined();
@@ -363,7 +442,7 @@ describe('local accounts with a real HTTP OIDC issuer', () => {
     cancelled.searchParams.set('error', 'access_denied');
     const failure = await f.call('/callback/test-idp', { url: cancelled.href });
     const retry = new URL(failure.headers.get('location')!);
-    expect(retry.origin + retry.pathname).toBe(stationOrigin + '/account');
+    expect(retry.origin + retry.pathname).toBe(`${stationOrigin}/account`);
     expect(retry.searchParams.get('signInReturn')).toBe(f.signInReturn());
     expect(retry.searchParams.get('error')).toBe('access_denied');
   });

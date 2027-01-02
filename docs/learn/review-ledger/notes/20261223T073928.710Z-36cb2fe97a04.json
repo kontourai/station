@@ -1,0 +1,7 @@
+{
+  "revision": "7da481347753446e56e25be4e57915ba211a6b1d",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"Scoped review of the cited test change. promotion-full-regression-workflow.test.ts now counts the phase once for each of the five process-heavy groups this page names.","inputs":["docs/guides/releasing.md","scripts/__tests__/promotion-full-regression-workflow.test.ts"]}
+  ]
+}

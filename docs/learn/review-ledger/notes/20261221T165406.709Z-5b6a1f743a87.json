@@ -1,0 +1,15 @@
+{
+  "revision": "774cf5e6f673390da6719a2229e50e03d0d07e84",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the saved Station action, a queued pairing link and pending approval from OnboardingGate into OnboardingConnections at 774cf5e6f6. Opening now loads the manager controls. The gate still listens for links and reconciles pending approval while closed. The opened manager remains above the protected workspace and keeps its current request through an authority transition. The existing guide still describes these actions. Source review and updated async test cases only, with no native or provider claims.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx","src-ui/src/components/OnboardingConnections.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Connect a device route at 774cf5e6f6. OnboardingGate still selects pairingAppChannel from the native profile or connected Station build, and OnboardingConnections forwards the choice to the dialog. The Camera instructions and manual channel choice remain accurate. Source review only.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the native Station manager entry at 774cf5e6f6. OnboardingGate now loads OnboardingConnections on open. The manager still offers NativeRelayRouteSetupFooter for a Tauri host and preserves native credential handling. The dated simulator evidence remains historical.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Traced the Set up a broker route action from the manager entry through the native footer after deferred loading at 774cf5e6f6. The current route remains reachable in source. No simulator, physical or keychain proof renewed.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gate and its extracted manager at 774cf5e6f6 against the startup disclosure and privacy controls. Only the open connection dialog loads the new module. No change to consent timing, telemetry fields, transmission or account preferences. Source review only.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

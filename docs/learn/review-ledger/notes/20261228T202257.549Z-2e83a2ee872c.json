@@ -1,0 +1,7 @@
+{
+  "revision": "45252c2717b552b603fb9740bf63fb42142900b2",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Both calls to useOwnsPanelHeader stay inside RegionChromeBar. Removing its unused export changes no placement condition. Checked the preview, pointer, mobile, over-chat and available panel checks against the placement amendment.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/RegionChromeBar.tsx"]}
+  ]
+}

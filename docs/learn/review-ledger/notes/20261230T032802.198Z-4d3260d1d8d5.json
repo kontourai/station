@@ -1,0 +1,25 @@
+{
+  "revision": "f4de2a18d208d089d4ba35f825a595243573f79b",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the Nightly source gate and its workflow test. Only compiler concurrency changes. The full project list, event SHA, browser smoke, channel identities, publication checks, signing and artifact handling stay the same.","inputs":[".github/workflows/nightly.yml"]}
+  ]
+}

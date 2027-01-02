@@ -37,16 +37,17 @@ vi.mock('../contexts/ToastContext', () => ({
 }));
 
 import { CheckpointRestoreButton } from '../components/chat/CheckpointRestoreButton';
+import TurnActionsMenu from '../components/chat/TurnActionsMenu';
+import { ConversationConnectionContext } from '../components/conversation/ConversationConnectionContext';
 
 function mount() {
   const client = new QueryClient();
-  const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
     <QueryClientProvider client={client}>
       <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
     </QueryClientProvider>,
   );
-  return invalidate;
+  return { client };
 }
 
 function holdConfirmation() {
@@ -121,6 +122,24 @@ test('confirms the exact preview and explains a proven pre-effect refusal', asyn
   );
 });
 
+test('a chat in a folder Station cannot name is given as the reason', async () => {
+  confirm.mockRejectedValueOnce(
+    Object.assign(new Error('Workspace checkpoint restore failed'), {
+      status: 409,
+      reason: 'workspace_of_active_turn_unknown',
+    }),
+  );
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Restore workspace to here…' }),
+  );
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Another chat is working, and Station can’t tell in which folder. Wait until it has finished, then review a new preview. No files were changed.',
+  );
+});
+
 test('a busy folder requires a fresh preview before another restore', async () => {
   confirm.mockRejectedValueOnce(
     Object.assign(new Error('Workspace checkpoint restore failed'), {
@@ -166,7 +185,9 @@ test('a busy folder requires a fresh preview before another restore', async () =
   await act(async () => finish());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(toast).toHaveBeenCalledWith('Workspace restored.');
+  expect(toast).toHaveBeenCalledWith('Workspace restored.', {
+    tone: 'success',
+  });
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(confirm.mock.calls[1]?.[3]).toEqual(fresh);
 });
@@ -186,6 +207,25 @@ test('keeps an uncertain transport failure outcome unconfirmed', async () => {
   );
   expect(screen.getByRole('alert').textContent).not.toContain(
     'No files were changed',
+  );
+});
+
+test("in a chat with a part of somebody else's, a restore says why not and that nothing changed", async () => {
+  const words =
+    'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+  confirm.mockRejectedValueOnce(
+    new StationHttpError(403, words, { code: 'chat-part-somebody-elses' }),
+  );
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Restore workspace to here…' }),
+  );
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Somebody else started all or part of this chat, so you can’t restore files from it. No files were changed.',
+    ),
   );
 });
 
@@ -213,27 +253,29 @@ test('an unconfirmed validation refusal reads as its reason, not its field key',
   );
 });
 
-test('refreshes only captured workspace query families after confirmed success', async () => {
-  const invalidate = mount();
+test('refreshes every view of the restored folder, and only of that one, after confirmed success', async () => {
+  const { client } = mount();
+  const reads = (folder: string) => [
+    ['git-status', folder, 'harbor'],
+    ['git-log', folder, 5],
+    ['git-branches', folder],
+    ['coding-diff', folder, 'harbor', ''],
+    ['coding-files', folder, 'harbor', ''],
+  ];
+  const restored = reads('/repo');
+  const others = [...reads('/repo-old'), ['projects']];
+  for (const key of [...restored, ...others]) client.setQueryData(key, 'read');
+  const stale = (keys: unknown[][]) =>
+    keys.map((key) => client.getQueryState(key)?.isInvalidated);
   fireEvent.click(
     screen.getByRole('button', { name: 'Restore workspace to here…' }),
   );
   await screen.findByRole('alertdialog');
+  expect(stale(restored)).toEqual(restored.map(() => false));
   fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['coding-files', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['coding-diff', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['git-status', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledWith({
-    queryKey: ['git-log', '/repo'],
-  });
-  expect(invalidate).toHaveBeenCalledTimes(4);
+  expect(stale(restored)).toEqual(restored.map(() => true));
+  expect(stale(others)).toEqual(others.map(() => false));
 });
 
 test.each([
@@ -312,4 +354,82 @@ test('a late confirmation from an expired authority cannot invalidate or reopen 
   expect(invalidate).not.toHaveBeenCalled();
   expect(toast).not.toHaveBeenCalled();
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+function openAnswerMenu() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TurnActionsMenu
+        restorePoint={{ sessionId: 'session-1', turnId: 'turn-1' }}
+        redesigned
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'More answer actions' }));
+  return screen.getByRole('menuitem', { name: 'Restore files to here…' });
+}
+
+test('opening and focusing Restore in the answer menu do not request a preview', async () => {
+  preview.mockResolvedValueOnce({
+    ...result,
+    repoRoot: '/private-workspace',
+    paths: [{ status: 'M', path: 'https://file-names.example.test/x' }],
+  });
+  const button = openAnswerMenu();
+  fireEvent.mouseEnter(button);
+  fireEvent.focus(button);
+  expect(preview).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  fireEvent.click(button);
+  const dialog = await screen.findByRole('alertdialog');
+  expect(preview).toHaveBeenCalledOnce();
+  expect(dialog.textContent).toContain('https://file-names.example.test/x');
+  expect(dialog.innerHTML).not.toContain('/private-workspace');
+  expect(dialog.querySelector('a')).toBeNull();
+  host.currentAuthorityKey = 'reader';
+  fireEvent.click(screen.getByRole('button', { name: 'Restore 1 file' }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledWith(
+    expect.stringContaining('authority changed'),
+    { tone: 'error' },
+  );
+});
+
+test('a refused preview leaves the confirmation closed and explains why', async () => {
+  preview.mockRejectedValueOnce(
+    Object.assign(new StationHttpError(409, 'Checkpoint missing'), {
+      reason: 'checkpoint_missing',
+    }),
+  );
+  fireEvent.click(openAnswerMenu());
+  await waitFor(() =>
+    expect(toast).toHaveBeenCalledWith(
+      'That checkpoint is no longer available. Choose another checkpoint. No files were changed.',
+      { tone: 'error' },
+    ),
+  );
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['another Station', 'direct-connection-required', 0],
+  ['a device without the permission', 'permission-required', 1],
+])('a chat reached through %s', (_name, reason, buttons) => {
+  const target = {
+    apiBase: 'http://station.test',
+    requestScope: { isCurrent: () => true },
+    station: {
+      isCurrent: () => true,
+      capabilities: { checkpointRestore: { state: 'denied', reason } },
+    },
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ConversationConnectionContext.Provider value={target as never}>
+        <CheckpointRestoreButton sessionId="session-1" turnId="turn-1" />
+      </ConversationConnectionContext.Provider>
+    </QueryClientProvider>,
+  );
+  expect(screen.queryAllByRole('button')).toHaveLength(buttons);
 });

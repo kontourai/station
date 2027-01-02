@@ -217,6 +217,24 @@ describe('a non-zero exit is how these CLIs signal signed-out', () => {
     expect(result.state).toBe('unauthenticated');
   });
 
+  test('Codex reports a signed-out account after a PATH alias warning', async () => {
+    const warning =
+      'WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries';
+    for (const [stderr, state] of [
+      [warning, 'unknown'],
+      [`${warning}\nNot logged in`, 'unauthenticated'],
+      [`${warning}\nLogged in using ChatGPT`, 'unknown'],
+      ['Configuration error\nNot logged in', 'unknown'],
+    ]) {
+      const result = await verifyEnrolment(
+        'codex',
+        '/p',
+        rejectingDeps({ stderr }),
+      );
+      expect(result.state).toBe(state);
+    }
+  });
+
   test('codex: exit 1 with its message on STDERR reads as unauthenticated', async () => {
     const result = await verifyEnrolment(
       'codex',
@@ -363,6 +381,31 @@ describe('the status subprocess never inherits Station’s own secrets', () => {
       for (const key of CANARIES) expect(seen[0]).not.toHaveProperty(key);
       expect(seen[0].KEPT).toBe('yes');
       expect(seen[0].SOME_HOME).toBe('/profile');
+    },
+  );
+
+  test.each([
+    ['claude', 'ANTHROPIC_API_KEY'],
+    ['claude', 'CLAUDE_CODE_OAUTH_TOKEN'],
+    ['codex', 'CODEX_ACCESS_TOKEN'],
+  ] as const)(
+    '#6857 a saved %s account is checked without an inherited %s; the default account keeps it',
+    async (engine, name) => {
+      const seen: Array<string | undefined> = [];
+      const deps = {
+        env: { PATH: '/usr/bin', [name]: 'inherited' },
+        execFile: (async (
+          _command: string,
+          _args: string[],
+          options: { env: NodeJS.ProcessEnv },
+        ) => {
+          seen.push(options.env[name]);
+          return { stdout: '{"loggedIn":false}', stderr: '' };
+        }) as never,
+      };
+      await verifyEnrolment(engine, '/profile', deps);
+      await verifyEnrolment(engine, '/default', deps, {});
+      expect(seen).toEqual(['', 'inherited']);
     },
   );
 

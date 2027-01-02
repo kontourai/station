@@ -1,4 +1,6 @@
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
+import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
 import { FolderGlyph } from '../../components/icons/Glyph';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { PluginProposalSummary } from '../../components/plugins/PluginProposalSummary';
@@ -6,6 +8,7 @@ import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
 } from '../../components/ResponsiveDialogSurface';
+import { ErrorState } from '../../components/state';
 import type { PluginMessage } from './types';
 
 export function InstallPluginModal({
@@ -40,7 +43,7 @@ export function InstallPluginModal({
     >
       <div className="plugins__modal-header">
         <h3 id="install-plugin-title" className="plugins__modal-title">
-          Install Plugin
+          Install plugin
         </h3>
         <ResponsiveDialogCloseButton
           onClick={onClose}
@@ -49,35 +52,40 @@ export function InstallPluginModal({
       </div>
       <div className="plugins__modal-body plugins__modal-body--visible">
         {installMessage && (
-          <div
-            className={`plugins__modal-message plugins__message--${installMessage.type}`}
-          >
-            {installMessage.text}
+          <div id="install-plugin-message">
+            <ErrorState
+              variant="compact"
+              className="plugins__confirm-error"
+              title={installMessage.text}
+            />
           </div>
         )}
         <div className="plugins__install plugins__install--modal">
-          <span className="plugins__install-prefix">$</span>
+          <label className="sr-only" htmlFor="install-plugin-source">
+            Plugin source
+          </label>
           <PathAutocomplete
+            id="install-plugin-source"
+            aria-describedby={
+              installMessage ? 'install-plugin-message' : undefined
+            }
             className="plugins__install-input"
             value={installSource}
             onChange={onChangeSource}
-            onSubmit={onInstall}
-            placeholder="git@github.com:org/plugin.git or /local/path"
+            onSubmit={previewPending ? undefined : onInstall}
+            placeholder="/path/to/plugin"
             disabled={installPending}
           />
-          <button
-            type="button"
-            className="plugins__browse-btn"
+          <IconButton
             onClick={onBrowse}
             disabled={installPending}
             title="Browse local folders"
             aria-label="Browse local plugin folders"
           >
             <FolderGlyph />
-          </button>
-          <button
-            type="button"
-            className="plugins__install-btn"
+          </IconButton>
+          <Button
+            variant="primary"
             onClick={onInstall}
             disabled={installPending || previewPending || !installSource.trim()}
           >
@@ -86,7 +94,7 @@ export function InstallPluginModal({
               : previewPending
                 ? 'Validating…'
                 : 'Install'}
-          </button>
+          </Button>
         </div>
         {proposal ? (
           <div
@@ -105,7 +113,7 @@ export function InstallPluginModal({
           </div>
         ) : (
           <p className="plugins__install-hint">
-            Paste a git URL or local path to a Station plugin.
+            Paste a Git repository URL or a local folder path.
           </p>
         )}
       </div>

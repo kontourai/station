@@ -5,10 +5,14 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluateRepoStandards, loadRepoStandards } from '@kontourai/veritas';
-import { collectCiWorkflowGovernanceFindings } from './ci-workflow-governance.mjs';
+import {
+  collectCiWorkflowGovernanceFindings,
+  collectStatusWriterFindings,
+} from './ci-workflow-governance.mjs';
+import { recordVerifiedCheck } from './lib/local-verified-sha.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { collectPublicContributionSurfaceFindings } from './public-contribution-surfaces.mjs';
 import { collectRouteErrorEgressFindings } from './route-error-egress-gate.mjs';
@@ -156,7 +160,7 @@ function workflowFiles() {
     return [];
   }
   return readdirSync(workflowDir)
-    .filter((fileName) => fileName.endsWith('.yml'))
+    .filter((fileName) => /\.ya?ml$/.test(fileName))
     .map((fileName) => join(workflowDir, fileName));
 }
 
@@ -540,6 +544,15 @@ export function runRepoGovernanceChecks({
   })) {
     findings.push({ id: 'ci-workflow-governance', message, severity: 'block' });
   }
+  for (const message of collectStatusWriterFindings(
+    Object.fromEntries(
+      workflowFiles().map((path) => [
+        basename(path),
+        readFileSync(path, 'utf8'),
+      ]),
+    ),
+  ))
+    findings.push({ id: 'landing-status-writers', message, severity: 'block' });
 
   const externalActionPattern =
     /^\s*-\s+uses:\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)@([^\s#]+)\s*$/gm;
@@ -715,6 +728,9 @@ function main() {
     process.exit(2);
   }
 
+  if (args.lane === 'repo-governance') {
+    recordVerifiedCheck('proof:repo-governance', { cwd: rootDir });
+  }
   console.log(`Proof family lane passed: ${args.lane}`);
   console.log(`proof-family sidecar: ${sidecarPath}`);
 }

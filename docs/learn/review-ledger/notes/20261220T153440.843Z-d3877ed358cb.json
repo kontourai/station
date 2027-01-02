@@ -1,0 +1,7 @@
+{
+  "revision": "2dabf1407a6c954510b8ffcede8f33af866d4583",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Updated Phone app toolbar against the fixed-width actions, stacked phone labels and visible account initials. The reachability test now waits for the exact Inbox count and still checks each center and the right gutter. Hardware and hosted verification remain separate.","inputs":["tests/toolbar-reachability.spec.ts"]}
+  ]
+}

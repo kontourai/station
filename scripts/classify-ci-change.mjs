@@ -98,6 +98,7 @@ const IOS_NATIVE_FILES = new Set([
   '.npmrc',
   '.nvmrc',
   'vite.config.ts',
+  'scripts/ios-client-assets.mjs',
   'scripts/write-native-client-build-manifest.mjs',
   'scripts/write-ios-build-manifest.mjs',
   'scripts/lib/ios-launch-screen.mjs',
@@ -147,6 +148,9 @@ const IOS_POST_MERGE_FILES = new Set([
   'scripts/lib/workspace-dependency-satisfaction.mjs',
   'scripts/ui-bundle-budget.mjs',
   'scripts/ui-bundle-budget.json',
+  'scripts/vite-import-retry.ts',
+  'scripts/vite-start-packs.ts',
+  'scripts/vite-station-parts.mjs',
   'scripts/vite-managed-host.ts',
   'scripts/vite-offline-shell.ts',
   'scripts/vite-third-party-licenses.ts',
@@ -161,7 +165,8 @@ const IOS_POST_MERGE_FILES = new Set([
  * Beyond the crate itself: build.rs reads the root package.json's
  * engines.node, lib.rs `include_str!`s a CLI source file, the plugin bundle
  * protocol `include_str!`s the shell's capability installer, the macOS startup
- * cover `include_bytes!`s each channel's mark from src-ui/public, the Android keyring
+ * cover `include_bytes!`s each channel's mark from src-ui/public, the data folder
+ * notice and the update folder `include_str!` two shared files, the Android keyring
  * patch is a path dependency cargo must resolve on every target, and
  * tauri.windows.conf.json bundles schemas/ as a resource tauri-build checks.
  * Any Cargo manifest, lockfile, toolchain file or `.cargo/` config anywhere
@@ -182,7 +187,14 @@ const DESKTOP_RUST_FILES = new Set([
   'scripts/prepare-desktop-rust-resources.mjs',
   'scripts/lib/desktop-node-runtime.mjs',
   'scripts/lib/portable-server-archive.mjs',
+  'scripts/lib/download-build-input.mjs',
   'config/portable-server-node-runtime.json',
+  // The case table unsettled_update.rs shares with the shared check.
+  'packages/shared/src/__tests__/fixtures/station-home-update-hold-cases.json',
+  // The lines the notice about the data folder listens for, and the program
+  // that makes an update's working folder.
+  'packages/shared/src/data-folder-wait.ts',
+  'packages/shared/src/installer/private-folder.ps1',
 ]);
 const DESKTOP_RUST_PREFIXES = Object.freeze([
   'src-desktop/',
@@ -255,6 +267,7 @@ const GALLERY_IRRELEVANT_PREFIXES = Object.freeze([
 const GALLERY_CI_ONLY = new Set([
   'scripts/actionlint-gate.mjs',
   'scripts/ci-workflow-governance.mjs',
+  'scripts/lib/ci-runners.mjs',
   'scripts/pr-ci-supersession.mjs',
   'scripts/pr-heavy-checks-decision.mjs',
   'scripts/source-verification-policy.mjs',
@@ -534,39 +547,8 @@ export function classifyGalleryGitRange(options) {
   return classifyScopedGitRange(classifyGalleryChangedPaths, options);
 }
 
-// Only the duplicate PR run may be deferred. Unknown files, an empty
-// range, and any mixture with a runtime input retain the full check.
-function earlyFeedback(paths, windows) {
-  return {
-    relevant:
-      !paths.length ||
-      paths.some((path) => {
-        if (isDesktopRustInput(path)) return true;
-        if (path.startsWith('docs/') || path.startsWith('.changeset/'))
-          return false;
-        if (windows)
-          return !/^src-ui\/src\/(?:components|views|__tests__)\/.+\.(?:tsx?|css)$/.test(
-            path,
-          );
-        return !SRC_UI_TEST_ONLY_SOURCE.test(path);
-      }),
-    classification: 'classified',
-    changedFiles: paths.length,
-  };
-}
-
 /** `--scope` values that answer a single relevant=true|false question. */
 const RELEVANCE_SCOPES = Object.freeze({
-  'windows-pr': {
-    label: 'Windows PR',
-    classify: (options) =>
-      classifyScopedGitRange((paths) => earlyFeedback(paths, true), options),
-  },
-  'browser-pr': {
-    label: 'browser PR',
-    classify: (options) =>
-      classifyScopedGitRange((paths) => earlyFeedback(paths, false), options),
-  },
   ios: { label: 'iOS', classify: classifyIosGitRange },
   'ios-post-merge': {
     label: 'iOS post-merge',

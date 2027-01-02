@@ -23,11 +23,8 @@
  *   remove what it made, the refusal carries the address and the command that
  *   removes it by hand.
  *
- * `station environment offer --tailscale`
- * (`packages/cli/src/commands/tailscale-serve.ts`) carries an older
- * implementation of the same provisioning for the CLI. Both should move onto
- * the shared Tailscale binary lookup and Serve-status readers in
- * `@kontourai/station-shared/tailscale` (#6059) once that lands.
+ * The CLI and the server share executable discovery and launch options.
+ * Each decides which failed commands it can safely repeat.
  */
 
 import { execFile } from 'node:child_process';
@@ -43,7 +40,8 @@ import type {
 import {
   parseMagicDnsHost,
   parseServeOwnedOrigins,
-  TAILSCALE_MACOS_APP_CLI,
+  tailscaleCliExecutableCandidates,
+  tailscaleCliOptions,
 } from '@kontourai/station-shared/tailscale';
 import { isRecord } from '../../utils/is-record.js';
 
@@ -66,18 +64,13 @@ type TailscaleExecutor = (
 ) => Promise<TailscaleRunResult>;
 
 const executeTailscale =
-  (timeoutMs: number): TailscaleExecutor =>
+  (timeoutMs: number, platform: NodeJS.Platform): TailscaleExecutor =>
   (executable, args) =>
     new Promise((resolvePromise) => {
       execFile(
         executable,
         [...args],
-        {
-          timeout: timeoutMs,
-          maxBuffer: 4 * 1024 * 1024,
-          windowsHide: true,
-          encoding: 'utf8',
-        },
+        tailscaleCliOptions(platform, executable, timeoutMs),
         (error, stdout, stderr) => {
           const code =
             error && typeof (error as { code?: unknown }).code === 'number'
@@ -113,11 +106,9 @@ export function createTailscaleRunner(
   } = {},
 ): TailscaleRunner {
   const platform = input.platform ?? process.platform;
-  const candidates =
-    platform === 'darwin'
-      ? [TAILSCALE_MACOS_APP_CLI, 'tailscale']
-      : ['tailscale'];
-  const execute = input.execute ?? executeTailscale(input.timeoutMs ?? 15_000);
+  const candidates = tailscaleCliExecutableCandidates(platform);
+  const execute =
+    input.execute ?? executeTailscale(input.timeoutMs ?? 15_000, platform);
   return async (args) => {
     // The failure reported is the first one from an executable that exists;
     // `unavailable` only when none does.

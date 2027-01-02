@@ -1,0 +1,7 @@
+{
+  "revision": "f6d2ed7579030d40d3c41d2217148437a8aa3642",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the layout host claims: no setting is read or written differently here.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]}
+  ]
+}

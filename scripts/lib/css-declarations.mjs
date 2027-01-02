@@ -29,7 +29,12 @@ export function cssDeclarations(
     const offset = start + raw.length - raw.trimStart().length;
     start = i + 1;
     if (char === '{') {
-      if (rules) stack.push({ selector: segment, declarations: [] });
+      if (rules)
+        stack.push({
+          selector: segment,
+          declarations: [],
+          parent: stack.at(-1),
+        });
       continue;
     }
     const rule = rules ? stack.at(-1) : undefined;

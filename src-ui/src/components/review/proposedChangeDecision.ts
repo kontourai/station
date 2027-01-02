@@ -52,6 +52,7 @@ export function useProposedChangeDecision(surface: string) {
   return {
     pending: approveMutation.isPending || rejectMutation.isPending,
     error: approveMutation.error ?? rejectMutation.error,
+    /** The write itself, for a caller that ties its failure to this change. */
     decide(id: string, decision: ProposedChangeDecision) {
       const reason = proposedChangeDecisionReason(decision, surface);
       const mutation =
@@ -60,10 +61,9 @@ export function useProposedChangeDecision(surface: string) {
         proposedChangeInstance(id),
         decision === 'approve' ? 'Approved.' : 'Rejected.',
       );
-      publishInboxDecision(
-        mutation.mutateAsync({ id, decision: { reason } }),
-        record,
-      );
+      const request = mutation.mutateAsync({ id, decision: { reason } });
+      publishInboxDecision(request, record);
+      return request;
     },
   };
 }

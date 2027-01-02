@@ -1,0 +1,9 @@
+{
+  "revision": "6d450bf5bd12d6ef0989046ef09375091ce8abb3",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked that the new contributor link points to the same-build trial and Skill control. It makes no release or participant claim.","inputs":["docs/README.md"]},
+
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Traced the selected Skill through the CLI commands, operator gate, import plan digest and Skill file writes. Compared the two-home fixture with the manual sequence. The optional comparison command is conditional on build support. Release, replay, independent and device results are explicitly outstanding.","inputs":["docs/guides/qualifying-station-defaults.md","packages/cli/src/__tests__/setup-bundle-transfer.test.ts","packages/cli/src/commands/core.ts","packages/cli/src/commands/setup-bundle.ts","src-server/routes/agents/skills.ts","src-server/runtime/routes/setup-bundle-routes.ts","src-server/services/setup-bundle/setup-bundle-service.ts"]}
+  ]
+}

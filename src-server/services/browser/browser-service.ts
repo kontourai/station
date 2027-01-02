@@ -3,6 +3,7 @@
  * (#90 lane C): acquisition, the per-Project session registry, and a
  * Chromium host factory bound to this Station's listener set.
  */
+
 import { findRunning } from '@kontourai/station-shared/instance-registry';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
@@ -12,6 +13,7 @@ import type { RecordingLimiter } from '../projects/recording-limiter.js';
 import { encodeBrowserRecording } from '../projects/task-browser-recording.js';
 import type { BrowserProjectAuthorizer } from './browser-access.js';
 import type { BrowserConsoleSnapshot } from './browser-console-log.js';
+import type { BrowserFit } from './browser-fit.js';
 import {
   type BrowserHost,
   createLocalBrowserHostResolver,
@@ -60,6 +62,8 @@ export interface BrowserServiceOptions {
   recordingResolver?: Pick<MediaToolsResolver, 'resolveFfmpeg'>;
   recordingLimiter?: RecordingLimiter;
   experienceEnabled?: () => boolean;
+  /** Whether a Project exists and is not being deleted, by its id. */
+  projectExists?: (projectId: string) => boolean;
   /**
    * More Station-owned listener ports, read LIVE on every check and never
    * cached: the managed device hub and its stream helpers (#1970), whose
@@ -87,6 +91,8 @@ export interface BrowserService {
   listeners(): StationListeners;
   /** The live-surface id of a live session, when live surfaces are wired. */
   surfaceIdFor(browserSessionId: string): string | undefined;
+  /** The page's size follows the pane of the person in control. */
+  fit?: BrowserFit;
   /** A dialog the session's page holds for a person (live surfaces only). */
   pendingDialogFor(
     browserSessionId: string,
@@ -108,6 +114,14 @@ export interface BrowserService {
     after?: number,
     limit?: number,
   ): Promise<BrowserNetworkSnapshot | undefined>;
+  /**
+   * Close and delete what the browser keeps for a Project: every person's
+   * profile (cookies, logins, page storage), its sessions, local addresses
+   * and settings. Call it while `projectExists` already answers false, or an
+   * open right after it would start a new profile. It rejects while anything
+   * is left; call it again then, also after a restart.
+   */
+  removeProject(projectId: string): Promise<void>;
   shutdown(): Promise<void>;
 }
 
@@ -168,11 +182,13 @@ export function createBrowserService(
   const listeners = (): StationListeners =>
     withExtraListenerPorts(baseListeners(), options.extraListenerPorts?.());
   const localTargets = new LocalTargetStore(options.stationHome);
+  const projectSettings = new BrowserProjectSettingsStore(options.stationHome);
   const registry = new BrowserSessionRegistry({
     stationHome: options.stationHome,
     ...(options.experienceEnabled
       ? { experienceEnabled: options.experienceEnabled }
       : {}),
+    ...(options.projectExists ? { projectExists: options.projectExists } : {}),
     isStationAddress: (url) =>
       isStationSelfUrl(url, listeners(), localInterfaceAddresses()),
     // #90 D13: the resolver is the one path to a host; local only today.
@@ -242,11 +258,12 @@ export function createBrowserService(
     registry,
     acquisition,
     localTargets,
-    projectSettings: new BrowserProjectSettingsStore(options.stationHome),
+    projectSettings,
     portScanner: new LocalPortScanner(() => listeners().ports),
     listeners,
     surfaceIdFor: (browserSessionId) =>
       surfaces?.surfaceIdFor(browserSessionId),
+    ...(surfaces ? { fit: surfaces.fit } : {}),
     pendingDialogFor: (browserSessionId) =>
       surfaces?.pendingDialogFor(browserSessionId),
     answerDialog: async (browserSessionId, dialogId, answer, actor) =>
@@ -257,6 +274,11 @@ export function createBrowserService(
       surfaces?.consoleFor(browserSessionId, after),
     networkFor: async (browserSessionId, after, limit) =>
       surfaces?.networkFor(browserSessionId, after, limit),
+    removeProject: async (projectId) => {
+      await registry.removeProjectProfiles(projectId);
+      localTargets.removeProject(projectId);
+      projectSettings.removeProject(projectId);
+    },
     shutdown: async () => {
       await humanRecordings?.dispose();
       // Surfaces first: no viewer keeps streaming from a browser being shut.

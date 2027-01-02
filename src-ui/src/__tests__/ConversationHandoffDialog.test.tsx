@@ -69,6 +69,10 @@ vi.mock('../lib/outboundQueue', () => ({
       fenceConversationHandoff(...(args as [unknown, () => Promise<unknown>])),
   },
 }));
+// Chat workspace off: the dialog keeps main's layout.
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set<string>(),
+}));
 vi.mock('../hooks/useNewChatSelectionModel', () => ({
   useNewChatSelectionModel: (...args: unknown[]) =>
     useNewChatSelectionModel(...args),
@@ -228,6 +232,7 @@ describe('ConversationHandoffDialog', () => {
     useNewChatSelectionModel.mockReturnValue({
       agentConnections: connections,
       selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       executionModelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       defaultEffectiveModelForAgent: () => ({
@@ -297,6 +302,68 @@ describe('ConversationHandoffDialog', () => {
     expect(dialog.onClose).toHaveBeenCalledTimes(1);
     expect(prepareDraft).not.toHaveBeenCalled();
     expect(handoffExecutionMessage).not.toHaveBeenCalled();
+  });
+
+  test('a chosen model survives an engine that has not told its models yet', () => {
+    const list = [
+      { id: 'gpt-5', name: 'GPT-5' },
+      { id: 'gpt-6', name: 'GPT-6' },
+    ];
+    const answered = {
+      ...useNewChatSelectionModel(),
+      stillAnsweringFor: () => [],
+      modelsForAgent: () => list,
+      executionModelsForAgent: () => list,
+      modelsLoading: false,
+    };
+    useNewChatSelectionModel.mockReturnValue({
+      ...answered,
+      stillAnsweringFor: () => [{ id: 'codex', name: 'Codex', noAnswer: true }],
+      modelsForAgent: () => [],
+      executionModelsForAgent: () => [],
+    });
+    renderDialog(
+      'claude',
+      'http://station.test',
+      [claude, codex],
+      'conversation-a',
+      { executionPreset: { executionAgentId: 'codex', modelId: 'gpt-6' } },
+    );
+    useNewChatSelectionModel.mockReturnValue(answered);
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByRole('dialog').textContent).toContain('GPT-6');
+  });
+
+  test('a chosen model survives a list that loads after the dialog opens', () => {
+    const list = [
+      { id: 'gpt-5', name: 'GPT-5' },
+      { id: 'gpt-6', name: 'GPT-6' },
+    ];
+    const loaded = {
+      ...useNewChatSelectionModel(),
+      stillAnsweringFor: () => [],
+      modelsForAgent: () => list,
+      executionModelsForAgent: () => list,
+      modelsLoading: false,
+    };
+    useNewChatSelectionModel.mockReturnValue({
+      ...loaded,
+      stillAnsweringFor: () => [],
+      modelsForAgent: () => [],
+      executionModelsForAgent: () => [],
+      modelsLoading: true,
+    });
+    renderDialog(
+      'claude',
+      'http://station.test',
+      [claude, codex],
+      'conversation-a',
+      { executionPreset: { executionAgentId: 'codex', modelId: 'gpt-6' } },
+    );
+    useNewChatSelectionModel.mockReturnValue(loaded);
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    // Not the default, which is first in the list.
+    expect(screen.getByRole('dialog').textContent).toContain('GPT-6');
   });
 
   test('engine selection keeps the authored Agent through handoff, response loss, reload and acceptance', async () => {
@@ -677,6 +744,7 @@ describe('ConversationHandoffDialog', () => {
     function catalogNow(models: Array<Record<string, unknown>>) {
       useNewChatSelectionModel.mockReturnValue({
         ...currentSelection(),
+        stillAnsweringFor: () => [],
         modelsForAgent: () => models,
       });
     }
@@ -722,6 +790,7 @@ describe('ConversationHandoffDialog', () => {
   test('the engine Model list offers only models this client can start', async () => {
     useNewChatSelectionModel.mockReturnValue({
       ...currentSelection(),
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [
         { id: 'gpt-5', name: 'GPT-5' },
         { id: 'gpt-locked', name: 'GPT locked', available: false },
@@ -755,6 +824,7 @@ describe('ConversationHandoffDialog', () => {
   test('handoff uses the shared model picker and sends its runtime settings', async () => {
     useNewChatSelectionModel.mockReturnValue({
       ...currentSelection(),
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [
         {
           id: 'gpt-5',
@@ -821,6 +891,37 @@ describe('ConversationHandoffDialog', () => {
     );
     expect(onAccepted.mock.calls[0][0].message).toBe(HANDOFF_CATCH_UP_MESSAGE);
   });
+
+  test.each(['follow up', ''])(
+    'returns a refused change with the requested fork target and draft %j',
+    async (initialMessage) => {
+      const refused = Object.assign(new Error('Start not confirmed'), {
+        status: 409,
+        stationEnvelope: true,
+        code: 'conversation_start_unconfirmed',
+      });
+      handoffExecutionMessage.mockRejectedValueOnce(refused);
+      const { onDefiniteFailure } = renderDialog(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { initialMessage },
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /Codex reviewer/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue with Codex reviewer' }),
+      );
+      await waitFor(() =>
+        expect(onDefiniteFailure).toHaveBeenCalledWith(
+          expect.any(String),
+          refused,
+          codex.slug,
+          Boolean(initialMessage),
+        ),
+      );
+    },
+  );
 
   test('cancel is read-only and unavailable Agents are absent', () => {
     const { onClose } = renderDialog();
@@ -1247,6 +1348,7 @@ describe('handoff review fixes', () => {
     useNewChatSelectionModel.mockReturnValue({
       agentConnections: connections,
       selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       executionModelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       defaultEffectiveModelForAgent: () => ({
@@ -1374,6 +1476,7 @@ describe('handoff delta-review fixes', () => {
     useNewChatSelectionModel.mockReturnValue({
       agentConnections: connections,
       selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       executionModelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       defaultEffectiveModelForAgent: () => ({
@@ -1434,6 +1537,7 @@ describe('handoff third-round fixes', () => {
     useNewChatSelectionModel.mockReturnValue({
       agentConnections: connections,
       selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       executionModelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       defaultEffectiveModelForAgent: () => ({
@@ -1469,6 +1573,7 @@ test('a request already made is not blocked by its own turn: Retry safely stays 
   useNewChatSelectionModel.mockReturnValue({
     agentConnections: connections,
     selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
     defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
   });
@@ -1507,6 +1612,7 @@ test('a send the queue fence refused was never made: the busy guard applies to i
   useNewChatSelectionModel.mockReturnValue({
     agentConnections: connections,
     selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
     defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
   });
@@ -1564,6 +1670,7 @@ test('after the queue fence refuses a send, the next Continue sends the current 
   useNewChatSelectionModel.mockReturnValue({
     agentConnections: connections,
     selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
     defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
   });
@@ -1613,6 +1720,7 @@ describe('handoff polish-round fixes', () => {
     useNewChatSelectionModel.mockReturnValue({
       agentConnections: connections,
       selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+      stillAnsweringFor: () => [],
       modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
       defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
     });
@@ -1774,6 +1882,7 @@ test('a draft preparation that throws leaves the dialog closable with a reason, 
   useNewChatSelectionModel.mockReturnValue({
     agentConnections: connections,
     selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
     defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
   });

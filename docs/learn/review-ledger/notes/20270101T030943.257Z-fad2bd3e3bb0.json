@@ -1,0 +1,7 @@
+{
+  "revision": "7012c9acef34326b4f0c476f8138580fd9091da4",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Compared the saved conversation journey with two live dispatch receipts. Restart preserves conversation identity and can start another Session. The check reads completion and stop in the Session named by each receipt.","inputs":["docs/guides/distribution-profiles.md","tests/minimal-host.spec.ts"]}
+  ]
+}

@@ -535,7 +535,7 @@ describe('chat-24 transcript markers', () => {
         }),
       );
       expect(container.textContent).toContain(
-        'Model switched from gpt-b to gpt-a',
+        'Model switched from GPT B to GPT A',
       );
       expect(markers(container, 'model')).toHaveLength(0);
     });
@@ -646,7 +646,7 @@ describe('chat-24 transcript markers', () => {
       expect(first).toBeDefined();
       expect(markers(container, 'model')).toHaveLength(0);
       expect(container.textContent).toContain(
-        'Model switched from gpt-a to gpt-b',
+        'Model switched from GPT A to GPT B',
       );
     });
   });
@@ -690,8 +690,87 @@ describe('chat-24 transcript markers', () => {
         }),
       );
       expect(markers(container, 'model')[0]?.textContent).toBe(
-        'Model: Sonnet Reported →  to Opus ReportedSame engine, same memory.',
+        'Model: Claude Sonnet Reported →  to Claude Opus ReportedSame engine, same memory.',
       );
+    });
+
+    describe('an answer from another model than the one asked for', () => {
+      /** The two captured turns, repeated, as Claude Code records them. */
+      const answered = (turns: { asked: string; by?: string }[]) => {
+        const window = rootOnly(COMPLETED);
+        const rows = transcript(window).filter((row) => row.turnId);
+        const perTurn = new Set(rows.map((row) => row.turnId)).size;
+        const starts = turnStarts(window).map((event) => event.turnId);
+        const events = turns.flatMap((turn, at) => {
+          const source = starts[at % perTurn];
+          return window.events
+            .filter(({ event }) => event.turnId === source)
+            .map(({ event }) => {
+              const { metadata: _captured, ...rest } = event;
+              return {
+                ...rest,
+                eventId: `${event.eventId}:${at}`,
+                turnId: `turn-${at}`,
+                createdAt: new Date(
+                  Date.parse(event.createdAt) + at * 3_600_000,
+                ).toISOString(),
+                ...(event.method === 'turn.started'
+                  ? { metadata: { effectiveModel: turn.asked } }
+                  : event.method === 'turn.completed' && turn.by
+                    ? { metadata: { reportedModel: turn.by } }
+                    : {}),
+              } as RecordedEvent;
+            });
+        });
+        const repeated = {
+          ...window,
+          events: events.map((event, sequence) => ({ sequence, event })),
+        };
+        const { container } = renderTranscript(repeated, transcript(repeated));
+        return markers(container, 'model').map((node) => node.textContent);
+      };
+      const SONNET = 'claude-sonnet-5-6';
+      const OPUS = 'claude-opus-5-6';
+
+      test('says it once, where it starts', () => {
+        expect(
+          answered([
+            { asked: 'opus', by: OPUS },
+            { asked: 'opus', by: SONNET },
+            { asked: 'opus', by: SONNET },
+            { asked: OPUS, by: undefined },
+            { asked: 'opus', by: SONNET },
+          ]),
+          // The first turn shows which Opus this chat was asking for.
+        ).toEqual(['Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered']);
+      });
+
+      test('says so again when it starts again', () => {
+        expect(
+          answered([
+            { asked: 'opus', by: SONNET },
+            { asked: 'opus', by: OPUS },
+            { asked: 'opus', by: SONNET },
+          ]),
+        ).toEqual([
+          'Asked for Opus, Claude Sonnet 5.6 answered',
+          'Model: Claude Sonnet 5.6 →  to Claude Opus 5.6Same engine, same memory.',
+          'Asked for Claude Opus 5.6, Claude Sonnet 5.6 answered',
+        ]);
+      });
+
+      test('says nothing when the names are one model or none was reported', () => {
+        expect(
+          answered([
+            { asked: 'opus', by: OPUS },
+            { asked: 'opus[1m]', by: OPUS },
+            { asked: 'opus' },
+            // Claude Code's own error text, as older chats recorded it.
+            { asked: 'opus', by: '<synthetic>' },
+            { asked: 'default', by: OPUS },
+          ]),
+        ).toEqual([]);
+      });
     });
 
     test('Codex: the asked-for model on the start, nothing on the end', () => {
@@ -883,7 +962,7 @@ describe('chat-24 transcript markers', () => {
     test('a reroute line naming no turn as the last row before the stream: no live pill', () => {
       const { container } = liveAfter({ scope: 'turn' });
       expect(container.textContent).toContain(
-        'Model switched from gpt-a to gpt-c',
+        'Model switched from GPT A to GPT C',
       );
       expect(markers(container, 'model')).toHaveLength(0);
     });

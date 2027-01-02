@@ -56,6 +56,41 @@ afterEach(() => {
 });
 
 describe('feature preview routes', () => {
+  test('a preview that cannot work on this computer says why, refuses to be turned on, and can still be turned off', async () => {
+    const registry = registryWithConsumer();
+    await registry.setEnabled('real-consumer', true);
+    const reason = 'It does not work here yet.';
+    registry.bind({
+      id: 'elsewhere',
+      label: 'Elsewhere',
+      description: 'A branch for another computer.',
+      unavailable: reason,
+    });
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const put = (enabled: boolean) =>
+      app.request('/elsewhere', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+    const listed = (await (await app.request('/')).json()) as {
+      data: { id: string }[];
+    };
+    expect(listed.data.find(({ id }) => id === 'elsewhere')).toMatchObject({
+      enabled: false,
+      unavailable: reason,
+    });
+    const refused = await put(true);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      success: false,
+      error: reason,
+      persisted: false,
+    });
+    expect(registry.savedChoice('elsewhere')).toBeUndefined();
+    expect((await put(false)).status).toBe(200);
+  });
+
   test('admits desktop browsing only for the live enabled preview and refuses unreadable state', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -273,7 +308,7 @@ describe('feature preview routes', () => {
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
+        'In wide docks, open Chats beside the conversation. Open Details from an answer or a command. Inline Inbox approvals also work with this preview off.',
       enabled: false,
     });
     // Everything the registry lists, then only the graduated previews kept

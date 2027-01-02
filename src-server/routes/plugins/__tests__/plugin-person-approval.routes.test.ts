@@ -56,6 +56,7 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { registerPluginInstallRoutes } from '../plugin-install-routes.js';
 import { registerPluginLifecycleRoutes } from '../plugin-lifecycle-routes.js';
+import { PLUGIN_OPERATOR_REQUIRED } from '../plugin-operator-authority.js';
 import { PLUGIN_PERSON_APPROVAL_REQUIRED } from '../plugin-person-approval.js';
 import { createPluginProposalRoutes } from '../plugin-proposal-routes.js';
 
@@ -98,6 +99,8 @@ const MEMBER_DEVICE = 'member-device-credential-for-s5';
  * raced a revocation). Fails closed: not a person (delta review).
  */
 const UNKINDED_DEVICE = 'unkinded-device-credential-for-s5';
+/** RD-2: the operator's own read-only display, bound to the operator. */
+const OPERATOR_DISPLAY = 'operator-display-credential-for-s5';
 
 const CREDENTIALS: Record<
   string,
@@ -122,6 +125,11 @@ const CREDENTIALS: Record<
     authority: 'device-credential',
     deviceId: 'device-unkinded',
   },
+  [OPERATOR_DISPLAY]: {
+    authority: 'device-credential',
+    deviceId: 'device-operator-display',
+    deviceKind: 'device',
+  },
 };
 
 /**
@@ -137,6 +145,13 @@ function principalFor(request: Request) {
     principal?.kind === 'internal' ||
     principal?.authority === 'operator-credential'
   )
+    return {
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
+      kind: 'human' as const,
+      display: 'Operator',
+    };
+  // RD-2: a device bound to the operator resolves to the operator.
+  if (principal?.deviceId === 'device-operator-display')
     return {
       id: LOCAL_OPERATOR_PRINCIPAL_ID,
       kind: 'human' as const,
@@ -236,9 +251,11 @@ function createHarness(
       resolveGrantedScope: (candidate: string) =>
         candidate === MEMBER_DEVICE
           ? `${DEFAULT_GRANT_PAIRING_SCOPE} ${PAIRING_SCOPE_CODING_EXEC}`
-          : candidate in CREDENTIALS
-            ? DEFAULT_GRANT_PAIRING_SCOPE
-            : undefined,
+          : candidate === OPERATOR_DISPLAY
+            ? 'orchestration:read'
+            : candidate in CREDENTIALS
+              ? DEFAULT_GRANT_PAIRING_SCOPE
+              : undefined,
       resolveCredentialAuthority: (candidate: string) =>
         CREDENTIALS[candidate]?.authority,
       resolveCredentialDeviceId: (candidate: string) =>
@@ -287,7 +304,13 @@ function createHarness(
     }),
   );
   const request = (
-    caller: 'internal' | 'person' | 'delegation' | 'member' | 'unkinded',
+    caller:
+      | 'internal'
+      | 'person'
+      | 'delegation'
+      | 'member'
+      | 'unkinded'
+      | 'operator-display',
     method: string,
     path: string,
     body?: unknown,
@@ -311,7 +334,9 @@ function createHarness(
                       ? MEMBER_DEVICE
                       : caller === 'unkinded'
                         ? UNKINDED_DEVICE
-                        : OPERATOR
+                        : caller === 'operator-display'
+                          ? OPERATOR_DISPLAY
+                          : OPERATOR
                 }`,
               }),
         },
@@ -442,6 +467,38 @@ describe('#2323 S5: plugin lifecycle routes refuse Station’s agent caller', ()
     expect(allowed.status).not.toBe(403);
     expect(recoverInstalledPlugin).toHaveBeenCalledTimes(1);
   });
+
+  test.each([
+    [
+      'POST',
+      'confirm-interrupted-change',
+      { change: '11111111-1111-4111-8111-111111111111' },
+      404,
+    ],
+    // Nothing is there to delete, and that is what the person wants.
+    ['DELETE', 'files-put-aside', undefined, 200],
+  ] as const)(
+    '%s /:name/%s: only the operator, in person',
+    async (method, route, body, absent) => {
+      const { home } = makeHome();
+      const { request } = createHarness(home);
+      const send = (caller: Parameters<typeof request>[0]) =>
+        request(caller, method, `/api/plugins/some-plugin/${route}`, body);
+      for (const caller of ['internal', 'delegation', 'unkinded'] as const) {
+        const refused = await send(caller);
+        expect(refused.status, caller).toBe(403);
+        expect((await readJson(refused)).code, caller).toBe(
+          PLUGIN_PERSON_APPROVAL_REQUIRED,
+        );
+      }
+      // A person, but not the one who runs this Station.
+      const member = await send('member');
+      expect(member.status).toBe(403);
+      expect((await readJson(member)).code).toBe(PLUGIN_OPERATOR_REQUIRED);
+      // The operator reaches the handler: there is no such plugin here.
+      expect((await send('person')).status).toBe(absent);
+    },
+  );
 
   test('#2998: POST /:name/recover answers install trust refusals with the install route status and code', async () => {
     const { home } = makeHome();
@@ -597,10 +654,16 @@ describe('#2323 S5: plugin lifecycle routes refuse Station’s agent caller', ()
 
   /**
    * Review M5: another Station's delegation grant is not a person. It is
-   * refused on every verb exactly as Station's own agent caller is, while a
-   * person's paired device reaches the handler.
+   * refused on every verb exactly as Station's own agent caller is.
+   *
+   * INVERTED (authority model v2, E-1/E-3): this test used to assert that
+   * another person's paired device holding `coding:exec` REACHED install,
+   * recover, update and remove (#2323 S5 M6). Every plugin today is a
+   * Station plugin whose code runs in the operator's window, so those verbs
+   * are now the operator's alone, and that device is refused before any
+   * lookup. A person installs only for themselves, later, as user plugins.
    */
-  test('a delegated Station, and a device whose kind is unresolved, is refused on install, recover, update and remove; a person’s device is not', async () => {
+  test('a delegated Station, a device whose kind is unresolved, and another person’s device are refused on install, recover, update and remove', async () => {
     const { home, pluginsDir, root } = makeHome();
     const source = join(root, 'src-plugin');
     writePlugin(source, 'proposed-plugin');
@@ -636,8 +699,19 @@ describe('#2323 S5: plugin lifecycle routes refuse Station’s agent caller', ()
     expect(recoverInstalledPlugin).not.toHaveBeenCalled();
     expect(uninstallInstalledPlugin).not.toHaveBeenCalled();
 
+    // Another person's device, even holding coding:exec, is not the operator.
     for (const [method, path, body] of cases) {
-      const reached = await request('member', method, path, body);
+      const refused = await request('member', method, path, body);
+      expect({ path, status: refused.status }).toEqual({ path, status: 403 });
+      expect((await readJson(refused)).code).toBe(PLUGIN_OPERATOR_REQUIRED);
+    }
+    expect(installPluginFromSource).not.toHaveBeenCalled();
+    expect(recoverInstalledPlugin).not.toHaveBeenCalled();
+    expect(uninstallInstalledPlugin).not.toHaveBeenCalled();
+
+    // The operator still reaches every verb.
+    for (const [method, path, body] of cases) {
+      const reached = await request('person', method, path, body);
       expect({ path, status: reached.status }).not.toEqual({
         path,
         status: 403,
@@ -797,11 +871,14 @@ describe('#2323 S5: proposals are the operator’s', () => {
     // Station's own agents resolve as the operator, and still read nothing:
     // an agent needs only the answer to its own create request (delta
     // review). Nor does a delegated Station or an unresolved device.
+    // RD-2: nor does the operator's read-only display, which could not take
+    // the install a proposal asks for.
     for (const caller of [
       'member',
       'internal',
       'delegation',
       'unkinded',
+      'operator-display',
     ] as const) {
       for (const path of [
         '/api/plugin-proposals',
@@ -865,6 +942,14 @@ describe('#2323 S5: proposals are the operator’s', () => {
         author: phone,
       })
     ).proposal;
+    const remoteInstall = (
+      await proposals.propose({
+        kind: 'install',
+        source: 'https://github.com/org/shared-plugin',
+        rationale: 'A private reason for a git source.',
+        author: phone,
+      })
+    ).proposal;
     const update = (
       await proposals.propose({
         kind: 'update',
@@ -884,17 +969,36 @@ describe('#2323 S5: proposals are the operator’s', () => {
       return { status: response.status, body: await readJson(response) };
     };
 
-    // Deduplicated: the stored record is phone-2's.
-    for (const caller of ['member', 'internal'] as const) {
-      expect(await answer(caller, { kind: 'install', source })).toStrictEqual({
+    // Deduplicated: the stored record is phone-2's. Only Station's agents
+    // (and the operator) may name a host folder; a person asks by git URL
+    // (authority model v2 §4.3), and their duplicate answers the same way.
+    expect(await answer('internal', { kind: 'install', source })).toStrictEqual(
+      {
         status: 200,
         body: {
           success: true,
           deduplicated: true,
           proposal: { id: install.id, status: 'open' },
         },
-      });
-    }
+      },
+    );
+    expect(
+      await answer('member', {
+        kind: 'install',
+        source: 'https://github.com/org/shared-plugin',
+      }),
+    ).toStrictEqual({
+      status: 200,
+      body: {
+        success: true,
+        deduplicated: true,
+        proposal: { id: remoteInstall.id, status: 'open' },
+      },
+    });
+    expect(await answer('member', { kind: 'install', source })).toMatchObject({
+      status: 403,
+      body: { code: 'plugin-source-host-folder' },
+    });
     expect(
       await answer('internal', {
         kind: 'update',

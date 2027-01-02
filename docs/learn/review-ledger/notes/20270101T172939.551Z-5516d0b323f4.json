@@ -1,0 +1,11 @@
+{
+  "revision": "f36547c37a50984546e3e9ced6ad80610edf8091",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Rechecked the interrupted turn on Home and the Chats list before and after a same-home restart. The test still requires a blocked chat, one receipt, preserved partial output and no additional provider calls. These checks continue to support the orchestration and composer recovery guidance.","inputs":["tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Rechecked the interrupted turn on Home and the Chats list before and after a same-home restart. The test still requires a blocked chat, one receipt, preserved partial output and no additional provider calls. These checks continue to support the orchestration and composer recovery guidance.","inputs":["tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the interrupted turn on Home and the Chats list before and after a same-home restart. The test still requires a blocked chat, one receipt, preserved partial output and no additional provider calls. These checks continue to support the orchestration and composer recovery guidance.","inputs":["tests/native-conversation-restart.spec.ts"]}
+  ]
+}

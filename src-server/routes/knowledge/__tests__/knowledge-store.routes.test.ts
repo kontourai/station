@@ -298,7 +298,7 @@ describe('knowledge-store routes', () => {
       const body = await readJson<{ success: boolean; error: string }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
-      expect(body.error).toBe('storeRoot does not exist');
+      expect(body.error).toBe('There is no folder at this path.');
 
       const roots = await store.listRoots();
       expect(roots).toHaveLength(0);
@@ -361,8 +361,7 @@ describe('knowledge-store routes', () => {
       expect(body.success).toBe(true);
       expect(body.data).toEqual({
         ok: false,
-        reason:
-          'storeRoot is an empty directory with no .obsidian/ vault marker',
+        reason: 'This folder is empty. Choose your Obsidian vault.',
       });
     });
 

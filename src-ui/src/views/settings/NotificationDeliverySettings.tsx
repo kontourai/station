@@ -1,8 +1,10 @@
 import { type NotificationUrgency } from '@kontourai/station-contracts/notification';
 import {
   type AgentNotificationLevel,
+  DEFAULT_NOTIFICATION_SURFACE,
   defaultNotificationPreferences,
   type NotificationPreferencesPatch,
+  type NotificationSurfacePreference,
 } from '@kontourai/station-contracts/notification-preferences';
 import {
   useNotificationPreferencesQuery,
@@ -10,10 +12,11 @@ import {
   usePatchNotificationPreferencesMutation,
   useUpdateNotificationPreferencesMutation,
 } from '@kontourai/station-sdk';
-import { Input, Select } from '@kontourai/ui/react';
-import { useId } from 'react';
+import { Select } from '@kontourai/ui/react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ToastSettings } from '../../components/notifications/ToastSettings';
 import {
   ErrorState,
@@ -21,22 +24,28 @@ import {
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../components/state';
+import { TimeField } from '../../components/TimeField';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeReadFailure,
+  describeStationFailure,
+  describeWriteFailure,
+} from '../../utils/stationFailure';
 import { HiddenWarnings } from './HiddenWarnings';
 
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'attention-only', label: 'Requests and failures' },
-  { value: 'off', label: 'Off (inbox only)' },
+  { value: 'off', label: 'Off' },
 ];
 
 const URGENCIES: Array<{ value: NotificationUrgency; label: string }> = [
   { value: 'info', label: 'Everything' },
   { value: 'done', label: 'Finished and above' },
-  { value: 'failed', label: 'Failures and above' },
-  { value: 'attention', label: 'Only when needed' },
+  { value: 'failed', label: 'Requests and failures' },
+  { value: 'attention', label: 'Requests only' },
 ];
 
 const DEFAULT_QUIET_HOURS = {
@@ -55,24 +64,30 @@ function browserTimeZone(): string | undefined {
 }
 
 /**
- * Station-wide delivery preferences (#2586): how far notifications may
- * interrupt beyond the inbox. Every change saves at once as a PATCH of
- * that one field; there is no draft state to lose.
+ * Agent delivery is the Station default. The preview also applies it to
+ * agent pop-ups. Keep the device filter independent of Station reads and
+ * writes, including while a saved document is unavailable.
  */
 export default function NotificationDeliverySettings() {
   const { namespace } = useAuthorityPersistence();
   const inbox = useSurfaceVisibilityFlags().has('notification-inbox');
   return (
     <>
-      {inbox && <ToastSettings />}
-      <NotificationDeliveryPreferences />
+      <fieldset className="settings__notification-sounds">
+        <legend>
+          {inbox ? 'Pop-ups and phone alerts' : 'Notification delivery'}
+        </legend>
+        <NotificationDeliveryPreferences inbox={inbox} />
+        {inbox && <ToastSettings />}
+      </fieldset>
       {namespace && <HiddenWarnings />}
     </>
   );
 }
 
-function NotificationDeliveryPreferences() {
+function NotificationDeliveryPreferences({ inbox }: { inbox: boolean }) {
   const id = useId();
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const preferences = useNotificationPreferencesQuery();
   const update = useUpdateNotificationPreferencesMutation();
   const patch = usePatchNotificationPreferencesMutation();
@@ -92,8 +107,16 @@ function NotificationDeliveryPreferences() {
       'preferences_unreadable';
     return (
       <ErrorState
-        title="Couldn't load the notification delivery settings"
-        description={describeStationFailure(preferences.error).body}
+        title={
+          unreadable && update.error
+            ? "Couldn't reset notification delivery"
+            : "Couldn't load the notification delivery settings"
+        }
+        description={
+          unreadable && update.error
+            ? describeWriteFailure(update.error)
+            : describeReadFailure(preferences.error)
+        }
         action={
           unreadable ? (
             <Button
@@ -119,19 +142,53 @@ function NotificationDeliveryPreferences() {
   const save = (next: NotificationPreferencesPatch) => patch.mutate(next);
   const disabled = patch.isPending || update.isPending;
   const quiet = current.quietHours;
+  const hasOverrides =
+    Object.keys(current.perAgent ?? {}).length > 0 ||
+    Object.keys(current.perProject ?? {}).length > 0;
   const activeDevices = (devices.data ?? []).filter(
     (device) => device.revokedAt === null,
   );
 
+  const failedDevice =
+    devicesOpen &&
+    activeDevices.find(
+      (device) => patch.variables?.perSurface?.[`device:${device.id}`],
+    );
+  const saveFailure = patch.error && (
+    <ErrorState
+      variant="compact"
+      mark="glyph"
+      title={
+        'code' in patch.error && patch.error.code === 'invalid_preferences'
+          ? 'Check the saved settings or update Station.'
+          : describeFailedAction(
+              "Couldn't confirm the change.",
+              describeStationFailure(
+                patch.error,
+                undefined,
+                undefined,
+                undefined,
+                { kind: 'write' },
+              ),
+            )
+      }
+      action={
+        <Button
+          size="sm"
+          pending={preferences.isFetching}
+          onClick={() => {
+            patch.reset();
+            void preferences.refetch();
+          }}
+        >
+          Reload settings
+        </Button>
+      }
+    />
+  );
+
   return (
-    <fieldset
-      className="settings__notification-sounds"
-      data-testid="notification-delivery"
-    >
-      <legend>Notification delivery</legend>
-      <p className="settings__notification-sounds-help">
-        All notifications stay in your inbox.
-      </p>
+    <div data-testid="notification-delivery">
       <div className="settings__notification-delivery">
         <label
           htmlFor={`${id}-agents`}
@@ -140,6 +197,7 @@ function NotificationDeliveryPreferences() {
           <span>Agent notifications</span>
           <Select
             id={`${id}-agents`}
+            aria-describedby={`${id}-agent-help`}
             value={current.agentNotifications}
             disabled={disabled}
             onChange={(event) =>
@@ -156,7 +214,21 @@ function NotificationDeliveryPreferences() {
             ))}
           </Select>
         </label>
+        <p
+          id={`${id}-agent-help`}
+          className="settings__notification-sounds-help"
+        >
+          {current.agentNotifications === 'off'
+            ? 'Off mutes agent alerts by default but keeps notices in your Inbox. Chats and automations can still alert you.'
+            : inbox
+              ? 'The default for agent pop-ups, phone alerts and desktop notifications.'
+              : 'The default for agent alerts on phones and desktops.'}
+          {!inbox && ' In-app pop-ups are separate.'}
+          {hasOverrides &&
+            ' Station checks the agent’s setting first, then the Project’s, then this default.'}
+        </p>
         <Checkbox
+          aria-describedby={quiet ? `${id}-quiet-help` : undefined}
           checked={quiet !== undefined}
           disabled={disabled}
           onChange={(enabled) =>
@@ -171,22 +243,30 @@ function NotificationDeliveryPreferences() {
         </Checkbox>
         {quiet && (
           <>
+            <p
+              id={`${id}-quiet-help`}
+              className="settings__notification-sounds-help"
+            >
+              Quiet hours mute phone and desktop alerts in{' '}
+              {quiet.timeZone ?? 'the Station’s time zone'}. In-app pop-ups stay
+              the same.
+            </p>
             <div className="settings__notification-sounds-grid">
               <label
                 htmlFor={`${id}-start`}
                 className="settings__notification-field"
               >
                 <span>Quiet hours start</span>
-                <Input
+                <TimeField
                   id={`${id}-start`}
-                  type="time"
                   value={quiet.start}
                   disabled={disabled}
-                  onChange={(event) => {
-                    const start = event.currentTarget.value;
-                    if (start && start !== quiet.end)
-                      save({ quietHours: { ...quiet, start } });
-                  }}
+                  refuse={(next) =>
+                    next === quiet.end
+                      ? 'Start and end can’t be the same time.'
+                      : undefined
+                  }
+                  onChange={(start) => save({ quietHours: { start } })}
                 />
               </label>
               <label
@@ -194,16 +274,16 @@ function NotificationDeliveryPreferences() {
                 className="settings__notification-field"
               >
                 <span>Quiet hours end</span>
-                <Input
+                <TimeField
                   id={`${id}-end`}
-                  type="time"
                   value={quiet.end}
                   disabled={disabled}
-                  onChange={(event) => {
-                    const end = event.currentTarget.value;
-                    if (end && end !== quiet.start)
-                      save({ quietHours: { ...quiet, end } });
-                  }}
+                  refuse={(next) =>
+                    next === quiet.start
+                      ? 'Start and end can’t be the same time.'
+                      : undefined
+                  }
+                  onChange={(end) => save({ quietHours: { end } })}
                 />
               </label>
             </div>
@@ -211,7 +291,7 @@ function NotificationDeliveryPreferences() {
               checked={quiet.allowAttention}
               disabled={disabled}
               onChange={(allowAttention) =>
-                save({ quietHours: { ...quiet, allowAttention } })
+                save({ quietHours: { allowAttention } })
               }
             >
               Let urgent requests through during quiet hours
@@ -219,6 +299,7 @@ function NotificationDeliveryPreferences() {
           </>
         )}
       </div>
+      {!failedDevice && saveFailure}
       {deviceFailure && (
         <ReadFailure
           failure={deviceFailure}
@@ -228,59 +309,70 @@ function NotificationDeliveryPreferences() {
       )}
       {activeDevices.length > 0 && (
         <>
-          <p className="settings__notification-sounds-help">
-            Alerts and lock-screen content by device
-          </p>
-          <div className="settings__notification-sounds-grid">
-            {activeDevices.map((device) => {
-              const surface = `device:${device.id}`;
-              const surfacePrefs = current.perSurface[surface] ?? {
-                minUrgency: 'info' as const,
-                hideContent: false,
-              };
-              const setSurface = (next: typeof surfacePrefs) =>
-                save({ perSurface: { [surface]: next } });
-              return (
-                <div key={device.id} className="settings__notification-field">
-                  <span>{device.name}</span>
-                  <Select
-                    aria-label={`${device.name}: interrupt for`}
-                    value={surfacePrefs.minUrgency}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      setSurface({
-                        ...surfacePrefs,
-                        minUrgency: event.currentTarget
-                          .value as NotificationUrgency,
-                      })
-                    }
-                  >
-                    {URGENCIES.map((urgency) => (
-                      <option key={urgency.value} value={urgency.value}>
-                        {urgency.label}
-                      </option>
-                    ))}
-                  </Select>
-                  <Checkbox
-                    checked={surfacePrefs.hideContent}
-                    disabled={disabled}
-                    onChange={(hideContent) =>
-                      setSurface({ ...surfacePrefs, hideContent })
-                    }
-                  >
-                    Hide content on {device.name}
-                  </Checkbox>
-                </div>
-              );
-            })}
-          </div>
+          <DisclosureToggle
+            className="settings__device-alerts"
+            expanded={devicesOpen}
+            onToggle={() => setDevicesOpen(!devicesOpen)}
+            controls={devicesOpen ? `${id}-devices` : undefined}
+          >
+            Device alerts ({activeDevices.length})
+          </DisclosureToggle>
+          {devicesOpen && (
+            <div
+              id={`${id}-devices`}
+              className="settings__notification-delivery"
+            >
+              <p
+                id={`${id}-device-help`}
+                className="settings__notification-sounds-help"
+              >
+                Each device can filter alerts further. Everything keeps mutes
+                and quiet hours in effect.
+              </p>
+              {activeDevices.map((device) => {
+                const surface = `device:${device.id}`;
+                const surfacePrefs =
+                  current.perSurface[surface] ?? DEFAULT_NOTIFICATION_SURFACE;
+                const setSurface = (
+                  next: Partial<NotificationSurfacePreference>,
+                ) => save({ perSurface: { [surface]: next } });
+                return (
+                  <div key={device.id} className="settings__notification-field">
+                    <span>{device.name}</span>
+                    <Select
+                      aria-label={`${device.name}: interrupt for`}
+                      aria-describedby={`${id}-device-help`}
+                      value={surfacePrefs.minUrgency}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setSurface({
+                          minUrgency: event.currentTarget
+                            .value as NotificationUrgency,
+                        })
+                      }
+                    >
+                      {URGENCIES.map((urgency) => (
+                        <option key={urgency.value} value={urgency.value}>
+                          {urgency.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <Checkbox
+                      checked={surfacePrefs.hideContent}
+                      disabled={disabled}
+                      onChange={(hideContent) => setSurface({ hideContent })}
+                    >
+                      Hide content on the lock screen{' '}
+                      <span className="sr-only">for {device.name}</span>
+                    </Checkbox>
+                    {device === failedDevice && saveFailure}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
-      {(patch.error ?? update.error) && (
-        <div className="settings__notif-error" role="alert">
-          {describeStationFailure(patch.error ?? update.error).body}
-        </div>
-      )}
-    </fieldset>
+    </div>
   );
 }

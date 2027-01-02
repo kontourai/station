@@ -17,9 +17,8 @@
   border-radius: var(--k-radius-control);
   background: var(--k-panel);
   color: var(--k-text);
-  padding-block: var(--k-space-2);
+  padding: var(--k-space-2);
   font: inherit;
-  font-size: var(--st-field-size, var(--st-body));
 }
 
 /* A member's controls (a labelled role picker and up to two buttons) are
@@ -35,16 +34,18 @@
   padding-left: 0;
 }
 
-.project-access__actions .button {
+.project-access__history.disclosure-toggle {
   min-height: 44px;
+  justify-self: start;
 }
 
 .project-access__member {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--k-space-3);
-  padding-block: var(--k-space-2);
+  padding-block: var(--k-space-3);
   border-bottom: var(--k-border-thin) solid var(--k-line);
 }
 .project-access__member > div {
@@ -56,10 +57,42 @@
   min-height: 44px;
 }
 .project-access__member p {
-  text-wrap: balance;
   margin-block: var(--k-space-1);
-  font-size: var(--k-text-sm);
+}
+
+/* What a removal leaves open, inside its question. */
+.project-access__open-links {
+  display: grid;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-3);
+}
+.project-access__open-links p,
+.project-access__open-links ul {
+  margin: 0;
+  padding: 0;
+}
+.project-access__open-links ul {
+  display: grid;
+  gap: var(--k-space-2);
+  list-style: none;
+}
+.project-access__open-links li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.project-access__open-links li svg {
+  flex: none;
   color: var(--k-text-muted);
+}
+.project-access__open-links li > span {
+  display: grid;
+}
+.project-access__open-links li > span > span {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 /* A refused enable, invite or member change, in words. Without this the
@@ -71,6 +104,9 @@
 }
 
 .project-access__journey {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--k-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -78,19 +114,19 @@
 
 .project-access__journey li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--k-space-2);
 }
 .project-access__journey svg {
   flex: none;
-  color: var(--st-accent);
-  box-sizing: content-box;
-  padding: var(--k-space-2);
-  background: color-mix(in srgb, var(--st-accent) 9%, transparent);
-  border-radius: var(--k-radius-md);
+  color: var(--k-text-muted);
+}
+.project-access__hint {
+  margin: 0;
 }
 
-.project-access__journey span {
+.project-access__journey span,
+.project-access__hint {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -99,16 +135,13 @@
   min-height: 44px;
 }
 
-/* The invitation steps start at the section inset; keep the title on the
-   same edge. */
-.project-access {
-  --page-section-header-inset: var(--page-section-inset);
-}
-
-.project-access > .page-section__body {
-  container-type: inline-size;
+.project-access .page-section__body {
   display: grid;
   gap: var(--k-space-4);
+}
+
+.project-access .page-section__body > h3 {
+  margin: 0;
 }
 
 .project-access__setup-actions {
@@ -122,7 +155,8 @@
   display: grid;
   gap: var(--k-space-3);
 }
-.project-access__enable p {
+.project-access__enable p,
+.project-access__local p {
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -133,36 +167,24 @@
   justify-self: end;
   min-height: 44px;
 }
-.project-access__approval {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--k-space-2) var(--k-space-4);
-}
-.project-access__approval .project-access__setup-actions {
-  margin-inline-start: auto;
-}
 .project-access__local {
-  flex-wrap: wrap;
-}
-.project-access__local .page-row__aside {
-  margin-inline-start: auto;
-}
-.project-access__local .page-row__control {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  padding: var(--k-space-3);
+  background: var(--st-sunken);
+  border-radius: var(--k-radius-control);
 }
-.project-access__local .button {
+.project-access__local > div {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.project-access__local > .button {
+  margin-inline-start: auto;
   min-height: 44px;
 }
-
-.project-access__history {
-  min-block-size: 44px;
-  color: var(--k-text-muted);
-}
-.project-access__requests .button {
-  min-block-size: 44px;
-}
-.project-access__requests svg {
-  color: var(--st-accent);
+.invite-flow__address .project-access__local {
+  padding: 0;
+  background: transparent;
 }

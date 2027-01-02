@@ -51,7 +51,12 @@ describe('#3284 MCP elicitation callback', () => {
       params: PARAMS,
     });
     expect(injected).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(MCP_ELICITATION_TIMEOUT_MS + 1);
+    expect(MCP_ELICITATION_TIMEOUT_MS).toBe(3_600_000);
+    const settled = vi.fn();
+    void answer.then(settled);
+    await vi.advanceTimersByTimeAsync(3_599_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
     await expect(answer).resolves.toEqual({ action: 'cancel' });
   });
 

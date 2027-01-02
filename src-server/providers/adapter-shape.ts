@@ -4,6 +4,7 @@ import {
   parseEngineConnectionId,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
+import type { ChatAttachmentKind } from '@kontourai/station-contracts/chat-attachment';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import type { ConnectionRecoveryCapability } from '@kontourai/station-contracts/connection-recovery';
@@ -16,7 +17,8 @@ import type {
   SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import type { RelayPreEffectRefusalCode } from '@kontourai/station-contracts/model-provider-ambiguous';
+import type { EngineCopyStays } from '@kontourai/station-contracts/orchestration';
 import type {
   EngineApprovalDecisions,
   EngineId,
@@ -108,13 +110,12 @@ export class SendTurnRefusedError extends Error {
 }
 
 export class RelayedTurnRefusedError extends SendTurnRefusedError {
-  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
-
   constructor(
     message: string,
+    readonly code: RelayPreEffectRefusalCode,
     readonly finishAfterSettlement: (settled: boolean) => void,
   ) {
-    super(message, 'model_unavailable');
+    super(message, PROVIDER_FAILURE_KINDS[code]);
     this.name = 'RelayedTurnRefusedError';
   }
 }
@@ -143,7 +144,10 @@ export class ApprovalGovernanceRefusedError extends SendTurnRefusedError {
 export class AttachmentInputUnsupportedError extends SendTurnRefusedError {
   readonly code = ATTACHMENT_INPUT_UNSUPPORTED_CODE;
 
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly unsupportedAttachmentKinds?: ChatAttachmentKind[],
+  ) {
     super(message, 'input_unsupported');
     this.name = 'AttachmentInputUnsupportedError';
   }
@@ -274,11 +278,10 @@ export class ProviderSessionStartFailedError extends SendTurnRefusedError {
 
 export class ClientTurnInputConflictError extends SendTurnRefusedError {
   readonly code = CLIENT_TURN_INPUT_CONFLICT_CODE;
-  constructor() {
-    super(
-      'This client turn key already names a different submitted input.',
-      'conflict',
-    );
+  constructor(
+    message = 'This client turn key already names a different submitted input.',
+  ) {
+    super(message, 'conflict');
     this.name = 'ClientTurnInputConflictError';
   }
 }
@@ -555,6 +558,20 @@ export type SessionEngineModeResult =
     }
   | { state: 'indeterminate' };
 
+/** What proves that an engine's conversation is Station's to delete. */
+export interface OwnNativeSession {
+  /** When Station's chat began. An older conversation is never Station's. */
+  startedAt: string;
+  /**
+   * The ids Station gave the messages it sent there. The engine writes each
+   * message down under its id, so one with any other was typed in the engine's
+   * own app, and that makes the copy a person's.
+   */
+  sentMessageIds: readonly string[];
+  /** Where the engine ran, which is how it finds its own copy. */
+  cwd?: string;
+}
+
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
   readonly coordinatorToolsRefresh?: true;
@@ -600,6 +617,22 @@ export interface ProviderAdapterShape {
     recovery?: ProviderDiscardSessionRecovery,
   ): Promise<void>;
   /**
+   * Delete the engine's own copy of a conversation, by the engine's id for it.
+   * Only for one Station started and a person deleted. Absent: the engine
+   * offers no way. `not-found`: none where the engine's own tools look, which
+   * is not a promise that there is none. `not-ours`: it may have been there
+   * before Station's chat, or a person went on with it elsewhere, so it stays.
+   */
+  deleteNativeSession?(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<'deleted' | 'not-found' | 'not-ours'>;
+  /** Why `deleteNativeSession` would leave that copy, or nothing. Reads only. */
+  nativeSessionStays?(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<EngineCopyStays | undefined>;
+  /**
    * Wait until the thread's session can take a turn, for an adapter whose
    * session becomes visible before its engine start finishes. Orchestration
    * awaits this BEFORE taking the thread's turn-start claim, so a long start
@@ -624,6 +657,12 @@ export interface ProviderAdapterShape {
     modelOptions: Record<string, unknown> | undefined,
   ): boolean;
   sendTurn(input: ProviderSendTurnInput): Promise<ProviderTurnStartResult>;
+  /** Only an exact dispatch still waiting before preparation can be cancelled here. */
+  cancelPendingAdmission?(
+    threadId: string,
+    clientTurnId: string,
+    turnId?: string,
+  ): boolean;
   interruptTurn(
     threadId: string,
     turnId?: string,
@@ -809,6 +848,12 @@ export interface ProviderAdapterShape {
    */
   earlyParkRefusal?(threadId: string): string | undefined;
   stopAll(): Promise<void>;
+  /**
+   * #6858: Station is shutting down and will stop sessions in more than one
+   * step, all within the few seconds its launcher allows. Engine stops from
+   * here on share a grace counted from this call, with a short minimum.
+   */
+  beginShutdown?(): void;
   /** Implementations must settle pending reads when the signal is aborted. */
   streamEvents(
     options?: AsyncEventStreamOptions<CanonicalRuntimeEvent>,
@@ -819,6 +864,8 @@ export interface ProviderAdapterShape {
    * says which saved model provider a Session's stepped run is bound to.
    */
   configureSteppedModelProvider?(resolver: SteppedModelProviderResolver): void;
+  /** The person just signed in: an answer from before is not reused. */
+  forgetSignInAnswer?(): void;
   getPrerequisites?(options?: {
     signal?: AbortSignal;
     /**
@@ -876,6 +923,8 @@ export interface ProviderAdapterShape {
        * request where the live session declared one. Absent: prompt text.
        */
       route?: EngineCommandRoute;
+      /** The engine connections that list it, where one adapter runs several. */
+      connectionIds?: string[];
     }>
   >;
   listModels?(options?: { signal?: AbortSignal; maxEntries?: number }): Promise<

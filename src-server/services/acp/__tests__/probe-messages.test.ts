@@ -4,7 +4,7 @@ import { engineFacingProbeMessage } from '../probe-messages.js';
 
 /**
  * The reason a check failed is shown to people (setup dialog, engine card,
- * Retry check). It names the engine, says what happened in plain words, and
+ * Connect again). It names the engine, says what happened in plain words, and
  * never says "ACP".
  */
 const engine = { name: 'Kiro CLI', command: 'kiro-cli' };

@@ -1,0 +1,75 @@
+{
+  "revision": "5f48d8e17c74610f85cf7354f263bb828bb6cfbe",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the added child request wait against useChatDockOverlays and its tests: it waits only while the Session list is pending, opens the record after a failed read, and is dropped when another chat is chosen. The Session Goal section still matches the hooks and the control.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock now tells the overlay hook that the Session list is still loading, and drops a held child request when the reader picks another chat. Checked what each citing page says about the dock: layout, composer, placement, shortcuts and settings are untouched. The parent breadcrumb, Back and Escape behave as described.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A child link naming an earlier Session waits for the Session list before opening, so Back returns to the working chat. The guide's Parent chat / Subagent description now also holds on a cold load, and the module map names no changed owner.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A child link naming an earlier Session waits for the Session list before opening, so Back returns to the working chat. The guide's Parent chat / Subagent description now also holds on a cold load, and the module map names no changed owner.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"New cases cover the wait, a failed or unrelated list, an ambiguous match, a replaced request and a chat chosen meanwhile. They support the existing description of returning to the parent chat.","inputs":["src-ui/src/components/chat-dock/__tests__/useChatDockOverlays.child-intents.test.tsx"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Added a held Session list case and shared the Back assertions. The child transcript seed and its missing tool text are unchanged, so the captions about unavailable text still describe these images.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Added a held Session list case and shared the Back assertions. The child transcript seed and its missing tool text are unchanged, so the captions about unavailable text still describe these images.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Added a held Session list case and shared the Back assertions. The child transcript seed and its missing tool text are unchanged, so the captions about unavailable text still describe these images.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Added a held Session list case and shared the Back assertions. The child transcript seed and its missing tool text are unchanged, so the captions about unavailable text still describe these images.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added a held Session list case and shared the Back assertions. The child transcript seed and its missing tool text are unchanged, so the captions about unavailable text still describe these images.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The shared Project fixture now answers the layouts read and asserts that Home resolved behind the dialog. Scene names, capture settings, motion handling and event names cited here are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The shared Project fixture now answers the layouts read and asserts that Home resolved behind the dialog. Scene names, capture settings, motion handling and event names cited here are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The shared Project fixture now answers the layouts read and asserts that Home resolved behind the dialog. Scene names, capture settings, motion handling and event names cited here are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The shared Project fixture now answers the layouts read and asserts that Home resolved behind the dialog. Scene names, capture settings, motion handling and event names cited here are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked supported operations, optional accounting, the hidden budget input and the refresh-before-retry rule. All still hold. The editor now stays open while the Goal is read again. The comparison images show the layout at their captured revision, before the heading, status chip and button row were respaced.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]}
+  ]
+}

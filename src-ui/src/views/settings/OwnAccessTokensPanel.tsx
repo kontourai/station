@@ -14,13 +14,14 @@ import './PeopleSection.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 /**
- * #3557: "Your access tokens", for a paired device tied to a person.
+ * #3557: "Your access tokens", for a paired device tied to a person, and for
+ * the owner's own devices.
  *
- * Only such a device may manage its person's tokens; the route answers
- * anything else (the operator credential, the desktop's local grant, a device
- * tied to no one) `403 person_device_required`, and this panel then renders
- * nothing — it is not for them, which is not an error. The operator manages
- * anyone's tokens from Settings › People instead.
+ * Only such a device may manage its owner's tokens; the route answers anything
+ * else (the operator credential, another Station, a device nobody answered
+ * for) `403 person_device_required`, and this panel then renders nothing — it
+ * is not for them, which is not an error. The operator manages anyone's tokens
+ * from Settings › People instead.
  *
  * Whether the person is tied by an ACCOUNT (and so cannot hold tokens) is not
  * something this route tells the caller, so "+ New" is offered and the

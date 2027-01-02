@@ -17,6 +17,11 @@ identity contract, not proof of every installer, shared-resource or physical
 update journey. This guide describes source wiring; inspect exact provider and
 device receipts for current availability.
 
+Nightly is due to become a channel of the one Station app, and the separate
+Station Nightly app will then retire. That work has not shipped; this guide
+describes how Nightly works now. See
+[Nightly is a channel](../decisions/nightly-is-a-channel.md).
+
 ## Android nightly (Play internal testing)
 
 `.github/workflows/nightly.yml` builds and publishes the Android nightly.
@@ -97,9 +102,9 @@ non-allocation version shapes remain visible unchanged.
 A manual `source_sha` may only echo the current workflow event SHA. It cannot
 select an older Stable/TestFlight candidate. Native staging needs the successful exact-SHA source usability gate; promotion
 requires that gate and completed staging. Full regression runs independently.
-The gate accepts the merge queue's passing `fast-checks statics` run on the
-same exact SHA instead of repeating it, and runs its own checks otherwise; the
-run's notice and job summary name the accepted run (see
+The gate can reuse passing static checks and browser journeys from the same
+CI attempt on the exact source SHA. Without that evidence it runs its own
+checks. The notice and job summary name the accepted run (see
 [testing](testing.md#default-implementation-loop)).
 
 **Signing and upload.** `nightly-native-stage.yml` authenticates through Google
@@ -128,13 +133,117 @@ provider outcomes retain their own status; a failed overall run can already have
 published a subset. See the [cohort and recovery contract](native-releases.md#native-nightly-cohort)
 before retrying or changing a marker.
 
-The protected verifier runs on a hosted macOS runner. When GitHub never gives
-it one, it cancels the job after about 15 minutes ("The job was not acquired by
+The desktop publisher, the TestFlight upload and the protected verifier run on
+hosted Linux runners, because a hosted Mac is not always available and none of
+them needs one. The Mac and iOS builds still do. When GitHub never gives the
+verifier a runner, it cancels the job after about 15 minutes ("The job was not acquired by
 Runner of type hosted even after multiple attempts"), with the cohort already
 public. The same run then starts one second verifier attempt and records the
 ledger and marker from it if it verifies. A run whose verifier never ran in
 either attempt has a [manual finalize path](native-releases.md#when-the-verifier-gets-no-runner)
 that is only safe within a day of staging.
+
+### Retry after GitHub never started a job
+
+The desktop macOS build asks GitHub for a hosted Mac up to three times in
+the same Nightly. GitHub usually gives up after about 15 minutes per request,
+so three misses take about 45 minutes plus the time to check the job records.
+Before asking again, staging requires a cancelled job in this run attempt with
+no runner and no steps. Signing and notarization run at most once. iOS waits
+for the last request. A recovered build can publish only with the verified
+plan for this run and successful platform builds and desktop assembly.
+
+The initial iOS package and each portable Mac archive can get one replacement
+runner in the same run. The check matches the cancelled job to the reserved
+version, source, run and runner label. Any runner assignment, step or start
+marker rules out a replacement. A missing Intel archive leaves the Apple
+silicon archive alone, and vice versa. The replacements use the original
+build checks. The iOS job only stages the package. Publication still requires
+the original security and delivery checks. If a second request also goes
+unanswered, the affected publication stops.
+
+If those three desktop requests go unanswered and the other builds succeeded, the
+CLI ship in the ledger and What's new says “Command line only; no app this
+time: GitHub had no Mac”. A build failure gets its own explanation. A later
+app ship at the same commit clears the message in What's new. After a failed
+Nightly with a passing source gate, the next schedule can try the same source
+under the existing recovery limit (at most two failed producers), even when
+the only new commit records the CLI. The old version stays reserved.
+
+For other native jobs that GitHub never started, a Nightly with no other
+failure can get one run-wide retry. A lost desktop Mac, iOS package or
+portable Mac request rules this out even when its replacement succeeded.
+The last job of the run, **Decide on a retry**, writes one line in the run's summary saying why it retries or not
+([the rule](../../scripts/nightly-retry.mjs)); Main: Health then asks GitHub to
+rerun the lost jobs of that same run. GitHub also repeats every job that depends
+on them:
+
+- The security scan runs again, so publishers get a decision for the new
+  attempt. The check itself is unchanged.
+- The server is not built again when the first attempt published it. The run
+  first confirms that the published version has this source, a valid signature
+  and the archives its manifest names, and stops with an error otherwise.
+
+There is no run-wide retry after a job really failed, after a person cancelled
+the run, or for a second attempt. A run whose source gate did not pass started no build,
+so it makes no decision either. A lost server or publishing job alone cannot
+trigger a run-wide retry.
+
+**Decide on a retry** runs after every other Nightly on `main`, and a quiet one
+reads `Not retried: no job was lost.` It decides from each job's own conclusion
+in the jobs API, not from what the jobs that call other workflows report. For a
+build GitHub never started, those can report neither a failure nor a
+cancellation, as they did on 2026-12-25, so the summary records what they
+concluded above the decision.
+
+To pause these retries together with the
+[merge queue's iOS retries](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow), set the
+repository variable `STATION_RETRY_PAUSED` to any value, and delete it to
+resume. To see how retries end, list the runs with a second attempt and open
+their summaries:
+
+```sh
+gh run list --repo kontourai/station --workflow nightly.yml --limit 200 \
+  --json attempt,conclusion,createdAt,url --jq '.[] | select(.attempt > 1)'
+```
+
+### When checkout stalls
+
+Nightly allows 35 minutes for the full-history checkouts that build Android,
+macOS, Linux and Windows. Successful checkouts have taken
+[28 minutes 50 seconds on Android](https://github.com/kontourai/station/actions/runs/52029003497/job/160895217761)
+and [24 minutes 30 seconds on Windows](https://github.com/kontourai/station/actions/runs/52041594201/job/160911332236).
+Every other checkout gets five minutes. Git aborts an HTTP transfer that
+stays below one byte per second for a minute so the action can retry within
+the step limit. A trickling download can still exceed five minutes and
+require a rerun, as the [397-second shallow fetch to read the reserved Nightly version](https://github.com/kontourai/station/actions/runs/51935722478/job/160591003860)
+would under this limit.
+
+On both the first attempt and a rerun, the native dependency scan fetches
+the full default-branch history to verify the trusted policy revision. If
+that checkout fails, the scan lacks a verified policy. Treat this as an
+unfinished scan even if the candidate checkout succeeded.
+
+### Blocked by a security decision
+
+Nightly publishers check a [dependency security decision](dependency-security.md#nightly-publication)
+for the exact source. By default a bad decision only adds a warning. When
+`STATION_NIGHTLY_SECURITY_GATE` is `enforce`, it stops the publisher:
+
+1. Open the `native-advisory` and `release-advisory` artifacts for the run to
+   see whether a scan found something or could not finish.
+2. Check which publishers already succeeded. A decision can expire partway
+   through a slow run, and stopping one publisher does not undo another.
+3. For a finding, land the dependency fix and let the next Nightly publish it,
+   or request an [emergency exception](dependency-security.md#nightly-publication).
+   Nightly stops retrying a source after three failed runs; from then on, add
+   `rebuild_index` to the dispatch.
+4. For an unfinished or expired scan, dispatch Nightly again. **Re-run failed
+   jobs** scans again only when it repeats a native build. Otherwise it keeps the
+   old decision, which the new attempt refuses.
+
+Recovering an npm receipt for a CLI version that was already published does not
+need a new decision.
 
 ## Portable server nightly
 
@@ -155,6 +264,16 @@ publish versioned `vX.Y.Z-nightly.YYYYMMDDNN` releases and replace the rolling
 `portable-nightly` manifest (as read on 2026-10-12, the newest was
 `v0.1.11-nightly.247504`). Without the gate, or on a direct dispatch, the run
 stops after the dry run and uploads only short-lived run artifacts.
+
+The caller reads the reserved version code from the plan artifact of the same
+run (`nightly-cohort-plan-<run id>`), in its `native-reservation` job, and
+checks that the plan names this source and run. It does not use the native
+stage's outputs, because those can arrive empty when GitHub could not start one
+of that stage's jobs, even though planning succeeded. So a macOS or iOS build
+that failed, or that GitHub never gave a Mac, does not hold the server back.
+Cancelling the run still does. The publish job checks the run's
+[dependency security decision](dependency-security.md#nightly-publication)
+as before.
 
 This is the platform-array schema v2 manifest. On macOS and Linux, `install.sh`
 selects the host's archive, verifies its signed size and digest, and installs
@@ -179,7 +298,7 @@ $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontoura
 The installer is not otherwise part of the signed release. Each versioned
 release also carries the `install.sh` and `install.ps1` of its source SHA,
 which the publish job reads back byte for byte. See the
-[archive install contract](release-channel-ports.md#prebuilt-archives-and-source-releases).
+[archive install contract](release-channel-ports.md#prebuilt-archives).
 
 The `publish` job is the only one with `contents: write` and the only one that
 reads the Nightly signing secret. Planning uses the run's read-only GitHub
@@ -284,6 +403,21 @@ The hosted cohort stages notarized macOS artifacts and publishes a rolling
 GitHub prerelease with a signed updater feed. A locally certificate-signed build
 does not acquire that publication or notarization receipt.
 
+**The finished app's server is started once.** After the upload, the macOS
+build unpacks its own updater archive and runs
+[packaged-server-start.mjs](../../scripts/packaged-server-start.mjs): the
+server alone, with the Node inside the app, an empty home and free ports. It
+must answer its public handshake. A failure stops nothing that is being
+published; the job **The Mac app's server starts** turns the Nightly red and
+names the reason in the last step of the macOS build. When a later Mac took over,
+GitHub may lose that report; the job then says so in a warning, and the step
+itself has the answer. It does not open the app itself. To try it on an app you
+have:
+
+```bash
+node scripts/packaged-server-start.mjs path/to/app.tar.gz
+```
+
 ## Update checks in Settings: source check vs release check
 
 The sidebar's **Updates** control opens one panel for the desktop app and the
@@ -352,7 +486,7 @@ releases on GitHub** reaches older entries. Rolling release pointers are not
 presented as a particular historical version. Missing notes, network errors,
 and retry actions remain separate from the update controls.
 
-After an installed app version increases, **Updated to Station …** opens once
+After an installed app version increases, **Station updated to …** opens once
 on that device. The first observed installation records a baseline without a
 popup; downgrades and repeated launches do not show one. **Show changelog after
 updates** is enabled by default and can be changed in that dialog, Updates, or
@@ -641,6 +775,18 @@ npm run dependencies:ci
 That example number is a local test identity. Hosted releases consume the
 reserved `plan-cohort.outputs.bundle_version`. Generated output from a prior
 build must be retained separately before another build uses the same worktree.
+
+**The installed app is started twice.** After the native builds, the job **The
+installed Windows app** installs the setup file on a fresh GitHub machine and
+runs a scene from
+[desktop-scenes/windows](../../scripts/desktop-scenes/windows/start-twice.ps1):
+start, wait until the server answers and the app is signed in to its own
+Station, close the window, end Station, start again. Pictures, the app's log
+and the red step's name are kept with the run. "Signed in" is what the app
+writes to its log once it has proven the identity of its server; whether the
+page then asks for anything else only the pictures show. A failure turns the
+Nightly red and stops nothing that is being published. A further scene is one
+more script and its name in the job's list.
 
 Windows publisher signing is optional for Nightly. It can use Tauri's `signCommand` through the protected
 `WINDOWS_SIGN_COMMAND` variable, with the signing tool and its credentials

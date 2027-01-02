@@ -2,12 +2,13 @@
  * @vitest-environment jsdom
  *
  * The Engines page: its groups, the rows in them, and the actions on a row
- * (Add a found engine, Retry check). The grouping rule has its own test
+ * (Add a found engine, Connect again). The grouping rule has its own test
  * (`engine-rows.test.ts`); this one proves the page draws it.
  */
 
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
   detected: [] as unknown[],
   unregistered: [] as unknown[],
   acp: [] as unknown[],
+  failedRead: '' as string,
   accounts: {} as Record<string, unknown>,
   usage: {} as Record<string, unknown>,
   defaultId: undefined as string | undefined,
@@ -37,17 +39,21 @@ const state = vi.hoisted(() => ({
 const refetchEngines = vi.fn();
 const reconnect = vi.fn();
 const recheck = vi.fn();
+const check = vi.fn();
+const CHECKED = '2026-12-01T10:00:00.000Z';
 const addEngine = vi.fn();
 
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ navigate }),
+}));
+const operatorScope = vi.hoisted(() => ({
+  apiBase: 'https://station.example.test',
+  authorityKey: 'k',
+  isCurrent: () => true,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'https://station.example.test',
-    authorityKey: 'k',
-    isCurrent: () => true,
-  }),
+  useHostRequestAuthorityScope: () => operatorScope,
 }));
 vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({
@@ -95,6 +101,12 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     isPending: false,
     isError: false,
   }),
+  useSmokeAgentConnectionMutation: () => ({
+    mutate: check,
+    isPending: false,
+    isError: false,
+  }),
+  useMaterializeEngineAgentMutation: () => ({ mutate: vi.fn() }),
   useConnectAndMaterializeEngineMutation: () => ({
     mutate: (id: string, options?: { onError?: (error: Error) => void }) => {
       addEngine(id);
@@ -102,21 +114,29 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     },
   }),
 }));
+vi.mock('../../../components/engine-sign-in/ChatSignIn', () => ({
+  ChatSignIn: ({ engineId }: { engineId: string }) => (
+    <div role="dialog" aria-label={`Signing in to ${engineId}`} />
+  ),
+}));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
+  EngineAccountRequestError: class extends Error {},
   useEngineAccountsQuery: (id: string) => ({
     data: state.accounts[id],
+    isError: state.failedRead === 'accounts',
     isLoading: false,
-    isSuccess: id in state.accounts,
+    isSuccess: id in state.accounts && state.failedRead !== 'accounts',
   }),
   useEngineAccountUsageQuery: (id: string) => ({
     data: state.usage[id],
+    isError: state.failedRead === 'usage',
     isLoading: false,
   }),
 }));
 
 import { EnginesPage } from '../EnginesPage';
 
-const API = 'https://station.example.test';
+const API = operatorScope.apiBase;
 
 function render(element: ReactElement) {
   const queryClient = new QueryClient({
@@ -128,6 +148,7 @@ function render(element: ReactElement) {
 }
 
 afterEach(() => {
+  setClientCredentialResolver(undefined);
   _setApiBase('');
   vi.unstubAllGlobals();
 });
@@ -190,10 +211,16 @@ function group(name: string) {
 
 describe('EnginesPage', () => {
   beforeEach(() => {
+    _setApiBase(API);
+    setClientCredentialResolver(() => ({
+      origin: API,
+      requestAuthority: operatorScope,
+    }));
     navigate.mockReset();
     refetchEngines.mockReset();
     reconnect.mockReset();
     recheck.mockReset();
+    check.mockReset();
     addEngine.mockReset();
     Object.assign(state, {
       engines: [CLAUDE, OPENCODE],
@@ -203,6 +230,7 @@ describe('EnginesPage', () => {
       detected: [FOUND],
       unregistered: [],
       acp: [],
+      failedRead: '',
       accounts: {
         claude: {
           activeProfileRef: 'personal',
@@ -219,7 +247,14 @@ describe('EnginesPage', () => {
       usage: {
         claude: {
           status: 'ok',
-          windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 38 }],
+          windows: [
+            {
+              id: 'weekly',
+              scope: 'account',
+              label: 'Weekly limit',
+              usedPercent: 38,
+            },
+          ],
         },
       },
       defaultId: 'claude',
@@ -244,26 +279,23 @@ describe('EnginesPage', () => {
   ])(
     'the $name switch saves exactly once through its owner',
     async ({ id, name, route, acp }) => {
-      _setApiBase(API);
       if (acp) state.acp = [{ id }];
       const loaded = acp ? OPENCODE : CLAUDE;
-      const fetch = vi.fn(async () =>
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
         Response.json({ success: true, data: { ...loaded, enabled: false } }),
       );
       vi.stubGlobal('fetch', fetch);
       const { rerender } = render(<EnginesPage />);
       fireEvent.click(screen.getByRole('switch', { name: `${name} on` }));
       await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-      const [[url, options]] = fetch.mock.calls as unknown as [
-        [string, RequestInit],
-      ];
+      const [[url, options]] = fetch.mock.calls;
       expect(url).toBe(API + route);
-      expect(options.method).toBe('PUT');
-      expect(JSON.parse(String(options.body))).toMatchObject({
+      expect(options?.method).toBe('PUT');
+      expect(JSON.parse(String(options?.body))).toMatchObject({
         enabled: false,
       });
       if (acp)
-        expect(JSON.parse(String(options.body))).toEqual({ enabled: false });
+        expect(JSON.parse(String(options?.body))).toEqual({ enabled: false });
       state.engines = [{ ...loaded, enabled: false, status: 'disabled' }];
       rerender(
         <QueryClientProvider client={new QueryClient()}>
@@ -278,26 +310,45 @@ describe('EnginesPage', () => {
   );
 
   test('a refused switch reports the error and preserves the saved setting', async () => {
-    _setApiBase(API);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json(
-          { success: false, error: 'The engine could not be saved.' },
-          { status: 400 },
-        ),
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json(
+        { success: false, error: 'The engine could not be saved.' },
+        { status: 400 },
       ),
     );
+    vi.stubGlobal('fetch', fetch);
     render(<EnginesPage />);
     const toggle = screen.getByRole('switch', { name: 'Claude Code on' });
     fireEvent.click(toggle);
     expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
+  test.each(['Missing library', undefined])(
+    'keeps the check status alongside the last chat start and shows only the supplied details (%s)',
+    (detail) => {
+      state.acp = [
+        {
+          id: 'opencode',
+          lastChatStartFailure: { at: '2026-12-27T09:15:00Z', detail },
+        },
+      ];
+      render(<EnginesPage />);
+      expect(screen.getByText(/Last chat start failed/)).toBeTruthy();
+      expect(screen.getByText('Not checked')).toBeTruthy();
+      if (detail) {
+        fireEvent.click(screen.getByText('Details'));
+        expect(screen.getByText(detail).closest('details')?.open).toBe(true);
+      } else expect(screen.queryByText('Details')).toBeNull();
+    },
+  );
   test('lists engines in their groups, so only a checked sign-in reads as able to run', () => {
     render(<EnginesPage />);
     const running = group('What can run now');
+    expect(
+      within(running).getByText('Checked and ready for chats'),
+    ).toBeTruthy();
     expect(within(running).getByText('Claude Code')).toBeTruthy();
     expect(within(running).queryByText('OpenCode')).toBeNull();
     const unchecked = group('Installed, sign-in not checked');
@@ -328,6 +379,43 @@ describe('EnginesPage', () => {
     );
   });
 
+  test.each(['accounts', 'usage'])(
+    'a failed %s refresh cannot present a cached allowance',
+    (read) => {
+      state.failedRead = read;
+      render(<EnginesPage />);
+      expect(screen.queryByText(/% left/)).toBeNull();
+      if (read === 'accounts')
+        expect(screen.queryByText(/Personal Max/)).toBeNull();
+    },
+  );
+
+  test('a missing active profile never borrows the first account or its allowance', () => {
+    state.accounts.claude = {
+      activeProfileRef: 'missing',
+      accounts: [{ ref: 'personal', label: 'Personal Max' }],
+    };
+    render(<EnginesPage />);
+    expect(screen.queryByText(/Personal Max/)).toBeNull();
+    expect(screen.queryByText(/% left/)).toBeNull();
+  });
+
+  test('an exhausted reported window shows zero left', () => {
+    state.usage.claude = {
+      status: 'ok',
+      windows: [
+        {
+          id: 'weekly',
+          scope: 'account',
+          label: 'Weekly limit',
+          usedPercent: 100,
+        },
+      ],
+    };
+    render(<EnginesPage />);
+    expect(screen.getByText('0% left')).toBeTruthy();
+  });
+
   test('an engine with no readable allowance shows no meter', () => {
     state.usage = {};
     render(<EnginesPage />);
@@ -348,29 +436,61 @@ describe('EnginesPage', () => {
     expect(screen.getByText(/Kiro CLI couldn't be added\./)).toBeTruthy();
   });
 
-  test('an engine that needs attention gives its reason, Retry check and See why', () => {
+  const CODEX_LOGIN = {
+    id: 'codex-auth',
+    name: 'codex-auth',
+    description: 'Codex login',
+    category: 'required' as const,
+  };
+
+  test.each([
+    ['never signed in', 'missing' as const, {}],
+    ['a refused sign-in', 'installed' as const, { signInRefused: true }],
+  ])('%s: the row signs in, and offers no check', async (_, status, config) => {
     state.engines = [
       CLAUDE,
       engine('codex', 'Codex', {
         status: 'error',
-        prerequisites: [
-          {
-            id: 'codex-auth',
-            name: 'codex-auth',
-            description: 'Codex login',
-            status: 'missing',
-            category: 'required',
-          },
-        ],
+        prerequisites: [{ ...CODEX_LOGIN, status }],
+        config,
+      }),
+    ];
+    render(<EnginesPage />);
+    expect(screen.queryByRole('button', { name: /Connect again/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+    await screen.findByRole('dialog', { name: 'Signing in to codex' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('a person who may not sign the engine in gets no Sign in', () => {
+    state.accounts = { codex: { allowed: { signIn: false } } };
+    state.engines = [
+      engine('codex', 'Codex', {
+        status: 'error',
+        prerequisites: [{ ...CODEX_LOGIN, status: 'missing' }],
+      }),
+    ];
+    render(<EnginesPage />);
+    expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'See why, Codex' })).toBeTruthy();
+  });
+
+  test('an engine that needs attention gives its reason, Connect again and See why', () => {
+    state.engines = [
+      CLAUDE,
+      engine('codex', 'Codex', {
+        status: 'error',
+        prerequisites: [{ ...CODEX_LOGIN, status: 'error' }],
       }),
     ];
     render(<EnginesPage />);
     const attention = group('Needs attention');
     expect(within(attention).getByText('Codex')).toBeTruthy();
     fireEvent.click(
-      within(attention).getByRole('button', { name: 'Retry check, Codex' }),
+      within(attention).getByRole('button', { name: 'Connect again, Codex' }),
     );
-    expect(recheck).toHaveBeenCalledWith('codex');
+    expect(recheck).toHaveBeenCalledWith('codex', expect.anything());
+    expect(check).not.toHaveBeenCalled();
     expect(
       within(attention)
         .getByRole('link', { name: 'See why, Codex' })
@@ -378,15 +498,96 @@ describe('EnginesPage', () => {
     ).toBe('/customize/engines/codex');
   });
 
-  test('Retry check on a saved engine that never connected reconnects it', () => {
+  test('an engine that stayed silent offers Connect again, which only asks it anew', () => {
+    state.engines = [
+      { ...CLAUDE, status: 'degraded', readiness: 'checking' },
+      engine('codex', 'Codex', { status: 'degraded', readiness: 'no-answer' }),
+    ];
+    render(<EnginesPage />);
+    expect(
+      within(group('What can run now')).getByText('Checking…'),
+    ).toBeTruthy();
+    const attention = group('Needs attention');
+    expect(
+      within(attention).getByText(
+        "Codex hasn't answered. Station asks again by itself.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Checked and ready for chats')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Check again/ })).toBeNull();
+    fireEvent.click(
+      within(attention).getByRole('button', { name: 'Connect again, Codex' }),
+    );
+    expect(recheck).toHaveBeenCalledExactlyOnceWith('codex', expect.anything());
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['Needs attention', 'start-failed', "Codex couldn't start."],
+    [
+      'What can run now',
+      'unexpected-response',
+      'Codex answered, but not as asked.',
+    ],
+  ] as const)(
+    '%s: Check again after %s sends one message',
+    (label, reasonCode, reason) => {
+      state.engines = [
+        CLAUDE,
+        engine(
+          'codex',
+          'Codex',
+          {
+            readinessEvidence: {
+              evidenceVersion: 1,
+              level: 'catalog-ready',
+              observedAt: CHECKED,
+              freshness: 'fresh',
+              summary: '',
+              smoke: {
+                status: 'failed',
+                freshness: 'fresh',
+                testedAt: CHECKED,
+                turnLimit: 1,
+                reasonCode,
+                reason,
+              },
+            },
+          },
+          true,
+        ),
+      ];
+      render(<EnginesPage />);
+      const again = within(group(label)).getByRole('button', {
+        name: 'Check again, Codex',
+      });
+      // The mark the engine's own page puts on it, beside the words.
+      expect(again.querySelector('svg')).toBeTruthy();
+      // In plain sight before it is pressed, not only on hover.
+      expect(
+        screen.getByText(
+          'Check again sends one short message, which can cost a little.',
+        ).id,
+      ).toBe(again.getAttribute('aria-describedby'));
+      fireEvent.click(again);
+      fireEvent.click(again);
+      expect(check).toHaveBeenCalledExactlyOnceWith(
+        { id: 'codex', confirmed: true },
+        expect.anything(),
+      );
+      expect(recheck).not.toHaveBeenCalled();
+    },
+  );
+
+  test('Connect again on a saved engine that never connected reconnects it', () => {
     state.unregistered = [{ id: 'lab', name: 'Lab Engine', status: 'error' }];
     render(<EnginesPage />);
     fireEvent.click(
       within(group('Needs attention')).getByRole('button', {
-        name: 'Retry check, Lab Engine',
+        name: 'Connect again, Lab Engine',
       }),
     );
-    expect(reconnect).toHaveBeenCalledWith('lab');
+    expect(reconnect).toHaveBeenCalledWith('lab', expect.anything());
   });
 
   test('a turned-off engine is in Off, not in what can run', () => {
@@ -437,6 +638,14 @@ describe('EnginesPage', () => {
     render(<EnginesPage />);
     const running = group('What can run now');
     expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
+    expect(
+      within(running).queryByText('Checked and ready for chats'),
+    ).toBeNull();
+    expect(
+      within(running)
+        .getByRole('link', { name: 'Add a provider' })
+        .getAttribute('href'),
+    ).toBe('/customize/providers/new');
     expect(
       within(running).getByText(
         "Sign in to an engine, or add a provider so Station's own engine can run.",
@@ -558,9 +767,14 @@ describe('EnginesPage', () => {
         ),
       ).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/add a provider/i);
+      expect(
+        within(running)
+          .getByRole('link', { name: 'Open Providers' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
     });
 
-    test('with failing providers it names them and opens Providers, with no Retry check', () => {
+    test('with failing providers it names them and opens Providers, with no Connect again', () => {
       state.engines = [STATION];
       state.providers = [
         provider('zai', 'Z.AI', 'failed'),
@@ -577,7 +791,7 @@ describe('EnginesPage', () => {
           .getAttribute('href'),
       ).toBe('/customize/providers');
       expect(
-        within(attention).queryByRole('button', { name: /Retry check/ }),
+        within(attention).queryByRole('button', { name: /Connect again/ }),
       ).toBeNull();
       expect(
         within(attention).getByRole('link', { name: 'See why, Station' }),
@@ -647,7 +861,7 @@ describe('EnginesPage', () => {
       screen.queryByRole('region', { name: /^Needs attention/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole('button', { name: /Retry check, Kiro/ }),
+      screen.queryByRole('button', { name: /Connect again, Kiro/ }),
     ).toBeNull();
   });
 

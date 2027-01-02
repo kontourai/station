@@ -20,25 +20,6 @@ export function standingAgentIdForRoutineTurn(
   return ROUTINE_TURN.exec(turnId)?.[1];
 }
 
-export const STANDING_AGENT_STARTERS = {
-  'dependency-keeper': {
-    name: 'Dependency keeper',
-    instructions:
-      'Review dependency updates and summarize priority, compatibility and verification steps. Ask before changing files or opening a pull request.',
-  },
-  'pr-watcher': {
-    name: 'PR watcher',
-    instructions:
-      'Summarize changes in pull request checks and reviews. Call out decisions that need me. Ask before writing to GitHub.',
-  },
-  'morning-brief': {
-    name: 'Morning brief',
-    instructions:
-      'Summarize recent work, open decisions and upcoming priorities. Cite the sources you used.',
-  },
-} as const;
-
-export type StandingAgentStarter = keyof typeof STANDING_AGENT_STARTERS;
 export type StandingAgentHost =
   | { kind: 'local' }
   | { kind: 'peer'; stationId: string };
@@ -187,20 +168,17 @@ export type StandingAgentInventory = {
   peers: { id: string; name: string }[];
 };
 
-export function standingAgentStarterDraft(
-  starter: StandingAgentStarter | undefined,
+export function standingAgentDraft(
   intent: string,
   agentSlug: string,
 ): CreateStandingAgent {
-  const preset = starter && STANDING_AGENT_STARTERS[starter];
-  const description = intent.trim();
+  const instructions = intent.trim();
   return {
-    name:
-      preset?.name ??
-      (intent.split(/[\r\n\u2028\u2029]/, 1)[0] ?? '').trim().slice(0, 100),
-    instructions: [preset?.instructions, description]
-      .filter(Boolean)
-      .join('\n\n'),
+    name: instructions
+      .split(/[\r\n\u2028\u2029]/, 1)[0]
+      .trim()
+      .slice(0, 100),
+    instructions,
     agentSlug,
     host: { kind: 'local' },
   };

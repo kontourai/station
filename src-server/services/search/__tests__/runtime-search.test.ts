@@ -42,6 +42,7 @@ async function fixture(
       hidden: { id: string; slug: string }[];
     };
     snapshots?: LinkedPullRequestSearchSource['snapshots'];
+    sharedTaskIds?: () => readonly string[];
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'station-search-routes-'));
@@ -99,6 +100,8 @@ async function fixture(
       readAuthorityForRequest: () => authority,
       isRequestPrincipalCurrent: () => current,
       usesOperatorProjectRules: async () => !options.memberCatalog,
+      sharedTaskIds: async () =>
+        options.sharedTaskIds?.() ?? graph.listTasks().map(({ id }) => id),
       listProjects: () =>
         options.memberCatalog
           ? [...options.memberCatalog.readable, ...options.memberCatalog.hidden]
@@ -289,6 +292,59 @@ describe('runtime search HTTP composition', () => {
         state: 'unavailable',
       }),
     );
+  });
+
+  test('a linked PR result names its forge, so a client can call it a merge request (#4834)', async () => {
+    const link = (provider: string, host: string) => ({
+      ref: '5593',
+      host,
+      repository: { owner: 'org', name: 'repo' },
+      provider,
+      source: 'task-declared' as const,
+      observedAt: '2026-09-03T00:00:00Z',
+      status: {
+        state: 'current' as const,
+        title: 'Pin Actions dependencies',
+        pullRequestState: 'OPEN',
+      },
+    });
+    const f = await fixture(false, {
+      snapshots: (ids) =>
+        new Map(
+          ids.map((id) => [
+            id,
+            [
+              id === 'gitlab-chat'
+                ? link('gitlab', 'gitlab.com')
+                : link('github', 'github.com'),
+            ],
+          ]),
+        ),
+    });
+    for (const threadId of ['github-chat', 'gitlab-chat']) {
+      f.store.upsertSession({
+        provider: 'claude',
+        threadId,
+        status: 'ready',
+        createdAt: '2026-09-03T00:00:00Z',
+        updatedAt: '2026-09-03T00:00:01Z',
+      });
+      f.message(threadId, 'alpha');
+    }
+    const body = {
+      ...query,
+      query: 'actions dependencies',
+      filters: { kinds: ['session'], projectId: 'project-alpha' },
+    };
+    const answer = await f.request(body);
+    expect(answer.status).toBe(200);
+    const { data } = await readJson<{ data: UnifiedSearchResponse }>(answer);
+    expect(
+      Object.fromEntries(data.results.map((row) => [row.id, row.provider])),
+    ).toEqual({ 'github-chat': 'github', 'gitlab-chat': 'gitlab' });
+    expect(
+      data.results.find((row) => row.id === 'gitlab-chat')?.snippet,
+    ).toContain('!5593');
   });
 
   test('hosted search does not read the personal linked PR source', async () => {
@@ -608,6 +664,48 @@ describe('runtime search HTTP composition', () => {
         });
       }
     }
+  });
+
+  test('a member finds only Tasks that are shared, however many, and not one that stops being shared meanwhile', async () => {
+    const project = { id: 'shared-id', slug: 'garden' };
+    let shared: string[] = [];
+    let stopping: string | undefined;
+    const f = await fixture(false, {
+      memberCatalog: { readable: [project], hidden: [] },
+      sharedTaskIds: () => {
+        const now = shared;
+        shared = shared.filter((id) => id !== stopping);
+        return now;
+      },
+    });
+    const make = (title: string) =>
+      f.graph.createTask({ projectId: project.id, title });
+    const ask = async () => {
+      const response = await f.request({ ...query, filters: undefined });
+      const body = await readJson<{
+        data?: { results: Array<{ id: string }> };
+      }>(response);
+      return [response.status, body.data?.results.map(({ id }) => id)];
+    };
+    const first = await make('cobalt shared');
+    const second = await make('cobalt too');
+    await make('cobalt draft');
+    expect(await ask()).toEqual([200, []]);
+    // More than any list of Projects may hold: the Tasks still turn up.
+    shared = [
+      ...Array.from({ length: 511 }, (_, index) => `elsewhere-${index}`),
+      first.id,
+      second.id,
+    ];
+    expect(shared).toHaveLength(513);
+    const both = await ask();
+    expect([both[0], [...(both[1] as string[])].sort()]).toEqual([
+      200,
+      [first.id, second.id].sort(),
+    ]);
+    // Only the one hit goes, not the answer.
+    stopping = second.id;
+    expect(await ask()).toEqual([200, [first.id]]);
   });
 
   test('a readable slug that shadows a hidden Project id cannot expose its Tasks', async () => {

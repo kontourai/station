@@ -1,3 +1,7 @@
+.task-benchmark > .task-workspace__section-heading {
+  margin-block-end: var(--k-space-4);
+}
+
 .task-benchmark__form,
 .task-benchmark__files {
   min-width: 0;
@@ -71,6 +75,11 @@
   margin: 0;
   padding-inline-start: var(--k-space-4);
   overflow-wrap: anywhere;
+}
+
+.task-benchmark input[type="file"] {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .task-benchmark summary,

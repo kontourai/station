@@ -1,6 +1,9 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { EngineAccountLogin } from '@kontourai/station-contracts/engine-accounts';
-import { augmentedSpawnEnv } from '../../providers/auth/cli-auth.js';
+import {
+  augmentedSpawnEnv,
+  cliProgramInvocation,
+} from '../../providers/auth/cli-auth.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   spawnOwnedChild,
@@ -17,13 +20,40 @@ import {
   mechanismEvidence,
 } from './engine-login-capabilities.js';
 import {
+  afterSignIn,
   type LoginAttemptRegistry,
   type LoginPin,
   LoginRefusedError,
   loginAttempts,
+  type SignInOutcome,
 } from './login-attempts.js';
 
 const logger = createLogger({ name: 'browser-code-login' });
+
+// Claude Code 2.1.353 also prints an opaque authorization request in
+// place of the separate state and challenge. Restrict that form to the
+// observed provider endpoint. The CLI still owns exchange and verification.
+function isClaudeAuthorization(url: URL): boolean {
+  if (url.username || url.password || url.port || url.protocol !== 'https:')
+    return false;
+  const entry =
+    (url.pathname === '/oauth/authorize' &&
+      [
+        'claude.ai',
+        'claude.com',
+        'platform.claude.com',
+        'console.anthropic.com',
+      ].includes(url.hostname)) ||
+    (url.hostname === 'claude.com' && url.pathname === '/cai/oauth/authorize');
+  if (!entry) return false;
+  if (url.searchParams.get('code_challenge') && url.searchParams.get('state'))
+    return true;
+  return (
+    url.hostname === 'claude.ai' &&
+    !url.hash &&
+    /^\?[A-Za-z]-[A-Za-z0-9_-]{43}$/.test(url.search)
+  );
+}
 
 interface Session {
   record: EngineAccountLogin;
@@ -66,7 +96,8 @@ function spawnOwnedLogin(
   args: string[],
   options: { env: NodeJS.ProcessEnv },
 ): ChildProcessWithoutNullStreams {
-  const { proc, release } = spawnOwnedChild(command, args, {
+  const start = cliProgramInvocation(command, args);
+  const { proc, release } = spawnOwnedChild(start.command, start.args, {
     env: options.env,
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -237,6 +268,10 @@ export class BrowserCodeLoginManager {
    * `homeEnv` replaces the account's own config-home override. The default
    * account passes the environment its sessions run under (nothing, when it has
    * no override), so Claude signs in where a chat will look for the credential.
+   *
+   * `outcome.refused`: Claude itself refused a message on this account for its sign-in.
+   * Its status still answers "signed in" then, so that answer protects
+   * nothing any more and doesn't stop the sign-in.
    */
   async start(
     dir: string,
@@ -244,6 +279,7 @@ export class BrowserCodeLoginManager {
     homeEnv?: Record<string, string>,
     attemptId?: string,
     pin?: LoginPin,
+    outcome?: SignInOutcome,
   ) {
     const key = this.keyFor(dir, homeEnv);
     if (this.attempts.isCancelled(attemptId, key))
@@ -286,7 +322,10 @@ export class BrowserCodeLoginManager {
           'This Claude installation does not offer browser sign-in.',
         );
       const auth = await this.deps.verify('claude', dir, undefined, homeEnv);
-      if (auth.state !== 'unauthenticated')
+      if (
+        auth.state !== 'unauthenticated' &&
+        !(outcome?.refused && auth.state === 'authenticated')
+      )
         throw new LoginRefusedError(
           auth.state === 'authenticated'
             ? 'This account is already signed in.'
@@ -324,10 +363,16 @@ export class BrowserCodeLoginManager {
             // The login's environment is Station's own: the scrubbed ambient
             // environment, the account's credential namespace, and the
             // BROWSER echo. A connection's saved overlay is not an input.
-            env: enrolmentChildEnv('claude', env, {
-              ...(homeEnv ?? enrolmentHomeEnv('claude', dir)),
-              BROWSER: process.platform === 'win32' ? 'cmd /c echo' : 'true',
-            }),
+            env: enrolmentChildEnv(
+              'claude',
+              env,
+              {
+                ...(homeEnv ?? enrolmentHomeEnv('claude', dir)),
+                BROWSER: process.platform === 'win32' ? 'cmd /c echo' : 'true',
+              },
+              process.platform,
+              homeEnv === undefined,
+            ),
             windowsHide: true,
             stdio: ['pipe', 'pipe', 'pipe'],
           },
@@ -380,19 +425,7 @@ export class BrowserCodeLoginManager {
         )) {
           try {
             const url = new URL(match[0]);
-            if (
-              ![
-                'claude.com',
-                'claude.ai',
-                'platform.claude.com',
-                'console.anthropic.com',
-              ].includes(url.hostname) ||
-              url.username ||
-              url.password ||
-              !url.searchParams.has('code_challenge') ||
-              !url.searchParams.has('state')
-            )
-              continue;
+            if (!isClaudeAuthorization(url)) continue;
             if (/paste code here/i.test(session.output))
               session.record = {
                 ...session.record,
@@ -420,6 +453,8 @@ export class BrowserCodeLoginManager {
             undefined,
             homeEnv,
           );
+          if (code === 0 && verified.state === 'authenticated')
+            await afterSignIn(outcome);
           this.finish(
             session,
             code === 0 && verified.state === 'authenticated'

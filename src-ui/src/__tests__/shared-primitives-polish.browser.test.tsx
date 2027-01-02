@@ -101,7 +101,7 @@ function Notices() {
     <EphemeralMessage idx={1} fontSize={14} isRemoving={false} onDismiss={noop} onAction={noop}
       msg={{id:'action', content:'The message was not sent. Retry when the connection returns.', action:{label:'Retry', handler:noop}}} />
     <EphemeralMessage idx={2} fontSize={14} isRemoving={false} onDismiss={noop} onAction={noop}
-      msg={{id:'confirm', content:'One queued message is waiting.', action:{label:'Discard…', handler:noop, confirm:'unconfirmed-discard'}}} />
+      msg={{id:'confirm', content:'One queued message is waiting.', action:{label:'Discard', handler:noop}}} />
   </div>;
 }
 function Markers() {
@@ -110,6 +110,8 @@ function Markers() {
     <FlowRunAttachedMarker binding={{runId:${JSON.stringify(RUN_ID)}, definitionId:'release-checks', resumed:true, currentStep:'plan',
       freshness:{lastEvaluatedAt:null, blockedReason:'ungated-step', gateOutcomeCount:0, evidenceCount:0}}} />
     <FlowRunAttachedMarker binding={{runId:'session-thread-1', definitionId:'station-delivery', resumed:false}} />
+    <FlowRunAttachedMarker binding={{runId:'run-2', definitionId:'release-checks', resumed:false, currentStep:'verify',
+      freshness:{lastEvaluatedAt:null, gateOutcomeCount:2, evidenceCount:3}}} />
   </div>;
 }
 // The approval picker and the Autopilot menu read the Station through React
@@ -291,12 +293,18 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
       for (const [key, title] of [
         ['one', 'Microphone unavailable'],
         ['two', LONG_TITLE],
+        ['token', `Revoke token “${'scheduledprojectreporting'.repeat(4)}”?`],
       ] as const) {
         await show('dialog', { title });
         await shot(`dialog-${key}-${device.width}-${mode}`);
         const header = await box('.station-dialog__header');
         const heading = await box('.station-dialog__title');
         const button = await box(`.station-dialog__header ${close}`);
+        const overflow = await page
+          .getByRole('heading', { name: title, exact: true })
+          .evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(overflow, `${key} title ${where}`).toBeLessThanOrEqual(1);
+        expect(heading.right, where).toBeLessThan(button.left);
         if (key === 'two')
           expect(heading.height, where).toBeGreaterThan(heading.fontSize * 2);
         expect(
@@ -500,7 +508,7 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
     }
   });
 
-  test('a toast’s × ends on the card’s edge and its link starts under the message', async () => {
+  test('a toast’s × ends on the card’s edge and a finished chat’s link stands beside its text', async () => {
     const adverse = await page.addStyleTag({
       // The shared button's sheet after every other: its own side padding
       // for a small ghost button must not come back.
@@ -550,12 +558,17 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
             expect(dismiss.width, where).toBeGreaterThanOrEqual(44);
             expect(dismiss.height, where).toBeGreaterThanOrEqual(44);
           } else if (kind === 'turn') {
-            const message = await box('.toast-card__message');
+            const message = await box('.toast-card__text');
             const action = await box('.toast-card__action');
-            expect(action.top, where).toBeGreaterThan(message.bottom);
+            expect(action.left, where).toBeGreaterThanOrEqual(message.right);
+            expect(dismiss.left, where).toBeGreaterThanOrEqual(action.right);
             expect(
-              Math.abs(action.textLeft - message.textLeft),
-              `link under the message ${where}`,
+              Math.abs(action.middle - card.middle),
+              `link on the card’s centre line ${where}`,
+            ).toBeLessThanOrEqual(1);
+            expect(
+              Math.abs(action.textLeft - action.left),
+              `no side padding on the link ${where}`,
             ).toBeLessThanOrEqual(0.5);
           }
         }
@@ -725,13 +738,13 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
     }
   });
 
-  test('a Flow run bound to the chat is one of Station’s marker rows', async () => {
+  test('Flow markers distinguish ungated steps, unreported evaluations and gated runs', async () => {
     for (const mode of THEMES) {
       await theme(mode);
       const where = `${device.width} ${mode}`;
       await show('markers');
       await shot(`markers-${device.width}-${mode}`, {
-        clip: { x: 0, y: 0, width: Math.min(device.width, 760), height: 280 },
+        clip: { x: 0, y: 0, width: device.width, height: 400 },
       });
       const shown = await page.evaluate(() => {
         const rows = [...document.querySelectorAll('.transcript-change')];
@@ -754,9 +767,9 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
           };
         });
       });
-      const [event, attached, gated] = shown;
-      expect(shown, where).toHaveLength(3);
-      for (const flow of [attached!, gated!]) {
+      const [event, ungated, unknown, gated] = shown;
+      expect(shown, where).toHaveLength(4);
+      for (const flow of [ungated!, unknown!, gated!]) {
         // Drawn as the compaction marker beside it is.
         expect(flow.kind, where).toContain('transcript-change--event');
         expect(flow.mark, where).toBe(true);
@@ -768,12 +781,18 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
         expect(flow.overflows, where).toBe(false);
         expect(flow.noteRight, where).toBeLessThanOrEqual(flow.rowRight);
       }
-      expect(attached!.pill, where).toBe('Flow-attached session (resumed)');
-      expect(attached!.note, where).toBe(
+      expect(ungated!.pill, where).toBe('Flow-attached session (resumed)');
+      expect(ungated!.note, where).toBe(
         `release-checks · ${RUN_ID}. Never evaluated, no gate on step plan.`,
       );
+      expect(unknown!.pill, where).toBe('Flow-attached session');
+      expect(unknown!.note, where).toBe(
+        'Legacy delivery checks. Evaluation state not reported.',
+      );
       expect(gated!.pill, where).toBe('Flow-gated session');
-      expect(gated!.note, where).toBe('Legacy delivery checks');
+      expect(gated!.note, where).toBe(
+        'release-checks · run-2. 2 gate outcomes, time unrecorded.',
+      );
     }
   });
 });

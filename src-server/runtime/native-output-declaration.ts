@@ -69,6 +69,8 @@ type NativeOutputDeclarationInputRefusal = {
 export type NativeOutputTerminalAdmission = {
   handle: string;
   declaration: DeclaredSessionOutputRecord;
+  /** This Station read the file itself and stored its content. */
+  kept?: true;
 };
 
 export interface NativeOutputDeclarationOperation {
@@ -98,6 +100,7 @@ type Pending = {
   facts: NativeOutputCallFacts;
   expiresAt: number;
   declaration: Omit<DeclaredSessionOutputRecord, 'eventId'>;
+  kept: boolean;
 };
 
 type PullRequestIdentity = Extract<
@@ -198,36 +201,81 @@ function label(value: unknown): string | undefined {
     : undefined;
 }
 
-async function readWorkspaceFile(input: {
+/** Why a file can't be declared, for a caller that answers in its own words. */
+export type DeclaredFileRefusal =
+  | 'outside-folder'
+  | 'not-a-file'
+  | 'too-large'
+  | 'changed';
+
+export class DeclaredFileRefusedError extends Error {
+  constructor(
+    readonly reason: DeclaredFileRefusal,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'DeclaredFileRefusedError';
+  }
+}
+
+const notAFile = () =>
+  new DeclaredFileRefusedError(
+    'not-a-file',
+    'Declared output must be a regular workspace file.',
+  );
+const changedWhileDeclared = () =>
+  new DeclaredFileRefusedError(
+    'changed',
+    'Declared output file changed while it was being declared.',
+  );
+
+/** Reads one regular file inside `root`; a link anywhere on its way is refused. */
+export async function readWorkspaceFile(input: {
   root: string;
   requestedPath: unknown;
   mediaType: unknown;
-}): Promise<Extract<DeclaredOutputDescriptor, { kind: 'workspace-file' }>> {
+}): Promise<{
+  descriptor: Extract<DeclaredOutputDescriptor, { kind: 'workspace-file' }>;
+  bytes: Buffer;
+}> {
   const requested = boundedText(input.requestedPath, 4096);
   if (!requested || isAbsolute(requested)) {
-    throw new Error(
+    throw new DeclaredFileRefusedError(
+      'outside-folder',
       'A declared output file must be one workspace-relative path.',
     );
   }
   const root = await realpath(input.root);
   const joined = resolve(root, requested);
   if (!isCanonicalPathStrictlyWithin(root, joined))
-    throw new Error('Declared output file is outside the workspace.');
+    throw new DeclaredFileRefusedError(
+      'outside-folder',
+      'Declared output file is outside the workspace.',
+    );
+  // A link leads somewhere else, perhaps out of the workspace. It is refused
+  // unopened, in the same words as a missing file, so that the answer says
+  // nothing about what is there.
+  if ((await realpath(joined).catch(() => null)) !== joined) throw notAFile();
   // Open once with O_NOFOLLOW, then read and verify the very same descriptor.
   // Path-based stat/read after a precheck is an attacker-controlled swap gap.
   let descriptor: Awaited<ReturnType<typeof open>>;
   try {
-    descriptor = await open(joined, constants.O_RDONLY | constants.O_NOFOLLOW);
+    // Not blocking: a named pipe would hold the call until somebody writes.
+    descriptor = await open(
+      joined,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
   } catch {
-    throw new Error('Declared output must be a regular workspace file.');
+    throw notAFile();
   }
   try {
     const before = await descriptor.stat();
     if (!before.isFile()) {
-      throw new Error('Declared output must be a regular workspace file.');
+      throw notAFile();
     }
     if (before.size > NATIVE_OUTPUT_DECLARATION_MAX_FILE_BYTES) {
-      throw new Error(
+      throw new DeclaredFileRefusedError(
+        'too-large',
         'Declared output file exceeds the 5 MiB declaration limit.',
       );
     }
@@ -254,9 +302,7 @@ async function readWorkspaceFile(input: {
       before.mtimeMs !== after.mtimeMs ||
       offset !== before.size
     ) {
-      throw new Error(
-        'Declared output file changed while it was being declared.',
-      );
+      throw changedWhileDeclared();
     }
     // The pathname must still resolve to this exact opened regular file, and
     // its resolved target must stay inside the recorded workspace.
@@ -270,24 +316,23 @@ async function readWorkspaceFile(input: {
       !isCanonicalPathStrictlyWithin(root, finalResolved) ||
       finalResolved !== joined
     ) {
-      throw new Error(
-        'Declared output file changed while it was being declared.',
-      );
+      throw changedWhileDeclared();
     }
     const relativePath = relative(root, joined);
     const mediaType = boundedText(input.mediaType, 160);
+    const content = bytes.subarray(0, offset);
     return {
-      kind: 'workspace-file',
-      relativePath,
-      digest: crypto
-        .createHash('sha256')
-        .update(bytes.subarray(0, offset))
-        .digest('hex'),
-      length: offset,
-      ...(mediaType &&
-      /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(mediaType)
-        ? { mediaType }
-        : {}),
+      descriptor: {
+        kind: 'workspace-file',
+        relativePath,
+        digest: crypto.createHash('sha256').update(content).digest('hex'),
+        length: offset,
+        ...(mediaType &&
+        /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(mediaType)
+          ? { mediaType }
+          : {}),
+      },
+      bytes: content,
     };
   } finally {
     await descriptor.close();
@@ -332,6 +377,11 @@ export function createNativeOutputDeclarationOperation(input: {
     nativeId: string;
     facts: NativeOutputCallFacts;
   }) => Promise<PullRequestIdentity | null>;
+  /**
+   * Stores a delivered file's content, so that it can be read when the chat's
+   * folder is gone. False when it could not: the delivery stands all the same.
+   */
+  keepFile?: (bytes: Buffer) => boolean;
   now?: () => number;
   /**
    * How long a pending declaration waits for its turn's terminal.
@@ -392,7 +442,7 @@ export function createNativeOutputDeclarationOperation(input: {
         }
         // The reservation remains through all owner-controlled file/PR I/O.
         // The map identity is server-only, so a model cannot free or forge it.
-        const descriptor = hasFile
+        const delivered = hasFile
           ? await (async () => {
               const root = input.workspaceForCall(facts);
               if (!root)
@@ -405,34 +455,37 @@ export function createNativeOutputDeclarationOperation(input: {
                 mediaType: declarationInput.file?.mediaType,
               });
             })()
-          : await (async () => {
-              if (!input.readPullRequest) {
-                throw new Error(
-                  'Pull-request declarations are unavailable: no exact repository identity reader is configured.',
-                );
-              }
-              const requested = requestedPullRequest(
-                declarationInput.pullRequest,
+          : undefined;
+        const descriptor =
+          delivered?.descriptor ??
+          (await (async () => {
+            if (!input.readPullRequest) {
+              throw new Error(
+                'Pull-request declarations are unavailable: no exact repository identity reader is configured.',
               );
-              const result = await input.readPullRequest({
-                ...requested,
-                facts,
-              });
-              if (
-                result?.kind !== 'pull-request' ||
-                result.provider !== requested.provider ||
-                result.host !== requested.host ||
-                result.repository.owner !== requested.owner ||
-                result.repository.name !== requested.repository ||
-                result.ref !== requested.ref ||
-                result.nativeId !== requested.nativeId
-              ) {
-                throw new Error(
-                  'The pull request could not be read at the declared exact repository identity.',
-                );
-              }
-              return result;
-            })();
+            }
+            const requested = requestedPullRequest(
+              declarationInput.pullRequest,
+            );
+            const result = await input.readPullRequest({
+              ...requested,
+              facts,
+            });
+            if (
+              result?.kind !== 'pull-request' ||
+              result.provider !== requested.provider ||
+              result.host !== requested.host ||
+              result.repository.owner !== requested.owner ||
+              result.repository.name !== requested.repository ||
+              result.ref !== requested.ref ||
+              result.nativeId !== requested.nativeId
+            ) {
+              throw new Error(
+                'The pull request could not be read at the declared exact repository identity.',
+              );
+            }
+            return result;
+          })());
         // Recheck after I/O. A replacement/cancel/configuration change never
         // leaves a usable declaration in memory.
         const liveFacts = input.authority.admit(scope);
@@ -447,7 +500,9 @@ export function createNativeOutputDeclarationOperation(input: {
           );
         }
         const handle = crypto.randomUUID();
+        const kept = delivered ? !!input.keepFile?.(delivered.bytes) : false;
         pending.set(handle, {
+          kept,
           scope,
           facts,
           expiresAt: leased
@@ -492,6 +547,7 @@ export function createNativeOutputDeclarationOperation(input: {
         result.push({
           handle,
           declaration: { ...value.declaration, eventId },
+          ...(value.kept ? { kept: true as const } : {}),
         });
       }
       return result;

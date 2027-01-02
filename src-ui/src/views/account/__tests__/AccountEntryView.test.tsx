@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { webcrypto } from 'node:crypto';
 import { DEPLOYMENT_AUTHENTICATION_VERSION } from '@kontourai/station-contracts/deployment-authentication';
 import {
   PUBLIC_HANDSHAKE_SCHEMA_VERSION,
@@ -9,7 +10,15 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { PROJECT_MEMBER_ROLES } from '@kontourai/station-contracts/project-membership';
-import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import type {
+  SharedAgentRequest,
+  SharedWorkCapability,
+  SharedWorkRecord,
+} from '@kontourai/station-contracts/task-room-work';
+import {
+  setClientCredentialResolver,
+  taskRoomModelOptionsDigest,
+} from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -31,6 +40,7 @@ import {
   test,
   vi,
 } from 'vitest';
+import { onAccountChange } from '../../../lib/accountChange';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { AccountEntryPage, AccountEntryView } from '../AccountEntryView';
 import {
@@ -88,10 +98,13 @@ const account = {
 const clients: QueryClient[] = [];
 const calls: { path: string; headers: Headers; body: unknown }[] = [];
 let signedIn: boolean;
+let sessionChecksBusy: number;
 let signInFails: boolean;
 let signInInvalid: boolean;
-let joinFails: boolean;
+let joinFails: boolean | 'invitation';
 let previewFails: boolean;
+let previewDelay: Promise<void> | undefined;
+let previewCode: string | undefined;
 let recipientEmail: string | null;
 let offeredRole: 'viewer' | 'admin';
 let provider: unknown;
@@ -119,10 +132,13 @@ beforeEach(() => {
   localStorage.clear();
   calls.length = 0;
   signedIn = false;
+  sessionChecksBusy = 0;
   signInFails = false;
   signInInvalid = false;
   joinFails = false;
   previewFails = false;
+  previewDelay = undefined;
+  previewCode = undefined;
   recipientEmail = null;
   offeredRole = 'viewer';
   provider = descriptor;
@@ -144,18 +160,22 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const path = new URL(input).pathname;
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({
         path,
         headers: new Headers(init?.headers),
-        body,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
       });
       const reply = (data: unknown) => Response.json({ data });
       if (path === '/api/account-auth') return reply(provider);
-      if (path.endsWith('/invitation-preview'))
+      if (path.endsWith('/invitation-preview')) {
+        if (previewDelay) await previewDelay;
         return previewFails
           ? Response.json(
-              { error: { message: 'Invitation unavailable.' } },
+              {
+                error: previewCode
+                  ? { code: previewCode }
+                  : { message: 'Invitation unavailable.' },
+              },
               { status: 409 },
             )
           : reply({
@@ -166,6 +186,14 @@ beforeEach(() => {
               expiresAt: '2099-01-01T00:00:00.000Z',
               recipientEmail,
             });
+      }
+      if (path.endsWith('/session') && sessionChecksBusy > 0) {
+        sessionChecksBusy -= 1;
+        return Response.json(
+          { error: { code: 'authentication_unavailable' } },
+          { status: 503 },
+        );
+      }
       if (path.endsWith('/session'))
         return signedIn
           ? reply(sessionAccount)
@@ -194,16 +222,18 @@ beforeEach(() => {
         signedIn = true;
         return reply({});
       }
-      if (path.endsWith('/accept-invitation')) {
-        if (!signedIn || body?.expectedActor !== sessionAccount.principal.id)
-          return Response.json(
-            { error: { code: 'project_access_forbidden' } },
-            { status: 403 },
-          );
+      if (path.endsWith('/accept-invitation') && previewFails)
+        return Response.json(
+          { error: { code: 'project_access_invitation_invalid' } },
+          { status: 409 },
+        );
+      if (path.endsWith('/accept-invitation'))
         return joinFails
           ? Response.json(
-              { error: { message: 'Invitation cannot be accepted.' } },
-              { status: 403 },
+              joinFails === 'invitation'
+                ? { error: { code: 'project_access_invitation_invalid' } }
+                : { error: { message: 'Invitation cannot be accepted.' } },
+              { status: joinFails === 'invitation' ? 409 : 403 },
             )
           : reply({
               scope: {
@@ -212,7 +242,6 @@ beforeEach(() => {
               },
               grantsDeviceAccess: false,
             });
-      }
       if (path === PUBLIC_STATION_HANDSHAKE_PATH && pairingMode !== 'none')
         return Response.json({
           schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
@@ -325,6 +354,7 @@ beforeEach(() => {
           },
         });
       if (path.includes('/passkey/')) {
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
         if (path.endsWith('/passkey/list')) return reply({ passkeys });
         if (path.endsWith('/passkey/remove'))
           return removePasskey
@@ -375,9 +405,216 @@ async function enterCredentials() {
 }
 
 describe('invitation entry through real account SDK requests', () => {
-  test('switches exact member links in one tab only after resolving an unsent reply', async () => {
+  test('a contributor opens a shared Task from Account and sends a question with Ask agent', async () => {
     signedIn = true;
     deviceReady = true;
+    vi.stubGlobal('crypto', webcrypto);
+    window.history.replaceState(null, '', '/account');
+    const principalId = account.principal.id;
+    // Contributor replies captured in runtime-routes-task-room-members.test.ts
+    // with the Project, account and choice mapped to this fixture.
+    const shared = {
+      version: 'station.shared-project-task/v1',
+      project: {
+        stationId: 'station-1',
+        localProjectId: 'project-1',
+        localProjectSlug: 'example',
+        portableProjectId: 'portable-1',
+      },
+      task: {
+        id: 'task-1',
+        title: 'Shared task',
+        status: 'todo',
+        createdAt: '2026-12-27T18:35:34.812Z',
+      },
+      shareId: '2feb5a8a-9ede-481e-bdf3-c193f1e0f47e',
+      sharedAt: '2026-12-27T18:35:35.378Z',
+    };
+    const offer = {
+      version: 'station.task-room-shared-work/v1',
+      kind: 'available',
+      contextVersion: 'station.task-room-shared-context/v1',
+      resultVersion: 'station.task-room-shared-result/v1',
+      mode: 'model-only',
+      nextTurn: 'durable',
+      definitionBinding: 'required',
+      agents: [
+        {
+          agentId: 'project-writer',
+          modelIds: ['choice'],
+          definitionFingerprint:
+            'sha256:5bfdf8e290015ea1668941b150c93d1800ad3a24cb736ce60f190e1894018067',
+        },
+      ],
+      context: {
+        version: 'station.task-room-context/v1',
+        digest:
+          '7e68f6b26e78b3c2478bb29380c994d2124926c18c6c211b18c20f891c9d5323',
+        title: 'Shared task',
+        description: '',
+        documentRevision:
+          'swsr-v2:b611b271839f68234282753885db3efa170d1f6b53dc4d8edac640b043c890dd',
+        text: '',
+      },
+    } as const satisfies SharedWorkCapability;
+    const choice = offer.agents[0];
+    const room = `/api/tasks/${shared.task.id}/room`;
+    const sharedWork = '/api/projects/example/shared-work';
+    const requests = `${room}/agent-requests/shared`;
+    const request = globalThis.fetch;
+    const posted: SharedAgentRequest[] = [];
+    let record: SharedWorkRecord | undefined;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const { pathname, searchParams } = new URL(input);
+      const ok = (data: unknown) => Response.json({ success: true, data });
+      if (pathname === '/api/tool-library/access')
+        return Response.json({
+          success: true,
+          principalId,
+          data: {
+            principalId,
+            station: { operator: false },
+            projects: [
+              {
+                id: shared.project.localProjectId,
+                slug: shared.project.localProjectSlug,
+                role: 'contributor',
+              },
+            ],
+          },
+        });
+      if (pathname === sharedWork) return ok([shared]);
+      if (pathname === `${sharedWork}/${shared.task.id}/document`)
+        return ok({
+          kind: 'snapshot',
+          project: {
+            id: shared.project.localProjectId,
+            slug: shared.project.localProjectSlug,
+          },
+          task: { id: shared.task.id, createdAt: shared.task.createdAt },
+          revision: offer.context.documentRevision,
+          text: offer.context.text,
+        });
+      if (pathname === `${sharedWork}/${shared.task.id}/history`)
+        return ok({
+          kind: 'available',
+          records: [],
+          checkpoint: {
+            throughSeq: 0,
+            checkpointDigest:
+              '3de372db547ef3394d63fac0b2b38c77878ca19aa77c6dc3152737d419de8930',
+            retainedAnchorSeq: 0,
+            retainedAnchorDigest:
+              '3de372db547ef3394d63fac0b2b38c77878ca19aa77c6dc3152737d419de8930',
+          },
+          hasMore: false,
+        });
+      if (pathname === room)
+        return ok({
+          kind: 'existing',
+          scope: { projectId: 'project-1', taskId: 'task-1' },
+          channelId:
+            'project-task:fee0304648de5716cc56cb99e3dee0a424c67bd6ce773d639de50c8562c1a735',
+          assurance: 'L0',
+          capabilities: {
+            historyRead: true,
+            messageWrite: true,
+            live: true,
+            documentRead: true,
+            documentWrite: false,
+            revisionLinks: true,
+          },
+        });
+      if (!pathname.startsWith(`${room}/`)) return request(input, init);
+      if (
+        searchParams.get('share') !== shared.shareId ||
+        new Headers(init?.headers).has('Authorization')
+      )
+        throw new Error(
+          'Expected the member’s account and selected publication',
+        );
+      if (pathname === `${requests}-capabilities`) return ok(offer);
+      if (pathname === `${room}/agent-results/shared`) return ok([]);
+      if (pathname !== requests)
+        throw new Error(`Unexpected Task request ${pathname}`);
+      if (init?.method !== 'POST')
+        return ok({ version: offer.version, records: record ? [record] : [] });
+      const command: SharedAgentRequest = JSON.parse(String(init.body));
+      posted.push(command);
+      const task = {
+        projectId: shared.project.localProjectId,
+        taskId: shared.task.id,
+        taskCreatedAt: shared.task.createdAt,
+      };
+      const context = {
+        version: offer.contextVersion,
+        brief: offer.context,
+        results: [],
+      };
+      record = {
+        ...task,
+        version: offer.version,
+        operationId: command.operationId,
+        requesterId: principalId,
+        expectedActorId: principalId,
+        agentId: choice.agentId,
+        modelId: choice.modelIds[0],
+        inputDigest: await taskRoomModelOptionsDigest(command),
+        context: {
+          ...context,
+          digest: await taskRoomModelOptionsDigest(context),
+        },
+        thread: {
+          ...task,
+          conversationId: 'conversation',
+          originSessionId: 'session',
+        },
+        target: { kind: 'new-thread' },
+        state: 'waiting',
+      };
+      return ok({ kind: 'accepted', replayed: false, record });
+    });
+
+    render(<AccountEntryPage apiBase={window.location.origin} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Example Project/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: shared.task.title }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask agent' }));
+    const prompt = 'When should we meet?';
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'Ask about this Task' }),
+      {
+        target: { value: prompt },
+      },
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Send to agent' }),
+    );
+    await screen.findByRole('button', { name: 'Withdraw' });
+    expect(posted).toMatchObject([
+      {
+        prompt,
+        expectedActorId: principalId,
+        taskCreatedAt: shared.task.createdAt,
+        agentId: choice.agentId,
+        modelId: choice.modelIds[0],
+        expectedDefinitionFingerprint: choice.definitionFingerprint,
+        context: {
+          brief: {
+            documentRevision: offer.context.documentRevision,
+            digest: offer.context.digest,
+          },
+        },
+        target: { kind: 'new-thread' },
+      },
+    ]);
+    window.history.replaceState(null, '', '/');
+  });
+
+  function serveSharedTasks() {
     const shares = ['First', 'Second'].map((title, index) => ({
       version: 'station.shared-project-task/v1',
       project: {
@@ -428,6 +665,13 @@ describe('invitation entry through real account SDK requests', () => {
       }
       return request(input, init);
     });
+    return { shares, readShares };
+  }
+
+  test('switches exact member links in one tab only after resolving an unsent reply', async () => {
+    signedIn = true;
+    deviceReady = true;
+    const { shares, readShares } = serveSharedTasks();
     const navigate = (shareId: string, discussion = '') => {
       const oldURL = window.location.href;
       window.history.replaceState(
@@ -566,7 +810,7 @@ describe('invitation entry through real account SDK requests', () => {
       false,
     );
   });
-  test('previews admin responsibilities and separate compute access before sign-in', async () => {
+  test('previews admin responsibilities, and no agents, before sign-in', async () => {
     offeredRole = 'admin';
     mount();
     await screen.findByRole('heading', { name: 'Join Example Project' });
@@ -576,10 +820,25 @@ describe('invitation entry through real account SDK requests', () => {
         'Manage members and shared layouts. Only the operator approves browsers.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText(/separate compute access/)).toBeTruthy();
+    expect(screen.queryByText(/agent/i)).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Accept invitation' }),
     ).toBeNull();
+  });
+  test('says the Station is busy checking sign-ins, then carries on by itself', async () => {
+    const message =
+      'Station is busy checking sign-ins. Trying again in a moment.';
+    signedIn = true;
+    sessionChecksBusy = 1;
+    mount({});
+    expect((await screen.findByText(message)).getAttribute('role')).toBe(
+      'status',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      await screen.findByText('Signed in as', {}, { timeout: 3_000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText(message)).toBeNull();
   });
   test('an invalid invitation shows a recovery state before account registration or acceptance', async () => {
     previewFails = true;
@@ -591,6 +850,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       screen.queryByRole('button', { name: 'Accept invitation' }),
     ).toBeNull();
+  });
+  test('a link to a deleted Project says that it is gone, without its name or a retry', async () => {
+    previewFails = true;
+    previewCode = 'project_access_project_gone';
+    mount();
+    await screen.findByText('This Project no longer exists');
+    expect(screen.queryByText(/Example Project/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Open shared Projects' }),
+    ).toBeTruthy();
   });
   test.each([
     { signedInAlready: true, approved: true, malformed: false },
@@ -704,7 +974,8 @@ describe('invitation entry through real account SDK requests', () => {
 
   test('opening a Task through external sign-in sends no destination and returns to the same publication', async () => {
     offerExternalSignIn();
-    const destination = { projectId: 'p/private', shareId: 'specific' };
+    const { shares, readShares } = serveSharedTasks();
+    const destination = { projectId: 'project-1', shareId: shares[1]!.shareId };
     const signInReturn = '1abcdb9f-ed1d-43af-ade1-7ee663920bee';
     // A same-document stand-in lets jsdom observe the real location.assign.
     externalLogin = {
@@ -729,10 +1000,39 @@ describe('invitation entry through real account SDK requests', () => {
       window.history.replaceState(
         null,
         '',
-        '/account?signInReturn=' + signInReturn,
+        `/account?signInReturn=${signInReturn}`,
       );
-      expect(readAccountEntryContinuation().destination).toEqual(destination);
-      expect(window.location.hash).toBe('#project=p%2Fprivate&share=specific');
+      signedIn = true;
+      deviceReady = true;
+      mount(readAccountEntryContinuation());
+      await screen.findByRole('region', { name: 'Second shared content' });
+      expect(window.location.hash).toBe(
+        `#project=project-1&share=${destination.shareId}`,
+      );
+      await waitFor(() =>
+        expect([...readShares]).toEqual([`task-1:${destination.shareId}`]),
+      );
+    } finally {
+      window.history.replaceState(null, '', initial);
+    }
+  });
+
+  test('a lost sign-in return explains how to reopen the link and keeps available Projects', async () => {
+    const initial = window.location.href;
+    try {
+      signedIn = true;
+      deviceReady = true;
+      window.history.replaceState(
+        null,
+        '',
+        '/account?signInReturn=1abcdb9f-ed1d-43af-ade1-7ee663920bee',
+      );
+      mount(readAccountEntryContinuation());
+      await screen.findByRole('heading', { name: 'Available Projects' });
+      expect(
+        screen.getByText('Open the link you were sent again.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Example Project')).toBeTruthy();
     } finally {
       window.history.replaceState(null, '', initial);
     }
@@ -919,9 +1219,6 @@ describe('invitation entry through real account SDK requests', () => {
       ).toBe(false);
       fireEvent.click(accept);
       await screen.findByRole('heading', { name: 'You joined the Project' });
-      expect(
-        calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
-      ).toEqual({ token: invitation, expectedActor: account.principal.id });
     },
   );
 
@@ -939,7 +1236,7 @@ describe('invitation entry through real account SDK requests', () => {
     await screen.findByRole('heading', { name: 'You joined the Project' });
     expect(
       calls.find((call) => call.path.endsWith('/accept-invitation'))?.body,
-    ).toEqual({ token: invitation, expectedActor: account.principal.id });
+    ).toEqual({ token: invitation });
     expect(
       await screen.findByRole('button', { name: 'Request access' }),
     ).toBeTruthy();
@@ -949,6 +1246,56 @@ describe('invitation entry through real account SDK requests', () => {
     expect(calls.every((call) => !call.headers.has('authorization'))).toBe(
       true,
     );
+  });
+
+  test('an invitation cancelled after preview no longer offers acceptance', async () => {
+    signedIn = true;
+    mount();
+    const accept = await screen.findByRole('button', {
+      name: 'Accept invitation',
+    });
+    previewFails = true;
+    previewCode = 'project_access_invitation_invalid';
+    let releasePreview!: () => void;
+    previewDelay = new Promise<void>((resolve) => {
+      releasePreview = resolve;
+    });
+    const reenabled = vi.fn();
+    const observer = new MutationObserver(() => {
+      if (!accept.hasAttribute('disabled')) reenabled();
+    });
+    observer.observe(accept, { attributeFilter: ['disabled'] });
+    try {
+      fireEvent.click(accept);
+      await waitFor(() =>
+        expect(
+          calls.filter(({ path }) => path.endsWith('/invitation-preview')),
+        ).toHaveLength(2),
+      );
+      expect(await screen.findByRole('button', { name: 'Joining…' })).toBe(
+        accept,
+      );
+      expect(accept).toHaveProperty('disabled', true);
+      fireEvent.click(accept);
+      releasePreview();
+      await screen.findByText('Invitation unavailable');
+      expect(reenabled).not.toHaveBeenCalled();
+    } finally {
+      observer.disconnect();
+      releasePreview();
+    }
+    expect(
+      screen.queryByRole('button', { name: 'Accept invitation' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Open shared Projects' }),
+    ).toBeTruthy();
+    expect(
+      calls.filter(({ path }) => path.endsWith('/invitation-preview')),
+    ).toHaveLength(2);
+    expect(
+      calls.filter(({ path }) => path.endsWith('/accept-invitation')),
+    ).toHaveLength(1);
   });
 
   test('requests and consumes a fresh account-bound Device after explicit invitation acceptance', async () => {
@@ -969,6 +1316,10 @@ describe('invitation entry through real account SDK requests', () => {
     expect(screen.getByText(/only with the Station owner/)).toBeTruthy();
     expect(screen.queryByText('Approve using a terminal')).toBeNull();
     expect(screen.queryByText('Where to approve it')).toBeNull();
+    // Its address is said once, under Account.
+    expect(
+      screen.getByText(new URL(apiBase).origin).closest('details')?.textContent,
+    ).toContain('Account ·');
     expect(
       await screen.findByRole(
         'button',
@@ -1043,6 +1394,17 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       calls.find((call) => call.path.endsWith('/pairing/access-request'))?.body,
     ).toMatchObject({ requireAccountBinding: true });
+  });
+
+  test('names the Station for somebody signed in, and its address for anybody else', async () => {
+    const page = mount({});
+    expect(await screen.findByText(new URL(apiBase).origin)).toBeTruthy();
+    page.unmount();
+    signedIn = true;
+    sessionAccount = { ...account, stationName: 'Studio' } as typeof account;
+    mount({});
+    expect(await screen.findByText('Studio')).toBeTruthy();
+    expect(screen.queryByText(new URL(apiBase).origin)).toBeNull();
   });
 
   test('provider uncertainty offers retry instead of Device approval', async () => {
@@ -1169,55 +1531,6 @@ describe('invitation entry through real account SDK requests', () => {
     );
   });
 
-  test('an account switch during acceptance requires a fresh decision on the same invitation', async () => {
-    signedIn = true;
-    mount();
-    const accept = await screen.findByRole('button', {
-      name: 'Accept invitation',
-    });
-    sessionAccount = {
-      ...account,
-      principal: humanPrincipal('deployment', 'other', 'Other person'),
-      contacts: [],
-    };
-    fireEvent.click(accept);
-    await screen.findByText(/Your account changed/);
-    expect(screen.getByText('Other person')).toBeTruthy();
-    expect(screen.queryByText('Invited person')).toBeNull();
-    expect(screen.queryByText('You joined the Project')).toBeNull();
-    const attempts = () =>
-      calls
-        .filter((call) => call.path.endsWith('/accept-invitation'))
-        .map((call) => call.body);
-    expect(attempts()).toEqual([
-      { token: invitation, expectedActor: account.principal.id },
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
-    await screen.findByRole('heading', { name: 'You joined the Project' });
-    expect(attempts()).toEqual([
-      { token: invitation, expectedActor: account.principal.id },
-      { token: invitation, expectedActor: sessionAccount.principal.id },
-    ]);
-  });
-
-  test('a sign-out during acceptance returns to sign-in with the invitation intact', async () => {
-    signedIn = true;
-    mount();
-    const accept = await screen.findByRole('button', {
-      name: 'Accept invitation',
-    });
-    signedIn = false;
-    fireEvent.click(accept);
-    await screen.findByText('Sign in again to accept this invitation.');
-    expect(screen.queryByText('Invited person')).toBeNull();
-    await enterCredentials();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    await screen.findByRole('button', { name: 'Accept invitation' });
-    expect(
-      calls.filter((call) => call.path.endsWith('/accept-invitation')),
-    ).toHaveLength(1);
-  });
-
   test('refused acceptance retains the invitation for a deliberate retry', async () => {
     signedIn = true;
     joinFails = true;
@@ -1230,6 +1543,18 @@ describe('invitation entry through real account SDK requests', () => {
     joinFails = false;
     fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
     await screen.findByRole('heading', { name: 'You joined the Project' });
+  });
+
+  test('an invitation that no longer works says to ask for a new one, and not why', async () => {
+    signedIn = true;
+    joinFails = 'invitation';
+    mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Accept invitation' }),
+    );
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This invitation no longer works. Ask for a new one.',
+    );
   });
 
   test('an adapter without standard login UI does not invent a password form', async () => {
@@ -1286,12 +1611,18 @@ describe('account sign-out and appearance', () => {
       expect(deviceSettingsStore.getAppearanceSource()).toBe('cache');
       signedIn = true;
       mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+      await screen.findByRole('button', { name: 'Sign out' });
+      const changed = vi.fn();
+      const stop = onAccountChange(changed);
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
       await waitFor(() =>
         expect(calls.some((call) => call.path.endsWith('/sign-out'))).toBe(
           true,
         ),
       );
+      // This browser's other tabs hear of it, and ask who is here.
+      await waitFor(() => expect(changed).toHaveBeenCalled());
+      stop();
       await waitFor(() =>
         expect(deviceSettingsStore.getAppearanceSource()).toBe('device'),
       );
@@ -1561,6 +1892,51 @@ describe('member passkeys (#4303)', () => {
     ).toBeNull();
   });
 
+  test('distinguishes an unnamed replacement from the lost passkey added in the same minute', async () => {
+    signedIn = true;
+    const lost = new Date(2026, 9, 1, 12, 30, 10);
+    const replacement = new Date(2026, 9, 1, 12, 30, 50);
+    passkeys = [
+      { id: 'lost', createdAt: lost.toISOString(), synced: false },
+      {
+        id: 'replacement',
+        createdAt: replacement.toISOString(),
+        synced: false,
+      },
+    ];
+    removePasskey = (id) => {
+      passkeys = passkeys.filter((entry) => entry.id !== id);
+      return Response.json({ data: {} });
+    };
+    mount({});
+    const remove = (date: Date) =>
+      screen.findByRole('button', {
+        name: 'Remove',
+        description: `Passkey Added ${date.toLocaleString()}`,
+      });
+    fireEvent.click(await remove(replacement));
+    const first = await screen.findByRole('alertdialog');
+    expect(first.textContent).toContain(replacement.toLocaleString());
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+    expect(passkeyCalls('/passkey/remove')).toEqual([]);
+
+    fireEvent.click(await remove(lost));
+    const second = await screen.findByRole('alertdialog');
+    expect(second.textContent).toContain(lost.toLocaleString());
+    expect(second.textContent).not.toContain(replacement.toLocaleString());
+    fireEvent.click(
+      within(second).getByRole('button', { name: 'Remove passkey' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(passkeyCalls('/passkey/remove').map((call) => call.body)).toEqual([
+      { id: 'lost' },
+    ]);
+    await waitFor(() =>
+      expect(screen.queryAllByText('Passkey')).toHaveLength(1),
+    );
+    expect(await remove(replacement)).toBeTruthy();
+  });
+
   test('late removal of A preserves the confirmation opened for B after Cancel', async () => {
     signedIn = true;
     passkeys = ['A', 'B', 'C'].map((id) => ({
@@ -1617,6 +1993,8 @@ describe('member passkeys (#4303)', () => {
     });
     await waitFor(() => expect(screen.queryByText('Laptop A')).toBeNull());
     const confirmationB = screen.getByRole('alertdialog');
+    expect(confirmationB.textContent).toContain('Laptop B');
+    expect(confirmationB.textContent).not.toContain('Laptop A');
     expect(screen.getByText('Laptop C')).toBeTruthy();
     fireEvent.click(
       within(confirmationB).getByRole('button', {

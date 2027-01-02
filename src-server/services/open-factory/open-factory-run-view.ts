@@ -11,6 +11,7 @@ import {
   type OpenFactoryRunView,
   type OpenFactoryStageOutput,
 } from '@kontourai/station-contracts/open-factory-run';
+import { LOCAL_HOST } from './open-factory-agent-host.js';
 import {
   notesRequiredFor,
   planView,
@@ -19,6 +20,10 @@ import {
 import type { BoundRequest } from './open-factory-run-preview.js';
 
 export interface RunRecord {
+  local?: OpenFactoryRunView['local'];
+  claim?: string;
+  checkoutDigest?: string;
+  subjectCreatedAt?: string;
   id: string;
   revision: number;
   projectId: string;
@@ -55,6 +60,7 @@ export function factoryRunView(
   grantRevokedAt: string | null,
 ): OpenFactoryRunView {
   const open = openGate(run);
+  const host = run.request.local ? LOCAL_HOST : READ_ONLY_REVIEW_HOST;
   const stages = run.plan.stages.map((stage) => {
     const attempts: OpenFactoryRunView['stages'][number]['attempts'] = [];
     for (const record of run.state.history) {
@@ -87,6 +93,7 @@ export function factoryRunView(
   });
   return {
     format: OPEN_FACTORY_RUN_VIEW_FORMAT,
+    ...(run.local ? { local: run.local } : {}),
     id: run.id,
     revision: run.revision,
     status: run.state.status as OpenFactoryRunStatus,
@@ -108,8 +115,8 @@ export function factoryRunView(
       specRevision: run.plan.binding.specRevision,
       host: { ...run.plan.binding.host },
       stageHost: {
-        id: READ_ONLY_REVIEW_HOST.id,
-        version: READ_ONLY_REVIEW_HOST.version,
+        id: host.id,
+        version: host.version,
       },
     },
     definition: run.definition,

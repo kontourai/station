@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
 import { resolve } from 'node:path';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
+import { Select } from '@kontourai/ui/react';
 import { chromium, type Page } from '@playwright/test';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
@@ -18,7 +19,13 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
   }),
   usePairedDevicesQuery: () => ({
-    data: [{ id: 'phone', name: 'Personal phone', revokedAt: null }],
+    data: [
+      {
+        id: 'phone',
+        name: `Personal${'Workphone'.repeat(9)}`,
+        revokedAt: null,
+      },
+    ],
   }),
   usePatchNotificationPreferencesMutation: () => ({ isPending: false }),
   useUpdateNotificationPreferencesMutation: () => ({ isPending: false }),
@@ -44,7 +51,7 @@ async function checkSettingsFields(page: Page, width: number) {
       }),
     );
   expect(fields.filter((field) => field.checkbox)).toHaveLength(3);
-  expect(fields.filter((field) => !field.checkbox)).toHaveLength(16);
+  expect(fields.filter((field) => !field.checkbox)).toHaveLength(10);
   if (width >= 600) return;
   for (const field of fields) {
     expect
@@ -58,7 +65,20 @@ async function checkSettingsFields(page: Page, width: number) {
 test('notification choices fit and Settings editors stay readable with full phone targets', async () => {
   const { container } = render(
     <main className="settings" style={{ padding: 24 }}>
+      <div className="settings__project-scope">
+        <Select aria-label="Defaults for" className="editor-select">
+          <option>All projects</option>
+        </Select>
+      </div>
       <section className="settings__section">
+        <div className="page-row__control">
+          <Select
+            aria-label="Chats without a project"
+            className="editor-select"
+          >
+            <option>Private folder</option>
+          </Select>
+        </div>
         <div className="settings__field">
           <input
             className="editor-input"
@@ -76,6 +96,7 @@ test('notification choices fit and Settings editors stay readable with full phon
       </section>
     </main>,
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Device alerts (1)' }));
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -95,7 +116,10 @@ test('notification choices fit and Settings editors stay readable with full phon
     );
     for (const file of [
       'index.css',
+      'components/editor-controls.css',
       'components/Checkbox.css',
+      'components/DisclosureToggle.css',
+      'components/Toggle.css',
       'views/SettingsView.css',
     ]) {
       await page.addStyleTag({
@@ -111,10 +135,10 @@ test('notification choices fit and Settings editors stay readable with full phon
         ),
       ).toBeGreaterThan(0);
     }
-    await page
-      .locator('summary')
-      .filter({ hasText: 'Notification sounds' })
-      .click();
+    const sound = page.getByRole('switch', { name: 'Needs you sound' });
+    expect(await sound.locator('.station-toggle__thumb').isVisible()).toBe(
+      true,
+    );
     const agent = page.getByRole('combobox', { name: 'Agent notifications' });
     await agent.selectOption('attention-only');
     await agent.focus();
@@ -151,6 +175,45 @@ test('notification choices fit and Settings editors stay readable with full phon
             path: resolve(capture, `${width}-${theme}.png`),
           });
         await checkSettingsFields(page, width);
+        for (const field of ['Defaults for', 'Chats without a project']) {
+          const gap = await page.getByLabel(field).evaluate((select) => {
+            const style = getComputedStyle(select);
+            const canvas = document.createElement('canvas').getContext('2d')!;
+            canvas.font = style.font;
+            const text = (select as HTMLSelectElement).selectedOptions[0]!.text;
+            const caret =
+              select.parentElement!.querySelector('.select__chevron')!;
+            return (
+              caret.getBoundingClientRect().left -
+              select.getBoundingClientRect().left -
+              select.clientLeft -
+              parseFloat(style.paddingLeft) -
+              canvas.measureText(text).width
+            );
+          });
+          expect
+            .soft(gap, `${field} at ${width}px, ${theme} ${scale}`)
+            .toBeGreaterThanOrEqual(4);
+        }
+        const devices = page.getByRole('button', { name: 'Device alerts (1)' });
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
+        if (width < 600) {
+          expect((await sound.boundingBox())?.height).toBeGreaterThanOrEqual(
+            44,
+          );
+          expect((await devices.boundingBox())?.height).toBeGreaterThanOrEqual(
+            44,
+          );
+        }
+        expect(
+          await page
+            .getByRole('checkbox', {
+              name: /Hide content on the lock screen for PersonalWorkphone/,
+            })
+            .count(),
+        ).toBe(1);
         expect
           .soft(
             await agent.evaluate((select) => {

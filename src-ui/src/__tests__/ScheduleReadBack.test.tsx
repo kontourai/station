@@ -38,7 +38,10 @@ vi.mock('../hooks/useScheduler', () => ({
 
 import { browserTimeZone } from '../components/scheduler/scheduleValue';
 import { cronToHuman, scheduleSentence } from '../lib/scheduleSentence';
-import { ScheduleReadBack } from '../views/schedule/ScheduleReadBack';
+import {
+  ScheduleReadBack,
+  scheduleMoment,
+} from '../views/schedule/ScheduleReadBack';
 import { getScheduleStarterTemplates } from '../views/schedule/utils';
 
 const BRISBANE = 'Australia/Brisbane'; // UTC+10, no DST
@@ -103,6 +106,22 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     previewState.isLoading = false;
   });
 
+  test('a Project hold replaces a pending forecast without hiding the rule', () => {
+    const schedule = { kind: 'cron', expr: '0 8 * * 1-5' } as const;
+    previewState.isLoading = true;
+    const { rerender } = render(<ScheduleReadBack schedule={schedule} />);
+    expect(
+      screen.getByRole('status', { name: 'Loading next runs' }),
+    ).toBeTruthy();
+    rerender(
+      <ScheduleReadBack schedule={schedule} holdReason="Project unavailable" />,
+    );
+    expect(previewCalls.at(-1)?.cron).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText(/^Weekdays at 8:00 AM/)).toBeTruthy();
+    expect(screen.getByText('Project unavailable')).toBeTruthy();
+  });
+
   test('reads the rule with the next three dates, once for Once, and about for an interval', () => {
     previewState.data = [
       '2030-01-07T08:00:00Z',
@@ -165,7 +184,15 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
   test.each([
     ['*/15 * * * *', 'Every 15 minutes'],
     ['30 */2 * * *', 'Every 2 hours at :30'],
-    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5 PM, Monday through Friday'],
+    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5:45 PM, Monday through Friday'],
+    ['0 8 * * 7', 'Sundays at 8:00 AM'],
+    ['0 8 * * 1-7', 'At 8:00 AM on Monday through Sunday'],
+    ['0 8 * * 1-5/2', 'Custom schedule'],
+    ['0 8 * 1-5 *', 'Custom schedule'],
+    ['0 8 1 * 3', 'Custom schedule'],
+    ['15-30/5 * * * *', 'Custom schedule'],
+    ['0 */5 * * *', 'Custom schedule'],
+    ['* 8 * * *', 'Custom schedule'],
     [
       '30 1,3,5,7,9,11,13,15,17,19,21,23 * * *',
       'Every 2 hours, including 1:30 AM',
@@ -245,7 +272,9 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     );
     expect(
       screen.getByText(
-        /^No runs while paused. Resumes with the next Mon, Jan 7, 8:00 AM/,
+        `No runs while paused. Resumes with the next ${scheduleMoment(
+          Date.parse('2030-01-07T08:00:00Z'),
+        )}${browserTimeZone() === 'UTC' ? '' : ' your time'}.`,
       ),
     ).toBeTruthy();
     rerender(
@@ -259,7 +288,7 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     expect(previewCalls.at(-1)?.cron).toBeNull();
   });
 
-  test("renders each occurrence in the schedule's zone, the one the rule names", () => {
+  test("the editor renders each occurrence in the schedule's zone, the one the rule names", () => {
     // One zone for the whole editor: the occurrences read in the schedule's
     // zone like the rule above them, so the hour a person typed (8) is the hour
     // the preview shows, wherever the reader is.
@@ -270,6 +299,7 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
       render(
         <ScheduleReadBack
           schedule={{ kind: 'cron', expr: '0 8 * * 1-5', timezone: BRISBANE }}
+          showScheduleZone
         />,
       );
 
@@ -282,7 +312,7 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
       expect(times).toContain('8:00');
       expect(times).not.toContain('Sun');
       expect(
-        screen.getByText('Weekdays at 8:00 AM, Brisbane time'),
+        screen.getByText('Weekdays at 8:00 AM · Australia/Brisbane'),
       ).toBeTruthy();
     } finally {
       if (previousTz === undefined) delete process.env.TZ;

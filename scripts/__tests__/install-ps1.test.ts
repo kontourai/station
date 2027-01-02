@@ -325,7 +325,7 @@ describe('install.ps1 installer core: stage-only (#2675 W1)', () => {
         writeFileSync(archive.archive, bytes);
         return stage(f, manifest);
       },
-      message: 'release checksum did not match',
+      message: 'the download does not match the signed release',
     },
     {
       name: 'an archive larger than its signed size',
@@ -461,8 +461,7 @@ describe('install.ps1 installer core: stage-only (#2675 W1)', () => {
             'station-portable-rogue',
           ),
         ),
-      message:
-        'public ecosystem manifest is signed by a key this installer does not pin',
+      message: 'this release is signed with a key this installer does not know',
     },
     {
       name: 'the release key id signing a nightly manifest',
@@ -476,8 +475,7 @@ describe('install.ps1 installer core: stage-only (#2675 W1)', () => {
             RELEASE_KEY_ID,
           ),
         ),
-      message:
-        'public ecosystem manifest signing key is not authorized for the manifest channel',
+      message: "the release's signature is not valid",
     },
     {
       name: 'a signature by another key',
@@ -491,7 +489,7 @@ describe('install.ps1 installer core: stage-only (#2675 W1)', () => {
             NIGHTLY_KEY_ID,
           ),
         ),
-      message: 'public ecosystem manifest signature did not verify',
+      message: "the release's signature is not valid",
     },
     {
       name: 'a manifest with no archive for this host',
@@ -501,8 +499,7 @@ describe('install.ps1 installer core: stage-only (#2675 W1)', () => {
           STATION_INSTALL_TEST_HOST_TARGET: 'linux-x64',
         });
       },
-      message:
-        'public ecosystem manifest publishes no server archive for this host (linux-x64)',
+      message: 'this release has no download for this computer (linux-x64)',
     },
     {
       name: 'a Nightly manifest for a Stable install',
@@ -510,7 +507,7 @@ describe('install.ps1 installer core: stage-only (#2675 W1)', () => {
         stage(f, signed(f, buildWindowsArchive(f.dir, '0.7.0-nightly.12')), {
           STATION_CHANNEL: 'stable',
         }),
-      message: 'requested channel does not match public ecosystem manifest',
+      message: 'the release offered is not a stable release',
     },
     {
       name: 'a manifest over 1 MiB',

@@ -1,5 +1,9 @@
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  forAnyAuthor,
+  TEST_AUTHOR,
+} from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { fullAccessGrantForTesting } from '../../../security/coding-authority.js';
 import type { TaskDispatcher } from '../../projects/task-dispatcher.js';
@@ -95,7 +99,11 @@ async function fixture() {
     continueSession,
     registry: new StarterRegistry(
       new StarterWorkModule(join(root, 'starter-work.json')),
-      { readTaskForOpen, createTaskIdempotent, readTaskGraph } as never,
+      forAnyAuthor({
+        readTaskForOpen,
+        createTaskIdempotent,
+        readTaskGraph,
+      }) as never,
       { dispatch } as never,
       { check, checkScheduled },
       { read: readSession, continue: continueSession },
@@ -431,6 +439,7 @@ describe('StarterRegistry', () => {
         },
         null,
         { ownerUserId: 'owner-1' },
+        TEST_AUTHOR,
       ),
     ).resolves.toMatchObject({
       task: { kind: 'task', id: 'task-1', projectId: 'project-1' },
@@ -456,6 +465,7 @@ describe('StarterRegistry', () => {
       },
       grant,
       { ownerUserId: 'owner-1' },
+      TEST_AUTHOR,
     );
     expect(dispatch.mock.calls[0]?.[1].fullAccessGrant).toBe(grant);
     // The launching principal owns the session the dispatch starts.
@@ -483,6 +493,7 @@ describe('StarterRegistry', () => {
       },
       null,
       { ownerUserId: 'owner-1' },
+      TEST_AUTHOR,
       serverOrigin,
     );
     expect(dispatch.mock.calls[0]?.[1].clientOrigin).toEqual(serverOrigin);
@@ -503,6 +514,7 @@ describe('StarterRegistry', () => {
         },
         null,
         { ownerUserId: 'owner-1' },
+        TEST_AUTHOR,
       ),
     ).resolves.toMatchObject({
       dispatch: {
@@ -522,9 +534,19 @@ describe('StarterRegistry', () => {
       operationId: 'launch-replay',
       task: { projectId: 'project-1', title: 'First task' },
     };
-    await registry.launchStartTask(input, null, { ownerUserId: 'owner-1' });
+    await registry.launchStartTask(
+      input,
+      null,
+      { ownerUserId: 'owner-1' },
+      TEST_AUTHOR,
+    );
     await expect(
-      registry.launchStartTask(input, null, { ownerUserId: 'owner-1' }),
+      registry.launchStartTask(
+        input,
+        null,
+        { ownerUserId: 'owner-1' },
+        TEST_AUTHOR,
+      ),
     ).resolves.toMatchObject({
       dispatch: { state: 'dispatched', session: { id: 'session-1' } },
     });
@@ -550,6 +572,7 @@ describe('StarterRegistry', () => {
         },
         null,
         { ownerUserId: 'owner-1' },
+        TEST_AUTHOR,
       ),
     ).resolves.toEqual({
       state: 'deferred',

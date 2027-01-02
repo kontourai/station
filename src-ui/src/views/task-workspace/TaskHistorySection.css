@@ -1,0 +1,227 @@
+.task-history {
+  /* What stands inside the card has a ground of its own, never a line: no box
+     in a box. */
+  --history-ground: color-mix(in oklab, var(--k-text) 5%, var(--k-panel));
+  container-type: inline-size;
+}
+
+.task-history__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  margin: var(--k-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.task-history__stage {
+  /* Two rows of them in a card under 24rem, else one. */
+  flex: 1 1 clamp(0px, (24rem - 100cqi) * 999, calc(50% - var(--k-space-1)));
+  min-width: 0;
+  /* Closer in a card under 34rem. */
+  padding: var(--k-space-2)
+    clamp(var(--k-space-1), (100cqi - 34rem) * 999, var(--k-space-3));
+  border-radius: var(--k-radius-sm);
+  background: var(--history-ground);
+}
+.task-history__stage[data-look="ahead"] {
+  background: none;
+  color: var(--k-text-muted);
+}
+.task-history__stage[data-look="now"] {
+  --stage-ink: var(--k-active);
+  background: color-mix(in oklab, var(--stage-ink) 14%, var(--k-panel));
+}
+.task-history__stage[data-look="now"]:is(
+  [data-stage="in_review"],
+  [data-stage="blocked"]
+) {
+  --stage-ink: var(--k-caution);
+}
+.task-history__stage[data-look="now"][data-stage="done"] {
+  --stage-ink: var(--k-positive);
+}
+.task-history__stage-name {
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+.task-history__stage-time {
+  --room-avatar-size: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-block-start: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+.task-history__stage[data-look="now"] .task-history__stage-time {
+  color: var(--k-text);
+}
+
+.task-history__day {
+  margin: var(--k-space-5) 0 var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  font-weight: 600;
+}
+.task-history > .button {
+  margin-block-start: var(--k-space-4);
+}
+.task-history__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task-history__line {
+  --room-avatar-size: 36px;
+  position: relative;
+  display: flex;
+  gap: var(--k-space-3);
+  padding-block-end: var(--k-space-4);
+}
+.task-history__line:last-child {
+  padding-block-end: 0;
+}
+/* From one face to the next, not beyond the last one of a day. */
+.task-history__line:not(:last-child)::before {
+  position: absolute;
+  inset-block: var(--room-avatar-size) 0;
+  inset-inline-start: calc(var(--room-avatar-size) / 2 - 1px);
+  inline-size: 2px;
+  background: var(--k-line);
+  content: "";
+}
+.task-history__face {
+  position: relative;
+  flex: none;
+  align-self: start;
+}
+.task-history__mark {
+  position: absolute;
+  inset-block-end: -5px;
+  inset-inline-end: -6px;
+  display: grid;
+  inline-size: 20px;
+  block-size: 20px;
+  place-items: center;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: 50%;
+  background: var(--k-panel);
+}
+.task-history__mark svg {
+  inline-size: 12px;
+  block-size: 12px;
+}
+/* The mark is a tile of its own, so it needs none around it. */
+.task-history__station {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-brand);
+}
+.task-history__station svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.task-history__what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--k-space-2);
+}
+/* The time and the menu stand beside the first line of a longer sentence. */
+.task-history__side {
+  display: flex;
+  min-block-size: var(--room-avatar-size);
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.task-history__said {
+  min-block-size: var(--room-avatar-size);
+  margin: 0;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+.task-history__time {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  font-variant-numeric: tabular-nums;
+}
+.task-history__arrow {
+  color: var(--k-text-muted);
+}
+/* The arrow points at the next name: the three stay on one line. */
+.task-history__to {
+  --room-avatar-size: 24px;
+  display: inline-flex;
+  max-inline-size: 100%;
+  align-items: center;
+  gap: var(--k-space-1);
+  vertical-align: middle;
+}
+.task-history__note,
+.task-history__text {
+  grid-column: 1 / -1;
+}
+.task-history__note,
+.task-history__quiet {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+}
+.task-history__text {
+  margin-block-start: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-radius: var(--k-radius-sm);
+  background: var(--history-ground);
+  overflow-wrap: anywhere;
+}
+.task-history__text p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.task-history__text :is(ins, del) {
+  padding: 0 var(--k-space-1);
+  border-radius: var(--st-radius-control);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.task-history__text ins {
+  background: color-mix(in oklab, var(--diff-addition) 20%, var(--k-panel));
+  text-decoration: none;
+}
+.task-history__text del {
+  background: color-mix(in oklab, var(--diff-deletion) 20%, var(--k-panel));
+}
+.task-history__text summary {
+  min-block-size: var(--touch-target-min, 0px);
+  margin-block-start: var(--k-space-2);
+  align-content: center;
+  color: var(--k-text-muted);
+  cursor: pointer;
+  font-size: var(--st-meta);
+}
+.task-history__text h5 {
+  margin: var(--k-space-2) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  font-weight: 600;
+}
+
+/* In the question before a text is removed. */
+.task-history__more > summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  color: var(--k-text-muted);
+  cursor: pointer;
+  font-size: var(--st-meta);
+}
+.task-history__more > ul {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: var(--k-space-2) 0 0;
+  padding-inline-start: var(--k-space-4);
+}

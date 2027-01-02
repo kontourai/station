@@ -167,9 +167,12 @@ test.beforeAll(async () => {
       {
         name: 'local-provider-visual-fixture',
         setup(builder) {
-          builder.onResolve({ filter: /^\/(fonts\/|favicon)/ }, (args) => ({
-            path: join(root, 'src-ui/public', args.path.slice(1)),
-          }));
+          builder.onResolve(
+            { filter: /^\/(fonts\/|provider-icons\/|favicon)/ },
+            (args) => ({
+              path: join(root, 'src-ui/public', args.path.slice(1)),
+            }),
+          );
           builder.onResolve({ filter: /\/ApiBaseContext$/ }, (args) => ({
             path: args.path,
             namespace: 'fixture-api',
@@ -240,7 +243,7 @@ test('provider refusal evidence for a reader and a queued message at phone width
   await expect(row.locator('.queued-message__delivery-note')).toContainText(
     'Couldn’t start: more than one provider',
   );
-  await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Send now' })).toHaveCount(0);
   await expect(
     row.getByText('Ask the Station owner to turn one off.'),
   ).toBeVisible();
@@ -273,21 +276,15 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('historical provider failure on Home and the dock hover card', async ({
+test('historical provider failure in the dock and its hover card', async ({
   page,
 }, info) => {
   await mount(page, 'work', 1280);
-  const home = page.getByRole('region', { name: 'Home Continue' });
   const dock = page.getByRole('region', { name: 'Dock Chats' });
-  for (const [row, name] of [
-    [home, 'home-failed'],
-    [dock, 'dock-failed'],
-  ] as const) {
-    await expect(row).toContainText('Failed');
-    await expect(row).toContainText('more than one provider');
-    await expect(row).not.toContainText('LLM provider connections');
-    await captureProviderEvidence(row, info, `${name}-1280`);
-  }
+  await expect(dock).toContainText('Failed');
+  await expect(dock).toContainText('more than one provider');
+  await expect(dock).not.toContainText('LLM provider connections');
+  await captureProviderEvidence(dock, info, 'dock-failed-1280');
   await dock
     .getByRole('button', { name: /^Prepare the release summary/ })
     .hover();
@@ -332,7 +329,7 @@ test('historical provider failure in the dock long-press sheet', async ({
   }
 });
 
-test('the paired session failure banners keep an inline touch action and closed Details', async ({
+test('the paired session failure banners put the touch action on the line under the sentence and keep Details closed', async ({
   page,
 }, info) => {
   await mount(page, 'session', 390);
@@ -341,9 +338,40 @@ test('the paired session failure banners keep an inline touch action and closed 
     ['session-failure', 'session-detail-banner'],
   ]) {
     const banner = page.getByTestId(id);
-    const cause = banner.locator('.session-failure__cause');
-    await expectRecovery(cause, 390);
-    await expectProviderSentenceSpacing(cause);
+    // #6208: the banner is the shared ErrorState; the provider sentence is its
+    // title and the recovery link sits on the line under it.
+    await expectRecovery(banner.locator('.empty__description'), 390);
+    await expectProviderSentenceSpacing(banner.locator('.empty__label'));
+    // The link line follows the sentence by at most one of its lines: the
+    // link's touch padding must not open a gap above it. Measured on the
+    // link's text itself, since the padded link box rightly reaches up over
+    // the sentence's last line on a touch screen.
+    const gap = await banner.evaluate((node) => {
+      const label = node.querySelector('.empty__label')!;
+      const line = node.querySelector('.empty__description')!;
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT, {
+        acceptNode: (candidate) =>
+          candidate.textContent?.trim()
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_SKIP,
+      });
+      const words = walker.nextNode()!;
+      const text = document.createRange();
+      text.selectNodeContents(words);
+      const first = text.getClientRects()[0]!;
+      const probe = document.createElement('span');
+      probe.style.cssText =
+        'position:absolute;visibility:hidden;block-size:1lh';
+      line.append(probe);
+      const lineHeight = probe.getBoundingClientRect().height;
+      probe.remove();
+      return {
+        gap: first.top - label.getBoundingClientRect().bottom,
+        lineHeight,
+      };
+    });
+    expect(gap.gap).toBeGreaterThanOrEqual(-1);
+    expect(gap.gap).toBeLessThanOrEqual(gap.lineHeight);
     await expect(banner.locator('details')).toHaveJSProperty('open', false);
     await captureProviderEvidence(banner, info, `${name}-390`);
   }

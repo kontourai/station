@@ -139,10 +139,17 @@ export interface ProjectChatDefaultsView {
   version: 'station.project-chat-defaults/v1';
   projectSlug: string;
   /**
+   * The Agent of the caller's latest chat in this Project, on any device. A new
+   * chat starts with it when the Project names no default Agent.
+   */
+  lastAgent?: string;
+  /**
    * Present for worktree mode. `no-commits` means HEAD names no commit.
    * `unchecked` means the repository was unavailable or the read could not finish.
+   * `jj` means the repository is worked with jj, where a git worktree would
+   * not be a jj one: the start is refused.
    */
-  worktreeBase?: 'commit' | 'no-commits' | 'unchecked';
+  worktreeBase?: 'commit' | 'no-commits' | 'unchecked' | 'jj';
   workspaceChoice?: {
     defaultMode: WorkspaceIsolationMode;
     locked: boolean;

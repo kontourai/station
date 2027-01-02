@@ -1,11 +1,19 @@
 import { isAbsolute } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import {
   errorClassFields,
   type SearchReadRefusal,
 } from './search-read-refusal.js';
 import { TASK_SEARCH_LIMITS } from './task-search-protocol.js';
 import { MAX_SCOPED_TRANSCRIPT_REQUEST_BYTES } from './transcript-search-protocol.js';
+
+/**
+ * How long `close()` waits for the thread to end. It ends at once, but a busy
+ * computer can take a while to run it. A thread that never ends must still
+ * leave the rest of a shutdown time: `station stop` kills after 5 s.
+ */
+export const OWNED_SEARCH_READ_WORKER_CLOSE_MS = 3_000;
 
 type Phase = 'idle' | 'running' | 'retiring' | 'incomplete' | 'closed';
 export interface OwnedSearchReadWorker {
@@ -45,7 +53,11 @@ export interface OwnedSearchReadWorker {
   whenReady(): Promise<void>;
   /** No queue. Retiring/incomplete custody continues occupying the sole slot. */
   inspect(): { phase: Phase };
-  /** Bounded truthful result; repeated close joins pending cleanup or retries a rejection. */
+  /**
+   * Resolves once the thread has ended. `winding-down` is a thread that has not
+   * within {@link OWNED_SEARCH_READ_WORKER_CLOSE_MS}; repeated close joins
+   * pending cleanup or retries a rejection.
+   */
   close(): Promise<{ state: 'closed' | 'winding-down' | 'incomplete' }>;
 }
 
@@ -372,14 +384,10 @@ export function createOwnedSearchReadWorker(
       closed = true;
       if (!owned) return { state: 'closed' };
       const record = owned;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
+      await awaitSettlementWithin(
         retire(record),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, 100);
-        }),
-      ]);
-      clearTimeout(timer);
+        OWNED_SEARCH_READ_WORKER_CLOSE_MS,
+      );
       return {
         state: !owned
           ? 'closed'

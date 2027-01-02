@@ -94,6 +94,64 @@ describe('AskPane', () => {
     expect(screen.getByText(/Ask about your meetings…/)).toBeTruthy();
   });
 
+  test('previews one matching line and retains the entire original excerpt', async () => {
+    const passage = 'The amber kite arrives on Tuesday.';
+    const excerpt = [
+      'Original SHA-256: example',
+      passage,
+      '--- END ORIGINAL TEXT ---',
+    ].join('\n');
+    searchImpl.mockResolvedValue([
+      {
+        rootId: PERSONAL_ROOT.id,
+        recordId: 'plan',
+        title: 'Plan',
+        excerpt,
+        category: 'source-document',
+        score: 2,
+      },
+    ]);
+    renderAskPane();
+    const query = screen.getByTestId('mn-ask-query');
+    fireEvent.change(query, { target: { value: 'AMBER kite' } });
+    fireEvent.click(screen.getByTestId('mn-ask-submit'));
+    const card = await screen.findByTestId('mn-ask-result');
+    const summary = card.querySelector('summary');
+    expect(summary?.textContent).toContain(passage);
+    expect(summary?.textContent).not.toContain('SHA-256');
+    fireEvent.change(query, { target: { value: 'unsent draft' } });
+    expect(card.querySelector('summary')?.textContent).toContain(passage);
+    fireEvent.click(screen.getByText('Full excerpt'));
+    expect(card.querySelector('details')?.open).toBe(true);
+    expect(card.querySelector('blockquote')?.textContent).toBe(excerpt);
+    expect(readRecord).not.toHaveBeenCalled();
+  });
+
+  test.each(['semantic match', 'plan', '.*'])(
+    'retains full context without a single literal matching line for %s',
+    async (query) => {
+      const excerpt = 'Plan A\nPlan B';
+      searchImpl.mockResolvedValue([
+        {
+          rootId: PERSONAL_ROOT.id,
+          recordId: 'plan',
+          title: 'Plan',
+          excerpt,
+          category: 'meeting',
+          score: 1,
+        },
+      ]);
+      renderAskPane();
+      fireEvent.change(screen.getByTestId('mn-ask-query'), {
+        target: { value: query },
+      });
+      fireEvent.click(screen.getByTestId('mn-ask-submit'));
+      const card = await screen.findByTestId('mn-ask-result');
+      expect(card.querySelector('details')).toBeNull();
+      expect(card.querySelector('blockquote')?.textContent).toBe(excerpt);
+    },
+  );
+
   test('removing a root clears its excerpt and open source but keeps the question', async () => {
     searchImpl.mockResolvedValue([
       {

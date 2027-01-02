@@ -286,7 +286,16 @@ describe('buildCliRuntimePrerequisites', () => {
     });
 
     expect(prerequisites).toEqual([
-      expect.objectContaining({ id: 'node-cli', status: 'error' }),
+      expect.objectContaining({
+        id: 'node-cli',
+        status: 'error',
+        found: true,
+        installGuide: {
+          steps: [
+            'Run the installed program on the Station computer. Fix any errors and check again.',
+          ],
+        },
+      }),
     ]);
   });
 
@@ -414,6 +423,58 @@ describe('buildCliRuntimePrerequisites detecting only', () => {
     expect(rows.find((row) => row.id === 'tool-auth')).toMatchObject({
       category: 'required',
       description: expect.stringMatching(/could not be verified safely/),
+    });
+  });
+
+  test('a program that says nothing in its time is silent, not broken', async () => {
+    const asked = (result: object) =>
+      buildCliRuntimePrerequisites({
+        ...base,
+        findBinary: found,
+        runCommand: async () => ({
+          stdout: '',
+          stderr: '',
+          code: 1,
+          ...result,
+        }),
+      });
+    expect((await asked({ timedOut: true }))[0]).toMatchObject({
+      id: 'tool-cli',
+      status: 'error',
+      reason: 'timed_out',
+      description: expect.stringContaining('did not answer in time'),
+    });
+    // The same for a program the person chose; its file is there.
+    const [chosen] = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      binaryPath: '/chosen/tool',
+      programSource: 'connection',
+      runCommand: async () => ({
+        stdout: '',
+        stderr: '',
+        code: 1,
+        timedOut: true,
+      }),
+    });
+    expect(chosen).toMatchObject({ status: 'error', reason: 'timed_out' });
+    // The control: one that ended with an error still says so.
+    const failed = (await asked({}))[0];
+    expect(failed.description).toContain('failed to run cleanly');
+    expect(failed).not.toHaveProperty('reason');
+  });
+
+  test('a sign-in check that says nothing in its time is no sign-in problem', async () => {
+    const rows = await buildCliRuntimePrerequisites({
+      ...base,
+      findBinary: found,
+      runCommand: async () => ({ stdout: 'x', stderr: '', code: 0 }),
+      detectAuthState: async () => 'silent',
+    });
+    expect(rows.find((row) => row.id === 'tool-auth')).toMatchObject({
+      status: 'error',
+      reason: 'timed_out',
+      category: 'required',
     });
   });
 

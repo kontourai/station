@@ -1,0 +1,11 @@
+{
+  "revision": "55a4c18bcfe41ebaef26688d4b0df9c01375ae93",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked keyboard refusal, Runs on, automatic refresh and both manual button labels against NewAgentDialog and the view model. Saving a provider elsewhere does not submit the draft.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Agents row with the tests. Only desktop delays live updates until the provider is saved. Both widths open Chat and send once before reloading.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared model POST and PUT, provider persistence and error mapping. A superseded read of the same saved row can repeat once. The write never repeats. Pre-write refusals, changed rows and uncertain outcomes retain the documented contract.","inputs":["docs/reference/api.md"]}
+  ]
+}

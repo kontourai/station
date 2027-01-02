@@ -12,9 +12,18 @@ export function AgentProfileTrigger({
   name,
   children,
   onViewWork,
+  onMessage,
+  onInvite,
+  onAssign,
   ...profile
 }: Profile & { name: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const closing = (action: (() => void) | undefined) =>
+    action &&
+    (() => {
+      setOpen(false);
+      action();
+    });
   return (
     <>
       <Button
@@ -37,12 +46,10 @@ export function AgentProfileTrigger({
             load={loadProfile}
             componentProps={{
               ...profile,
-              onViewWork:
-                onViewWork &&
-                (() => {
-                  setOpen(false);
-                  onViewWork();
-                }),
+              onViewWork: closing(onViewWork),
+              onMessage: closing(onMessage),
+              onInvite: closing(onInvite),
+              onAssign: closing(onAssign),
             }}
             surface={{ id: 'room-agent-profile', label: 'agent profile' }}
             pending={<SkeletonBlock label="Loading agent profile" />}

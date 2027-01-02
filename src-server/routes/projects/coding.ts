@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { type Context, Hono, type Next } from 'hono';
 import { z } from 'zod';
@@ -18,6 +18,10 @@ import {
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
 import {
+  branchesOpenElsewhere,
+  folderName,
+} from '../../services/projects/branches-open-elsewhere.js';
+import {
   type CheckoutRemoteReader,
   readCheckoutRemotes,
 } from '../../services/projects/checkout-remote-reader.js';
@@ -25,11 +29,19 @@ import {
   type CodingGitRefusal,
   commitRepository,
   pushRepository,
+  type RepositoryScope,
+  readCommitFiles,
 } from '../../services/projects/coding-git-actions.js';
 import {
   FilePreviewError,
   type FileTreeService,
+  isAccessRefusal,
 } from '../../services/projects/file-tree-service.js';
+import {
+  type GitName,
+  NAMES,
+  textOf,
+} from '../../services/projects/git-names.js';
 import {
   type LiveRepository,
   openLiveRepository,
@@ -38,8 +50,21 @@ import {
   readProjectRepository,
   resolveProjectRepositoryForRead,
 } from '../../services/projects/git-read-repository.js';
+import type { TrackChanges } from '../../services/projects/track-changes/track-changes.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
-import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
+import {
+  usesJj,
+  versionControlFact,
+} from '../../services/projects/version-control.js';
+import {
+  filesChanged,
+  readWorkspaceDiff,
+  type UndrawnReason,
+} from '../../services/projects/workspace-diff-service.js';
+import {
+  gitIsReady,
+  readGitReadiness,
+} from '../../services/setup/git-install.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
@@ -60,6 +85,7 @@ import {
   gitCheckoutSchema,
   gitCommitSchema,
   gitPushSchema,
+  trackChangesSchema,
   validate,
 } from '../schemas/schemas.js';
 
@@ -74,7 +100,7 @@ const fileTreeQuerySchema = z.object({
     .string()
     .regex(/^\d+$/)
     .transform(Number)
-    .pipe(z.number().int().min(1).max(5000))
+    .pipe(z.number().int().min(1).max(50_000))
     .optional(),
 });
 
@@ -118,6 +144,10 @@ function codingExecNotGranted(request: Request) {
  * log, branches. Diff reads every changed file. Checkout writes the tree.
  */
 const GIT_QUICK_TIMEOUT_MS = 10_000;
+/** One answer about everything that has changed, all its readings together. */
+const CHANGES_DEADLINE_MS = 30_000;
+/** Of it, for the look at the list that says whether anything changed. */
+const LIST_AGAIN_MS = 5_000;
 const GIT_READ_TIMEOUT_MS = 20_000;
 const GIT_CHECKOUT_TIMEOUT_MS = 60_000;
 
@@ -132,6 +162,20 @@ function timedOut(error: unknown): boolean {
 
 /** The route answer for a git call that failed: 504 on a deadline. */
 function gitFailure(c: Context, error: unknown): Response {
+  // Before the time limit: Git is ended for this one, too.
+  if (
+    (error as { code?: unknown } | null)?.code ===
+    'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+  )
+    return c.json(
+      {
+        success: false,
+        error:
+          'There are more changed files here than Station can list. Name what doesn’t belong in .gitignore, or commit some of them in a terminal.',
+        code: 'too-many-changes',
+      },
+      400,
+    );
   if (timedOut(error)) {
     return c.json(
       {
@@ -238,6 +282,27 @@ async function discoverRepos(
   return roots;
 }
 
+/** Whether a folder above this one holds a repository's marker. */
+function isInsideMarkedFolder(folder: string): boolean {
+  for (let at = dirname(folder); ; at = dirname(at)) {
+    if (existsSync(join(at, '.git'))) return true;
+    if (at === dirname(at)) return false;
+  }
+}
+
+/** What a patch leaves out, by name. Names that are no text are a number. */
+function namedUndrawn(undrawn: ReadonlyMap<GitName, UndrawnReason>) {
+  const reasons = new Map<string, UndrawnReason>();
+  for (const [name, reason] of undrawn) {
+    const path = textOf(name);
+    if (path !== null) reasons.set(path, reason);
+  }
+  return {
+    undrawn: [...reasons.keys()].sort(),
+    undrawnReasons: Object.fromEntries(reasons),
+  };
+}
+
 /** The `/repos` answer body for one workspace. */
 async function scanWorkspaceRepos(
   projectRoot: string,
@@ -260,11 +325,12 @@ async function scanWorkspaceRepos(
           () => '',
         ),
     );
-  const describeRepo = (root: string, branch: string) => ({
+  const describeRepo = async (root: string, branch: string) => ({
     root,
     name: basename(root),
-    relativePath: relative(workspace, root) || '.',
+    relativePath: relative(workspace, root).split(sep).join('/') || '.',
     branch,
+    ...(await versionControlFact(root)),
   });
 
   const roots = await discoverRepos(workspace);
@@ -275,7 +341,7 @@ async function scanWorkspaceRepos(
     projectScoped && !workspaceHasMarker ? await readBranch(workspace) : null;
   const enclosing =
     enclosingRead?.ok && isCanonicalPathWithin(enclosingRead.top, workspace)
-      ? describeRepo(enclosingRead.top, enclosingRead.value)
+      ? await describeRepo(enclosingRead.top, enclosingRead.value)
       : undefined;
 
   const repos = await mapWithConcurrency(
@@ -297,10 +363,19 @@ async function scanWorkspaceRepos(
     !projectScoped && workspaceHasMarker
       ? await readWorkspaceStatus(projectRoot, workspace, worktrees)
       : undefined;
+  // Asked only when no repository could be read at all.
+  // Without Git nothing names the repository the folder is inside of either:
+  // then its marker further up is enough to offer Git, and stays unnamed.
+  const gitMissing =
+    projectScoped &&
+    (repos.length > 0 || isInsideMarkedFolder(workspace)) &&
+    repos.every(({ branch }) => branch === '') &&
+    !(await gitIsReady());
   return {
     workspace,
     workspaceIsRepo: workspaceHasMarker || !!enclosing,
     repos,
+    ...(gitMissing ? { gitMissing } : {}),
     ...(workspaceStatus ? { workspaceStatus } : {}),
   };
 }
@@ -321,14 +396,16 @@ async function readWorkspaceStatus(
         encoding: 'utf-8' as const,
         timeout: GIT_READ_TIMEOUT_MS,
       };
-      const [branch, status] = await Promise.all([
+      const [branch, status, versionControl] = await Promise.all([
         execGit(
           [...repository.repoArgs, 'rev-parse', '--abbrev-ref', 'HEAD'],
           opts,
         ),
         execGit([...repository.repoArgs, 'status', '--porcelain'], opts),
+        versionControlFact(repository.top),
       ]);
       return {
+        ...versionControl,
         branch: branch.stdout.trim(),
         uncommittedChanges: status.stdout
           .split('\n')
@@ -377,9 +454,9 @@ function configRefusedMessage(keys: readonly string[]): string {
   // `git lfs install --local` is the common way to end up here; the global
   // install is the operator's own configuration, which applies by design.
   const lfs = keys.some((key) => key.toLowerCase().startsWith('filter.lfs.'))
-    ? " For Git LFS, install its filters for this computer's user instead (`git lfs install`, without `--local`)"
+    ? ' For Git LFS, install its filters for the user Station runs as instead (`git lfs install`, without `--local`)'
     : '';
-  return `This repository's own .git/config sets ${named}. Station runs git here as this computer's user, and does not while a repository's own configuration names a program to run, an address to connect to, or a file outside the repository to read. To use Station's git panel here, remove ${keys.length === 1 ? 'it' : 'them'} (\`git config --local --unset <key>\`; an included file from outside the repository is \`include.path\`)${lfs ? `.${lfs}` : ''}, or use git from a terminal`;
+  return `This repository's own .git/config sets ${named}. Station runs git as its own computer user, and does not while a repository's own configuration names a program to run, an address to connect to, or a file outside the repository to read. To use Station's git panel here, remove ${keys.length === 1 ? 'it' : 'them'} (\`git config --local --unset <key>\`; an included file from outside the repository is \`include.path\`)${lfs ? `.${lfs}` : ''}, or use git from a terminal`;
 }
 
 const CONFIG_UNREADABLE_MESSAGE =
@@ -401,6 +478,10 @@ function repositoryRefused(c: Context, reason: string): Response {
   );
 }
 
+/** jj and git each keep their own record of a write; Station makes git's. */
+const USES_JJ_MESSAGE =
+  'This repository uses jj. Commit, switch and push with jj, or ask an agent';
+
 /** One sentence per refusal; the route never words git's own output. */
 function refusalMessage(refusal: CodingGitRefusal): string {
   switch (refusal.code) {
@@ -418,12 +499,20 @@ function refusalMessage(refusal: CodingGitRefusal): string {
         )} look${refusal.files.length === 1 ? 's' : ''} like secrets. Add them to .gitignore or remove them, then commit again`;
     case 'nothing-to-commit':
       return 'There is nothing to commit';
+    case 'changes-moved':
+      return 'Nothing was committed: the files changed after this list was read. Look at the new list, then commit again';
+    case 'partial-merge':
+      return 'Nothing was committed: this repository is in the middle of a merge, cherry-pick or revert, which git records as a whole. Choose every file, or finish it in a terminal';
+    case 'no-author':
+      return 'Git does not know your name and email yet. Set them on the computer Station runs on with git config --global user.name "Your name" and git config --global user.email "you@example.com", then commit again';
     case 'unresolved-conflicts':
       return 'Resolve and stage the conflicting files in Git, then commit again';
     case 'too-many-changes':
       return 'More than 5000 files would be committed. Add build output and dependencies to .gitignore, or commit from a terminal';
+    case 'uses-jj':
+      return USES_JJ_MESSAGE;
     case 'detached-head':
-      return 'The repository is not on a branch (detached HEAD). Check out a branch, then push';
+      return 'The repository is not on a branch (detached HEAD). Check out or create a branch, then try again';
     case 'invalid-branch':
       return 'That is not a branch Station can push';
     case 'invalid-remote-name':
@@ -431,11 +520,15 @@ function refusalMessage(refusal: CodingGitRefusal): string {
     case 'remote-missing':
       return `This repository has no remote named ${refusal.remote}`;
     case 'remote-local-host':
-      return `Not pushed: ${refusal.remote} (${refusal.url}) is on this computer or a local-only address`;
+      return `Not pushed: ${refusal.remote} (${refusal.url}) is on the computer Station runs on, or a local-only address`;
     case 'remote-credentials-in-url':
-      return `Not pushed: ${refusal.remote}'s address contains a password or token. Remove it; Station pushes with this computer's own git credentials`;
+      return `Not pushed: ${refusal.remote}'s address contains a password or token. Remove it; Station pushes with the git credentials of the computer it runs on`;
     case 'remote-unsupported-transport':
-      return `Not pushed: ${refusal.remote} (${refusal.url}) is not an https:// or SSH address. Local paths, file://, http:// and git remote helpers (such as ext::) are refused`;
+      return `Not pushed: Station pushes only to https:// or SSH addresses. This repository's remote is ${
+        /^(?:file:|[a-z]:[\\/]|[^-:][^:]*$)/i.test(refusal.url)
+          ? 'a folder on the computer Station runs on'
+          : 'another kind of address'
+      }`;
     default:
       return `Not pushed: ${refusal.remote}'s address is not one Station can push to`;
   }
@@ -461,7 +554,10 @@ function refusalResponse(c: Context, refusal: CodingGitRefusal): Response {
       error: refusalMessage(refusal),
       code,
       ...('keys' in refusal ? { keys: refusal.keys } : {}),
-      ...('files' in refusal ? { files: refusal.files } : {}),
+      // `details` is what the client library hands a caller.
+      ...('files' in refusal
+        ? { files: refusal.files, details: { files: refusal.files } }
+        : {}),
     },
     status,
   );
@@ -523,6 +619,8 @@ export function createCodingRoutes(
     /** The request's principal, for the operator check on commit and push.
      * Absent means both routes refuse (`operatorOnly`'s contract). */
     visibility?: PluginPrincipalResolution;
+    /** Absent means "Track changes" is not offered. */
+    trackChanges?: Pick<TrackChanges, 'offer' | 'start' | 'undo'>;
     /**
      * TEST ONLY: let the push use git's `file` transport, so a test's
      * global `insteadOf` can route a validated https remote to a bare
@@ -587,7 +685,7 @@ export function createCodingRoutes(
     c: Context,
     slug: string | undefined,
     requested: string | undefined,
-    reach: 'project' | 'write' | 'read',
+    reach: 'write' | 'read',
   ): Promise<{ target: string; projectRoot: string } | Response> => {
     if (!slug) {
       return c.json(
@@ -640,13 +738,11 @@ export function createCodingRoutes(
       );
     }
     if (isWithin(target, projectRoot)) return { target, projectRoot };
-    if (reach !== 'project') {
-      for (const worktree of await registeredWorktrees(c, projectRoot)) {
-        if (!isWithin(target, worktree)) continue;
-        const aboveProject =
-          worktree !== projectRoot && isWithin(projectRoot, worktree);
-        if (!aboveProject || reach === 'read') return { target, projectRoot };
-      }
+    for (const worktree of await registeredWorktrees(c, projectRoot)) {
+      if (!isWithin(target, worktree)) continue;
+      const aboveProject =
+        worktree !== projectRoot && isWithin(projectRoot, worktree);
+      if (!aboveProject || reach === 'read') return { target, projectRoot };
     }
     return c.json(
       {
@@ -742,16 +838,32 @@ export function createCodingRoutes(
   /**
    * The repository a commit or push acts on: the Project's folder, or a
    * repository INSIDE it that the toolbar selected (a multi-repo
-   * workspace). Not a worktree beside it: commit and push stay where they
-   * were confined by #2363.
+   * workspace), or the root of one of its own worktrees: the separate copy a
+   * chat works in, on its own branch. A repository nested in such a copy is
+   * not the Project's.
    */
   const projectRepository = async (
     c: Context,
     slug: string,
     requested: string | undefined,
-  ): Promise<{ root: string; projectRoot: string } | Response> => {
-    const location = await projectLocation(c, slug, requested, 'project');
+  ): Promise<{ root: string; scope: RepositoryScope } | Response> => {
+    const location = await projectLocation(c, slug, requested, 'write');
     if (location instanceof Response) return location;
+    const copy = !isWithin(location.target, location.projectRoot);
+    if (
+      copy &&
+      !(await registeredWorktrees(c, location.projectRoot)).includes(
+        location.target,
+      )
+    )
+      return c.json(
+        {
+          success: false,
+          error: "Choose the copy's own folder, not one inside it",
+          code: 'outside-project',
+        },
+        403,
+      );
     if (!existsSync(join(location.target, '.git'))) {
       return c.json(
         {
@@ -763,7 +875,13 @@ export function createCodingRoutes(
       );
     }
     // Where its `.git` leads is checked by the actions themselves.
-    return { root: location.target, projectRoot: location.projectRoot };
+    return {
+      root: location.target,
+      scope: {
+        projectRoot: location.projectRoot,
+        ...(copy ? { copy: location.target } : {}),
+      },
+    };
   };
 
   // git's own output (a hook's refusal, a rejected push) reaches the operator
@@ -799,13 +917,30 @@ export function createCodingRoutes(
           {
             success: false,
             error:
-              'depth must be an integer from 0 to 10; maxEntries must be an integer from 1 to 5000.',
+              'depth must be an integer from 0 to 10; maxEntries must be an integer from 1 to 50000.',
           },
           400,
         );
-      const data = await fileTreeService.listDirectory(dir, options.data);
-      return c.json({ success: true, data });
+      const { entries, truncated, total } = await fileTreeService.listDirectory(
+        dir,
+        options.data,
+      );
+      return c.json({
+        success: true,
+        data: entries,
+        total,
+        ...(truncated && { truncated }),
+      });
     } catch (e: unknown) {
+      if (isAccessRefusal(e))
+        return c.json(
+          {
+            success: false,
+            error: 'Station may not read this folder',
+            code: 'folder-unreadable',
+          },
+          409,
+        );
       return c.json({ success: false, error: errorMessage(e) }, 400);
     }
   });
@@ -827,7 +962,12 @@ export function createCodingRoutes(
       const maxResults = Number.isInteger(requestedMax)
         ? Math.min(Math.max(requestedMax, 1), 201)
         : 50;
-      const result = await fileTreeService.searchFiles(dir, query, maxResults);
+      const result = await fileTreeService.searchFiles(
+        dir,
+        query,
+        maxResults,
+        c.req.query('match') === 'name' ? 'name' : 'mention',
+      );
       return c.json({
         success: true,
         data: result.entries,
@@ -937,26 +1077,33 @@ export function createCodingRoutes(
           const git = (args: string[]) =>
             execGit([...repository.repoArgs, ...args], opts);
 
-          const [branchOut, statusOut, logOut, trackingOut, remotes] =
-            await Promise.all([
-              git(['rev-parse', '--abbrev-ref', 'HEAD']),
-              git(['status', '--porcelain']),
-              git(['log', '-1', '--format=%H|%an|%ar|%s']).catch(() => ({
-                stdout: '',
-              })),
-              git([
-                'rev-list',
-                '--left-right',
-                '--count',
-                'HEAD...@{upstream}',
-              ]).catch(() => ({ stdout: '' })),
-              // #1536 G5: whether Push has anywhere to go. Through the shared
-              // reader, which is the one place that keeps "this checkout has
-              // no remotes" and "git could not be run" apart — collapsing
-              // them would disable Push over an unreadable config, which is
-              // a different fact.
-              readRemotes(repository.top, { gitArgs: repository.repoArgs }),
-            ]);
+          const [
+            branchOut,
+            statusOut,
+            logOut,
+            trackingOut,
+            remotes,
+            versionControl,
+          ] = await Promise.all([
+            git(['rev-parse', '--abbrev-ref', 'HEAD']),
+            git(['status', '--porcelain']),
+            git(['log', '-1', '--format=%H|%an|%ar|%s']).catch(() => ({
+              stdout: '',
+            })),
+            git([
+              'rev-list',
+              '--left-right',
+              '--count',
+              'HEAD...@{upstream}',
+            ]).catch(() => ({ stdout: '' })),
+            // #1536 G5: whether Push has anywhere to go. Through the shared
+            // reader, which is the one place that keeps "this checkout has
+            // no remotes" and "git could not be run" apart — collapsing
+            // them would disable Push over an unreadable config, which is
+            // a different fact.
+            readRemotes(repository.top, { gitArgs: repository.repoArgs }),
+            versionControlFact(repository.top),
+          ]);
 
           const changes = statusOut.stdout
             .split('\n')
@@ -997,6 +1144,15 @@ export function createCodingRoutes(
             ahead = parseInt(trackParts[0], 10) || 0;
             behind = parseInt(trackParts[1], 10) || 0;
           }
+          // A branch that follows nothing yet, as a chat's separate copy
+          // starts on, is ahead of no branch; what no remote has is still to
+          // be pushed.
+          const unpushed =
+            trackParts.length === 2
+              ? ahead
+              : await git(['rev-list', '--count', 'HEAD', '--not', '--remotes'])
+                  .then(({ stdout }) => Number.parseInt(stdout, 10) || 0)
+                  .catch(() => 0);
 
           const projectBase = compareProjectBase
             ? await (async () => {
@@ -1048,7 +1204,9 @@ export function createCodingRoutes(
             // workspace. Lets the UI know which repo the active path
             // belongs to.
             repoRoot: repository.top,
+            ...versionControl,
             branch: branchOut.stdout.trim(),
+            unpushed,
             changes,
             staged,
             unstaged,
@@ -1127,6 +1285,13 @@ export function createCodingRoutes(
   });
 
   app.get('/git/diff', async (c) => {
+    let shown:
+      | Omit<Awaited<ReturnType<typeof readCommitFiles>>, 'changes'>
+      | undefined;
+    // For the whole answer, however often the repository has to be read.
+    const deadline = Date.now() + CHANGES_DEADLINE_MS;
+    // Only a caller that can say what is missing gets a partial patch.
+    const nameUndrawn = c.req.query('undrawn') === 'named';
     try {
       const location = await readLocation(
         c,
@@ -1136,11 +1301,90 @@ export function createCodingRoutes(
       if (location instanceof Response) return location;
       // A multi-repo workspace root isn't itself a repo; return an empty diff
       // instead of letting `git diff` fail with "not a git repository".
-      return await gitRead(c, location, { diff: '' }, async (repository) => ({
-        diff: await readWorkspaceDiff(repository),
-      }));
+      return await gitRead(
+        c,
+        location,
+        { diff: '', files: [], nested: [], revision: null },
+        async (repository) => {
+          const list = () =>
+            readCommitFiles(
+              repository.top,
+              async (args) =>
+                (
+                  await execGit([...repository.repoArgs, ...args], {
+                    cwd: repository.top,
+                    ...NAMES,
+                    timeout: Math.max(
+                      1,
+                      Math.min(GIT_QUICK_TIMEOUT_MS, deadline - Date.now()),
+                    ),
+                    maxBuffer: 16 * 1024 * 1024,
+                  })
+                ).stdout,
+            );
+          for (let attempt = 1; ; attempt += 1) {
+            const began = Date.now();
+            // What Commit takes back. Read before the patch and after it: only
+            // when both are the same did the patch show this list. If they
+            // aren't, the older one stands here, and a commit from this answer
+            // is refused rather than recording the unseen.
+            const { changes, ...files } = await list();
+            shown = files;
+            const read = await readWorkspaceDiff(repository, undefined, {
+              nameUndrawn,
+              deadline: deadline - LIST_AGAIN_MS,
+            });
+            const changing =
+              read.changing || (await list()).revision !== files.revision;
+            // An agent writes there: once more, while there is time for it.
+            const again = 2 * (Date.now() - began);
+            if (changing && attempt < 3 && Date.now() + again < deadline)
+              continue;
+            if (!nameUndrawn) {
+              if (changing) throw filesChanged();
+              return { diff: read.diff, ...files };
+            }
+            const undrawn = new Map(read.undrawn);
+            // Every file of the list is shown or named.
+            for (const [name, status] of changes)
+              if (
+                // Added and removed again: nothing is left of it.
+                status !== 'AD' &&
+                !read.drawn.has(name) &&
+                !undrawn.has(name)
+              )
+                undrawn.set(
+                  name,
+                  changing
+                    ? 'changed'
+                    : /^[MADRCT]/.test(status)
+                      ? 'staged'
+                      : 'unclear',
+                );
+            return {
+              diff: read.diff,
+              ...namedUndrawn(undrawn),
+              ...(changing && { changing }),
+              ...files,
+            };
+          }
+        },
+      );
     } catch (e: unknown) {
-      return gitFailure(c, e);
+      const failure = gitFailure(c, e);
+      // A patch Station cannot draw does not hide which files changed: they
+      // can still be chosen and committed.
+      return shown && failure.status === 400
+        ? c.json(
+            {
+              success: false,
+              error: errorMessage(e),
+              code: 'patch-unavailable',
+              ...shown,
+            },
+            400,
+          )
+        : failure;
     }
   });
 
@@ -1153,31 +1397,34 @@ export function createCodingRoutes(
       );
       if (location instanceof Response) return location;
       return await gitRead(c, location, [], async (repository) => {
-        const raw = (
-          await execGit(
-            [
-              ...repository.repoArgs,
-              'branch',
-              '-a',
-              '--format=%(refname:short)|%(objectname:short)|%(committerdate:relative)|%(HEAD)',
-            ],
-            {
+        const git = async (args: string[]) =>
+          (
+            await execGit([...repository.repoArgs, ...args], {
               cwd: repository.top,
               encoding: 'utf-8',
               timeout: GIT_READ_TIMEOUT_MS,
-            },
-          )
-        ).stdout;
+            })
+          ).stdout;
+        const [raw, elsewhere] = await Promise.all([
+          git([
+            'branch',
+            '-a',
+            '--format=%(refname:short)|%(objectname:short)|%(committerdate:relative)|%(HEAD)',
+          ]),
+          branchesOpenElsewhere(repository, git),
+        ]);
         return raw
           .split('\n')
           .filter((l) => l.trim())
           .map((line) => {
             const [name, sha, date, head] = line.split('|');
+            const folder = elsewhere.get(name.trim());
             return {
               name: name.trim(),
               sha,
               date,
               current: head?.trim() === '*',
+              ...(folder && { openIn: folderName(folder) }),
             };
           });
       });
@@ -1345,9 +1592,35 @@ export function createCodingRoutes(
           timeout: GIT_CHECKOUT_TIMEOUT_MS,
           env: repository.env,
         };
+        const { repoArgs } = repository;
+        if (await usesJj(repository.top))
+          return c.json(
+            { success: false, error: USES_JJ_MESSAGE, code: 'uses-jj' },
+            409,
+          );
+        const holder =
+          !create &&
+          (
+            await branchesOpenElsewhere(
+              repository,
+              async (args) =>
+                (
+                  await execGit([...repoArgs, ...args], opts)
+                ).stdout,
+            )
+          ).get(branch);
+        if (holder)
+          return c.json(
+            {
+              success: false,
+              error: `${branch} is already open in another folder: ${folderName(holder)}`,
+              code: 'branch-open-elsewhere',
+            },
+            409,
+          );
         await execGit(
           [
-            ...repository.repoArgs,
+            ...repoArgs,
             ...(create
               ? ['checkout', '-b', branch, 'HEAD', '--']
               : ['checkout', branch, '--']),
@@ -1381,19 +1654,115 @@ export function createCodingRoutes(
     }
   });
 
+  /**
+   * Whether Git works here, and with `?install` how to get it. Without, it is
+   * asked again and again while a person or a window installs it.
+   */
+  app.get('/git/ready', requireOperator('look for Git'), async (c) =>
+    c.json({
+      success: true,
+      data:
+        c.req.query('install') === undefined
+          ? { ready: await gitIsReady() }
+          : await readGitReadiness(),
+    }),
+  );
+
+  /**
+   * Only the folder the Changes view shows, and only when that is the
+   * Project's own: a layout may show a folder inside it, and a history of the
+   * whole Project would save files the person doesn't see there.
+   */
+  const mayTrack = requireOperator('track changes');
+  /** The same person, and the same folder, asked again when it is about to be. */
+  const stillTheirs = (c: Context, slug: string) => async (folder: string) => {
+    const answer = await operatorOnly(
+      deps.visibility,
+      'track changes',
+    )(async () => {
+      const now = await writeLocation(c, slug, undefined);
+      if (now instanceof Response) return now;
+      return c.body(null, now.projectRoot === folder ? 204 : 409);
+    })(c);
+    return answer.status === 204;
+  };
+  app.get('/git/track-changes', mayTrack, async (c) => {
+    const location = await readLocation(
+      c,
+      c.req.query('projectSlug'),
+      c.req.query('path'),
+    );
+    if (location instanceof Response) return location;
+    return c.json({
+      success: true,
+      data:
+        deps.trackChanges && location.target === location.projectRoot
+          ? await deps.trackChanges.offer(location.projectRoot)
+          : { state: 'none' },
+    });
+  });
+
+  app.post(
+    '/git/track-changes',
+    mayTrack,
+    validate(trackChangesSchema),
+    async (c) => {
+      codingOps.add(1, { operation: 'git-track-changes' });
+      const { projectSlug, path, fingerprint } = getBody(c);
+      const location = await writeLocation(c, projectSlug, path);
+      if (location instanceof Response) return location;
+      return c.json({
+        success: true,
+        data:
+          deps.trackChanges && location.target === location.projectRoot
+            ? await deps.trackChanges.start(
+                location.projectRoot,
+                fingerprint,
+                stillTheirs(c, projectSlug),
+              )
+            : { state: 'look-again', offer: { state: 'none' } },
+      });
+    },
+  );
+
+  app.delete(
+    '/git/track-changes',
+    mayTrack,
+    validate(trackChangesSchema),
+    async (c) => {
+      codingOps.add(1, { operation: 'git-track-changes-undo' });
+      const { projectSlug, path } = getBody(c);
+      const location = await writeLocation(c, projectSlug, path);
+      if (location instanceof Response) return location;
+      return c.json({
+        success: true,
+        data:
+          deps.trackChanges && location.target === location.projectRoot
+            ? await deps.trackChanges.undo(
+                location.projectRoot,
+                stillTheirs(c, projectSlug),
+              )
+            : { state: 'not-possible' },
+      });
+    },
+  );
+
   app.post(
     '/git/commit',
     requireOperator('commit from Station'),
     validate(gitCommitSchema),
     async (c) => {
       codingOps.add(1, { operation: 'git-commit' });
-      const { projectSlug, path, message } = getBody(c);
+      const { projectSlug, path, message, revision, paths } = getBody(c);
       const repository = await projectRepository(c, projectSlug, path);
       if (repository instanceof Response) return repository;
       try {
-        const outcome = await commitRepository(repository.root, message, {
-          projectRoot: repository.projectRoot,
-        });
+        const outcome = await commitRepository(
+          repository.root,
+          message,
+          { revision, paths },
+          repository.scope,
+        );
         if (!outcome.ok) return refusalResponse(c, outcome.refusal);
         return c.json({ success: true, data: outcome.value });
       } catch (e: unknown) {
@@ -1416,7 +1785,7 @@ export function createCodingRoutes(
           repository.root,
           { remote, branch, setUpstream },
           {
-            projectRoot: repository.projectRoot,
+            ...repository.scope,
             allowFileProtocol: deps.testOnlyAllowFileTransport === true,
           },
         );

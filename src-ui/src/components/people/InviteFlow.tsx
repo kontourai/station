@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
 import { Popover, Select } from '@kontourai/ui/react';
 import {
@@ -9,7 +10,7 @@ import {
   useState,
 } from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
-import { guestOrigin } from '../../lib/accountSharingOrigin';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
@@ -17,24 +18,22 @@ import { Checkbox } from '../Checkbox';
 import {
   ArrowDownGlyph,
   CopyGlyph,
-  GlobeGlyph,
   InfoGlyph,
-  LinkGlyph,
   LockGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
 import { ReadFailure } from '../state';
+import type { InvitationRoutes } from './InvitationRoutes';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
 import { InvitationAccess } from './InvitationAccess';
-import type { InvitationRoutes } from './InvitationRoutes';
 import type { GrantableProjectRole } from './projectRoles';
 
 export interface InviteRequest {
   /** Null makes a single-use link anyone signed in can accept. */
   email: string | null;
   role: GrantableProjectRole;
-  /** Link destination only. Never part of the membership mutation. */
+  /** Used only to build the link. */
   route?: string;
 }
 
@@ -52,9 +51,42 @@ export function invitationLink(
   return invite.href;
 }
 
+function InvitationAddress({
+  invitationOrigin,
+  addressAction,
+}: {
+  invitationOrigin?: string;
+  addressAction?: ReactNode;
+}) {
+  return (
+    <div className="invite-flow__address">
+      {invitationOrigin ? (
+        <>
+          <span>Recipients sign in at</span>
+          <code>{invitationOrigin}</code>
+          {isLoopbackOrigin(invitationOrigin) ? (
+            (addressAction ?? (
+              <p>
+                {`This address only works ${currentDeviceNoun().onStationComputer}. Change it for remote guests.`}
+              </p>
+            ))
+          ) : (
+            <p>
+              Guests must be able to reach this address. Creating a link does
+              not make this Station public.
+            </p>
+          )}
+        </>
+      ) : (
+        <p>Configure account sign-in on this Station before creating a link.</p>
+      )}
+    </div>
+  );
+}
+
 export function InviteFlow({
-  invitationOrigin: configuredOrigin,
   routes,
+  invitationOrigin,
   fromTask = false,
   headingRef,
   addressAction,
@@ -78,7 +110,10 @@ export function InviteFlow({
   const addressId = useId();
   const focusAfterRetry = useRef(false);
   const settings = useRef<HTMLDetailsElement>(null);
-  const [route, setRoute] = useState<string>();
+  const [selected, setRoute] = useState<string>();
+  // Turning the preview off also clears a draft's alternate address.
+  const route = routes ? selected : undefined;
+  if (selected && !routes) setRoute(undefined);
   const [checking, setChecking] = useState(false);
   const [routeFailed, setRouteFailed] = useState(false);
   const [email, setEmail] = useState('');
@@ -88,7 +123,6 @@ export function InviteFlow({
   );
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
-  const invitationOrigin = guestOrigin(configuredOrigin);
   const loadFailed = !!routes?.failure;
   const removed = !!route && !routes?.origins.includes(route);
   const needsDefault = !!route && restrictEmail;
@@ -96,7 +130,7 @@ export function InviteFlow({
     ? 'Choose another route.'
     : needsDefault
       ? 'Verified email needs the default address.'
-      : routeFailed
+      : route && routeFailed
         ? 'Couldn’t verify this route.'
         : undefined;
   useLayoutEffect(() => {
@@ -107,21 +141,13 @@ export function InviteFlow({
         document.getElementById(addressId)?.focus();
     }
   }, [routeIssue, loadFailed, addressId]);
-  if (!invitationOrigin)
-    return (
-      addressAction ?? (
-        <p role="status">
-          Ask the Station operator to set an HTTPS sign-in address.
-        </p>
-      )
-    );
-  const unavailable = busy || readOnly || checking;
+  const unavailable = busy || readOnly || !invitationOrigin || checking;
   const assignable = canGrant(role);
   const canInvite = !unavailable && assignable && !removed && !needsDefault;
 
   const linkSettings = (
     <>
-      {route || routes?.origins.length ? (
+      {invitationOrigin && (route || routes?.origins.length) ? (
         <label className="invite-flow__route" htmlFor={addressId}>
           <span className="invite-flow__caption">
             <span id={`${addressId}-label`}>Guest sign-in address</span>
@@ -138,13 +164,16 @@ export function InviteFlow({
           <Select
             id={addressId}
             aria-labelledby={`${addressId}-label`}
-            aria-describedby={
+            aria-describedby={[
+              `${addressId}-hint`,
               routeIssue
                 ? `${addressId}-issue`
                 : route
                   ? `${addressId}-method`
-                  : undefined
-            }
+                  : undefined,
+            ]
+              .filter(Boolean)
+              .join(' ')}
             invalid={!!routeIssue}
             value={route ?? invitationOrigin}
             disabled={unavailable}
@@ -168,15 +197,15 @@ export function InviteFlow({
               </option>
             ))}
           </Select>
+          <small id={`${addressId}-hint`}>
+            Guests must be able to reach this address.
+          </small>
         </label>
       ) : (
-        <div className="invite-flow__address">
-          <GlobeGlyph />
-          <div>
-            <span>Guest sign-in address</span>
-            <code>{invitationOrigin}</code>
-          </div>
-        </div>
+        <InvitationAddress
+          invitationOrigin={invitationOrigin}
+          addressAction={addressAction}
+        />
       )}
       {routes?.failure && (
         <div id={`${addressId}-issue`}>
@@ -229,9 +258,6 @@ export function InviteFlow({
           />
         </label>
       )}
-      {restrictEmail && (
-        <small>A local username alone can’t verify this address.</small>
-      )}
     </>
   );
   return (
@@ -260,7 +286,7 @@ export function InviteFlow({
       >
         {!fromTask && (
           <div className="invite-flow__heading">
-            <h3 className="page-section__title" ref={headingRef} tabIndex={-1}>
+            <h3 ref={headingRef} tabIndex={-1}>
               Invite a person
             </h3>
             <Popover
@@ -278,8 +304,8 @@ export function InviteFlow({
             >
               <p>
                 This invitation can be accepted once. It expires after seven
-                days. The guest signs in and accepts, then the Station operator
-                approves their browser.
+                days and can be cancelled here. On mobile, the recipient can
+                paste the link into Station.
               </p>
             </Popover>
           </div>
@@ -309,7 +335,15 @@ export function InviteFlow({
           </p>
         )}
         {fromTask ? (
-          <details ref={settings} className="invite-flow__settings">
+          <details
+            ref={settings}
+            className="invite-flow__settings"
+            open={
+              !invitationOrigin ||
+              isLoopbackOrigin(invitationOrigin) ||
+              undefined
+            }
+          >
             <summary>
               <LockGlyph />
               {route ? (
@@ -334,7 +368,7 @@ export function InviteFlow({
           title={readOnly ? writeDisabledReason : undefined}
           pendingLabel={checking ? 'Checking route…' : 'Creating link…'}
         >
-          <LinkGlyph /> Create link
+          Create link
         </Button>
       </form>
       <DiscardModal />
@@ -345,13 +379,11 @@ export function InviteFlow({
 export function InvitationLinkReveal({
   link,
   roleName,
-  alternate,
   onAnother,
   expiresAt,
 }: {
   link: string;
   roleName: string;
-  alternate?: boolean;
   expiresAt?: string;
   onAnother?: () => void;
 }) {
@@ -362,28 +394,21 @@ export function InvitationLinkReveal({
   }, []);
   return (
     <section className="invitation-link" aria-label="Share this invitation">
-      <h3 className="page-section__title">Share this invitation</h3>
+      <h3>Share this invitation</h3>
       <p role="status">
         <strong>{roleName}</strong> · Single-use
         {expiresAt && <> · Expires {formatDateTime(expiresAt)}</>}
       </p>
-      {alternate && (
-        <p className="invite-flow__destination">
-          <span>
-            <GlobeGlyph /> <bdi>{new URL(link).host}</bdi>
-          </span>
-          <span className="invite-flow__method">Password only</span>
-        </p>
+      {isLoopbackOrigin(link) && (
+        <strong>{`${currentDeviceNoun().stationComputerStart} only`}</strong>
       )}
       <p>
         {onAnother
-          ? 'Copy before inviting another person.'
-          : 'Send privately. The operator approves each browser.'}
+          ? 'Copy this private link before starting another invitation.'
+          : 'Send privately. Your guest signs in, accepts and requests browser access.'}
       </p>
       <details>
-        <summary>
-          <LinkGlyph /> Invitation link <ArrowDownGlyph />
-        </summary>
+        <summary>Invitation link</summary>
         <input
           aria-label="Invitation link"
           readOnly

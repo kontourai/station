@@ -34,6 +34,7 @@ export * from './answer-support';
 export {
   envelopeDetailsMessage,
   envelopeReasons,
+  isAccountRefusal,
 } from './api-error-message';
 export * from './attachment-staging';
 export * from './automations';
@@ -44,6 +45,7 @@ export * from './cli-session-groups';
 export { setClientOriginResolver } from './client-origin.js';
 export * from './cloud-move';
 export { createConnectedAppResource } from './connected-app-resource';
+export { resolveChatOpen } from './conversation-open';
 export * from './conversationStationHandoff';
 export * from './conversations';
 export * from './custom-appearance';
@@ -106,8 +108,11 @@ export {
 export * from './milestone-feed';
 export * from './orchestration';
 export * from './peer-enrollments';
-export * from './personal-boards';
-export { listPersonalLayouts } from './personal-layouts';
+export {
+  createPersonalLayout,
+  getPersonalLayout,
+  listPersonalLayouts,
+} from './personal-layouts';
 export { getPluginHeaders } from './plugin-headers';
 export {
   createPluginTelemetry,
@@ -117,6 +122,7 @@ export * from './plugins';
 export * from './project-library';
 export * from './project-memory';
 export * from './project-task-rooms';
+export * from './project-work-facts';
 export * from './projects';
 export * from './relay-enrollment';
 export * from './request-inspection';
@@ -131,6 +137,13 @@ export * from './session-outputs';
 export * from './session-reads';
 export * from './skill-experiences';
 export * from './skills';
+export {
+  getSseRelease,
+  type SseRelease,
+  StationStreamReleasedError,
+  setSseRelease,
+  subscribeSseRelease,
+} from './sse-release';
 export * from './task-basis';
 export * from './task-outputs';
 export {
@@ -163,6 +176,7 @@ export * from './unified-search';
 export * from './usage-export';
 export * from './walkthroughs';
 export * from './work-claims';
+export * from './workspace-file-preview';
 export {
   executeWorkspacePaneHostAction,
   getWorkspacePaneHostActions,

@@ -16,6 +16,15 @@ server can deduplicate a request that landed immediately before disconnect.
 The queue survives restart and is projected back into the chat dock before a
 reconnect flush begins.
 
+Enter takes the text out of the composer at once
+([`composer-outgoing.ts`](../../src-ui/src/hooks/composer-outgoing.ts)), so what
+is typed next is a message of its own. Nothing later clears or replaces it.
+Messages sent quickly go one at a time: the next waits for Station's answer to
+the one before, because a chat starts one turn at a time. Until a message is
+stored elsewhere, the saved draft holds it, followed by what was typed since. A
+refused message comes back in front of the later ones, which are held back with
+it. A slash command keeps its line until it has run.
+
 The same queue keeps a text send from the composer durable while it is in
 flight. The send is written as `invoking` before its request goes out (a write
 bounded to three seconds; past it the send goes without the row and the
@@ -23,9 +32,9 @@ composer keeps its saved draft), and the composer's saved draft is let go only
 once that row is written, so closing the app mid-send loses nothing and leaves
 no second copy to send under a new key. A saved draft is put back only into an
 empty composer (on opening a chat or switching to it): text the composer already
-holds is newer, and can be longer than the saved copy, which is capped at
-20,000 characters. Station's own answer settles the row:
-a refusal removes it and hands the text back to the composer; Station's
+holds is newer. Station's own answer settles the row:
+a refusal removes it and hands the text back to the composer, before anything
+typed since; Station's
 "may have started" answer keeps it as unconfirmed (never resent, and it no
 longer holds back later messages in the chat); anything else, including a
 proxy's or tunnel's 502/503/504, an answer that could not be read, or no answer
@@ -55,6 +64,9 @@ Station can refuse a replay whose engine or account has moved on; such a row is
 never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
+Station's `chat-part-somebody-elses` response is a refusal. A live steer
+returns to the composer ahead of newer text. A queued send stops retrying.
+The Station owner must start a new chat to send the message.
 If a send had no live row (attachments or a failed pre-request storage write),
 an unanswered request creates an `invoking` row released for that same lookup,
 with its original delivery key, conversation and Station identity. It never
@@ -62,12 +74,12 @@ creates a fresh pending draft. This includes network changes, fetch/proxy
 failures, native resets and response timeouts; Edit and ordinary Discard are
 refused until delivery is settled.
 While it waits, the message reads "No answer yet · sends once Station confirms
-it never arrived" on its bubble and in the outbox list, and its chat notice's and
-the list's Discard… withdraw it only after the shared confirmation, which says
-that a message which already arrived cannot be taken back. Once the lookup has
-answered that Station never received the message, the chat notice's Discard…
-removes the row as the ordinary unsent message it now is (not gone yet, or Not
-sent), still retiring its key. Every open window
+it never arrived" on its bubble and in the outbox list, and offers no Check: it
+is looked up by itself. Discard…, in either one's menu, withdraws it only after
+the shared confirmation, which says that a message which already arrived cannot
+be taken back. Once the lookup has answered that Station never received the
+message, Discard removes the row as the ordinary unsent message it now is (not
+gone yet, or Not sent), still retiring its key. Every open window
 re-reads the queue's finished keys on the cross-window change channel and when it
 comes back into view, so a discard in one window removes the bubble in all.
 That channel refreshes what a window shows. It starts a send there only when a
@@ -84,7 +96,7 @@ without spending an attempt. Other temporary deferrals wait a moment and a half
 before retry, whatever asks. A send another window has claimed reads "Sending", with no Check,
 only while that window is proven running (it holds its renderer lock); a claim
 left by a window that closed or crashed reads "No answer yet" like its bubble,
-with Check and Discard…, and the discard checks again that the window is gone.
+with Discard… in its menu, and the discard checks again that the window is gone.
 A window's own claim reads "Sending" only while its own send is in progress.
 While any send reads "Sending" this way, or a copy is held by another window
 that may still be open, the list looks again every few seconds, since a window
@@ -93,9 +105,11 @@ If that lookup fails while released rows remain unresolved, each mounted flush
 hook checks again after 2 seconds, then 4 seconds. After three consecutive
 failed lookups, automatic checks pause and the message remains saved as delivery
 unconfirmed, with Check available for an explicit lookup. A valid answer resets that failure
-count. Each renderer keeps its own local retry schedule. Hiding the document, a browser offline
-event, lost connection health or `pagehide` cancels the retry and resets its
-backoff. A lookup that was out when that happened is not one of the three
+count. Each renderer keeps its own local retry schedule. Hiding the document,
+losing connection health or receiving `pagehide` cancels the retry and resets
+its backoff. A browser offline event triggers a check. A Station that still
+answers can keep processing messages. A lookup that was out when the retry
+was cancelled is not one of the three
 failures, whatever became of its request: an answer that arrives after it is
 not used, so nothing about the message was learned. Unmount or an authority change also cancels the old schedule. Returning
 to visible, online and connected starts a check immediately with fresh backoff.
@@ -115,17 +129,18 @@ chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
 A first send with a private memory choice of `read-only` or `temporary`
-always needs an explicit **Retry** after confirmed non-delivery. The outbox
-keeps its message key and choice together and uses the restricted chat
-route again. It never falls back to a Normal chat.
+always needs an explicit action after confirmed non-delivery. **Send now**
+keeps the original key. **Send again**, when offered after a refusal, uses a
+new key. Both keep the original memory choice and use the restricted chat
+route again. Neither falls back to a Normal chat.
 
 For ordinary sends the lookup examines released rows, and rows whose app was closed, at the next
 launch or reconnect: never received → sent again with the same key; started →
 done; received → asked again later; queued in Station’s inbox → retained for
 inspection (the outbox does not yet settle that answer); possibly started, or the conversation runs
-on another Station → kept as unconfirmed, with Check that asks Station once, reports the result,
-and never resends. A not-received answer enables an explicit Retry. More delivery actions → Copy message
-keeps the text available for recovery. The row also offers Discard… that removes it only after the user confirms
+on another Station → kept as unconfirmed, with Check if it arrived, which asks Station once, reports the result,
+and never resends. A not-received answer enables an explicit Send now. More delivery actions → Copy message
+keeps the text available for recovery. The same menu offers Discard… that removes it only after the user confirms
 "I checked, discard it" with the risk stated (its key is retired, so it is never
 sent again).
 A replayed message Station accepted keeps its row, with nothing to do on it,
@@ -176,6 +191,8 @@ its fixed background route and resource-admission class through placement.
 A definitive refusal that was not queued restores the draft without making
 a new local queue entry. Closed-window copies keep their original key and are
 released through the outbox, including while a conversation is busy.
+Refused because somebody else is signed in, a kept message goes back to waiting
+for its writer. Nothing is sent while it is open who is there.
 
 Legacy sessionStorage input has no originating Station or authority. Hydration
 retains its text and marks it for destination review. It is excluded from
@@ -194,6 +211,13 @@ Sends carrying attachments or a visual skill keep their existing request and
 staging rules. Station-authored Continue messages retain their derived key and
 never borrow the composer's files or become a new-key steer while a turn runs.
 A definitive settled-key refusal requires a new deliberate user request.
+
+When Station refuses a queued message because the agent changed, its start
+was cancelled or the model was unavailable, **Send again** replaces the row
+in place with a fresh delivery key. It keeps the text, files, destination and
+execution choices. **Edit** also replaces the refused key, but saving the edit
+leaves the draft waiting for **Send now**. Both actions retire the old key in
+the same write. An ambiguous provider requires provider recovery instead.
 
 Configuration edits are excluded from the outbound chat queue by default. Station has no single
 configuration-mutation protocol: agent, connection, plugin, and system edits
@@ -226,9 +250,11 @@ instead of pausing in memory and firing on a later `online` event; an approval
 or configuration edit is therefore never replayed late. Account preferences,
 which show that they are waiting for the connection, opt into pausing. A browser
 reconnect does not re-read a verified authority observation, so the workspace and
-its mounted views survive a network handoff; a failed observation is re-read on
-reconnect and on the connection health signal's return to connected, which also
-covers a route-only outage that fires no `online` event. The native broker credential owner retains its existing
+its mounted views survive a network handoff. After a transient failure, the
+browser retries on reconnect and when connection health returns to connected.
+That covers a route-only outage that fires no `online` event. A 401 waits for
+credential recovery before the browser can verify authority again.
+The native broker credential owner retains its existing
 non-safe-method guard for the bounded read transport. Successful authenticated
 reads and health probes can still retire stale connection failure evidence.
 Additional queued mutation families must independently add an idempotency key and
@@ -306,10 +332,8 @@ through later Session changes.
 
 Raw `orchestration-sessions` remain excluded from query persistence: they inherit
 `resumeCursor`, model routing, runtime diagnostics and prompt-derived titles.
-[OfflineSessionIndex](../../src-ui/src/components/OfflineSessionIndex.tsx) projects
-only identifiers, capped at 1,000 rows, into `offline-session-index`. The existing
-success-only whitelist, 24-hour maxAge, build buster and authority quarantine
-apply. This index is not an offline authority credential.
+Until 2026-12-26 a list of their identifiers was stored apart; only Settings
+showed it, as raw numbers, and both are gone.
 
 The web build emits `offline-shell.json` before any listener injection. Its HTML
 contains external scripts only. The [worker](../../src-ui/public/sw.js) fetches
@@ -321,7 +345,9 @@ network first, falling back on network failure or a 502/503/504 response. Auth r
 passed through. The fallback marker opens the local reader even when the browser
 link stays online; **Reconnect** loads current server HTML. APIs, SSE, auth routes,
 query-bearing URLs, mutations and authorization-bearing requests are not cached.
-Hashed assets use cache-first storage after anonymous fetches. Which assets are
+Hashed assets use cache-first storage after anonymous fetches. When storage takes
+longer than a second, the network is asked as well and the first whole file
+answers. Only a complete answer is stored. Which assets are
 hashed, and the fallback's policy, come from
 [ui-document-policy](../../packages/shared/src/ui-document-policy.ts): the
 listener applies the same pattern and policy, with its per-request script nonce,
@@ -335,15 +361,21 @@ batches of four. This best-effort download skips Save-Data connections.
 Other lazy chunks are cached when first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
-An already open page offers **Reload to update** when its controller changes.
-The action appears above the Chat dock. When the dock fills a phone screen,
-the shell reserves a row above the dock header for the action. **Read saved copies**
-is not a floating box: while offline it is a slim strip above the whole app, in
-the page's flow, so it never covers a card's text or a row's time, and the app
-takes the rest of the column. It does not share a corner with **Reload to update**
-when both actions appear.
+When the controller changes, the open page compares its own files with the ones
+the server's page names. If they differ, it offers **Reload to update** in a row
+above the workspace. A page that already loaded the new build shows nothing. You
+choose when to reload. Workspace controls and an open phone Chat dock start
+below that row. On a short phone screen, the dock can cover it while the
+keyboard is open to keep the composer visible.
+
+Losing the connection adds no row. The Station button says **Offline**, and its
+menu gives the reason and offers **Read saved copies** when this browser keeps
+some. "Offline" needs a Station that doesn't answer: one on the same computer
+stays connected without the internet, and its lists keep loading.
+
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
-current runtime bootstrap. Ordinary navigations always request fresh HTML.
+current runtime bootstrap. Once somebody has used it, it says **Online
+again** instead, with **Reload** beside it. Ordinary navigations always request fresh HTML.
 
 The web build also links a web app manifest, so a phone can install Station.
 Native shells and the dev server load the same document under a policy without

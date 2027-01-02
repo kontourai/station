@@ -8,6 +8,7 @@ import {
   useActiveStationName,
   useCachedStationStatus,
 } from '../../hooks/useActiveStationName';
+import { computerName } from '../../utils/computerName';
 import { LearningReviewPanel } from '../learning-review/LearningReviewPanel';
 import { ProjectOperatorSetup } from './ProjectOperatorSetup';
 import { ProjectRepositoryAttachment } from './ProjectRepositoryAttachment';
@@ -37,6 +38,7 @@ export function ProjectSourcesSection({
   showRepositories?: boolean;
   actions?: ReactNode;
   folder?: string;
+  /** As it reads in the line: "Branch main", or "jj". */
   branch?: string;
 }) {
   const authority = useHostRequestAuthorityScope();
@@ -49,7 +51,7 @@ export function ProjectSourcesSection({
       actions={actions}
       description={
         folder
-          ? [folder, branch && `Branch ${branch}`].filter(Boolean).join(' · ')
+          ? [folder, branch].filter(Boolean).join(' · ')
           : 'Choose a project folder in Workspace.'
       }
     >
@@ -135,7 +137,9 @@ export function ProjectSourcesSection({
 
 function useSourcesStationName(suppliedStationName?: string) {
   const station = useActiveStationName();
-  const reportedHost = useCachedStationStatus()?.devicePresentation?.hostName;
+  const reportedHost = computerName(
+    useCachedStationStatus()?.devicePresentation,
+  );
   const host = suppliedStationName ?? reportedHost;
   return (
     [station, host && host !== station ? host : undefined]

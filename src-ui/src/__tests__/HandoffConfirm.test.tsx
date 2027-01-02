@@ -99,6 +99,29 @@ test('a prepareDraft refusal reaches the inline footer before dispatch', async (
   expect(fence).not.toHaveBeenCalled();
 });
 
+test('a refused engine change returns the chosen agent and the verified refusal', async () => {
+  fence.mockImplementation(async (_context, dispatch: () => Promise<void>) =>
+    dispatch(),
+  );
+  const error = Object.assign(new Error('Could not change engine'), {
+    status: 409,
+    stationEnvelope: true,
+    code: 'conversation_start_unconfirmed',
+  });
+  handoffExecutionMessage.mockRejectedValueOnce(error);
+  const { run } = mount({ executionAgentId: 'other-engine' });
+  fireEvent.click(screen.getByRole('button', { name: 'Switch' }));
+  await waitFor(() =>
+    expect(run.onDefiniteFailure).toHaveBeenCalledWith(
+      expect.any(String),
+      error,
+      target.slug,
+      true,
+    ),
+  );
+  expect(run.onAccepted).not.toHaveBeenCalled();
+});
+
 test('a retained switch offers Details and preserves the previous request', () => {
   sessionStorage.setItem(
     'station.conversation-handoff.pending.v1:http%3A%2F%2Fstation.test:chat',

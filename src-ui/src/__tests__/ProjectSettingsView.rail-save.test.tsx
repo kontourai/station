@@ -4,6 +4,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -41,6 +42,8 @@ const fixture = vi.hoisted(() => {
     appsError: false,
     refetchApps: vi.fn(),
     applyView: vi.fn(),
+    listViews: vi.fn(),
+    capabilities: vi.fn(),
     catalog: [] as { id: string; plugin: string; enabled: boolean }[],
     externalEngine: false,
     layouts: [] as {
@@ -69,6 +72,7 @@ vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
     externalEngine: fixture.externalEngine,
     engineLabel: fixture.externalEngine ? 'Outside engine' : 'Station',
     providerLabel: 'Provider',
+    models: [{ id: 'custom-model', name: 'Shop Opus' }],
     engineConnectionId: fixture.externalEngine ? 'fixture-engine' : undefined,
     selection: {
       agentConnections: [
@@ -138,11 +142,9 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
       },
     }),
   getProject: (...args: unknown[]) => fixture.read(...args),
+  listProjectLayouts: (...args: unknown[]) => fixture.listViews(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
-  readProjectSettingsCapabilities: async () => ({
-    instructions: true,
-    views: true,
-  }),
+  readProjectSettingsCapabilities: () => fixture.capabilities(),
 }));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original()),
@@ -203,6 +205,10 @@ beforeEach(() => {
   fixture.catalog = [];
   fixture.refetchApps.mockReset();
   fixture.applyView.mockReset();
+  fixture.listViews.mockReset();
+  fixture.capabilities
+    .mockReset()
+    .mockResolvedValue({ instructions: true, views: true });
   fixture.update
     .mockReset()
     .mockImplementation(async ({ slug: _, requestScope: __, ...changes }) => ({
@@ -309,15 +315,13 @@ test('Factory inspection and rehearsal are unavailable until their previews are 
   inspection.unmount();
   const runs = settings('open-factory-runs');
   expect(rail().queryByRole('link', { name: 'Factory runs' })).toBeNull();
-  expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+  expect(screen.queryByText('Choose how stages run')).toBeNull();
   runs.unmount();
 
   fixture.previews.add('open-factory-runs');
   settings('open-factory-runs');
   expect(rail().getByRole('link', { name: 'Factory runs' })).toBeTruthy();
-  expect(
-    await screen.findByText('Rehearsal only. No model runs.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Choose how stages run')).toBeTruthy();
   await expectSectionFocus('open-factory-runs', 'Factory runs');
 });
 
@@ -373,7 +377,26 @@ test('the old Brief link opens General and a disabled Memory link explains how t
   ).toBeTruthy();
 });
 
-test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {
+test('the project icon button names its visible initials, like the New Project form', async () => {
+  settings('general');
+  await screen.findByRole('heading', { name: 'Name and icon' });
+  const icon = screen.getByRole('button', { name: /^Choose project icon/ });
+  // label-content-name-mismatch: the visible initials are part of the name.
+  const visible = (icon.textContent ?? '').replace('Choose project icon', '');
+  expect(visible.trim()).not.toBe('');
+  expect(icon.getAttribute('aria-label')).toBeNull();
+  expect(icon).toHaveProperty(
+    'textContent',
+    expect.stringContaining(visible.trim()),
+  );
+  const ids = (icon.getAttribute('aria-labelledby') ?? '').split(' ');
+  expect(ids).toHaveLength(2);
+  expect(
+    ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '),
+  ).toContain(visible.trim());
+});
+
+test('General describes the display text, enforces the brief limits, and leaves what Delete does to its question', async () => {
   settings('general');
   expect(
     await screen.findByRole('heading', { name: 'Name and icon' }),
@@ -397,9 +420,9 @@ test('General describes the display text, enforces the brief limits, and shows t
     (screen.getByLabelText('Instructions') as HTMLTextAreaElement).maxLength,
   ).toBe(16_000);
   expect(screen.getByText('0 / 16,000')).toBeTruthy();
-  expect(screen.getByText('Removes')).toBeTruthy();
-  expect(screen.getByText('Stops')).toBeTruthy();
-  expect(screen.getByText('Keeps')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Delete…' })).toBeTruthy();
+  for (const title of ['Gone for good', 'Stays', 'Stops'])
+    expect(screen.queryByText(title)).toBeNull();
 });
 
 test('Copy them here only fills the draft until the operator saves', async () => {
@@ -520,6 +543,20 @@ test('Pull requests waits for Save', async () => {
   );
 });
 
+test.each([
+  ['custom-model', 'Shop Opus'],
+  ['claude-opus-4-1', 'Claude Opus 4.1'],
+])('phone settings names the saved model %s in Chat defaults', (id, name) => {
+  fixture.mobile = true;
+  fixture.project.defaultModel = id;
+  settings();
+  expect(
+    rail().getByRole('link', {
+      name: `Chat defaults Station · ${name} · Station default`,
+    }),
+  ).toBeTruthy();
+});
+
 test('phone settings shows values in the section list and opens a detail with a back link', async () => {
   fixture.mobile = true;
   fixture.project.sharingEnabled = true;
@@ -603,6 +640,81 @@ test('Chat defaults keeps both last-used choices and the offered agent list in t
   );
 });
 
+test("Chat defaults shows whether other tools' chats are copied, and a no is saved", async () => {
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  // A Project from before the switch copies them, and says so.
+  expect(copyChats.getAttribute('aria-checked')).toBe('true');
+  expect(
+    screen.getByText(/Copied chats stay if you turn it off\./),
+  ).toBeTruthy();
+  fireEvent.click(copyChats);
+  // Off, the row no longer says that anything is copied.
+  expect(
+    screen.getByText(
+      'Chats you have in this folder with Claude Code, Codex and other tools stay out of Station. Chats copied before stay in Station.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/copies the full text/)).toBeNull();
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    copyEngineChats: false,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ copyEngineChats: false }),
+  );
+});
+
+test('copying turned on again is confirmed, though Station stores only the no', async () => {
+  const { copyEngineChats: _, ...without } = fixture.project;
+  fixture.project = { ...without, copyEngineChats: false };
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  expect(copyChats.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(copyChats);
+  fixture.update.mockResolvedValue(without);
+  fixture.read.mockResolvedValue(without);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ copyEngineChats: true }),
+  );
+  expect(copyChats.getAttribute('aria-checked')).toBe('true');
+});
+
+test('a no that never arrived is not reported as saved', async () => {
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  fireEvent.click(copyChats);
+  // The answer is lost, and what is read back still copies.
+  fixture.update.mockRejectedValue(new TypeError('Failed to fetch'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4_000 }),
+  ).toBeTruthy();
+  expect(fixture.read).toHaveBeenCalled();
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(copyChats.getAttribute('aria-checked')).toBe('false');
+});
+
+test('a Project without a folder has no chats of other tools to copy', async () => {
+  fixture.project = { ...fixture.project, workingDirectory: undefined };
+  settings('chat-defaults');
+  await screen.findByRole('option', { name: 'Full access' });
+  expect(
+    screen.queryByRole('switch', { name: 'Copy chats from other tools' }),
+  ).toBeNull();
+});
+
 test('Chat defaults offers Full access and keeps the selected draft when Station refuses it', async () => {
   settings('chat-defaults');
   const approvals = await screen.findByRole<HTMLSelectElement>('combobox', {
@@ -665,6 +777,92 @@ test('Views keeps Overview and Files fixed and writes Tasks visibility only on S
     expect.objectContaining({ views: { hidden: ['tasks'] } }),
   );
 });
+
+const SUPPORT = {
+  'not known yet': () => new Promise(() => {}),
+  'asked and failed': async () => {
+    throw new Error('No answer');
+  },
+  'really no': async () => ({ instructions: false, views: false }),
+};
+const SUPPORT_CASES: [keyof typeof SUPPORT, boolean][] = [
+  ['not known yet', false],
+  ['asked and failed', false],
+  ['really no', true],
+];
+const settled = () => act(async () => {});
+
+test.each(SUPPORT_CASES)(
+  'Views, %s: asks for an update only on a real no (%s)',
+  async (support, no) => {
+    fixture.capabilities.mockImplementation(SUPPORT[support]);
+    fixture.layouts = [
+      { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+    ];
+    fixture.apps = [{ name: 'notes', displayName: 'Notes' }];
+    fixture.catalog = [
+      { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+    ];
+    settings('views');
+    const toggle = (await screen.findByRole('switch', {
+      name: 'Show Tasks as a tab',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(fixture.capabilities).toHaveBeenCalled());
+    await settled();
+    expect(toggle.disabled).toBe(no);
+    expect(!!screen.queryByRole('button', { name: 'Move Tasks' })).toBe(!no);
+    expect(
+      !!screen.queryByText('Update Station to reorder or hide views.'),
+    ).toBe(no);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add one of your apps' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add one of your apps',
+    });
+    const add = (await within(dialog).findByRole('button', {
+      name: 'Add',
+    })) as HTMLButtonElement;
+    await settled();
+    expect(add.disabled).toBe(no);
+    expect(
+      !!within(dialog).queryByText('Update Station to manage project views.'),
+    ).toBe(no);
+  },
+);
+
+test('a view hidden before Station answered is still sent on Save', async () => {
+  fixture.capabilities.mockImplementation(SUPPORT['not known yet']);
+  fixture.layouts = [
+    { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+  ];
+  settings('views');
+  fireEvent.click(
+    await screen.findByRole('switch', { name: 'Show Tasks as a tab' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith(
+      expect.objectContaining({ views: { hidden: ['tasks'] } }),
+    ),
+  );
+});
+
+test.each(SUPPORT_CASES)(
+  'General instructions, %s: asks for an update only on a real no (%s)',
+  async (support, no) => {
+    fixture.capabilities.mockImplementation(SUPPORT[support]);
+    settings('general');
+    await waitFor(() => expect(fixture.capabilities).toHaveBeenCalled());
+    await screen.findByRole('group', { name: 'General' });
+    if (no) await screen.findByText('Update Station to edit instructions.');
+    else await screen.findByLabelText('Loading instructions');
+    await settled();
+    expect(!!screen.queryByText('Update Station to edit instructions.')).toBe(
+      no,
+    );
+  },
+);
 
 test('Views opens the shared apps-only picker and keeps the Discover project-view filter attached', async () => {
   fixture.apps = [
@@ -748,4 +946,33 @@ test('the reverse picker shows Added for a project that already has this view', 
   expect(await within(dialog).findByText('Added')).toBeTruthy();
   expect(within(dialog).queryByRole('button', { name: 'Add' })).toBeNull();
   expect(fixture.applyView).not.toHaveBeenCalled();
+});
+
+test('a lost Add view reply opens the chosen app from the project without adding it twice', async () => {
+  fixture.catalog = [
+    { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+  ];
+  fixture.applyView.mockRejectedValue(new TypeError('Lost reply'));
+  fixture.listViews
+    .mockResolvedValueOnce([{ plugin: 'other', slug: 'wrong' }])
+    .mockResolvedValue([{ plugin: 'notes', slug: 'docs' }]);
+  const onAdded = vi.fn();
+  renderWithQuery(
+    <AddAppToProjectMenu
+      app={{ name: 'notes' }}
+      presentation="sheet"
+      onAdded={onAdded}
+      onClose={vi.fn()}
+    />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+  await waitFor(() =>
+    expect(onAdded).toHaveBeenCalledExactlyOnceWith('dispatch', 'docs'),
+  );
+  expect(fixture.applyView).toHaveBeenCalledTimes(1);
+  expect(fixture.listViews).toHaveBeenCalledWith(
+    fixture.scope.apiBase,
+    'dispatch',
+    { requestScope: fixture.scope },
+  );
 });

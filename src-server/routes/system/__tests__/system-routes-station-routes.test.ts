@@ -39,6 +39,7 @@ describe('GET /api/system/routes', () => {
 
 test('only the invitation projection includes password routes accepted by both origin policies', async () => {
   const publicOrigin = 'https://station.example';
+  let enabled = false;
   const alternate = 'https://lan.example';
   const allowedBrowserOrigins = [
     publicOrigin,
@@ -62,12 +63,17 @@ test('only the invitation projection includes password routes accepted by both o
         { publicOrigin, allowedBrowserOrigins },
         { admits: async (origin) => origin !== 'https://not-admitted.example' },
         5443,
+        () => enabled,
         'https://admin.example',
       ),
   } as never);
   expect(await (await app.request('/routes')).json()).not.toHaveProperty(
     'invitation',
   );
+  expect(
+    await (await app.request('/routes?purpose=invitation')).json(),
+  ).not.toHaveProperty('invitation');
+  enabled = true;
   const response = await app.request('/routes?purpose=invitation');
   expect(response.headers.get('Cache-Control')).toBe('no-store');
   expect(await response.json()).toEqual({

@@ -1,0 +1,19 @@
+{
+  "revision": "c4258f185279f139f838ee63f08057265d89e171",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the browser retry callback and failed observation branch. A lone 429 remains transient. A 401 followed by throttling stays refused and has no reconnect re-read. No changes to the outbound replay or mutation queue.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"The hook now registers one set of foreground and online listeners and acts once per credential generation across consumers. The coordinator preserves the most recent real route results and pauses automatic polling for paired and launcher browser rejection.","inputs":["docs/design/station-routes.md","packages/connect/src/react/useConnectionStatus.ts"]},
+
+    {"path":"docs/glossary.md","note":"A throttled verification after an earlier 401 keeps the same Device grant and Station definitions. No route, credential or authority terminology changed.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the LocalUiSessionGate description and failed authority observation. Only the comment in the gate changed here. No change to passkey assertion, review, sign-in or self-removal.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The recovery component comment now includes a rejected application request followed by throttling. The local service, launcher exchange and Desktop tray destinations are unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked rate limiting alone against prior browser rejection, fresh pairing generation, shared wake handling, manual retry and last-route preservation. The reference now explains what keeps the workspace closed.","inputs":["docs/reference/connect.md","packages/connect/src/react/useConnectionStatus.ts","src-ui/src/__tests__/authorityQueryIsolation.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Observation failure following a browser credential rejection stays on the ephemeral client and exposes no remembered authority. SDK envelope verification and guarded boot seeding still require current authority.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]}
+  ]
+}

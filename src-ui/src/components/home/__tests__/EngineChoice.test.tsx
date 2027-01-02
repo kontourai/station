@@ -12,9 +12,18 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 
 const host = vi.hoisted(() => ({
   /** What the installer view answers for each engine id. */
@@ -43,12 +52,30 @@ vi.mock('@kontourai/station-sdk/engine-setup', () => ({
   useEngineInstallTerminal: (id: string) => {
     host.asked.push(id);
     return {
+      isError: false,
+      isFetching: false,
+      refetch: host.refetch,
+      ...(host.installer[id] ?? { data: {}, isSuccess: true }),
+    };
+  },
+  isInstalling: (record?: { state: string }) => record?.state === 'running',
+  // One of them runs at most: the card whose terminal says so.
+  useInstallation: () => {
+    const [id] =
+      Object.entries(host.installer).find(
+        ([, one]) =>
+          (one?.data as { terminal?: { status: string } } | undefined)?.terminal
+            ?.status === 'running',
+      ) ?? [];
+    return {
       query: {
-        isError: false,
-        isFetching: false,
+        data: id
+          ? { state: 'running', number: 'fixture.2', tool: { id, name: id } }
+          : { state: 'none', number: 'fixture.1' },
+        isSuccess: true,
         refetch: host.refetch,
-        ...(host.installer[id] ?? { data: {}, isSuccess: true }),
       },
+      change: { error: null, reset: vi.fn(), mutate: vi.fn() },
     };
   },
 }));
@@ -63,12 +90,16 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../hooks/useBackgroundStatusReconciliation', () => ({
   useBackgroundStatusReconciliation: () => ({ exhausted: false }),
+  useLookAfterLeaving: () => () => {},
 }));
 vi.mock('../../../lib/clipboard', () => ({
   copyToClipboard: vi.fn(async () => true),
 }));
 
 const { EngineChoice } = await import('../EngineChoice');
+const { markHomeStartPainted } = await import(
+  '../../../app-shell/after-home-paint'
+);
 
 const CLAUDE = {
   command: 'irm https://claude.ai/install.ps1 | iex',
@@ -143,6 +174,14 @@ function installerWith(
   };
 }
 
+// What knows the installer loads once, after Home's first view; from then on a card has it at once.
+// The moment before is `EngineChoice.loading.test.tsx`.
+beforeAll(async () => {
+  markHomeStartPainted();
+  mount();
+  await waitFor(() => expect(host.asked).toContain('codex'));
+  cleanup();
+});
 beforeEach(() => {
   host.installer = {};
   host.refetch = vi.fn();
@@ -218,7 +257,7 @@ describe('the three engine cards', () => {
     expect(screen.getByText('Needs Node.js')).toBeTruthy();
   });
 
-  test('a person who is not the operator gets the command to run on the computer, not a button', () => {
+  test('a person who is not the operator gets the command to run on the computer, not a button', async () => {
     host.installer = {
       claude: { data: null, isSuccess: true },
       codex: { data: null, isSuccess: true },
@@ -226,7 +265,7 @@ describe('the three engine cards', () => {
     host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
     mount();
     expect(screen.queryByRole('button', { name: /^Install / })).toBeNull();
-    expect(screen.getByText(CLAUDE.command)).toBeTruthy();
+    expect(await screen.findByText(CLAUDE.command)).toBeTruthy();
     expect(screen.getByText(CODEX.command)).toBeTruthy();
     // The shared host instruction, with the command and Copy, on each card.
     expect(
@@ -237,7 +276,7 @@ describe('the three engine cards', () => {
     ).toHaveLength(2);
   });
 
-  test('a viewer’s card names the computer once: the host line and the Node.js line give way to the instruction that carries them', () => {
+  test('a viewer’s card names the computer once: the host line and the Node.js line give way to the instruction that carries them', async () => {
     host.installer = {
       claude: { data: null, isSuccess: true },
       codex: { data: null, isSuccess: true },
@@ -248,6 +287,9 @@ describe('the three engine cards', () => {
       const card = screen
         .getByRole('heading', { name })
         .closest('li') as HTMLElement;
+      await within(card).findByText(
+        /Install it on Studio Mac\. Engines run there/,
+      );
       expect(
         (card.textContent ?? '').match(/Studio Mac/g),
         `${name} names the computer once`,
@@ -288,7 +330,7 @@ describe('the three engine cards', () => {
     expect(screen.queryByText(CLAUDE.command)).toBeNull();
   });
 
-  test('once the host answers, the operator’s Install works and a viewer’s copy-only card replaces it', () => {
+  test('once the host answers, the operator’s Install works and a viewer’s copy-only card replaces it', async () => {
     host.installer = {
       claude: { data: undefined, isSuccess: false },
       codex: { data: undefined, isSuccess: false },
@@ -307,7 +349,7 @@ describe('the three engine cards', () => {
       name: 'Claude Code',
     });
     expect(screen.queryByRole('button', { name: 'Install Codex' })).toBeNull();
-    expect(screen.getByText(CODEX.command)).toBeTruthy();
+    expect(await screen.findByText(CODEX.command)).toBeTruthy();
   });
 
   test('when the installer read failed, each card says it could not check and offers Try again instead of Install', () => {
@@ -346,16 +388,16 @@ describe('the three engine cards', () => {
     expect(onInstall).not.toHaveBeenCalled();
   });
 
-  test('a refusal is not a failed read: the viewer’s card has the command and no could-not-check line', () => {
+  test('a refusal is not a failed read: the viewer’s card has the command and no could-not-check line', async () => {
     host.installer = {
       claude: { data: null, isSuccess: true },
       codex: { data: null, isSuccess: true },
     };
     host.presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
     mount();
+    expect(await screen.findByText(CLAUDE.command)).toBeTruthy();
     expect(screen.queryByText(/couldn’t check this install/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(screen.getByText(CLAUDE.command)).toBeTruthy();
   });
 
   test('while the read is only loading, Install stays inert and no line shows', () => {
@@ -455,14 +497,16 @@ describe('the three engine cards', () => {
       ).toBeNull();
     });
 
-    test('once it looked and did not find it, the notice replaces Install, with the guide', () => {
+    test('once it looked and did not find it, the notice replaces Install, with the guide', async () => {
       host.installer = { claude: finished };
       mount({
         installCheck: { checks: { claude: 'not-found' }, look: vi.fn() },
       });
       const card = cardFor('Claude Code');
+      // It loads only now, so the card goes on saying that it looks until then.
+      expect(within(card).getByText(/Looking for/)).toBeTruthy();
       expect(
-        within(card).getByText(
+        await within(card).findByText(
           'The installer finished, but Station doesn’t see Claude Code on Studio Mac yet.',
         ),
       ).toBeTruthy();
@@ -479,12 +523,14 @@ describe('the three engine cards', () => {
       );
     });
 
-    test('Check again looks for that engine again', () => {
+    test('Check again looks for that engine again', async () => {
       host.installer = { codex: finished };
       const look = vi.fn();
       mount({ installCheck: { checks: { codex: 'not-found' }, look } });
       fireEvent.click(
-        within(cardFor('Codex')).getByRole('button', { name: 'Check again' }),
+        await within(cardFor('Codex')).findByRole('button', {
+          name: 'Check again',
+        }),
       );
       expect(look).toHaveBeenCalledWith('codex');
     });

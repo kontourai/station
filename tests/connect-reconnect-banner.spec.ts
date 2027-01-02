@@ -1,12 +1,14 @@
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { expectNothingMoves } from './helpers/no-movement';
 import {
   openStationDetailsDialog,
   STATION_CHIP_CONNECTED_NAME,
 } from './helpers/station-chrome';
+import { mockTaskFirstHome } from './helpers/task-first-home';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
@@ -23,6 +25,19 @@ const STATUS_READY = JSON.stringify({
     detected: { ollama: false, bedrock: false },
   },
 });
+
+// Cold navigation can outlast the normal action timeout. Keep the outage
+// and recovery assertions on their own deadlines.
+const INITIAL_VIEW_TIMEOUT_MS = 15_000;
+const BACKGROUND_FAILURE =
+  /Couldn't load this part of Station|This part comes back with Station/;
+
+async function openHome(page: Page): Promise<Locator> {
+  await page.goto('/');
+  const home = page.getByRole('form', { name: 'Start work' });
+  await expect(home).toBeVisible({ timeout: INITIAL_VIEW_TIMEOUT_MS });
+  return home;
+}
 
 async function seedConnection(
   page: Page,
@@ -233,8 +248,7 @@ test.describe('compatibility-aware reconnect', () => {
       maxInFlight: 0,
     };
     await installTransport(page, state);
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
 
     await page.evaluate(() => {
       (
@@ -245,7 +259,7 @@ test.describe('compatibility-aware reconnect', () => {
     state.healthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     const connection = page.getByTestId('app-toolbar-connection');
-    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(connection).toHaveAttribute('aria-label', /Offline/);
     expect(state.maxInFlight).toBe(1);
 
     state.healthy = true;
@@ -280,6 +294,380 @@ test.describe('compatibility-aware reconnect', () => {
     });
   });
 
+  test.describe('with nothing saved for offline use', () => {
+    // The service worker serves code it has saved, so an outage would not
+    // reach these parts and the routes below would not see the requests.
+    test.use({ serviceWorkers: 'block' });
+
+    test('fills in parts that could not load while the Station was away', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      const state = {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      };
+      await installTransport(page, state);
+      // The Station serves its own code and styles, so an outage takes those
+      // away too.
+      let inboxMissing = true;
+      let inboxRequests = 0;
+      await page.route('**/assets/**', (route) => {
+        const inbox = /\/NotificationHistory-[^/]+\.js/.test(
+          route.request().url(),
+        );
+        if (inbox) inboxRequests += 1;
+        return !state.healthy || (inbox && inboxMissing)
+          ? route.abort('connectionrefused')
+          : route.continue();
+      });
+      const connection = page.getByTestId('app-toolbar-connection');
+      const setStation = async (healthy: boolean) => {
+        state.healthy = healthy;
+        await page.evaluate(() => window.dispatchEvent(new Event('online')));
+        if (healthy)
+          await expect(
+            page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
+          ).toBeVisible();
+        else await expect(connection).toHaveAttribute('aria-label', /Offline/);
+      };
+      const start = await openHome(page);
+
+      await setStation(false);
+      const inbox = page.getByRole('button', { name: /^Inbox/ });
+      await inbox.click();
+      const inboxFailure = page.getByText("Couldn't load the inbox.");
+      const noticesFailure = page.getByText("Couldn't load notifications.");
+      const waiting = page.getByRole('status').filter({
+        hasText: "Couldn't load the inbox. Comes back with Station.",
+      });
+      await expect(waiting).toBeVisible({ timeout: 15_000 });
+      // The notices also failed, and leave the outage to the connection state.
+      await expect(noticesFailure).toHaveCount(0);
+      const retry = (failure: Locator) =>
+        page
+          .getByRole('alert')
+          .filter({ has: failure })
+          .getByRole('button', { name: 'Retry', exact: true });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(waiting).toBeVisible();
+        await expect(waiting.getByRole('button')).toHaveCount(0);
+        await expect(retry(inboxFailure)).toHaveCount(0);
+        await page.screenshot({
+          path: testInfo.outputPath(`inbox-failed-${width}.png`),
+        });
+      }
+
+      // Retry becomes useful once Station answers but the inbox still cannot load.
+      const before = inboxRequests;
+      await page.setViewportSize({ width: 390, height: 844 });
+      await setStation(true);
+      await expect(noticesFailure).toHaveCount(0);
+      await expect.poll(() => inboxRequests).toBeGreaterThan(before);
+      await expect(waiting).toHaveCount(0);
+      await retry(inboxFailure).click({ trial: true });
+      await expect(inboxFailure).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('inbox-failed-twice.png'),
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+
+      // Typing elsewhere puts the failed panel away. The next reconnect loads
+      // it again without a press, and without opening it over the text.
+      const message = start.getByRole('textbox');
+      await message.click();
+      await expect(inboxFailure).toHaveCount(0);
+      await message.pressSequentially('Half a thought');
+      await setStation(false);
+      const away = inboxRequests;
+      inboxMissing = false;
+      await setStation(true);
+      await expect.poll(() => inboxRequests).toBeGreaterThan(away);
+      const opened = page.getByRole('link', { name: 'Open inbox' });
+      await expect(opened).toHaveCount(0);
+      await expect(message).toBeFocused();
+      await expect(message).toHaveValue('Half a thought');
+      await inbox.click();
+      await expect(opened).toBeVisible();
+      // With its styles: the build does not ask for a failed stylesheet twice.
+      await expect(page.locator('.notification-history')).toHaveCSS(
+        'position',
+        'fixed',
+      );
+      // It is here now: opening it again asks for nothing.
+      const here = inboxRequests;
+      await page.keyboard.press('Escape');
+      await expect(opened).toHaveCount(0);
+      await inbox.click();
+      await expect(opened).toBeVisible();
+      expect(inboxRequests).toBe(here);
+    });
+
+    test('a failed header menu closes without Retry or Reload', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      await installTransport(page, {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      });
+      let requests = 0;
+      let firstLoad = 0;
+      await page.route('**/assets/NotificationHistory-*.js*', (route) => {
+        requests += 1;
+        return route.abort('failed');
+      });
+      const start = await openHome(page);
+      const inbox = page.getByRole('button', { name: /^Inbox/ });
+      const failure = page.getByRole('alert').filter({
+        hasText: "Couldn't load the inbox.",
+      });
+      const close = page.getByRole('button', { name: 'Close', exact: true });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const way of ['button', 'Escape', 'outside']) {
+          await inbox.click();
+          await expect(failure).toBeVisible({ timeout: 15_000 });
+          firstLoad ||= requests;
+          if (way === 'button') {
+            const boxes = await Promise.all(
+              ['Retry', 'Reload Station'].map((name) =>
+                failure
+                  .getByRole('button', { name, exact: true })
+                  .boundingBox(),
+              ),
+            );
+            expect(boxes[0]!.y).toBe(boxes[1]!.y);
+            const target = await close.boundingBox();
+            expect(target!.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            expect(target!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            await page.screenshot({
+              path: testInfo.outputPath(`failed-panel-${width}.png`),
+            });
+            await close.click();
+          } else if (way === 'Escape') await page.keyboard.press('Escape');
+          else await start.getByRole('textbox').click();
+          await expect(failure).toHaveCount(0);
+        }
+      }
+      // Closing is not a retry.
+      expect(requests).toBeLessThanOrEqual(2 * firstLoad);
+    });
+
+    test('one outage has one message, and the page stays where it was', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      const state = {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      };
+      await installTransport(page, state);
+      await page.route('**/assets/**', (route) =>
+        state.healthy ? route.continue() : route.abort('connectionrefused'),
+      );
+      // The sidebar's own reads end with the Station too.
+      await page.route('**/api/me/layouts**', (route) =>
+        state.healthy ? route.fallback() : route.abort('connectionrefused'),
+      );
+      const check = () =>
+        page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await page.goto('/automations');
+      const heading = page.getByRole('heading', {
+        name: 'Automations',
+        level: 1,
+      });
+      await expect(heading).toBeVisible({ timeout: INITIAL_VIEW_TIMEOUT_MS });
+      const place = () => heading.boundingBox();
+      const before = await place();
+
+      state.healthy = false;
+      await check();
+      await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
+        'aria-label',
+        /Offline/,
+      );
+      // Longer than a part waits before it speaks for itself.
+      await expect
+        .poll(() => page.evaluate(() => performance.now()), { timeout: 15_000 })
+        .toBeGreaterThan(
+          (await page.evaluate(() => performance.now())) + 5_000,
+        );
+      await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
+      expect(await place()).toEqual(before);
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.screenshot({
+          path: testInfo.outputPath(`one-message-${width}.png`),
+        });
+      }
+
+      // Back: nothing is left to say, and the page is where it was.
+      state.healthy = true;
+      await check();
+      await expect(
+        page.getByTestId('app-toolbar-connection'),
+      ).not.toHaveAttribute('aria-label', /Offline/, { timeout: 15_000 });
+      await expect(page.getByText(/^Couldn't load/)).toHaveCount(0);
+      await expect(page.locator('.toast-card')).toHaveCount(0);
+      expect(await place()).toEqual(before);
+    });
+
+    for (const width of [390, 1280]) {
+      test(`Start during an outage waits in sight and starts once by itself at ${width}px`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize({ width, height: 844 });
+        const commands: Array<Record<string, unknown>> = [];
+        await mockTaskFirstHome(page, { commands });
+        await seedConnection(page);
+        const state = {
+          healthy: true,
+          bootId: 'boot-1',
+          inFlight: 0,
+          maxInFlight: 0,
+        };
+        await installTransport(page, state);
+        for (const part of ['**/api/**', '**/assets/**'])
+          await page.route(part, (route) =>
+            state.healthy ? route.fallback() : route.abort('connectionrefused'),
+          );
+        const sent = () =>
+          commands
+            .filter((one) => one.type === 'sendExecutionMessage')
+            .map((one) => (one.input as { message?: string }).message);
+        const message = 'Summarise the release notes';
+        const home = await openHome(page);
+        const field = home.getByRole('textbox', {
+          name: 'What would you like done?',
+        });
+        await field.fill(message);
+        const start = home.getByRole('button', { name: 'Start', exact: true });
+        await expect(start).toBeEnabled();
+
+        state.healthy = false;
+        const check = () =>
+          page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await check();
+        await expect(
+          page.getByTestId('app-toolbar-connection'),
+        ).toHaveAttribute('aria-label', /Offline/);
+        const kept = home.getByText('Starts when Station is ready');
+        await expectNothingMoves(page, {
+          control: home.locator('.start-composer__box'),
+          action: () => start.click(),
+          message: kept,
+        });
+        await expect(field).toHaveValue(message);
+        await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
+        await page.screenshot({
+          path: testInfo.outputPath(`start-in-outage-${width}.png`),
+        });
+        // The button says it, and the box; nothing else does.
+        await expect(page.locator('.toast-card')).toHaveCount(0);
+        await page.screenshot({
+          path: testInfo.outputPath(`start-waits-${width}.png`),
+        });
+
+        // Back: it goes by itself, once.
+        expect(sent()).toEqual([]);
+        state.healthy = true;
+        await check();
+        await expect.poll(sent).toEqual([message]);
+        await expect(kept).toHaveCount(0);
+        // Longer than a second start would take to follow.
+        const settled = (await page.evaluate(() => performance.now())) + 1_500;
+        await expect
+          .poll(() => page.evaluate(() => performance.now()))
+          .toBeGreaterThan(settled);
+        expect(sent()).toEqual([message]);
+        // And in one chat: a second one would have an id of its own.
+        const chats = commands
+          .filter((one) => one.type === 'sendExecutionMessage')
+          .map((one) => (one.input as { threadId?: string }).threadId);
+        expect(new Set(chats).size).toBe(1);
+      });
+    }
+
+    test('opens a page that could not load once the Station is back', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      const state = {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      };
+      await installTransport(page, state);
+      let missing = true;
+      // Launch checks share the last startup file. Only the requested page
+      // should report a failure while both files are missing.
+      const background = /\/assets\/start-rest-[^/?]+\.js(?:\?|$)/;
+      let missedBackground = false;
+      await page.route(background, (route) => {
+        if (!missing) return route.continue();
+        missedBackground = true;
+        return route.abort('failed');
+      });
+      await page.route('**/assets/DeveloperView-*', (route) =>
+        missing ? route.abort('failed') : route.continue(),
+      );
+      await openHome(page);
+      await expect.poll(() => missedBackground).toBe(true);
+      await page.evaluate(() => {
+        Object.assign(window, { __sameDocument: true });
+      });
+      const probe = () =>
+        page.evaluate(() => window.dispatchEvent(new Event('online')));
+      state.healthy = false;
+      await probe();
+      await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
+        'aria-label',
+        /Offline/,
+      );
+      await page.evaluate(() => {
+        window.history.pushState({}, '', '/developer');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+      });
+      const failure = page.getByRole('alert').filter({
+        hasText: "Couldn't load this page.",
+      });
+      await expect(failure).toContainText('Station may be restarting.', {
+        timeout: 15_000,
+      });
+      await expect(
+        failure.getByRole('button', { name: 'Reload Station' }),
+      ).toBeVisible();
+      await expect(
+        failure.getByRole('button', { name: 'Retry', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
+      await page.screenshot({ path: testInfo.outputPath('page-failed.png') });
+
+      missing = false;
+      state.healthy = true;
+      const [restored] = await Promise.all([
+        page.waitForResponse(background, { timeout: 5_000 }),
+        probe().then(() => expect(failure).toHaveCount(0)),
+      ]);
+      expect(restored.ok()).toBe(true);
+      await expect(
+        page.getByRole('heading', { name: 'Logs', level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByText(BACKGROUND_FAILURE)).toHaveCount(0);
+      await page.screenshot({ path: testInfo.outputPath('page-back.png') });
+      expect(await page.evaluate(() => '__sameDocument' in window)).toBe(true);
+    });
+  });
+
   test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
     page,
   }) => {
@@ -296,12 +684,11 @@ test.describe('compatibility-aware reconnect', () => {
     // before the page loads so it can be paused once the menu shows, as the
     // standalone Retry spec does.
     await page.clock.install();
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
     state.healthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     const connection = page.getByTestId('app-toolbar-connection');
-    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(connection).toHaveAttribute('aria-label', /Offline/);
     const actionBox = await connection.boundingBox();
     expect(actionBox).not.toBeNull();
     expect(actionBox!.x).toBeGreaterThanOrEqual(0);
@@ -326,7 +713,7 @@ test.describe('compatibility-aware reconnect', () => {
       .poll(() => state.identityRequests ?? 0)
       .toBeGreaterThan(requestsBeforeOpening);
     await expect.poll(() => state.inFlight).toBe(0);
-    await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    await expect(connection).toHaveAttribute('aria-label', /Offline/);
     await expect(retry).toBeVisible();
     // Pause the automatic ladder without fast-forwarding a transport deadline.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
@@ -450,13 +837,12 @@ test.describe('compatibility-aware reconnect', () => {
       });
     });
 
-    await page.goto('/');
-    await expect(page.getByRole('form', { name: 'Start work' })).toBeVisible();
+    await openHome(page);
     primaryHealthy = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
       'aria-label',
-      /Can't connect/,
+      /Offline/,
     );
     const details = await openStationDetails(page);
     await details
@@ -678,6 +1064,7 @@ test.describe('compatibility-aware reconnect', () => {
               },
               {
                 title: 'Tools',
+                heading: 'Tool servers',
                 path: '/customize/tools',
                 add: 'Add tool server',
                 target: '/customize/tools/new',
@@ -697,7 +1084,7 @@ test.describe('compatibility-aware reconnect', () => {
                 );
                 await expect(
                   page.getByRole('heading', {
-                    name: section.title,
+                    name: section.heading ?? section.title,
                     level: 1,
                     exact: true,
                   }),
@@ -797,9 +1184,16 @@ test.describe('compatibility-aware reconnect', () => {
               const {
                 data: { id: modelId },
               } = (await created.json()) as { data: { id: string } };
+              // The saved address points at a missing local endpoint. The
+              // second check cannot confirm it, but it is still editable.
+              await expect(
+                page.getByRole('alert', {
+                  name: 'Provider saved, not confirmed',
+                }),
+              ).toContainText('Open the provider and choose Retry check.');
               await page
                 .getByRole('button', {
-                  name: 'Open provider page',
+                  name: 'Open provider',
                   exact: true,
                 })
                 .tap();
@@ -841,13 +1235,13 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(showAll).toBeDisabled();
               await expect(
                 page.getByRole('button', {
-                  name: 'Move fixture-model up',
+                  name: 'Move Fixture Model up',
                   exact: true,
                 }),
               ).toBeDisabled();
               await expect(
                 page.getByRole('button', {
-                  name: 'Move fixture-model down',
+                  name: 'Move Fixture Model down',
                   exact: true,
                 }),
               ).toBeDisabled();
@@ -862,19 +1256,19 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
               await page
                 .getByRole('button', {
-                  name: 'Add fixture-model to favorites',
+                  name: 'Add Fixture Model to favorites',
                   exact: true,
                 })
                 .tap();
               await page
                 .getByRole('button', {
-                  name: 'Remove fixture-model from favorites',
+                  name: 'Remove Fixture Model from favorites',
                   exact: true,
                 })
                 .tap();
               await page
                 .getByRole('button', {
-                  name: 'Hide fixture-model',
+                  name: 'Hide Fixture Model',
                   exact: true,
                 })
                 .tap();
@@ -883,7 +1277,7 @@ test.describe('compatibility-aware reconnect', () => {
               ).toBeVisible();
               await page
                 .getByRole('button', {
-                  name: 'Show fixture-model',
+                  name: 'Show Fixture Model',
                   exact: true,
                 })
                 .tap();
@@ -1376,7 +1770,10 @@ test.describe('compatibility-aware reconnect', () => {
                 }),
               ).toHaveAttribute('aria-pressed', 'true');
               await setup
-                .getByRole('button', { name: 'Done', exact: true })
+                .getByRole('button', {
+                  name: 'Close Station setup',
+                  exact: true,
+                })
                 .tap();
               await expect(setup).toBeHidden();
               await page.evaluate(() =>
@@ -1390,7 +1787,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               const ssh = page.getByRole('dialog', {
-                name: 'Run work on another computer over SSH',
+                name: 'Add SSH computer',
               });
               await expect(
                 ssh.getByRole('button', { name: 'Save computer' }),
@@ -1573,7 +1970,7 @@ test.describe('compatibility-aware reconnect', () => {
               }),
             );
             await page.route(
-              '**/api/connections/agent/codex/accounts?fields=sign-in',
+              '**/api/connections/agent/codex/accounts?fields=sign-in&expired',
               (route) =>
                 route.request().method() === 'GET'
                   ? route.fulfill({
@@ -1725,22 +2122,38 @@ test.describe('compatibility-aware reconnect', () => {
             });
             await week.tap();
             await expect(week).toHaveAttribute('aria-pressed', 'true');
-            const activity = activitySection.getByRole('combobox', {
-              name: 'Activity for',
-              exact: true,
-            });
-            await activity.selectOption('account');
-            await expect(
-              activitySection.getByText(
-                'This Station · selected account · attributed runs',
-              ),
-            ).toBeVisible();
-            await activity.selectOption('engine');
-            await expect(
-              activitySection.getByText(
-                'This Station · this engine · all accounts',
-              ),
-            ).toBeVisible();
+            // Station's own menu: its button names the choice in force.
+            const activityFor = (choice: string) =>
+              activitySection.getByRole('button', {
+                name: `Activity for, ${choice}`,
+                exact: true,
+              });
+            const chooseActivity = async (from: string, to: string) => {
+              await activityFor(from).tap();
+              const menu = page.getByRole('menu', { name: 'Activity for' });
+              await expect(
+                menu.getByRole('menuitemradio', { name: from, exact: true }),
+              ).toBeChecked();
+              await menu
+                .getByRole('menuitemradio', { name: to, exact: true })
+                .tap();
+              await expect(menu).toHaveCount(0);
+              await expect(activityFor(to)).toBeVisible();
+              await expect(activityFor(from)).toHaveCount(0);
+            };
+            const accountScope = activitySection.getByText(
+              'This Station · selected account · attributed runs',
+            );
+            const engineScope = activitySection.getByText(
+              'This Station · this engine · all accounts',
+            );
+            await expect(engineScope).toBeVisible();
+            await chooseActivity('All engine accounts', 'Selected account');
+            await expect(accountScope).toBeVisible();
+            await expect(engineScope).toHaveCount(0);
+            await chooseActivity('Selected account', 'All engine accounts');
+            await expect(engineScope).toBeVisible();
+            await expect(accountScope).toHaveCount(0);
             await page
               .getByRole('link', {
                 name: 'Manage proxies in Providers',
@@ -1803,11 +2216,20 @@ test.describe('compatibility-aware reconnect', () => {
               .getByRole('button', { name: 'Check', exact: true })
               .tap();
             expect((await check).postDataJSON()).toEqual({ confirmed: true });
+            const readiness = page.getByRole('region', {
+              name: `${updatedName} readiness`,
+              exact: true,
+            });
             await expect(
-              page.getByRole('status').filter({
-                hasText: `${updatedName} didn't answer. Check its settings under Advanced, then try again.`,
+              readiness.getByRole('heading', {
+                name: 'Check failed',
+                exact: true,
               }),
             ).toBeVisible();
+            await expect(readiness).toContainText(failedCheck.smoke.reason);
+            await expect(
+              page.getByRole('button', { name: 'Check again', exact: true }),
+            ).toBeEnabled();
 
             const manage = page.getByRole('button', {
               name: `Manage ${updatedName}`,
@@ -2006,13 +2428,16 @@ test.describe('compatibility-aware reconnect', () => {
               })
               .tap();
             const ssh = page.getByRole('dialog', {
-              name: 'Run work on another computer over SSH',
+              name: 'Add SSH computer',
             });
             const save = ssh.getByRole('button', { name: 'Save computer' });
             await expect(save).toBeDisabled();
             await ssh
               .getByPlaceholder('box-b, or 192.168.1.20')
               .fill(hostAlias);
+            await ssh
+              .getByRole('button', { name: 'Name and Station port' })
+              .tap();
             await ssh.getByPlaceholder('Build box').fill(name);
             await ssh
               .getByRole('button', { name: 'Test connection', exact: true })
@@ -2040,6 +2465,7 @@ test.describe('compatibility-aware reconnect', () => {
             await expect(
               row.getByRole('button', { name: 'Resume', exact: true }),
             ).toBeVisible();
+            await row.getByText('Manage computer', { exact: true }).tap();
             await row
               .getByRole('button', { name: 'Remove this computer' })
               .tap();

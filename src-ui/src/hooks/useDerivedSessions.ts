@@ -2,10 +2,6 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
-import {
-  automationRunPromptName,
-  isLowContentPrompt,
-} from '@kontourai/station-contracts/conversation-title';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { chatBelongsToStation } from '../connections/station-state';
 import { activeChatsStore } from '../contexts/ActiveChatsContext';
@@ -13,7 +9,7 @@ import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
 import { conversationsStore } from '../contexts/ConversationsContext';
 import type { ChatSession } from '../types';
-import { displayTitleFromPrompt } from '../utils/display-title';
+import { deriveSessionTitle } from '../utils/derive-session-title';
 import { deriveLatestPlanArtifactFromMessages } from '../utils/planArtifacts';
 
 type ConversationsSnapshot = ReturnType<typeof conversationsStore.getSnapshot>;
@@ -152,10 +148,13 @@ const FIELDS_EXCLUDED_FROM_FINGERPRINT = new Set<keyof ChatUIState>([
   'streamingMessage',
 ]);
 
-// `planArtifact` is deliberately NOT in FIELDS_EXCLUDED_FROM_FINGERPRINT: the
-// derived session carries it, so a plan change must still produce a new
-// session identity (the plan panel reads it off the derived session). But it
-// is excluded from the transcript-rebuild comparison below — a plan-only
+// `planArtifact` changes on every streamed line of an answer that holds a
+// list, and only the plan pane reads it off a derived session. That pane asks
+// for it with `withPlan`; for every other caller the field is left off the
+// session and out of the fingerprint, or each line re-renders the whole dock.
+//
+// For the plan pane a plan change must still produce a new session identity,
+// but it is excluded from the transcript-rebuild comparison below — a plan-only
 // change reuses the previously built messages array by reference instead of
 // re-running buildSessionMessages (two spreads per message plus a sort) on
 // every streamed token of a plan-like answer.
@@ -170,9 +169,7 @@ const FIELDS_EXCLUDED_FROM_FINGERPRINT = new Set<keyof ChatUIState>([
 // fresh.map per message, so a new messages array per token yields new part
 // references, which miss MessageContent's memo. Downstream of that,
 // ChatMessageList's transcriptRows memo (dep: `messages`) re-runs too.
-const FIELDS_EXCLUDED_FROM_MESSAGES_REUSE = new Set<keyof ChatUIState>([
-  'planArtifact',
-]);
+const PLAN_FIELDS = new Set<keyof ChatUIState>(['planArtifact']);
 
 const EMPTY_KEY_SET = new Set<keyof ChatUIState>();
 
@@ -202,66 +199,13 @@ function relevantChatStateFieldsEqual(
   return true;
 }
 
-/**
- * A chat's title (#4266): the server's durable title or a rename, when it
- * names something; otherwise the first user message that does, but only from
- * a transcript known to start at the conversation's beginning. An
- * orchestration session's local messages are the bounded event window or
- * this connection's streaming shell, which can start mid-conversation (a
- * reopened chat's first loaded message was "Continue"), so they never title
- * it: the dock header and Home fall back to the server's `displayTitle` for
- * a chat still called "New chat". A low-content prompt keeps the previous
- * title, and for an orchestration chat a low-content title reads as untitled
- * so the server's title can take its place.
- *
- * A chat with no conversation yet is the exception: its first send has not
- * been answered, so every local message is this client's own and the first
- * one is the conversation's beginning. The engine's `session.started` reaches
- * the chat before that answer does, and the title read "New chat" under the
- * sent message until the answer (or the server's title) arrived.
- */
-function deriveSessionTitle(
-  chatState: Pick<
-    ChatUIState,
-    'title' | 'orchestrationSessionStarted' | 'conversationId'
-  >,
-  conversationMeta: { title?: string } | undefined,
-  messages: readonly { role?: string; content?: unknown }[],
-): string {
-  const storedTitle = conversationMeta?.title || chatState.title;
-  // A legacy Automation chat's stored title is Station's run preamble; it
-  // reads as the automation it names.
-  const savedTitle = automationRunPromptName(storedTitle) ?? storedTitle;
-  if (
-    savedTitle &&
-    savedTitle !== 'New chat' &&
-    !isLowContentPrompt(savedTitle)
-  )
-    return savedTitle;
-  if (!chatState.orchestrationSessionStarted || !chatState.conversationId) {
-    for (const message of messages) {
-      if (message.role !== 'user' || typeof message.content !== 'string')
-        continue;
-      const title = displayTitleFromPrompt(message.content);
-      if (title && !isLowContentPrompt(title)) return title;
-    }
-    return savedTitle || 'New chat';
-  }
-  // An orchestration chat holding only a low-content title (one persisted
-  // before #4266, or the server's for a conversation that has said nothing
-  // else yet) reads as untitled, so the dock header substitutes the server's
-  // `displayTitle` for it (ChatDock's "New chat" fallback) and Home merges
-  // in the execution's title. The live issue: the header read "Continue"
-  // while the conversation's root prompt named it.
-  return 'New chat';
-}
-
 function deriveSession(
   chatId: string,
   chatState: ChatUIState,
   agent: AgentData | undefined,
   conversationMeta: ConversationMeta | undefined,
   backendMessages: any[],
+  withPlan: boolean,
   // When only `planArtifact` moved since the last derivation, the transcript
   // is unchanged (buildSessionMessages reads no plan-dependent field), so the
   // previously built array is passed back in by reference — a fresh build
@@ -270,21 +214,20 @@ function deriveSession(
   // useMemo and useActiveChatTranscript's projection (which rebuilds each
   // row's contentParts, and so misses MessageContent's memo).
   //
-  // NOT fixed by this: deriveSession still mints a new ChatSession per token
-  // by design (rawText must advance for the plan panel), so ChatDock,
-  // ChatMessageList and every MessageBubble still re-render per token. What
-  // stops at the row is the markdown re-parse, not the render.
+  // With `withPlan`, deriveSession still mints a new ChatSession per plan
+  // change by design: rawText must advance for the plan pane.
   reusedMessages?: any[],
 ): ChatSession {
   const sessionStatus = chatState.status || 'idle';
   const allMessages =
     reusedMessages ??
     buildSessionMessages(chatState, backendMessages, sessionStatus);
-  const latestPlanArtifact =
-    chatState.planArtifact ||
-    deriveLatestPlanArtifactFromMessages(
-      allMessages.filter((message) => !message.ephemeral),
-    );
+  const latestPlanArtifact = withPlan
+    ? chatState.planArtifact ||
+      deriveLatestPlanArtifactFromMessages(
+        allMessages.filter((message) => !message.ephemeral),
+      )
+    : undefined;
 
   // Compute isThinking: sending but not actively processing a step
   const isThinking = sessionStatus === 'sending' && !chatState.isProcessingStep;
@@ -323,6 +266,7 @@ function deriveSession(
     isThinking,
     abortController: chatState.abortController,
     stopPending: chatState.stopPending,
+    stoppingTurnId: chatState.stoppingTurnId,
     source: 'manual' as const,
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -397,6 +341,7 @@ function deriveSession(
 }
 
 type SessionCacheEntry = {
+  withPlan: boolean;
   chatState: ChatUIState;
   agent: AgentData | undefined;
   conversationMeta: ConversationMeta | undefined;
@@ -405,7 +350,7 @@ type SessionCacheEntry = {
 };
 
 /** Session metadata subscription; composer drafts and live text have their own readers. */
-function useSessionChats() {
+function useSessionChats(ignored: Set<keyof ChatUIState>) {
   const selection = useRef<{
     raw: ReturnType<typeof activeChatsStore.getSnapshot>;
     value: ReturnType<typeof activeChatsStore.getSnapshot>;
@@ -422,12 +367,12 @@ function useSessionChats() {
       keys.every(
         (key, index) =>
           key === priorKeys[index] &&
-          relevantChatStateFieldsEqual(previous.raw[key]!, raw[key]!),
+          relevantChatStateFieldsEqual(previous.raw[key]!, raw[key]!, ignored),
       );
     const value = unchanged ? previous.value : raw;
     selection.current = { raw, value };
     return value;
-  }, []);
+  }, [ignored]);
   return useSyncExternalStore(activeChatsStore.subscribe, getChats, getChats);
 }
 
@@ -436,9 +381,12 @@ export function useDerivedSessions(
   _apiBase: string,
   agentSlug: string | null,
   projectSlug?: string | null,
+  /** Carry `planArtifact`, and update on every change to it. */
+  { withPlan = false }: { withPlan?: boolean } = {},
 ): ChatSession[] {
   const agents = useAgents();
-  const allChats = useSessionChats();
+  const ignored = withPlan ? EMPTY_KEY_SET : PLAN_FIELDS;
+  const allChats = useSessionChats(ignored);
 
   // Subscribe to conversations store for messages
   const conversationsSnapshot = useSyncExternalStore(
@@ -500,13 +448,14 @@ export function useDerivedSessions(
       // plan-only reuse check below.
       const cacheInputsUnchanged =
         cached !== undefined &&
+        cached.withPlan === withPlan &&
         cached.agent === agent &&
         cached.conversationMeta === conversationMeta &&
         cached.backendMessages === backendMessages;
 
       const canReuse =
         cacheInputsUnchanged &&
-        relevantChatStateFieldsEqual(cached.chatState, chatState);
+        relevantChatStateFieldsEqual(cached.chatState, chatState, ignored);
 
       if (cached && canReuse) {
         // Refresh the stored chatState reference (composer-only fields may
@@ -524,11 +473,7 @@ export function useDerivedSessions(
       // per token, busting this cache and rebuilding the whole transcript.
       if (
         cacheInputsUnchanged &&
-        relevantChatStateFieldsEqual(
-          cached.chatState,
-          chatState,
-          FIELDS_EXCLUDED_FROM_MESSAGES_REUSE,
-        )
+        relevantChatStateFieldsEqual(cached.chatState, chatState, PLAN_FIELDS)
       ) {
         const derived = deriveSession(
           chatId,
@@ -536,10 +481,12 @@ export function useDerivedSessions(
           agent,
           conversationMeta,
           backendMessages,
+          withPlan,
           cached.derived.messages,
         );
         cache.set(chatId, {
           chatState,
+          withPlan,
           agent,
           conversationMeta,
           backendMessages,
@@ -555,9 +502,11 @@ export function useDerivedSessions(
         agent,
         conversationMeta,
         backendMessages,
+        withPlan,
       );
       cache.set(chatId, {
         chatState,
+        withPlan,
         agent,
         conversationMeta,
         backendMessages,
@@ -583,7 +532,15 @@ export function useDerivedSessions(
     const result = unchanged ? previous : sessions;
     previousResultRef.current = result;
     return result;
-  }, [agents, allChats, conversationsSnapshot, agentSlug, projectSlug]);
+  }, [
+    agents,
+    allChats,
+    conversationsSnapshot,
+    agentSlug,
+    projectSlug,
+    ignored,
+    withPlan,
+  ]);
 }
 
 // Hook to get full session data for a specific conversation (with messages and UI state)

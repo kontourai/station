@@ -17,6 +17,7 @@ import {
   describeComputerFailure,
 } from './computerAccessApi';
 import './ComputerAccessSection.css';
+import { SettingDetails } from './SettingDetails';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 
@@ -300,7 +301,7 @@ export function ComputerAccessSection() {
         ) : (
           <div className="computer-access">
             <div className="computer-access__toggle">
-              <span>
+              <span className="computer-access__copy">
                 <strong>Let agents ask to use a window</strong>
                 <span id={descriptionId} className="settings__field-hint">
                   You pick each window and can take control or revoke it.
@@ -328,7 +329,14 @@ export function ComputerAccessSection() {
                 <strong>Not ready on the Station computer</strong>
                 <ul>
                   {status.data.host.blockers.map((blocker) => (
-                    <li key={blocker}>{COMPUTER_BLOCKER_COPY[blocker]}</li>
+                    <li key={blocker}>
+                      {COMPUTER_BLOCKER_COPY[blocker].text}
+                      {COMPUTER_BLOCKER_COPY[blocker].details && (
+                        <SettingDetails>
+                          <p>{COMPUTER_BLOCKER_COPY[blocker].details}</p>
+                        </SettingDetails>
+                      )}
+                    </li>
                   ))}
                 </ul>
                 <Button
@@ -346,10 +354,15 @@ export function ComputerAccessSection() {
                 </Button>
               </div>
             ) : status.data.enabled ? (
-              <p className="settings__field-hint">
-                Ready on {status.data.host.platform}, driver{' '}
-                {status.data.host.driver.version ?? 'unknown'}.
-              </p>
+              <div className="settings__field-hint">
+                Ready.
+                <SettingDetails>
+                  <p>
+                    {status.data.host.platform}, cua-driver{' '}
+                    {status.data.host.driver.version ?? 'without a version'}
+                  </p>
+                </SettingDetails>
+              </div>
             ) : null}
             {status.data.enabled ? (
               <>

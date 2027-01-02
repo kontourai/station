@@ -24,6 +24,7 @@ import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { ServerUpdateCoordinator } from '../../../services/server-update/server-update-coordinator.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const stub = new Proxy({}, { get: () => () => undefined });
@@ -57,7 +58,13 @@ const LOOPBACK = {
 } as never;
 const makeTempDir = trackTempDirs();
 
+/**
+ * RD-2: every device belongs to a principal. Each fixture device is bound to
+ * its own person, so "each caller sees its own turn" compares two people; a
+ * device approved without naming a person would be the operator's.
+ */
 function pairDevice(pairing: DevicePairingService, name: string) {
+  const login = `${name.replace(/\W+/g, '-')}@example.test`;
   const offer = pairing.createOffer({
     endpoint: 'https://station.example.test',
     scope: DEFAULT_GRANT_PAIRING_SCOPE,
@@ -68,11 +75,13 @@ function pairDevice(pairing: DevicePairingService, name: string) {
     offerId: offer.offerId,
     proof: offer.challenge,
     deviceName: name,
+    source: 'tailnet',
+    requester: { provider: 'tailscale-serve', login },
   });
   pairing.confirmRequest(
     request.requestId,
     { kind: 'presented-credential' },
-    undefined,
+    { principalId: 'human:local:operator', kind: 'verified-ingress' },
     { matchNumber: request.matchNumber, mayDeny: true },
   );
   const device = pairing.exchange({
@@ -82,8 +91,8 @@ function pairDevice(pairing: DevicePairingService, name: string) {
   });
   return {
     credential: device.credential,
-    // The owner a session started on this device records.
-    owner: `human:device:${pairing.identifyDevice(device.credential)!.id}`,
+    // The owner a session started on this device records: its person.
+    owner: `human:tailscale-serve:${login}`,
   };
 }
 
@@ -181,7 +190,7 @@ describe('configureRuntimeRoutes: the server update seams (#3851 F10)', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

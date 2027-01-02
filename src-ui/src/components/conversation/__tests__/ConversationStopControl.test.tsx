@@ -121,6 +121,35 @@ test('a pending stop says it is waiting, in place of the row’s name', () => {
   ).toBeNull();
 });
 
+test('keyboard focus stays on Stop while it stops, then goes to the message box', async () => {
+  let finish = () => {};
+  const onCancel = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const composer = (stop: boolean) => (
+    <div className="chat-input">
+      <textarea aria-label="Message" />
+      {stop && <ConversationStopControl onCancel={onCancel} />}
+    </div>
+  );
+  const view = render(composer(true));
+  const button = screen.getByRole('button', { name: 'Stop the current turn' });
+  button.focus();
+  fireEvent.click(button);
+  expect(button.getAttribute('aria-disabled')).toBe('true');
+  expect((button as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(button);
+  expect(onCancel).toHaveBeenCalledOnce();
+  finish();
+  view.rerender(composer(false));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText('Message')),
+  );
+});
+
 test('a refused stop says Station refused to stop it, not that a message was refused', async () => {
   const refused = () => Promise.reject(new ChatHttpError(403, 'forbidden'));
   render(<ConversationStopControl onCancel={refused} />);

@@ -90,10 +90,6 @@
 
     "src-ui/src/lib/newChatIntent.ts",
 
-    "src-ui/src/pages/NotificationsPage.css",
-
-    "src-ui/src/pages/NotificationsPage.tsx",
-
     "src-ui/src/platform/native/__tests__/authenticatedTransport.test.ts",
 
     "src-ui/src/platform/native/authenticatedTransport.ts",
@@ -250,8 +246,6 @@
 
     "src-server/services/projects/repository-acquisition-service.ts",
 
-    "src-ui/src/components/home/HomeActionSection.tsx",
-
     "src-ui/src/hooks/useProjectCreationRecovery.ts",
 
     "src-ui/src/hooks/useProjectDraftState.ts",
@@ -346,10 +340,6 @@
 
     "src-ui/src/components/TaskPlanProgress.tsx",
 
-    "src-ui/src/components/home/HomeWorkRow.tsx",
-
-    "src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx",
-
     "src-ui/src/components/room/RoomComposer.tsx",
 
     "src-ui/src/components/room/RoomConversation.tsx",
@@ -394,7 +384,7 @@
 
     "src-ui/src/__tests__/ConversationTimeline.test.tsx",
 
-    "src-ui/src/components/chat/ChatWork.tsx",
+    "src-ui/src/components/chat-dock/ChatDetailsWork.tsx",
 
     "src-ui/src/components/chat-dock/chatHeaderActions.ts",
 
@@ -430,17 +420,11 @@
 
     "src-ui/src/views/station/__tests__/StationOverview.test.tsx",
 
-    "src-ui/src/pages/NotificationInbox.tsx",
-
-    "src-ui/src/pages/notificationRows.ts",
-
     "src-ui/src/components/notifications/ToastSettings.tsx",
 
     "src-ui/src/components/notifications/toast-plan.ts",
 
     "tests/notifications-attention.spec.ts",
-
-    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
 
     "src-ui/src/views/account/GuestTaskHistory.tsx",
 
@@ -468,7 +452,23 @@
 
     "src-ui/src/__tests__/answer-quotes.test.ts",
 
-    "src-ui/src/components/OfflineSavedCopies.tsx"
+    "src-ui/src/components/OfflineSavedCopies.tsx",
+
+    "src-ui/src/views/work-follow-up/ReviewDraft.tsx",
+
+    "src-ui/src/views/work-follow-up/ReviewExample.tsx",
+
+    "src-ui/src/views/work-follow-up/review-proposal.ts",
+
+    "src-ui/src/views/work-follow-up/__tests__/ReviewDraft.test.tsx",
+
+    "src-ui/src/components/chat/TurnActionsMenu.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkFollowUpEntry.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkReview.tsx",
+
+    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"
   ],
 
   "checks": [

@@ -88,14 +88,18 @@ export function FlowGateVerdictCard({
           Recorded exception <code>{recordedExceptionId}</code>
         </p>
       ) : (
-        verdict.verdict === 'block' && (
+        !historical &&
+        verdict.verdict === 'block' &&
+        verdict.exceptionRequired && (
           <p className="flow-gate-card__exception">
             A human-accepted exception is required to proceed.
           </p>
         )
       )}
 
-      {verdict.verdict === 'wait' &&
+      {(verdict.verdict === 'wait' ||
+        verdict.verdict === 'block' ||
+        verdict.verdict === 'route-back') &&
         verdict.missing &&
         verdict.missing.length > 0 && (
           <>

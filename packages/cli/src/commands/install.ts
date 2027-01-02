@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   describeActivationDeadline,
+  type PluginInstallationRevision,
   type PluginLifecycleUnapplied,
   type PluginManifest,
   readPluginLifecycleResponse,
@@ -14,7 +15,11 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import type { ParsedCoreArgs, ResolvedApiBase } from './core-api.js';
-import { configureApiCredential, resolveApiBaseDetailed } from './core-api.js';
+import {
+  configureApiCredential,
+  describeApiError,
+  resolveApiBaseDetailed,
+} from './core-api.js';
 import { INVOKED_CWD, isGitUrl } from './helpers.js';
 import { showOrSaveRegistry } from './install-registry.js';
 import { promptYN } from './platform.js';
@@ -162,7 +167,7 @@ async function pluginRequest<T>(
 
   const payload = (await response.json()) as T & {
     success?: boolean;
-    error?: string;
+    error?: unknown;
   };
   if (
     accept
@@ -170,7 +175,10 @@ async function pluginRequest<T>(
       : !response.ok || payload.success === false
   ) {
     throw new Error(
-      payload.error || `Plugin request failed with HTTP ${response.status}`,
+      describeApiError(
+        payload.error,
+        `Plugin request failed with HTTP ${response.status}`,
+      ),
     );
   }
   return payload;
@@ -183,6 +191,8 @@ async function pluginRequest<T>(
  * {@link install} refuses without them rather than inventing a decision.
  */
 interface PluginPreviewResult {
+  inertReviewId?: string;
+  installationRevision?: PluginInstallationRevision | null;
   valid: boolean;
   error?: string;
   manifest?: PluginManifest;
@@ -250,7 +260,8 @@ async function requestPluginPreview(
     },
     target,
   );
-  if (!result.valid) throw new Error(result.error || 'Plugin is not valid');
+  if (!result.valid)
+    throw new Error(describeApiError(result.error, 'Plugin is not valid'));
   return result;
 }
 
@@ -486,7 +497,47 @@ export async function install(
   // because assuming it is exactly the "consent nobody gave" this gate exists
   // to stop.
   await approvePreviewedInstall(source, previewed, parsed, confirm);
+  return applyApprovedInstall(source, skipList, parsed, target, previewed);
+}
 
+/** Use the same staged preview, consent and lifecycle receipt for a reviewed local copy. */
+export async function previewReviewRestore(
+  source: string,
+  parsed: ParsedCoreArgs,
+  target: ResolvedApiBase,
+) {
+  const previewed = await previewPlugin(source, parsed, target);
+  assertApprovablePreview(previewed, target.apiBase);
+  const expected = previewed.installationRevision;
+  if (!previewed.inertReviewId || expected === undefined)
+    throw new Error(
+      'Upgrade Station to a host that keeps installed reviews inactive.',
+    );
+  if (
+    previewed.dependencies?.length !== 0 ||
+    previewed.permissions.required.length ||
+    previewed.permissions.autoGranted.length ||
+    previewed.permissions.pendingConsent.length
+  )
+    throw new Error(
+      'Unexpected permissions or plugin dependencies. Review those separately.',
+    );
+  return {
+    previewed,
+    expected,
+    apply: () =>
+      applyApprovedInstall(source, [], parsed, target, previewed, expected),
+  };
+}
+
+async function applyApprovedInstall(
+  source: string,
+  skipList: string[],
+  parsed: ParsedCoreArgs,
+  target: ResolvedApiBase,
+  previewed: Parameters<typeof previewedConsent>[0],
+  expectedInstallation?: PluginInstallationRevision | null,
+) {
   const { payload: result, unapplied } = await pluginLifecycleRequest<{
     success: boolean;
     plugin?: { name: string; version: string };
@@ -505,6 +556,7 @@ export async function install(
       body: JSON.stringify({
         source: resolvePluginSourceForStation(source, target),
         skip: skipList,
+        expectedInstallation,
         consent: {
           ...previewedConsent(previewed),
           ...(previewed.gitMetadata

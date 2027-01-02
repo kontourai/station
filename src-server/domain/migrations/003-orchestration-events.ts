@@ -213,9 +213,12 @@ CREATE TABLE IF NOT EXISTS orchestration_message_search_backfill_v3 (
   updated_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS orchestration_message_search_acp_backfill (
+-- What an agent wrote before its closing text, for answers indexed without it.
+-- The target is fixed once: later answers are indexed whole as they end.
+CREATE TABLE IF NOT EXISTS orchestration_message_search_reply_backfill (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   last_global_sequence INTEGER NOT NULL,
+  target_global_sequence INTEGER NOT NULL,
   updated_at TEXT NOT NULL
 );
 
@@ -294,6 +297,13 @@ CREATE TABLE IF NOT EXISTS orchestration_conversation_history_upgrade (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   status TEXT NOT NULL,
   completed_at TEXT
+);
+
+-- How far old rows were looked at for the Project they belong to.
+CREATE TABLE IF NOT EXISTS orchestration_conversation_project_progress (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  thread_id TEXT NOT NULL,
+  complete INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS orchestration_conversation_history_quarantine (

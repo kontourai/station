@@ -110,7 +110,10 @@ import {
 import type { EventBus } from './event-bus.js';
 import type { EventStore } from './event-store.js';
 import { cutText, singleLine } from './quoted-text.js';
-import type { StartOwnerAttribution } from './session-owner-attribution.js';
+import {
+  type StartOwnerAttribution,
+  VERIFIED_NARROWED_OWNER_ATTRIBUTION,
+} from './session-owner-attribution.js';
 import type {
   ThreadInboxDelivery,
   ThreadInboxPayload,
@@ -233,7 +236,9 @@ function designationOf(
             attribution:
               row.actor_attribution === 'verified-bound'
                 ? ('verified-bound' as const)
-                : ('unattributed-agent' as const),
+                : row.actor_attribution === VERIFIED_NARROWED_OWNER_ATTRIBUTION
+                  ? VERIFIED_NARROWED_OWNER_ATTRIBUTION
+                  : ('unattributed-agent' as const),
           }),
       ...(principal ? { principal } : {}),
     },

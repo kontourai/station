@@ -21,9 +21,12 @@ import { readJson } from '../../../__test-utils__/read-json.js';
 import { installAccountBoundDeviceGate } from '../../../runtime/bootstrap/account-bound-device-gate.js';
 import { createOrchestrationRequestPrincipalResolver } from '../../../runtime/bootstrap/orchestration-request-principal.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { isOperatorOwnProof } from '../../../security/operator-own-proof.js';
+import { STATION_PRINCIPAL_KINDS_HEADER } from '../../../security/peer-principal-compat.js';
 import { AccountPreferencesStore } from '../../../services/identity/account-preferences.js';
 import { loadDeploymentAuthentication } from '../../../services/identity/deployment-authentication-loader.js';
 import { identifyIngress } from '../../../services/identity/identity-source.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
@@ -54,6 +57,12 @@ vi.mock('../../../providers/registries/registry.js', () => ({
   }),
   getCachedUser: () => ({ alias: 'testuser' }),
 }));
+
+import {
+  getInternalApiToken,
+  INTERNAL_API_TOKEN_HEADER,
+  INTERNAL_INGRESS_IDENTITY_HEADER,
+} from '../../../utils/internal-api-token.js';
 
 const { createAuthRoutes, createUserRoutes } = await import('../auth.js');
 
@@ -166,6 +175,11 @@ async function createHarness(options?: {
     { stationId: STATION_ID, homeDirectory },
   );
   if (!authentication) throw new Error('fixture provider failed to load');
+  // As the runtime installs it: the operator's own proof is the operator,
+  // whatever account is signed in alongside.
+  authentication.service.installOperatorProof((request) =>
+    isOperatorOwnProof(request, { hosted: false }),
+  );
 
   const app = new Hono();
   configureRuntimeHttp({
@@ -194,6 +208,15 @@ async function createHarness(options?: {
             : undefined,
       resolveCredentialDeviceId: (credential) =>
         security.devicePairing.identifyDevice(credential)?.id,
+      // As `configureRuntimeRoutes` wires it.
+      resolveCredentialDeviceKind: (credential) => {
+        const kind = security.devicePairing.identifyDevice(credential)?.kind;
+        return kind === 'delegation' || kind === 'device' ? kind : undefined;
+      },
+      isCredentialBoundToAccount: (credential) => {
+        const binding = security.identifyDevice(credential)?.principalBinding;
+        return binding !== undefined && 'kind' in binding;
+      },
       allowedOrigins: [ORIGIN],
     },
   });
@@ -267,7 +290,8 @@ async function createHarness(options?: {
   const request = async (
     path: string,
     init: RequestInit = {},
-  ): Promise<Response> => app.request(`${ORIGIN}${path}`, init);
+    env?: Record<string, unknown>,
+  ): Promise<Response> => app.request(`${ORIGIN}${path}`, init, env);
   const bearer = (credential: string): RequestInit => ({
     headers: { Authorization: `Bearer ${credential}` },
   });
@@ -308,6 +332,34 @@ async function createHarness(options?: {
       requestId: pending.requestId,
     });
     return { device, credential };
+  };
+
+  /** Mint a delegation grant: another Station's credential (RD-10). */
+  const pairRemoteStation = (name: string) => {
+    const pairing = security.devicePairing;
+    const offer = pairing.createOffer({
+      endpoint: ORIGIN,
+      kind: 'delegation',
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const pending = pairing.requestPairing({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: name,
+      requesterPosition: 'unproven',
+      source: 'same-origin',
+    });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
+    return pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: pending.requestId,
+    });
   };
 
   /**
@@ -357,6 +409,7 @@ async function createHarness(options?: {
     bothCookies,
     pairPersonalDevice,
     pairAccountBoundDevice,
+    pairRemoteStation,
   };
 }
 
@@ -468,9 +521,11 @@ describe('GET /api/auth/authority through the production composition', () => {
       grant: { kind: string; deviceId: string; grantedScopes: string[] };
     }>(response);
     expect(body.environmentId).toBe(h.environmentId);
+    // RD-2 (inverted): a device the operator paired without naming a
+    // person is the operator's; the grant still names the device.
     expect(body.principal).toEqual({
       kind: 'human',
-      id: `human:device:${device.id}`,
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
     });
     expect(body.grant.kind).toBe('device');
     expect(body.grant.deviceId).toBe(device.id);
@@ -489,6 +544,42 @@ describe('GET /api/auth/authority through the production composition', () => {
     });
   });
 
+  test('RD-10 across versions: an older remote Station reads itself in the form it parses', async () => {
+    const h = await createHarness();
+    const { device, credential } = h.pairRemoteStation('Peer Station');
+    expect(device.kind).toBe('delegation');
+    const observe = async (headers: Record<string, string> = {}) => {
+      const init = h.bearer(credential);
+      const response = await h.request('/api/auth/authority', {
+        ...init,
+        headers: { ...(init.headers as Record<string, string>), ...headers },
+      });
+      expect(response.status).toBe(200);
+      return (
+        await readJson<{ principal: { kind: string; id: string } }>(response)
+      ).principal;
+    };
+    // A Station released before the `station` kind declares nothing and
+    // reads the `human:device:` form its closed kind list accepts, exactly
+    // what it read before RD-10. Nothing in the body names `station:`.
+    expect(await observe()).toEqual({
+      kind: 'human',
+      id: `human:device:${device.id}`,
+    });
+    // A Station that reads the kind declares it, and reads the real one.
+    expect(
+      await observe({ [STATION_PRINCIPAL_KINDS_HEADER]: 'station' }),
+    ).toEqual({ kind: 'station', id: `station:${device.id}` });
+    // The operator's own answers never change.
+    const operator = await h.request(
+      '/api/auth/authority',
+      h.bearer(h.operatorCredential),
+    );
+    expect(
+      (await readJson<{ principal: { id: string } }>(operator)).principal.id,
+    ).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+  });
+
   test('device-session cookie (browser shape) observes the same authority', async () => {
     const h = await createHarness();
     const { device, credential } = h.pairPersonalDevice('browser-tablet');
@@ -501,14 +592,21 @@ describe('GET /api/auth/authority through the production composition', () => {
       principal: { kind: string; id: string };
       grant: { kind: string; deviceId: string };
     }>(response);
+    // RD-2 (inverted): a device the operator paired without naming a
+    // person is the operator's; the grant still names the device.
     expect(body.principal).toEqual({
       kind: 'human',
-      id: `human:device:${device.id}`,
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
     });
     expect(body.grant.deviceId).toBe(device.id);
   });
 
-  test('operator continuation resolves the account principal through the canonical owner', async () => {
+  // The operator's credential is the operator whatever account
+  // is signed in alongside, and a stale account cookie never locks the
+  // operator out. (This test expected the reverse before: the account won
+  // over the operator's credential, and after its logout the operator was
+  // refused.)
+  test('the operator credential is the operator with an account signed in alongside, also after that account signs out', async () => {
     const h = await createHarness();
     const withAccount: RequestInit = {
       headers: {
@@ -516,30 +614,59 @@ describe('GET /api/auth/authority through the production composition', () => {
         Cookie: 'fixture_account=valid',
       },
     };
-    const response = await h.request('/api/auth/authority', withAccount);
-    expect(response.status).toBe(200);
-    const body = await readJson<{
-      principal: { kind: string; id: string };
-      grant: Record<string, unknown>;
-    }>(response);
-    // The canonical owner prefers the valid account session: the observed
-    // principal is the deployment-account principal, derived by the server
-    // — never a client-guessed operator.
-    expect(body.principal.kind).toBe('human');
-    expect(body.principal.id).toMatch(/^human:deployment:[0-9a-f]{64}$/);
-    expect(body.grant).toEqual({ kind: 'operator' });
-
-    // The provider revokes (logout): the SAME request shape now fails
-    // closed — first at the transport boundary — with no observation.
+    const observe = async () => {
+      const response = await h.request('/api/auth/authority', withAccount);
+      expect(response.status, await response.clone().text()).toBe(200);
+      return readJson<{
+        principal: { kind: string; id: string };
+        grant: Record<string, unknown>;
+      }>(response);
+    };
+    const before = await observe();
+    expect(before.principal).toEqual({
+      kind: 'human',
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
+    });
+    expect(before.grant).toEqual({ kind: 'operator' });
     const logout = await h.request('/api/account-auth/logout', {
       method: 'POST',
       headers: { Origin: ORIGIN, Cookie: 'fixture_account=valid' },
     });
     expect(logout.status).toBe(200);
-    const afterRevoke = await h.request('/api/auth/authority', withAccount);
+    const after = await observe();
+    expect(after.principal).toEqual({
+      kind: 'human',
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
+    });
+  });
+
+  // What the earlier test protected: whoever an observation is captured for
+  // is still that person when it is checked again. On a device, the account
+  // signed in there is its person at the start and at the recheck, and its
+  // logout ends it, with no observation bytes.
+  test('an account on a device is the observed person at capture and recheck, and its logout ends it', async () => {
+    const h = await createHarness();
+    const { credential } = h.pairAccountBoundDevice('observed-phone', true);
+    const response = await h.request(
+      '/api/auth/authority',
+      h.bothCookies(credential),
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+    const body = await readJson<{ principal: { kind: string; id: string } }>(
+      response,
+    );
+    expect(body.principal.kind).toBe('human');
+    expect(body.principal.id).toMatch(/^human:deployment:[0-9a-f]{64}$/);
+    const logout = await h.request('/api/account-auth/logout', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, Cookie: 'fixture_account=valid' },
+    });
+    expect(logout.status).toBe(200);
+    const afterRevoke = await h.request(
+      '/api/auth/authority',
+      h.bothCookies(credential),
+    );
     expect(afterRevoke.status).toBe(401);
-    // The transport boundary's own shape (code plus its source-based
-    // reason) — still no observation bytes.
     expect(await readJson(afterRevoke)).toEqual({
       error: { code: 'account_authentication_invalid', reason: 'revoked' },
     });
@@ -596,7 +723,6 @@ describe('GET /api/auth/authority through the production composition', () => {
     expect((await h.request(path, h.bearer(credential))).status).toBe(401);
     for (const [method, url] of [
       ['PUT', path],
-      ['GET', '/api/plugins'],
       ['GET', path + '/nested'],
     ] as const) {
       const refused = await h.request(url, { method, headers });
@@ -605,6 +731,15 @@ describe('GET /api/auth/authority through the production composition', () => {
         error: { code: 'account_bound_device_route_forbidden' },
       });
     }
+    // The app list is the per-person projection: what this person may see,
+    // here nothing, and a hidden app looks like an unknown one.
+    const listed = await h.request('/api/plugins', { headers });
+    const text = await listed.text();
+    expect(listed.status, text).not.toBe(403);
+    expect(text).not.toContain('account_bound_device_route_forbidden');
+    expect([200, 404]).toContain(listed.status);
+    if (listed.status === 200)
+      expect((JSON.parse(text) as { data?: unknown[] }).data ?? []).toEqual([]);
   });
 
   test('account-bound notification admission is limited to the three person-feed leaves', async () => {
@@ -738,8 +873,108 @@ describe('GET /api/auth/authority through the production composition', () => {
       h.bothCookies(credential),
     );
     expect(response.status).toBe(401);
+    // Somebody else's sign-in on a device an account holds: signing out
+    // doesn't make it theirs, so the app says whose move it is.
     expect(await readJson(response)).toEqual({
       error: { code: 'account_identity_conflict' },
+      details: { connectedForSomeoneElse: true },
+    });
+    expect(response.headers.get('X-Station-Authentication-Failure')).toBe(
+      'account',
+    );
+  });
+
+  describe('an account signed in on a device of the owner’s', () => {
+    const OVER_TAILSCALE = {
+      incoming: { socket: { remoteAddress: '127.0.0.1' } },
+    };
+    const login = {
+      [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+      [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+        JSON.stringify({
+          provider: 'tailscale-serve',
+          login: 'owner@example.test',
+        }),
+      ).toString('base64url'),
+    };
+    const ask = async (
+      h: Awaited<ReturnType<typeof createHarness>>,
+      cookie: string,
+      headers: Record<string, string>,
+    ) => {
+      const answer = await h.request(
+        '/api/auth/authority',
+        { headers: { ...headers, Cookie: cookie } },
+        OVER_TAILSCALE,
+      );
+      return {
+        status: answer.status,
+        about: answer.headers.get('X-Station-Authentication-Failure'),
+        body: await readJson(answer),
+      };
+    };
+
+    // The account is one of Station's own, the login one of Tailscale's: they
+    // are never the same id, so this holds for the owner's own account too.
+    test('over Tailscale: about the account, and signing out helps', async () => {
+      const h = await createHarness();
+      const { credential } = h.pairPersonalDevice('owner-laptop');
+      const device = `station-device=${credential}`;
+      expect(await ask(h, `${device}; fixture_account=valid`, login)).toEqual({
+        status: 401,
+        about: 'account',
+        body: {
+          error: { code: 'account_identity_conflict' },
+          details: { accountSignOutHelps: true },
+        },
+      });
+      // Signed out, the same device is the owner's again, without pairing.
+      expect((await ask(h, device, login)).status).toBe(200);
+      // Whoever shows no account hears nothing of any.
+      for (const cookie of ['', 'station-device=unknown'])
+        expect(await ask(h, cookie, login)).toEqual({
+          status: 401,
+          about: null,
+          body: { error: { code: 'authentication_required' } },
+        });
+      // Nor does a sign-in beside a device that doesn't hold.
+      const loose = await ask(
+        h,
+        'station-device=unknown; fixture_account=valid',
+        login,
+      );
+      expect(loose.status).toBe(401);
+      expect(loose.about).toBeNull();
+      expect(loose.body).not.toHaveProperty('details');
+    });
+
+    test('a sign-in that has run out: the same way out', async () => {
+      const h = await createHarness();
+      const { credential } = h.pairPersonalDevice('owner-laptop');
+      const device = `station-device=${credential}`;
+      for (const headers of [{}, login])
+        expect(await ask(h, `${device}; fixture_account=old`, headers)).toEqual(
+          {
+            status: 401,
+            about: 'account',
+            body: {
+              error: {
+                code: 'account_authentication_invalid',
+                reason: 'revoked',
+              },
+              details: { accountSignOutHelps: true },
+            },
+          },
+        );
+      // On a device an account holds, that account signs in again instead.
+      const theirs = h.pairAccountBoundDevice('their-phone', true);
+      const answer = await ask(
+        h,
+        `station-device=${theirs.credential}; fixture_account=old`,
+        {},
+      );
+      expect(answer).toMatchObject({ status: 401, about: 'account' });
+      expect(answer.body).not.toHaveProperty('details');
     });
   });
 
@@ -819,6 +1054,9 @@ describe('GET /api/auth/authority through the production composition', () => {
     const response = await pending;
     expect(response.status).toBe(401);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.has('X-Station-Authentication-Failure')).toBe(
+      false,
+    );
     const body = await readJson<Record<string, unknown>>(response);
     expect(body).toEqual({ error: { code: 'authentication_required' } });
     expect(JSON.stringify(body)).not.toContain(device.id);
@@ -868,9 +1106,59 @@ describe('GET /api/auth/authority through the production composition', () => {
     // with `no-store`, and no observation bytes.
     expect(response.status).toBe(401);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+    // Named as the account's, so the browser keeps what it saved.
+    expect(response.headers.get('X-Station-Authentication-Failure')).toBe(
+      'account',
+    );
     const body = await readJson<Record<string, unknown>>(response);
     expect(body).toEqual({ error: { code: 'authentication_required' } });
     expect(JSON.stringify(body)).not.toContain('human:deployment:');
+  });
+
+  test('a browser removed while its account also ends is told it was removed', async () => {
+    const h = await createHarness();
+    const { device, credential } = h.pairPersonalDevice('both-race-device');
+    // Positive first through the account tier, so the refusal below proves
+    // the race and not the fixture.
+    expect(
+      (await h.request('/api/auth/authority', h.bothCookies(credential)))
+        .status,
+    ).toBe(200);
+
+    let releaseGate!: () => void;
+    const gateWait = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    let enteredResolve!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enteredResolve = resolve;
+    });
+    (globalThis as Record<string, unknown>).__authorityObservationAccountGate =
+      {
+        armed: true,
+        entered: enteredResolve,
+        wait: gateWait,
+        resetAuthorityCalls: true,
+      } satisfies AccountGate;
+
+    // The route's fresh revalidation parks inside its final `authenticate`;
+    // signing the session out mid-await must fail the release with the
+    // boundary refusal and no observation bytes.
+    const pending = h.request('/api/auth/authority', h.bothCookies(credential));
+    await entered;
+    const logout = await h.request('/api/account-auth/logout', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, Cookie: 'fixture_account=valid' },
+    });
+    expect(logout.status).toBe(200);
+    h.security.devicePairing.revokeDevice(device.id, 'operator-credential');
+    releaseGate();
+    const response = await pending;
+    expect(response.status).toBe(401);
+    // No account header: signing in would not help, and what it saved goes.
+    expect(response.headers.has('X-Station-Authentication-Failure')).toBe(
+      false,
+    );
   });
 
   test('credential revoked after headers but before body consumption publishes nothing', async () => {

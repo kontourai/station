@@ -12,9 +12,9 @@ import {
 import { useCallback } from 'react';
 import { recheckACPConnectionRegistry } from './useACPConnections';
 
-export function useSystemStatus(pollInterval?: number) {
+export function useSystemStatus(pollInterval?: number, enabled = true) {
   const { apiBase } = useConnections();
-  return useSystemStatusForApiBaseQuery(apiBase, pollInterval);
+  return useSystemStatusForApiBaseQuery(apiBase, pollInterval, { enabled });
 }
 
 /**

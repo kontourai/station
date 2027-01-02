@@ -1,0 +1,11 @@
+{
+  "revision": "5cfe307398a21f315beaef86e0c505401179c408",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6937: reviewed the hidden-tab amendment against hiddenTabStreams.ts, sse-release.ts, fetchSSE, the busy rules and the Task room. Measured claims come from an isolated Station in Chromium and WebKit, and Chrome on an Android emulator. The earlier decision and cap are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/lib/hiddenTabStreams.ts","packages/sdk/src/client/sse-release.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"#6937: corrected the claim that the terminal socket uses one of the browser's HTTP/1.1 connections. WebSockets connected with all six in use. The rest of the page was not re-reviewed.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6937: added the stream release paragraph, checked against sse-release.ts, fetchSSE and the client exports. The rest of the page was not re-reviewed.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

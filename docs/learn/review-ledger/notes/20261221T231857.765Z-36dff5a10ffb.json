@@ -1,0 +1,11 @@
+{
+  "revision": "fd83ce4e1d5e00c59b3efbbbcf0c8bff8e17e5e5",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Library keyboard, preview and phone rejection journeys against the sentence case Install plugin dialog title. All three require the exact accessible name and preserve the existing action, consent and focus checks. The UX-07 journey is unchanged.","inputs":["tests/plugin-preview.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The update and denial journeys still locate the installer by dialog role and exact accessible name. The heading now matches the Install plugin action. The preview accepts a Git repository URL or local folder path, with the same validation, update and grant behavior.","inputs":["tests/plugin-update.spec.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the proxy usage query and host scope fixture with the Connections guide. The assertion still requires the local model filter, API base, authority key and mandatory request scope. Additional freshness methods on a scope do not change those requirements or the documented receipt coverage. No change to pairing, inference grants, tool discovery or proxy authorization.","inputs":["src-ui/src/__tests__/ProviderPage.test.tsx"]}
+  ]
+}

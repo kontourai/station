@@ -33,7 +33,9 @@ describe('useCopyToClipboardToast', () => {
 
     await expect(result.current('receipt-path')).resolves.toBe(true);
     expect(writeText).toHaveBeenCalledWith('receipt-path');
-    expect(showToast).toHaveBeenCalledWith('Copied to clipboard');
+    expect(showToast).toHaveBeenCalledWith('Copied to clipboard', {
+      tone: 'success',
+    });
   });
 
   test('a refused write toasts the failure and resolves false', async () => {
@@ -41,8 +43,12 @@ describe('useCopyToClipboardToast', () => {
     const { result } = renderHook(() => useCopyToClipboardToast());
 
     await expect(result.current('receipt-path')).resolves.toBe(false);
-    expect(showToast).toHaveBeenCalledWith("Couldn't copy to the clipboard");
-    expect(showToast).not.toHaveBeenCalledWith('Copied to clipboard');
+    expect(showToast).toHaveBeenCalledWith("Couldn't copy to the clipboard", {
+      tone: 'error',
+    });
+    expect(showToast).not.toHaveBeenCalledWith('Copied to clipboard', {
+      tone: 'success',
+    });
   });
 
   test('no clipboard at all toasts the failure and resolves false', async () => {
@@ -50,6 +56,8 @@ describe('useCopyToClipboardToast', () => {
     const { result } = renderHook(() => useCopyToClipboardToast());
 
     await expect(result.current('receipt-path')).resolves.toBe(false);
-    expect(showToast).not.toHaveBeenCalledWith('Copied to clipboard');
+    expect(showToast).not.toHaveBeenCalledWith('Copied to clipboard', {
+      tone: 'success',
+    });
   });
 });

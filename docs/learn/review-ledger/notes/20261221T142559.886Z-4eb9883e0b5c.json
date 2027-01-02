@@ -1,0 +1,7 @@
+{
+  "revision": "d40722d681af8e5bc4bb86b27d8de56f94f3db98",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Keyboard on iOS now describes the _WKInputDelegate hook in CiteKeyboard.swift: Allow for the first focus within 2 s of a Cite tap on the app origin, Auto otherwise, nothing installed without the SPI or with another delegate, and the App Review risk with its revert path. Evidence paragraph matches the iOS 27.2 simulator run (keyboard after Cite; timer focus on fresh launch shows none).","inputs":["docs/design/native-capabilities.md","src-desktop/plugins/media-intake/ios/Sources/SelectionCite.swift"]}
+  ]
+}

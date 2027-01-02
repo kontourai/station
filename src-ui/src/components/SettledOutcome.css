@@ -1,0 +1,35 @@
+/* The message lies over room its place already has. A row's own geometry is in
+   PageRow.css. */
+.settled-outcome {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+.settled-outcome .attached-notice__text {
+  padding-block: 0;
+}
+/* Under a page's own buttons, over the space below its title. */
+.page__actions:has(> .settled-outcome),
+.discover__card-footer:has(> .settled-outcome),
+.agent-tool-picker__source-heading:has(> .settled-outcome),
+.engine-runs-through__controls:has(> .settled-outcome) {
+  position: relative;
+}
+.page__actions > .settled-outcome {
+  inset-inline: auto 0;
+  inline-size: max-content;
+  max-inline-size: min(28rem, 100vw - 2rem);
+}
+
+/* Above the buttons: a phone's bar at the bottom, and a card's footer. */
+.detail-header__mobile-footer > .settled-outcome,
+.discover__card-footer > .settled-outcome {
+  inset-block: auto 100%;
+}
+.detail-header__mobile-footer > .settled-outcome {
+  inset-inline: var(--k-space-4);
+}
+
+/* A place of its own for a list whose items have no free room. */
+.settled-outcome-host {
+  position: relative;
+}

@@ -15,7 +15,6 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
-import { guestHttps } from './helpers/guest-https';
 import { checkGuestPresence } from './helpers/guest-task-presence';
 import { checkGuestReading } from './helpers/guest-task-reading';
 import {
@@ -172,8 +171,14 @@ async function reviewInvitation(
         ),
       ).toBeLessThanOrEqual(1);
       await expect(
-        inviteDialog.getByText(/localhost|127\.0\.0\.1/),
-      ).toHaveCount(0);
+        inviteDialog.getByText('This computer only', { exact: true }),
+      ).toBeVisible();
+      await expectEndAction(
+        inviteDialog.getByRole('button', {
+          name: 'Feature previews',
+          exact: true,
+        }),
+      );
       await expectEndAction(
         inviteDialog.getByRole('button', { name: 'Create link', exact: true }),
       );
@@ -237,7 +242,6 @@ test.describe
     // Include a real 30-second presence lease and the next 10-second sweep.
     test.setTimeout((pilotModel === undefined ? 240_000 : 900_000) + 45_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
-    let https: Awaited<ReturnType<typeof guestHttps>>;
     let operatorCredential = '';
 
     // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
@@ -248,15 +252,14 @@ test.describe
         'guest-proof',
       );
       await prepareLiveStationBuild(live, localLabEnvironment());
-      https = await guestHttps(live);
       await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
           STATION_LOCAL_ACCOUNTS: '1',
           STATION_PROJECT_SHARING: '1',
-          STATION_AUTHENTICATION_ORIGIN: https.origin,
-          ALLOWED_ORIGINS: [live.ui, https.origin].join(','),
+          STATION_AUTHENTICATION_ORIGIN: live.ui,
+          ALLOWED_ORIGINS: live.ui,
           STATION_LOG_LEVEL: 'error',
           OTEL_SDK_DISABLED: 'true',
           AWS_EC2_METADATA_DISABLED: 'true',
@@ -273,8 +276,6 @@ test.describe
         if (live) await stopStation(live);
       } catch (error) {
         stopError = error;
-      } finally {
-        await https?.close();
       }
       if (
         live?.home &&
@@ -384,13 +385,13 @@ test.describe
       ).toContainText(messageMarker);
       await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
       await operator
-        .getByRole('button', { name: 'Edit brief', exact: true })
+        .getByRole('button', { name: 'Edit plan', exact: true })
         .click();
       const savedBrief = operator.waitForResponse(
         `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
       );
       await operator
-        .getByRole('textbox', { name: 'Task brief', exact: true })
+        .getByRole('textbox', { name: 'Plan', exact: true })
         .fill(documentMarker);
       const saved = await savedBrief;
       expect(saved.status()).toBe(200);
@@ -649,7 +650,7 @@ test.describe
         navigator.clipboard.readText(),
       );
       const memberUrl = new URL(memberLink);
-      expect(memberUrl.origin).toBe(https.origin);
+      expect(memberUrl.origin).toBe(live.ui);
       expect(memberUrl.pathname).toBe('/account');
       expect(memberUrl.search).toBe('');
       const sharing = operator.getByRole('dialog', { name: 'Task sharing' });
@@ -665,7 +666,9 @@ test.describe
           expect(box?.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         }
-        await expect(sharing.getByText('This computer only')).toHaveCount(0);
+        await expect(
+          sharing.getByText('This computer only', { exact: true }),
+        ).toBeVisible();
         const copy = sharing.getByRole('button', {
           name: 'Copy link',
           exact: true,
@@ -677,6 +680,12 @@ test.describe
         await expectEndAction(invite);
         await expectEndAction(
           sharing.getByRole('button', { name: 'Revoke sharing', exact: true }),
+        );
+        await expectEndAction(
+          sharing.getByRole('button', {
+            name: 'Feature previews',
+            exact: true,
+          }),
         );
         const left = (await copy.boundingBox())!;
         const right = (await invite.boundingBox())!;
@@ -702,7 +711,6 @@ test.describe
       const inviteUrl = await inviteDialog
         .getByRole('textbox', { name: 'Invitation link' })
         .inputValue();
-      expect(new URL(inviteUrl).origin).toBe(https.origin);
       const shareId = new URLSearchParams(new URL(inviteUrl).hash.slice(1)).get(
         'share',
       );
@@ -711,7 +719,10 @@ test.describe
         ['project', shared.id],
         ['share', shareId],
       ]);
-      const { guest, viewer, close } = await openGuestPages(browser, https);
+      const { guest, viewer, close } = await openGuestPages(
+        browser,
+        live.uiPort,
+      );
       const setGuestTheme = (theme: 'light' | 'dark', page: Page = guest) =>
         page.evaluate((value) => {
           localStorage.setItem(
@@ -730,7 +741,7 @@ test.describe
             guestAuthorization.push(new URL(request.url()).pathname);
         });
       try {
-        await viewer.goto(`${https.origin}/account/join#invitation=incomplete`);
+        await viewer.goto(`${live.ui}/account/join#invitation=incomplete`);
         const recovery = viewer.getByRole('button', {
           name: 'Open shared Projects',
         });
@@ -751,7 +762,7 @@ test.describe
         ).toHaveCount(0);
         await capture('guest-incomplete-link.png', viewer);
         await recovery.tap();
-        await expect(viewer).toHaveURL(`${https.origin}/account`);
+        await expect(viewer).toHaveURL(`${live.ui}/account`);
         await expect(
           viewer.getByRole('button', { name: 'Sign in', exact: true }),
         ).toBeVisible();
@@ -793,7 +804,7 @@ test.describe
           .click();
         await devices
           .getByRole('radio', {
-            name: /Use guest\.commenter’s Project access/,
+            name: /guest\.commenter’s device/,
           })
           .check();
         await devices
@@ -868,7 +879,7 @@ test.describe
           await expect(guest.getByText(documentMarker)).toBeVisible();
           await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(guest.getByText(messageMarker)).toBeVisible();
-          await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
+          await guest.getByRole('tab', { name: 'Plan', exact: true }).click();
           await expect(guest.getByText(documentMarker)).toBeVisible();
         };
 
@@ -1122,7 +1133,7 @@ test.describe
           exact: true,
         });
         await expect(currentProject).toBeVisible();
-        await expect(viewer).toHaveURL(new URL('/account', https.origin).href);
+        await expect(viewer).toHaveURL(new URL('/account', live.ui).href);
         await viewer.reload();
         await expect(currentProject).toBeVisible();
         await expect(viewer.getByText(documentMarker)).toHaveCount(0);
@@ -1274,8 +1285,8 @@ test.describe
           capture,
           expectEndAction,
         );
-        await viewer.getByRole('tab', { name: 'Brief', exact: true }).click();
-        await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
+        await viewer.getByRole('tab', { name: 'Plan', exact: true }).click();
+        await guest.getByRole('tab', { name: 'Plan', exact: true }).click();
         const checkPicker = async (
           button: Locator,
           page: 'project' | 'projects',
@@ -1340,7 +1351,7 @@ test.describe
           await projectRow.press('Enter');
           await taskRow.press('Enter');
           await expect(
-            guest.getByRole('tab', { name: 'Brief', exact: true }),
+            guest.getByRole('tab', { name: 'Plan', exact: true }),
           ).toHaveAttribute('aria-selected', 'true');
           await expect(guest.getByText(documentMarker)).toBeVisible();
           await expect(replyBox).toBeEditable();
@@ -1391,14 +1402,14 @@ test.describe
         await replyBox.focus();
         await operator.getByRole('tab', { name: 'Plan', exact: true }).click();
         await operator
-          .getByRole('button', { name: 'Edit brief', exact: true })
+          .getByRole('button', { name: 'Edit plan', exact: true })
           .click();
         const updated = 'The rollout is now scheduled for Friday at 11 am.';
         const committed = operator.waitForResponse(
           `**/api/tasks/${encodeURIComponent(sharedTask.id)}/room/batches`,
         );
         await operator
-          .getByRole('textbox', { name: 'Task brief', exact: true })
+          .getByRole('textbox', { name: 'Plan', exact: true })
           .fill(updated);
         expect(await (await committed).json()).toMatchObject({
           data: { kind: 'committed', text: updated },
@@ -1546,9 +1557,7 @@ test.describe
               name: 'Browse shared Tasks · Release planning',
             }),
           );
-          await expect(
-            page.getByText(https.origin, { exact: true }),
-          ).toBeVisible();
+          await expect(page.getByText(live.ui, { exact: true })).toBeVisible();
           const signOut = page.getByRole('button', {
             name: 'Sign out',
             exact: true,
@@ -1567,7 +1576,7 @@ test.describe
             page.getByRole('textbox', { name: 'Reply to this Task' }),
           ).toHaveCount(0);
           await expect(
-            page.getByRole('tab', { name: 'Brief', exact: true }),
+            page.getByRole('tab', { name: 'Plan', exact: true }),
           ).toHaveCount(0);
           await expect(
             page.getByRole('button', { name: 'Refresh', exact: true }),

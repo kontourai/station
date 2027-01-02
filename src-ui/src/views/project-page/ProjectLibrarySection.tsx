@@ -137,6 +137,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
   async function addFiles(list: FileList | null) {
     if (!list || list.length === 0 || !scope.isCurrent()) return;
     const plan = planLibraryUpload(Array.from(list));
+    if (remove.isError) remove.reset();
     setFailure([]);
     setNotice(undefined);
     const failed = [...plan.refusals];
@@ -164,13 +165,20 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
               ? 'Invalid path'
               : code === 'library-file-too-large'
                 ? 'Over 25 MB'
-                : 'Upload did not finish';
+                : code === 'library-access-changed'
+                  ? 'You no longer have access to this Library.'
+                  : code === 'library-name-reserved'
+                    ? 'Windows doesn’t allow this name. Rename it and add it again.'
+                    : 'Upload did not finish';
         failed.push({ path: entry.relativePath, message });
-        if (code === 'library-full') {
+        if (code === 'library-full' || code === 'library-access-changed') {
           for (const remaining of plan.accepted.slice(index + 1))
             failed.push({
               path: remaining.relativePath,
-              message: 'Skipped because the Library is full',
+              message:
+                code === 'library-full'
+                  ? 'Skipped because the Library is full'
+                  : 'Skipped because access changed',
             });
           break;
         }
@@ -266,6 +274,13 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
         <p className="project-library__status" role="status">
           {notice}
         </p>
+      )}
+      {remove.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn't remove this file. Try again."
+          description={remove.variables.relativePath}
+        />
       )}
       {failure.length > 0 && (
         <div role="status">
@@ -385,7 +400,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
                 const expanded = open === key;
                 return (
                   <li key={key} className="project-library__item">
-                    <div className="project-library__row">
+                    <div className="project-library__row" data-row-menu="">
                       <div className="project-library__identity">
                         <span className="project-library__name">
                           {itemName(item)}
@@ -484,15 +499,10 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
             { slug, requestScope: scope, relativePath: path },
             {
               onSuccess: () => {
-                setRemoving(undefined);
+                setNotice(undefined);
                 if (open === `upload:${path}`) setOpen(undefined);
               },
-              onError: () => {
-                setRemoving(undefined);
-                setFailure([
-                  { path, message: "Couldn't remove this file. Try again." },
-                ]);
-              },
+              onSettled: () => setRemoving(undefined),
             },
           );
         }}

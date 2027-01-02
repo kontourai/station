@@ -1,0 +1,25 @@
+{
+  "revision": "ad24fa68cf70d676949f18b7069b5164dc30910c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the five baseline jobs and exclusive packaged start against daily-driver.yml, Main Health reporting and tracker selection. Executed the workflow scripts with simulated GitHub jobs covering missing checks, mixed attempts, unexpected skips and independent recovery. No live issue closure claimed.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/main-health-comment-policy.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed Main Health title selection and closing conditions. The new suffix applies only to packaged Daily Driver jobs. Advisory ownership, scheduled recovery, scan evidence, hold and CodeQL reporting are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Compared the weekly jobs and optional packaged start with the workflow and the testing guide. Separate issue handling leaves qualification scenarios, timings and retention unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the Daily Driver recovery paragraph and the linked testing guidance. It changes only which Main Health tracker a completed run can clear. Fixture rules, profiling, preview and gallery checks, script ownership, verification lanes and push gates are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

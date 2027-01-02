@@ -14,10 +14,12 @@ import {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useState } from 'react';
+import { Field } from '@kontourai/ui/react';
+import { useEffect, useId, useState } from 'react';
 import { z } from 'zod/v3';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { SkeletonBlock } from '../../components/state';
 import { OutcomeChip } from '../../components/WriteOutcome';
@@ -141,6 +143,7 @@ export function ProjectDocumentImport({
   permissionPending?: boolean;
   sourcesAvailable?: boolean;
 }) {
+  const choiceId = useId();
   const [pointers, setPointers] = useState(() =>
     retainedPointers(authority, projectId),
   );
@@ -351,7 +354,8 @@ export function ProjectDocumentImport({
     }
   }
   if (!saved && !hasLocalFiles && !error && (!eligible.length || !canManage)) {
-    if (!canManage || !sourcesAvailable) return null;
+    // With no library at all, the section above already offers to add one.
+    if (!canManage || !sourcesAvailable || !roots.length) return null;
     return (
       <p>
         {roots.some((root) => root.adapterId === 'kit-default-store')
@@ -363,36 +367,38 @@ export function ProjectDocumentImport({
   return (
     <section aria-label="Import documents" className="project-sources__form">
       <h3>Import documents</h3>
-      <p>
-        Add Markdown or plain-text documents to Project knowledge. Preview up to
-        8 files before importing. Originals are retained on this Station.
-      </p>
       {saved ? (
         <>
-          <label>
-            Saved imports
-            <select
+          <Field htmlFor={choiceId} label="Saved imports">
+            <ChoiceMenu
+              fieldId={choiceId}
+              label="Saved imports"
               value={saved.requestId}
               disabled={busy}
-              onChange={(event) => {
-                const pointer = retainedPointers(authority, projectId).find(
-                  (item) => item.requestId === event.target.value,
-                );
-                if (pointer) setSelectedImport(pointer);
-              }}
-            >
-              {Array.from(
+              options={Array.from(
                 new Map(
                   pointers.map((item) => [item.requestId, item]),
                 ).values(),
-              ).map((pointer) => (
-                <option key={pointer.requestId} value={pointer.requestId}>
-                  {pointer.files[0]?.filename ?? 'Documents'} ·{' '}
-                  {pointer.requestId}
-                </option>
-              ))}
-            </select>
-          </label>
+              ).map(({ requestId, files }, _, saves) => {
+                const name = files[0]?.filename ?? 'Documents';
+                const shared = saves.some(
+                  (other) =>
+                    other.requestId !== requestId &&
+                    (other.files[0]?.filename ?? 'Documents') === name,
+                );
+                return {
+                  id: requestId,
+                  label: shared ? `${name} · ${requestId.slice(0, 8)}` : name,
+                };
+              })}
+              onChange={(requestId) => {
+                const pointer = retainedPointers(authority, projectId).find(
+                  (item) => item.requestId === requestId,
+                );
+                if (pointer) setSelectedImport(pointer);
+              }}
+            />
+          </Field>
           {writing ? (
             <SkeletonBlock count={1} label="Importing documents" />
           ) : permissionPending ? (
@@ -446,7 +452,13 @@ export function ProjectDocumentImport({
               </ul>
             </>
           )}
+          <p>
+            Keep import ID <code>{saved.requestId}</code> for recovery. Set
+            aside clears the reminder from {currentDeviceNoun().noun} and leaves
+            originals and records on Station.
+          </p>
           <ActionRow
+            className="project-sources__import-actions"
             overflowLabel={
               canManage ? 'More saved import actions' : 'Saved import actions'
             }
@@ -469,38 +481,34 @@ export function ProjectDocumentImport({
               },
             ]}
           />
-          <p>
-            Keep import ID <code>{saved.requestId}</code> for recovery. Set
-            aside clears the reminder from {currentDeviceNoun().noun} and leaves
-            originals and records on Station.
-          </p>
         </>
       ) : (
         <>
+          <p>
+            Preview up to 8 Markdown or plain-text files. Station keeps the
+            originals after import.
+          </p>
           {!sourcesAvailable ? (
             <p>
               Your document selection is kept. Reload sources before importing.
             </p>
           ) : eligible.length ? (
-            <label>
-              Destination store
-              <select
+            <Field htmlFor={choiceId} label="Destination store">
+              <ChoiceMenu
+                fieldId={choiceId}
+                label="Destination store"
+                placeholder="Choose a Project store"
                 value={target?.id ?? ''}
                 disabled={!canManage || busy}
-                onChange={(event) =>
-                  setDestination(
-                    eligible.find((root) => root.id === event.target.value),
-                  )
+                options={eligible.map((root) => ({
+                  id: root.id,
+                  label: root.displayName,
+                }))}
+                onChange={(rootId) =>
+                  setDestination(eligible.find((root) => root.id === rootId))
                 }
-              >
-                <option value="">Choose a Project store</option>
-                {eligible.map((root) => (
-                  <option key={root.id} value={root.id}>
-                    {root.displayName}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </Field>
           ) : null}
           {sourcesAvailable && destination && !target && (
             <p role="status">
@@ -538,16 +546,23 @@ export function ProjectDocumentImport({
               )}
             </details>
           ))}
-          <Button
-            disabled={!canManage || !target || !preview.length || busy}
-            onClick={() => void start()}
-          >
-            {preview.length === 1
-              ? 'Import 1 document'
-              : preview.length
-                ? `Import ${preview.length} documents`
-                : 'Import documents'}
-          </Button>
+          <ActionRow
+            className="project-sources__import-actions"
+            overflowLabel="More import actions"
+            primary={
+              <Button
+                variant="primary"
+                disabled={!canManage || !target || !preview.length || busy}
+                onClick={() => void start()}
+              >
+                {preview.length === 1
+                  ? 'Import 1 document'
+                  : preview.length
+                    ? `Import ${preview.length} documents`
+                    : 'Import documents'}
+              </Button>
+            }
+          />
         </>
       )}
       {error && <p role="alert">{error}</p>}

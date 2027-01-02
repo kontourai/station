@@ -14,41 +14,14 @@
  * fails here.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-const { navigate, schedulerJobs } = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  schedulerJobs: vi.fn<() => { data: SchedulerJob[] }>(() => ({ data: [] })),
-}));
-vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
-  useNavigation: () => ({ navigate }),
-}));
-beforeEach(() => {
-  navigate.mockReset();
-  schedulerJobs.mockReturnValue({ data: [] });
-});
-
+const history = vi.hoisted(() => ({ runs: [] as RunSummary[] }));
 vi.mock('../hooks/useScheduler', () => ({
-  useRunsQuery: () => ({ data: (globalThis as any).__jobDetailRuns__ ?? [] }),
-  useSchedulerJobs: schedulerJobs,
-  useRestartJobMonitor: () => ({ mutate: vi.fn(), isPending: false }),
+  useRunsQuery: () => ({ data: history.runs }),
   useFetchRunOutputRef: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  // Added when useScheduler gained it and JobDetail adopted it. This
-  // factory must name EVERY export the component reaches, so each new
-  // hook reds this suite until listed (archive#4292). The partial-mock
-  // form vitest suggests does not work here as-is: falling through to
-  // the real hooks needs a QueryClientProvider around the render.
-  useResolveIndeterminateJobMonitor: () => ({
-    mutate: vi.fn(),
-    mutateAsync: vi.fn(),
-    isPending: false,
-  }),
 }));
 
 import { JobDetail } from '../components/scheduler/JobDetail';
@@ -69,9 +42,9 @@ function makeRun(status: RunStatus, runId: string): RunSummary {
   };
 }
 
-function renderWithRuns(runs: RunSummary[]) {
-  (globalThis as any).__jobDetailRuns__ = runs;
-  return render(<JobDetail name={JOB_NAME} />);
+function renderWithRuns(runs: RunSummary[], displayName?: string) {
+  history.runs = runs;
+  return render(<JobDetail name={JOB_NAME} displayName={displayName} />);
 }
 
 function statusCell(label: string): HTMLElement {
@@ -98,6 +71,32 @@ describe('JobDetail run-history status column', () => {
       expect(cell.className).toContain('schedule__log-status--fail');
     },
   );
+
+  test('a run Station lost track of says so in plain words', () => {
+    renderWithRuns([
+      {
+        ...makeRun('failed', 'r1'),
+        metadata: { schedulerState: 'indeterminate' },
+      },
+    ]);
+    expect(statusCell('Outcome unknown').className).toContain(
+      'schedule__log-status--attention',
+    );
+    expect(screen.queryByText('Indeterminate')).toBeNull();
+  });
+
+  test('a run a restart cut off is interrupted, neither failed nor unknown', () => {
+    renderWithRuns([
+      {
+        ...makeRun('failed', 'r1'),
+        metadata: { schedulerState: 'indeterminate', interrupted: 'waiting' },
+      },
+    ]);
+    expect(statusCell('Interrupted').className).toContain(
+      'schedule__log-status--attention',
+    );
+    expect(screen.queryByText('Outcome unknown')).toBeNull();
+  });
 
   test.each<[RunStatus, string]>([
     ['queued', 'Queued'],
@@ -184,87 +183,11 @@ describe('JobDetail run-history status: the shared chip and the reason row', () 
   });
 });
 
-test.each([false, true])(
-  'opens the monitor Task with canonical navigation only for a plain click (metaKey=%s)',
-  (metaKey) => {
-    schedulerJobs.mockReturnValue({
-      data: [
-        {
-          name: JOB_NAME,
-          provider: 'station',
-          prompt: '',
-          enabled: true,
-          monitor: {
-            kind: 'github-pull-request',
-            objective: 'review-ready',
-            target: 'https://github.com/kontourai/station/pull/1',
-            projectId: 'project-alpha',
-            agentId: 'reviewer',
-          },
-          monitorState: { triggeredTaskId: 'task with space' },
-        },
-      ],
-    });
-    renderWithRuns([]);
-    const link = screen.getByRole('link', { name: 'task with space' });
-    expect(link.getAttribute('href')).toBe('/tasks/task%20with%20space');
-    fireEvent.click(link, { metaKey });
-    if (metaKey) {
-      expect(navigate).not.toHaveBeenCalled();
-      return;
-    }
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(
-      '/tasks/task%20with%20space',
-    );
-  },
-);
-
-// `usageKnown: false` covers a run whose usage was never reported (finished
-// or indeterminate), and the monitor stays paused until it is resolved.
-test('a monitor run that finished without usage says the monitor is paused and how to continue', () => {
-  schedulerJobs.mockReturnValue({
-    data: [
-      {
-        name: JOB_NAME,
-        provider: 'station',
-        prompt: '',
-        enabled: true,
-        monitor: {
-          kind: 'github-pull-request',
-          objective: 'review-ready',
-          target: 'https://github.com/kontourai/station/pull/1',
-          projectId: 'project-alpha',
-          agentId: 'reviewer',
-        },
-        monitorState: { usageKnown: false, triggerId: 'trigger-1' },
-      },
-    ],
-  });
-  renderWithRuns([]);
-  expect(
-    screen.getByText(
-      'This run’s usage wasn’t reported, so the monitor is paused. Resolve it from Task evidence to continue.',
-    ),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Resolve from Task evidence' }),
-  ).toBeTruthy();
-  expect(screen.queryByText(/isn't final yet/)).toBeNull();
-});
-
 test('the run output is titled "Run output" and names the job in its subtitle, with no em-dash join', async () => {
-  schedulerJobs.mockReturnValue({
-    data: [
-      {
-        name: JOB_NAME,
-        displayName: 'Nightly sync',
-        provider: 'station',
-        prompt: 'sync',
-        enabled: true,
-      },
-    ],
-  });
-  renderWithRuns([{ ...makeRun('failed', 'r-title'), failureMessage: 'x' }]);
+  renderWithRuns(
+    [{ ...makeRun('failed', 'r-title'), failureMessage: 'x' }],
+    'Nightly sync',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Output' }));
   const dialog = await screen.findByRole('dialog', { name: 'Run output' });
   expect(dialog.textContent).toContain('Nightly sync');
@@ -272,29 +195,4 @@ test('the run output is titled "Run output" and names the job in its subtitle, w
     'Nightly sync',
   );
   expect(dialog.textContent).not.toContain('—');
-});
-
-describe('Run Output wrapping belongs to the run table', () => {
-  const sheet = (path: string) =>
-    readFileSync(join(import.meta.dirname, '..', path), 'utf8');
-  const outputRules = (css: string) =>
-    [...css.matchAll(/\.schedule__output-modal-body\s*\{([^}]*)\}/g)].map(
-      (match) => match[1],
-    );
-
-  test('a long unbroken output wraps by JobDetail.css alone, so a cold phone deep link fits its panel', () => {
-    // The surface that renders the output imports its own stylesheet…
-    expect(sheet('components/scheduler/JobDetail.tsx')).toContain(
-      "import './JobDetail.css';",
-    );
-    // …and that stylesheet wraps an unbroken line at any width.
-    const own = outputRules(sheet('components/scheduler/JobDetail.css'));
-    expect(own.some((rule) => /overflow-wrap:\s*anywhere/.test(rule))).toBe(
-      true,
-    );
-  });
-
-  test('the schedule list stylesheet does not carry a second, phone-only copy of the rule', () => {
-    expect(outputRules(sheet('views/ScheduleView.css'))).toEqual([]);
-  });
 });

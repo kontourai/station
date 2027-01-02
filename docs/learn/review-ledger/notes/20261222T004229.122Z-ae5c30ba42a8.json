@@ -1,0 +1,7 @@
+{
+  "revision": "ca3edf4082a9e4ba16ad28255971aab93b7a4946",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the selected profile and engine-wide views, account history, retained readings, provider windows and source coverage. The daily totals use UTC days. Each observation and reset with a usable timestamp is presented in local time. A countdown is based on the reported reset, never a projection of future use.","inputs":["docs/guides/connections.md"]}
+  ]
+}

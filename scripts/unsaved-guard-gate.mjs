@@ -130,7 +130,6 @@ export function scanForBannedConfirmPrompt(file, content) {
 export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/work-follow-up/WorkEditor.tsx',
   'src-ui/src/views/learning-review/LearningReviewPanel.tsx',
-  'src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx',
   'src-ui/src/views/apps/AppDetailsDialog.tsx',
   'src-ui/src/views/ProjectSettingsView.tsx',
   'src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx',
@@ -147,6 +146,7 @@ export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx',
   'src-ui/src/views/task-workspace/TaskLearningPanel.tsx',
   'src-ui/src/views/task-workspace/TaskMemoryPanel.tsx',
+  'src-ui/src/views/task-workspace/TaskRelationships.tsx',
   'src-ui/src/views/settings/MemoryDraft.tsx',
   'src-ui/src/views/settings/WorkloadBudgetSettings.tsx',
   'src-ui/src/views/settings/StationRoutesSection.tsx',

@@ -1,0 +1,13 @@
+{
+  "revision": "307c79e0d452b81227cd3c3af4c12589c527016e",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"While a Project started in this window is being made, the form stays as it is instead of offering Finish setup; a failed clone's buttons stand below its words. Read this page's words on creating, a failed clone and Finish setup: they describe an interrupted or unknown outcome, which is unchanged.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"While a Project started in this window is being made, the form stays as it is instead of offering Finish setup; a failed clone's buttons stand below its words. Read this page's words on creating, a failed clone and Finish setup: they describe an interrupted or unknown outcome, which is unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"While a Project started in this window is being made, the form stays as it is instead of offering Finish setup; a failed clone's buttons stand below its words. Read this page's words on creating, a failed clone and Finish setup: they describe an interrupted or unknown outcome, which is unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"While a Project started in this window is being made, the form stays as it is instead of offering Finish setup; a failed clone's buttons stand below its words. Read this page's words on creating, a failed clone and Finish setup: they describe an interrupted or unknown outcome, which is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

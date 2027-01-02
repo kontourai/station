@@ -141,9 +141,15 @@
   overflow: hidden;
   white-space: normal;
 }
+.global-find__overlay[data-sheet] .global-find__detail,
 .workspace-search .global-find__detail {
   display: block;
   margin-inline-start: 0;
+}
+
+.global-find__overlay[data-sheet] .global-find__detail {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .matched-message .station-dialog__subtitle,

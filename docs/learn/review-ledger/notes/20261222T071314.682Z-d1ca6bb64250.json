@@ -1,0 +1,7 @@
+{
+  "revision": "a551b7cc044cb45d5accafc551d7f512bf8a6c50",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Settings / Customize row against tests/settings.spec.ts after adding a Permissions spacing case. The case checks that neighbouring cards and their contents keep a visible gap at 1440 and 390px. The row summarizes the journeys this spec owns and stays accurate, and bucket ownership is unchanged, so no wording change is needed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]}
+  ]
+}

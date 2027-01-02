@@ -21,7 +21,7 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principa
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { SESSION_LOCAL_PROJECT_ID_METADATA_KEY } from '../../../services/orchestration/session-project-identity.js';
-import { StationControlPullRequestUnavailableError } from '../../../services/orchestration/station-control-pull-request-declarations.js';
+import { StationControlDeclarationUnavailableError } from '../../../services/orchestration/station-control-declarations.js';
 import { guideFixture } from '../../../services/pull-requests/__tests__/guide-fixture.js';
 import { GitHubPullRequestProvider } from '../../../services/pull-requests/github-pull-request-provider.js';
 import { PullRequestRepositoryContextResolver } from '../../../services/pull-requests/pull-request-repository-context-resolver.js';
@@ -39,6 +39,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -182,10 +183,18 @@ describe('configureRuntimeRoutes: declare_pull_request', () => {
           support.declared.push(input);
           const status = support.answer();
           if (status === 'unavailable')
-            throw new StationControlPullRequestUnavailableError(
+            throw new StationControlDeclarationUnavailableError(
               'unreadable-identity',
             );
           return status;
+        },
+        declareStationControlFile: async (input: Record<string, unknown>) => {
+          support.declared.push(input);
+          if (support.answer() === 'unavailable')
+            throw new StationControlDeclarationUnavailableError(
+              'outside-folder',
+            );
+          return support.answer();
         },
       }),
       storageAdapter: deepStub({
@@ -196,7 +205,7 @@ describe('configureRuntimeRoutes: declare_pull_request', () => {
       projectMembership: deepStub({
         admissionsForResolvedPrincipal: () => [],
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: {
         listProjects: () => [],
         getProject: (slug: string) => ({ slug }),
@@ -259,8 +268,9 @@ describe('configureRuntimeRoutes: declare_pull_request', () => {
     base: string,
     headers: Record<string, string>,
     body: unknown,
+    path = PATH,
   ) {
-    const response = await fetch(`${base}${PATH}`, {
+    const response = await fetch(`${base}${path}`, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
@@ -727,6 +737,56 @@ describe('configureRuntimeRoutes: declare_pull_request', () => {
         body: 'not json',
       });
       expect(response.status).toBe(400);
+      expect(support.declared).toEqual([]);
+    });
+  });
+
+  describe('declare_file', () => {
+    const FILE = { path: 'out/report.html', label: 'Quarterly report' };
+    const file = (
+      base: string,
+      headers: Record<string, string>,
+      body: unknown,
+    ) => post(base, headers, body, PATH.replace('pull-request', 'file'));
+
+    test('hands the caller’s own session and the path over, and says why not', async () => {
+      const { base } = await setup();
+      const caller = () => as('bound', 'op-caller-a');
+      expect(await file(base, caller(), FILE)).toEqual({
+        status: 200,
+        json: { status: 'declared' },
+      });
+      expect(support.declared).toEqual([{ ...FILE, sessionId: 'op-caller-a' }]);
+      support.answer = () => 'unavailable';
+      const refused = await file(base, caller(), FILE);
+      expect(refused.status).toBe(409);
+      expect(refused.json.error).toMatch(/outside this session's folder/);
+    });
+
+    test('answers the same scope rule and takes no session from the body', async () => {
+      const { base } = await setup();
+      support.hostThreads.add('host-caller-a');
+      const answers = [
+        await file(base, as('bearer-exposed', 'host-caller-a'), FILE),
+        await file(base, internal(), FILE),
+        await file(base, as('bound', 'orphan-a'), FILE),
+        await file(
+          base,
+          {
+            'content-type': 'application/json',
+            authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+          },
+          FILE,
+        ),
+        await file(base, as('bound', 'op-caller-a'), {
+          ...FILE,
+          sessionId: 'op-other-a',
+        }),
+        await file(base, as('bound', 'op-caller-a'), { label: 'No path' }),
+      ];
+      expect(answers.map(({ status }) => status)).toEqual([
+        403, 403, 403, 404, 400, 400,
+      ]);
       expect(support.declared).toEqual([]);
     });
   });

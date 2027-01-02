@@ -1,0 +1,27 @@
+/* Everything on the page stops being visible, dialogs and toasts included,
+   while its layout, scroll positions and unsent text stay as they were. */
+html[data-access-doubt] body > :not([data-access-checking]),
+html[data-access-doubt] body > :not([data-access-checking]) * {
+  visibility: hidden !important;
+}
+
+.access-doubt {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-system);
+  display: grid;
+  place-items: center;
+  background: var(--k-bg);
+}
+
+.access-doubt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-2);
+}
+
+.access-doubt__actions a.button {
+  text-decoration: none;
+}

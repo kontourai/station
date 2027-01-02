@@ -22,6 +22,7 @@ import {
 } from '@kontourai/station-contracts';
 import {
   DEVICE_PAIRING_OFFER_TTL_MS,
+  type LoginOwnerAnswer,
   MATCH_NUMBER_PATTERN,
 } from '@kontourai/station-contracts/environment-security';
 import {
@@ -30,6 +31,10 @@ import {
   pairingStateCopy,
   pairingUpgradeCopy,
 } from '@kontourai/station-contracts/pairing-copy';
+import {
+  pairingLoginCopy,
+  pairingLoginRefusal,
+} from '@kontourai/station-contracts/pairing-login-copy';
 import {
   isLoopbackOrUnspecifiedUrl,
   parseStationRoutesResponse,
@@ -55,13 +60,17 @@ import {
   deriveDefaultDeviceName,
   type NavigatorUAData,
 } from '../core/deviceLabel';
+import { deleteDeviceRecord } from '../core/deviceOwnerRequests';
 import {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
+  forgetExpiredRequest,
+  hasExpiredRequest,
   knownOperatorCli,
   loadPendingExchange,
+  noteExpiredRequest,
   type PendingPairingExchange,
   requestCurrentStationAccess,
   requestDevicePairing,
@@ -108,6 +117,7 @@ import {
   primaryBtnStyle,
   secondaryBtnStyle,
 } from './connection-manager-modal/styles';
+import { confirmDeviceLogin, ownLoginWarning } from './DeviceOwnerCard';
 import {
   FullAccessRevocationNotice,
   type FullAccessRevocationOutcome,
@@ -120,6 +130,7 @@ import {
 import { QRDisplay } from './QRDisplay';
 import { QRScanner } from './QRScanner';
 import {
+  awaitsAccessChoice,
   defaultKeptScope,
   elevatedLabels,
   FULL_DEVICE_ACCESS_SCOPE,
@@ -129,6 +140,7 @@ import {
   MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
+  ShareMachineLoadChoice,
 } from './RequestedAccess';
 import { SegmentedCodeField } from './SegmentedCodeField';
 
@@ -362,8 +374,8 @@ function AddressCheckNote({
           doesn’t need this page’s address on the list.
         </p>
         <p>
-          <strong>Or allow this address</strong> on the Station: Station ›
-          Devices with access › Allowed addresses.
+          <strong>Or allow this address</strong> in Manage Station › Devices
+          with access › Allowed addresses.
         </p>
       </div>
       {checkAgain}
@@ -488,7 +500,7 @@ export function JoinDevicePairingPanel({
   /** Safe parser-authored rejection copy displayed beside an accepted review. */
   onReviewDismissed?: () => void;
   /** Guest onboarding: require an account-bound grant under this fresh correlation. */
-  accountBoundDeviceRequest?: { clientInstanceId: string };
+  accountBoundDeviceRequest?: { clientInstanceId: string; accountId?: string };
   /**
    * Where the Station's own address opens when this page may not ask for
    * access itself. A new tab by default; the unpaired screen has nowhere else
@@ -595,10 +607,24 @@ export function JoinDevicePairingPanel({
         ? initialManualEndpoint
         : undefined;
   const [recoveryWarning, setRecoveryWarning] = useState(false);
-  const [pending, setPending] = useState<PendingPairingExchange | null>(() =>
-    restorableEndpoint && !reviewCode
-      ? loadPendingExchange(restorableEndpoint, 'direct')
-      : null,
+  const [pending, setPending] = useState<PendingPairingExchange | null>(() => {
+    if (!restorableEndpoint || reviewCode) return null;
+    const kept = loadPendingExchange(restorableEndpoint, 'direct');
+    // Somebody else's request in the same browser is not this person's wait.
+    if (kept?.accountId !== accountBoundDeviceRequest?.accountId) return null;
+    // A guest's question that was cut off is asked again, not reviewed.
+    return kept?.accountId ? { ...kept, exchangeAttempt: undefined } : kept;
+  });
+  // After `pending`: reading that is what notices a request that ran out.
+  const [expired, setExpired] = useState(
+    () =>
+      !pending &&
+      initialMode === 'direct' &&
+      restorableEndpoint !== undefined &&
+      hasExpiredRequest(
+        restorableEndpoint,
+        accountBoundDeviceRequest?.accountId,
+      ),
   );
   const requestLabel = directLabel || pending?.targetConnectionLabel;
   const pendingLabel =
@@ -615,7 +641,7 @@ export function JoinDevicePairingPanel({
           entry.requestKind === (reviewCode ? 'code' : 'direct') &&
           new URL(entry.endpoint).origin === new URL(restorableEndpoint).origin,
       );
-      if (!disposed && current) setPending(current);
+      if (!disposed && current && !current.accountId) setPending(current);
     });
     return () => {
       disposed = true;
@@ -845,18 +871,20 @@ export function JoinDevicePairingPanel({
           setPending(null);
           return;
         }
-        if (completion.status === 'expired' && pending.requestKind === 'code')
+        if (completion.status === 'expired') {
+          if (pending.requestKind === 'direct') {
+            noteExpiredRequest(pending);
+            setExpired(true);
+            setPending(null);
+            return;
+          }
           setManualCode('');
+        }
         const message =
           completion.status === 'declined'
             ? pairingStateCopy('declined-access-request', pendingLabel).message
             : completion.status === 'expired'
-              ? pairingStateCopy(
-                  pending.requestKind === 'direct'
-                    ? 'expired-access-request'
-                    : 'expired-pairing-code',
-                  pendingLabel,
-                ).message
+              ? pairingStateCopy('expired-pairing-code', pendingLabel).message
               : completion.status === 'unavailable'
                 ? pairingStateCopy(
                     pending.requestKind === 'direct'
@@ -1176,6 +1204,7 @@ export function JoinDevicePairingPanel({
         ...(accountBoundDeviceRequest
           ? {
               clientInstanceId: accountBoundDeviceRequest.clientInstanceId,
+              accountId: accountBoundDeviceRequest.accountId,
               requiredAccountBinding: accountCandidate!,
               requireAccountBinding: true as const,
             }
@@ -1308,6 +1337,44 @@ export function JoinDevicePairingPanel({
     );
   }
 
+  if (expired && !pending && mode === 'direct') {
+    const copy = pairingStateCopy('expired-access-request', pendingLabel);
+    const leave = () => {
+      if (restorableEndpoint) forgetExpiredRequest(restorableEndpoint);
+      setExpired(false);
+    };
+    return (
+      <div className="pairing-wait">
+        <strong className="pairing-wait__status" role="status">
+          {copy.title}
+        </strong>
+        <p>{copy.message}</p>
+        <HttpConnectionConsent consent={httpConsent} />
+        <button
+          type="button"
+          style={primaryBtnStyle}
+          disabled={!httpConsent.allowed}
+          onClick={() => {
+            leave();
+            void beginDirect();
+          }}
+        >
+          Ask again
+        </button>
+        <button
+          type="button"
+          style={secondaryBtnStyle}
+          onClick={() => {
+            leave();
+            onCancel();
+          }}
+        >
+          Back
+        </button>
+      </div>
+    );
+  }
+
   if (pending?.requestKind === 'direct' && !pending.matchNumber) {
     const legacy = pairingStateCopy('legacy-pending');
     return (
@@ -1391,7 +1458,7 @@ export function JoinDevicePairingPanel({
           <span className="pairing-wait__timer" aria-live="off">
             {requestExpiryLabel(pending.expiresAt, now)}
           </span>
-          {pending.browserSession && (
+          {pending.browserSession && !accountBoundDeviceRequest && (
             <span>Keep this page open until you’re connected.</span>
           )}
         </div>
@@ -1463,7 +1530,7 @@ export function JoinDevicePairingPanel({
             </div>
           </details>
         )}
-        {pending.browserSession && (
+        {pending.browserSession && !accountBoundDeviceRequest && (
           <span className="pairing-wait__help">
             If you close this tab, you may need to pair again.
           </span>
@@ -1685,8 +1752,8 @@ export function JoinDevicePairingPanel({
           {restorableEndpoint && recoveryWarning && (
             <div className="pairing-error" role="alert">
               Previous pairing attempts could not be fully recovered. Check
-              Devices with access on the computer before creating another
-              invitation.
+              Manage Station › Devices with access on the computer before
+              creating another invitation.
             </div>
           )}
           {!ownAddressTarget && (
@@ -1829,8 +1896,7 @@ export function JoinDevicePairingPanel({
           }}
         >
           {insecureContextBlocksCamera && (
-            // Say why scanning is missing; the other device may still suggest
-            // scanning. A missing camera found at capture time stays silent.
+            // A missing camera at capture time has its own status below.
             <p
               style={{
                 margin: 0,
@@ -1968,7 +2034,7 @@ export function approvalRefusalRemedy(input: {
     : '';
   const command = `${input.operatorCli} environment access approve ${input.requestId}${scopeFlag}${input.extraFlag ?? ''}`;
   return input.keptElevated.length > 0
-    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Use Limit access to leave ${input.keptElevated.length > 1 ? 'them' : 'it'} out of “${input.deviceName}”'s access, or run this on the Station: ${command}. It asks for the number the device shows.`
+    ? `Only this Station's operator can grant ${input.keptElevated.join(' or ')}. Untick ${input.keptElevated.length > 1 ? 'them' : 'it'} under Change, or run this on the Station: ${command}. It asks for the number the device shows.`
     : `Approving “${input.deviceName}” needs a trusted Station session. Run this on the Station: ${command}. It asks for the number the device shows.`;
 }
 
@@ -1994,6 +2060,8 @@ async function pairingOfferError(response: Response): Promise<{
         "This device's access to this Station needs review. Reconnect it, then try again.",
     };
   }
+  const refusal = pairingLoginRefusal(code);
+  if (refusal) return { auth: false, message: refusal };
   if (code === 'insufficient_scope') {
     return {
       auth: false,
@@ -2005,7 +2073,7 @@ async function pairingOfferError(response: Response): Promise<{
     return {
       auth: false,
       message:
-        'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
+        'This page’s address isn’t on this Station’s allowed addresses. Add it in Manage Station › Devices with access › Allowed addresses, then try again.',
     };
   }
   if (code === 'managed-policy-remote-clients') {
@@ -2192,6 +2260,34 @@ export function HostDevicePairingPanel({
     personBindingSelection.apiBase === apiBase
       ? personBindingSelection.requests
       : new Set<string>();
+  // "Whose device is this?": nothing is answered until the owner picks.
+  const [ownDeviceSelection, setOwnDeviceSelection] = useState<{
+    apiBase: string;
+    requests: ReadonlySet<string>;
+  }>(() => ({ apiBase, requests: new Set() }));
+  const ownDeviceRequests =
+    ownDeviceSelection.apiBase === apiBase
+      ? ownDeviceSelection.requests
+      : new Set<string>();
+  const answerWhoseDevice = (requestId: string, whose: 'mine' | 'theirs') => {
+    const pick =
+      (chosen: boolean) =>
+      (current: { apiBase: string; requests: ReadonlySet<string> }) => {
+        const next = new Set(
+          current.apiBase === apiBase ? current.requests : [],
+        );
+        if (chosen) next.add(requestId);
+        else next.delete(requestId);
+        return { apiBase, requests: next };
+      };
+    setOwnDeviceSelection(pick(whose === 'mine'));
+    setPersonBindingSelection(pick(whose === 'theirs'));
+  };
+  const ownerUnanswered = (request: DevicePairingRequest) =>
+    request.deviceOwner === 'ask' &&
+    request.accountCandidate === undefined &&
+    !ownDeviceRequests.has(request.requestId) &&
+    !personBindingRequests.has(request.requestId);
   const [accountBindingSelection, setAccountBindingSelection] = useState<{
     apiBase: string;
     requests: ReadonlySet<string>;
@@ -2209,6 +2305,14 @@ export function HostDevicePairingPanel({
       ? personalApprovalSelection.requests
       : new Set<string>();
   const [devices, setDevices] = useState<PairedDevice[]>([]);
+  const [loginAnswers, setLoginAnswers] = useState<LoginOwnerAnswer[]>([]);
+  // A Tailscale login the owner already said is theirs.
+  const loginRecordedAsOwners = (login: string | undefined) =>
+    login !== undefined &&
+    loginAnswers.some(
+      (answer) =>
+        answer.decision === 'mine' && answer.login === login.toLowerCase(),
+    );
   const [error, setErrorState] = useState<
     string | { title?: string; message: string } | null
   >(null);
@@ -2279,12 +2383,17 @@ export function HostDevicePairingPanel({
   const [clientChannel, setClientChannel] =
     useState<Exclude<PairingDeepLinkChannel, 'dev'>>(initialClientChannel);
   // Per pending device request: what the approver keeps of what it asked
-  // for. Absent means everything it asked for.
+  // for. Absent means what an approval grants when nothing is chosen.
   const [keptScopes, setKeptScopes] = useState<
     ReadonlyMap<string, ReadonlySet<PairingScope>>
   >(new Map());
+  /** Connecting Stations the approver chose not to share this machine's load with. */
+  const [keepsLoadPrivate, setKeepsLoadPrivate] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const keptScopeOf = (request: DevicePairingRequest) =>
-    keptScopes.get(request.requestId) ?? defaultKeptScope(request.scope);
+    keptScopes.get(request.requestId) ??
+    defaultKeptScope(request.scope, request.source);
   const [requestActionIds, setRequestActionIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -2293,7 +2402,9 @@ export function HostDevicePairingPanel({
   );
   const [now, setNow] = useState(Date.now());
   const refreshGeneration = useRef(0);
-  const pollingPaused = useRef(false);
+  // A parent render can replace getCredential without changing the Station.
+  // Keep a refusal paused across those renders until an explicit recovery.
+  const pausedApiBase = useRef<string | null>(null);
   const requestActionIdsRef = useRef(new Set<string>());
   const deviceActionIdsRef = useRef(new Set<string>());
   const payload = useMemo(
@@ -2369,7 +2480,7 @@ export function HostDevicePairingPanel({
 
   const refresh = useCallback(
     async (background = false) => {
-      if (pollingPaused.current) return;
+      if (pausedApiBase.current === apiBase) return;
       const generation = ++refreshGeneration.current;
       try {
         const [requestResponse, deviceResponse] = await Promise.all([
@@ -2390,7 +2501,7 @@ export function HostDevicePairingPanel({
             (status) => status === 401 || status === 403,
           )
         ) {
-          pollingPaused.current = true;
+          pausedApiBase.current = apiBase;
           setRequests([]);
           setDevices([]);
           if (errorOwner.current !== 'action') {
@@ -2423,6 +2534,11 @@ export function HostDevicePairingPanel({
         }
         if (requestResponse.ok && requestBody) {
           setRequests(requestBody.requests ?? []);
+          setLoginAnswers(
+            deviceResponse.ok && Array.isArray(deviceBody?.loginAnswers)
+              ? deviceBody.loginAnswers
+              : [],
+          );
           setRequestsLoaded(true);
           setAccountReview((review) =>
             review &&
@@ -2442,21 +2558,28 @@ export function HostDevicePairingPanel({
         // slow or failed response to overwrite newer inbox state.
       }
     },
-    [authenticatedFetch, consentLink, setError],
+    [apiBase, authenticatedFetch, consentLink, setError],
   );
 
   useEffect(() => {
-    pollingPaused.current = false;
-    void refresh();
+    return () => {
+      if (pausedApiBase.current === apiBase) pausedApiBase.current = null;
+    };
+  }, [apiBase]);
+
+  useEffect(() => {
+    // Resume from the committed render after reconnect. The callback that
+    // started it can still hold the previous credential reader and transport.
+    if (!reconnecting) void refresh();
     const timer = setInterval(() => {
       setNow(Date.now());
-      void refresh(true);
+      if (!reconnecting) void refresh(true);
     }, 1_000);
     return () => {
       clearInterval(timer);
       refreshGeneration.current += 1;
     };
-  }, [refresh]);
+  }, [refresh, reconnecting]);
 
   useEffect(() => {
     if (!operatorLink?.review || !operatorLink.requestId) return;
@@ -2492,6 +2615,13 @@ export function HostDevicePairingPanel({
       }),
     );
   };
+  const answerElsewhere = (request: DevicePairingRequest) =>
+    request.deviceOwner === 'operator-required' ||
+    (request.numberEntry === 'passkey-page' &&
+      (request.deviceOwner === 'ask' || request.deviceOwner === 'person'));
+  const choseVerifiedLogin = (request: DevicePairingRequest) =>
+    request.numberEntry !== 'passkey-page' &&
+    personBindingRequests.has(request.requestId);
   const needsPasskeyPage = (request: DevicePairingRequest) =>
     request.numberEntry === 'passkey-page' ||
     accountBindingRequests.has(request.requestId);
@@ -2519,6 +2649,11 @@ export function HostDevicePairingPanel({
     action: 'approve' | 'deny',
   ) => {
     if (requestActionIdsRef.current.has(request.requestId)) return;
+    if (
+      action === 'approve' &&
+      (answerElsewhere(request) || ownerUnanswered(request))
+    )
+      return;
     const typed =
       action === 'approve' && !needsPasskeyPage(request)
         ? entryFor(request).value
@@ -2537,7 +2672,11 @@ export function HostDevicePairingPanel({
     setRequestActionIds(new Set(requestActionIdsRef.current));
     let reviewWindow: Window | null = null;
     try {
-      const bindPerson = personBindingRequests.has(request.requestId);
+      // RD-2: a viewer who is not the operator binds the device to the
+      // requester's verified identity; only the operator may keep it.
+      const bindPerson =
+        request.deviceOwner === 'person' ||
+        (request.deviceOwner !== 'operator' && choseVerifiedLogin(request));
       const bindAccount = accountBindingRequests.has(request.requestId);
       reviewWindow =
         action === 'approve' && bindAccount
@@ -2554,9 +2693,19 @@ export function HostDevicePairingPanel({
           ? { bindAccountIdentity: true }
           : bindPerson
             ? { bindVerifiedIdentity: true }
-            : {}),
+            : // "Whose device is this?" answered with "mine".
+              request.deviceOwner === 'ask' &&
+                ownDeviceRequests.has(request.requestId) &&
+                !needsPasskeyPage(request)
+              ? { bindVerifiedIdentity: false }
+              : {}),
         ...(scope !== undefined ? { scope } : {}),
         ...(typed !== undefined ? { matchNumber: typed } : {}),
+        ...(typed !== undefined &&
+        request.offersLoadSharing &&
+        !keepsLoadPrivate.has(request.requestId)
+          ? { shareMachineLoad: true }
+          : {}),
       };
       const response = await authenticatedFetch(
         `/api/pairing/requests/${request.requestId}${
@@ -2696,9 +2845,15 @@ export function HostDevicePairingPanel({
         // A refused approval names this host's own CLI (a Station that
         // predates it, or any other answer, falls back to `station`).
         const refusal =
-          response.status === 403 && action === 'approve'
+          (response.status === 403 || response.status === 503) &&
+          action === 'approve'
             ? await response.json().catch(() => null)
             : null;
+        const reason = pairingLoginRefusal(refusal?.error);
+        if (reason) {
+          setError(reason);
+          return;
+        }
         const signInUrl = consentLink(refusal?.signInUrl);
         if (signInUrl)
           setOperatorLink({
@@ -2780,7 +2935,7 @@ export function HostDevicePairingPanel({
           setError(
             bindAccount
               ? 'Device access was approved, but this Station did not confirm account binding. Update this Station and connect the device again to link its identity.'
-              : 'Device access was approved, but this Station did not confirm person binding. Update this Station and connect the device again to link its identity.',
+              : 'Device access was approved, but Station did not confirm person binding. Check who owns this device in Devices with access on Station’s computer.',
           );
         }
       }
@@ -2874,17 +3029,23 @@ export function HostDevicePairingPanel({
     }
   };
 
-  const removeRevokedDevice = async (device: PairedDevice) => {
+  const removeRevokedDevice = async (
+    device: PairedDevice,
+    wasMine?: boolean,
+  ) => {
     if (deviceActionIdsRef.current.has(device.id)) return;
     setError(null);
     deviceActionIdsRef.current.add(device.id);
     setDeviceActionIds(new Set(deviceActionIdsRef.current));
     try {
-      const response = await authenticatedFetch(
-        `/api/pairing/devices/${device.id}/record`,
-        { method: 'DELETE' },
+      const response = await deleteDeviceRecord(
+        authenticatedFetch,
+        device.id,
+        wasMine,
       );
       if (!response.ok) {
+        // The answer may be saved already; then it isn't asked again.
+        if (wasMine) await refresh();
         setError(
           `This Station could not remove the revoked record for “${device.name}” (HTTP ${response.status}).`,
         );
@@ -2931,8 +3092,8 @@ export function HostDevicePairingPanel({
     target: string = endpoint,
     options: { check?: boolean } = {},
   ): Promise<boolean> => {
-    if (creatingOffer.current) return false;
-    pollingPaused.current = false;
+    if (creatingOffer.current || reconnecting) return false;
+    pausedApiBase.current = null;
     setError(null);
     setEndpointCheck(null);
     setAuthBlocked(false);
@@ -3241,7 +3402,7 @@ export function HostDevicePairingPanel({
           <button
             type="button"
             className="pairing-link-btn"
-            disabled={creating}
+            disabled={creating || reconnecting}
             onClick={() => void createOffer(endpointCheck.endpoint)}
           >
             Create anyway
@@ -3251,7 +3412,7 @@ export function HostDevicePairingPanel({
       <button
         type="button"
         onClick={() => void createOffer(endpoint, { check: true })}
-        disabled={creating}
+        disabled={creating || reconnecting}
         style={primaryBtnStyle}
       >
         {checkingEndpoint ? 'Checking the address…' : 'Create pairing code'}
@@ -3260,18 +3421,21 @@ export function HostDevicePairingPanel({
   );
   const reconnect = async () => {
     if (!onReconnect || reconnecting) return;
-    pollingPaused.current = false;
-    setError(null);
-    setAuthBlocked(false);
+    pausedApiBase.current = apiBase;
+    refreshGeneration.current += 1;
     setReconnecting(true);
     try {
-      const reconnected = await onReconnect();
+      const reconnected = await onReconnect().catch(() => false);
+      if (pausedApiBase.current !== apiBase) return;
       if (!reconnected) {
         setError(
-          'Station could not re-authorize this connection. Quit and reopen Station, then try again.',
+          'Station couldn’t reconnect. Try again or quit and reopen Station.',
         );
+        return;
       }
-      await refresh();
+      pausedApiBase.current = null;
+      setError(null);
+      setAuthBlocked(false);
     } finally {
       setReconnecting(false);
     }
@@ -3335,6 +3499,7 @@ export function HostDevicePairingPanel({
                 )}
               </div>
               {request.status === 'pending' &&
+                !answerElsewhere(request) &&
                 (needsPasskeyPage(request) ? (
                   <p className="match-number__note">
                     Next, type the number {request.deviceName} shows on the
@@ -3357,10 +3522,27 @@ export function HostDevicePairingPanel({
                   />
                 ))}
               {request.kind === 'delegation' ? (
-                <span style={{ color: 'var(--text-secondary, #999)' }}>
-                  Lets this Station send work here. Project resource consent is
-                  separate.
-                </span>
+                <>
+                  <span style={{ color: 'var(--text-secondary, #999)' }}>
+                    Lets this Station send work here. Project resource consent
+                    is separate.
+                  </span>
+                  {request.offersLoadSharing && (
+                    <ShareMachineLoadChoice
+                      deviceName={request.deviceName}
+                      checked={!keepsLoadPrivate.has(request.requestId)}
+                      disabled={requestActionIds.has(request.requestId)}
+                      onChange={(share) =>
+                        setKeepsLoadPrivate((current) => {
+                          const next = new Set(current);
+                          if (share) next.delete(request.requestId);
+                          else next.add(request.requestId);
+                          return next;
+                        })
+                      }
+                    />
+                  )}
+                </>
               ) : (
                 <RequestedScopeChecklist
                   deviceName={request.deviceName}
@@ -3386,6 +3568,15 @@ export function HostDevicePairingPanel({
                     !request.requireAccountBinding &&
                     !accountBindingRequests.has(request.requestId)
                   }
+                  ownDevice={
+                    request.ownDeviceActsAsOwner === true &&
+                    !request.requireAccountBinding &&
+                    !accountBindingRequests.has(request.requestId) &&
+                    !choseVerifiedLogin(request) &&
+                    (request.deviceOwner === 'operator' ||
+                      ownDeviceRequests.has(request.requestId) ||
+                      personalApprovalRequests.has(request.requestId))
+                  }
                   onChange={(next) =>
                     setKeptScopes((current) =>
                       new Map(current).set(request.requestId, next),
@@ -3406,13 +3597,110 @@ export function HostDevicePairingPanel({
               </small>
               {request.source === 'tailnet' && request.requester?.login && (
                 <small style={{ color: 'var(--text-secondary, #999)' }}>
-                  {request.requester.login}
+                  {request.deviceOwner
+                    ? `Asking as ${request.requester.login}`
+                    : request.requester.login}
                 </small>
               )}
               <small style={{ color: 'var(--text-secondary, #999)' }}>
                 {requestExpiryLabel(request.expiresAt, now)}
               </small>
               {request.status === 'pending' &&
+                request.deviceOwner === 'ask' &&
+                !answerElsewhere(request) &&
+                request.source === 'tailnet' &&
+                request.requester &&
+                !request.accountCandidate && (
+                  <fieldset
+                    style={{
+                      display: 'grid',
+                      minInlineSize: 0,
+                      overflowWrap: 'anywhere',
+                      gap: 'var(--k-space-2, 8px)',
+                      border: '1px solid var(--border-primary, #333)',
+                      borderRadius: 8,
+                      padding: 'var(--k-space-3, 12px)',
+                    }}
+                  >
+                    <legend>Whose device is this?</legend>
+                    <small>
+                      Your answer applies to everything under this sign-in.
+                    </small>
+                    {ownerUnanswered(request) && (
+                      <small>Choose whose device this is first.</small>
+                    )}
+                    <label className="requested-access__option choice-tile">
+                      <input
+                        type="radio"
+                        name={`device-owner-${request.requestId}`}
+                        checked={ownDeviceRequests.has(request.requestId)}
+                        disabled={requestActionIds.has(request.requestId)}
+                        onChange={() =>
+                          answerWhoseDevice(request.requestId, 'mine')
+                        }
+                      />
+                      <span>This is my device</span>
+                    </label>
+                    <label className="requested-access__option choice-tile">
+                      <input
+                        type="radio"
+                        name={`device-owner-${request.requestId}`}
+                        checked={personBindingRequests.has(request.requestId)}
+                        disabled={requestActionIds.has(request.requestId)}
+                        onChange={() =>
+                          answerWhoseDevice(request.requestId, 'theirs')
+                        }
+                      />
+                      <span>
+                        Somebody else’s device
+                        <small
+                          style={{
+                            display: 'block',
+                            color: 'var(--text-secondary, #999)',
+                          }}
+                        >
+                          They use Station as themselves, in the Projects
+                          they’re added to.
+                        </small>
+                      </span>
+                    </label>
+                    {ownDeviceRequests.has(request.requestId) &&
+                      !request.ownerHostLogin && (
+                        <small>
+                          {confirmDeviceLogin(request.requester.login)}
+                        </small>
+                      )}
+                    {personBindingRequests.has(request.requestId) &&
+                      request.ownerHostLogin && (
+                        <small>
+                          {ownLoginWarning(request.requester.login)}
+                        </small>
+                      )}
+                  </fieldset>
+                )}
+              {request.status === 'pending' &&
+                request.deviceOwner === 'person' &&
+                request.requester && (
+                  <small style={{ color: 'var(--text-secondary, #999)' }}>
+                    This device will belong to {request.requester.login}.
+                  </small>
+                )}
+              {request.status === 'pending' &&
+                request.deviceOwner === 'operator' &&
+                !request.requester &&
+                !request.accountCandidate && (
+                  <small>{pairingApprovalCopy.operatorDevice}</small>
+                )}
+              {request.status === 'pending' && answerElsewhere(request) && (
+                <small style={{ color: 'var(--text-secondary, #999)' }}>
+                  {request.requester
+                    ? pairingLoginCopy.answerElsewhere
+                    : 'Only this Station’s operator can approve this device.'}
+                </small>
+              )}
+              {request.status === 'pending' &&
+                request.deviceOwner === undefined &&
+                !needsPasskeyPage(request) &&
                 request.source === 'tailnet' &&
                 request.requester &&
                 !request.accountCandidate && (
@@ -3474,62 +3762,64 @@ export function HostDevicePairingPanel({
                     padding: 10,
                   }}
                 >
-                  <legend>
-                    {request.requireAccountBinding
-                      ? 'Approve account-bound Device'
-                      : 'Choose approval mode'}
-                  </legend>
-                  <label className="requested-access__option choice-tile">
-                    <input
-                      type="radio"
-                      name={`approval-mode-${request.requestId}`}
-                      checked={accountBindingRequests.has(request.requestId)}
-                      disabled={requestActionIds.has(request.requestId)}
-                      onChange={(event) => {
-                        const checked = event.currentTarget.checked;
-                        setAccountBindingSelection((current) => {
-                          const next = new Set(
-                            current.apiBase === apiBase ? current.requests : [],
-                          );
-                          if (checked) next.add(request.requestId);
-                          else next.delete(request.requestId);
-                          return { apiBase, requests: next };
-                        });
-                        if (checked)
-                          setPersonBindingSelection((people) => {
-                            const withoutRequest = new Set(
-                              people.apiBase === apiBase ? people.requests : [],
-                            );
-                            withoutRequest.delete(request.requestId);
-                            return { apiBase, requests: withoutRequest };
-                          });
-                        if (checked)
-                          setPersonalApprovalSelection((personal) => {
-                            const withoutRequest = new Set(
-                              personal.apiBase === apiBase
-                                ? personal.requests
+                  <legend>Whose device is this?</legend>
+                  {(request.requireAccountBinding ||
+                    request.source !== 'tailnet') && (
+                    <label className="requested-access__option choice-tile">
+                      <input
+                        type="radio"
+                        name={`approval-mode-${request.requestId}`}
+                        checked={accountBindingRequests.has(request.requestId)}
+                        disabled={requestActionIds.has(request.requestId)}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked;
+                          setAccountBindingSelection((current) => {
+                            const next = new Set(
+                              current.apiBase === apiBase
+                                ? current.requests
                                 : [],
                             );
-                            withoutRequest.delete(request.requestId);
-                            return { apiBase, requests: withoutRequest };
+                            if (checked) next.add(request.requestId);
+                            else next.delete(request.requestId);
+                            return { apiBase, requests: next };
                           });
-                      }}
-                    />
-                    <span>
-                      Use {request.accountCandidate.displayName}’s Project
-                      access
-                      <small
-                        style={{
-                          display: 'block',
-                          color: 'var(--text-secondary, #999)',
+                          if (checked)
+                            setPersonBindingSelection((people) => {
+                              const withoutRequest = new Set(
+                                people.apiBase === apiBase
+                                  ? people.requests
+                                  : [],
+                              );
+                              withoutRequest.delete(request.requestId);
+                              return { apiBase, requests: withoutRequest };
+                            });
+                          if (checked)
+                            setPersonalApprovalSelection((personal) => {
+                              const withoutRequest = new Set(
+                                personal.apiBase === apiBase
+                                  ? personal.requests
+                                  : [],
+                              );
+                              withoutRequest.delete(request.requestId);
+                              return { apiBase, requests: withoutRequest };
+                            });
                         }}
-                      >
-                        {request.requireAccountBinding
-                          ? 'They can read shared work in that browser. To allow replies, choose “Participate in shared Projects” under Station › Devices with access after they connect.'
-                          : 'Requires this account to sign in again. This pilot can view permitted Projects; editing and running work are unavailable. It does not grant membership.'}
-                      </small>
-                    </span>
-                  </label>
+                      />
+                      <span>
+                        {request.accountCandidate.displayName}’s device
+                        <small
+                          style={{
+                            display: 'block',
+                            color: 'var(--text-secondary, #999)',
+                          }}
+                        >
+                          They use Station as themselves, in the Projects
+                          they’re added to. At first they can only read shared
+                          work. Station may ask for your passkey.
+                        </small>
+                      </span>
+                    </label>
+                  )}
                   <details>
                     <summary className="pairing-disclosure">
                       Account details
@@ -3542,7 +3832,15 @@ export function HostDevicePairingPanel({
                   </details>
                   {!request.requireAccountBinding &&
                     request.source === 'tailnet' &&
-                    request.requester && (
+                    request.requester &&
+                    request.numberEntry === 'passkey-page' && (
+                      <small>{pairingLoginCopy.answerInApp}</small>
+                    )}
+                  {!request.requireAccountBinding &&
+                    request.source === 'tailnet' &&
+                    request.requester &&
+                    !loginRecordedAsOwners(request.requester.login) &&
+                    request.numberEntry !== 'passkey-page' && (
                       <label className="requested-access__option choice-tile">
                         <input
                           type="radio"
@@ -3580,8 +3878,16 @@ export function HostDevicePairingPanel({
                           }}
                         />
                         <span>
-                          Use verified Tailscale identity{' '}
-                          {request.requester.login}
+                          {request.requester.login}’s device
+                          <small
+                            style={{
+                              display: 'block',
+                              color: 'var(--text-secondary, #999)',
+                            }}
+                          >
+                            They use Station as themselves, in the Projects
+                            they’re added to.
+                          </small>
                         </span>
                       </label>
                     )}
@@ -3629,21 +3935,32 @@ export function HostDevicePairingPanel({
                         }}
                       />
                       <span>
-                        Approve as an ordinary Personal Device
+                        This is my device
                         <small
                           style={{
                             display: 'block',
                             color: 'var(--text-secondary, #999)',
                           }}
                         >
-                          Uses the selected device scope without account
-                          relogin. Its access is not limited by this account’s
-                          Project membership and remains until the Device is
-                          revoked.
+                          Once {request.accountCandidate.displayName} signs out
+                          there, it acts as you, the Station owner, with the
+                          access you approve here. That can include running
+                          commands on Station's computer.
+                          {request.requester?.login &&
+                            !loginRecordedAsOwners(request.requester.login) &&
+                            ` Station may also ask you whose ${request.requester.login} is.`}
                         </small>
                       </span>
                     </label>
                   )}
+                  {!request.requireAccountBinding &&
+                    request.source === 'tailnet' && (
+                      <small>
+                        To use {request.accountCandidate.displayName}’s account
+                        instead, ask them to open the invitation without
+                        Tailscale.
+                      </small>
+                    )}
                 </fieldset>
               )}
               {request.status === 'pending' ? (
@@ -3663,18 +3980,28 @@ export function HostDevicePairingPanel({
                     }
                     style={{
                       ...primaryBtnStyle,
-                      ...(request.accountCandidate !== undefined &&
-                      !accountBindingRequests.has(request.requestId) &&
-                      !personBindingRequests.has(request.requestId) &&
-                      !personalApprovalRequests.has(request.requestId)
+                      ...(ownerUnanswered(request) ||
+                      (request.accountCandidate !== undefined &&
+                        !accountBindingRequests.has(request.requestId) &&
+                        !choseVerifiedLogin(request) &&
+                        !personalApprovalRequests.has(request.requestId))
                         ? { opacity: 0.45, cursor: 'not-allowed' }
                         : {}),
                     }}
                     disabled={
                       requestActionIds.has(request.requestId) ||
+                      // Asked only for elevated access: choose one first.
+                      (request.kind !== 'delegation' &&
+                        !accountBindingRequests.has(request.requestId) &&
+                        awaitsAccessChoice(
+                          request.scope,
+                          keptScopeOf(request),
+                        )) ||
+                      answerElsewhere(request) ||
+                      ownerUnanswered(request) ||
                       (request.accountCandidate !== undefined &&
                         !accountBindingRequests.has(request.requestId) &&
-                        !personBindingRequests.has(request.requestId) &&
+                        !choseVerifiedLogin(request) &&
                         !personalApprovalRequests.has(request.requestId))
                     }
                     onClick={() => void actOnRequest(request, 'approve')}
@@ -3786,7 +4113,7 @@ export function HostDevicePairingPanel({
               <PairingRouteChooser
                 routes={routes}
                 selected={offer?.endpoint ?? (creating ? endpoint : undefined)}
-                disabled={creating}
+                disabled={creating || reconnecting}
                 onSelect={(route) => void selectRoute(route)}
               />
             </div>
@@ -3858,7 +4185,7 @@ export function HostDevicePairingPanel({
                 <button
                   type="button"
                   style={primaryBtnStyle}
-                  disabled={creating}
+                  disabled={creating || reconnecting}
                   onClick={() => {
                     const target = offer.endpoint;
                     setOffer(null);
@@ -3957,7 +4284,7 @@ export function HostDevicePairingPanel({
                     style={inputStyle}
                   />
                 </label>
-                {browserPairingLink && (
+                {offer.expiresAt > now && browserPairingLink && (
                   <CopyCommandButton
                     command={browserPairingLink}
                     label="Copy browser link"
@@ -4195,7 +4522,9 @@ export function HostDevicePairingPanel({
             devices={devices}
             now={now}
             onRevoke={(device) => void revokeDevice(device)}
-            onRemoveRevoked={(device) => void removeRevokedDevice(device)}
+            onRemoveRevoked={(device, wasMine) =>
+              void removeRevokedDevice(device, wasMine)
+            }
             onChangeScope={(device, scope, expectedScope) =>
               void changeDeviceScope(device, scope, expectedScope)
             }
@@ -4267,7 +4596,7 @@ export function HostDevicePairingPanel({
               type="button"
               style={secondaryBtnStyle}
               onClick={() => {
-                pollingPaused.current = false;
+                pausedApiBase.current = null;
                 void refresh();
               }}
             >

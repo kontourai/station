@@ -33,7 +33,7 @@ function lint(source: string) {
 }
 
 describe('reviewed GitHub FIFO schema compatibility', () => {
-  test('routes PR shards into five shared groups while retaining the three old group identities', () => {
+  test('routes PR shards into ten shared groups while retaining the original five names', () => {
     const ci = readWorkflowDocuments().find(
       (workflow) => workflow.file === '.github/workflows/ci.yml',
     );
@@ -59,6 +59,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       'github',
       'matrix',
       'endsWith',
+      'startsWith',
       'format',
       `return (${expression});`,
     );
@@ -68,6 +69,8 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       );
     const endsWith = (value: unknown, suffix: string) =>
       String(value).endsWith(suffix);
+    const startsWith = (value: unknown, prefix: string) =>
+      String(value).startsWith(prefix);
     const groups = new Set<string>();
     for (let number = 10; number < 20; number++) {
       for (let shard = 1; shard <= 16; shard++) {
@@ -83,23 +86,32 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           ref: 'ref',
           sha: 'sha',
         };
-        const group = evaluate(github, { shard }, endsWith, format) as string;
+        const group = evaluate(
+          github,
+          { shard },
+          endsWith,
+          startsWith,
+          format,
+        ) as string;
         // Independent restatement of ci.yml's table, not read from it.
         const slot = ['even', 'odd', 'third', 'fourth', 'fifth'][
           (((number % 10) % 5) + shard - 1) % 5
         ];
-        expect(group).toBe(`ci-pr-shards-${slot}`);
+        const suffix = (shard - 1) % 10 >= 5 ? '-second' : '';
+        expect(group).toBe(`ci-pr-shards-${slot}${suffix}`);
         groups.add(group);
       }
     }
     expect(groups).toEqual(
-      new Set([
-        'ci-pr-shards-odd',
-        'ci-pr-shards-even',
-        'ci-pr-shards-third',
-        'ci-pr-shards-fourth',
-        'ci-pr-shards-fifth',
-      ]),
+      new Set(
+        [
+          'ci-pr-shards-odd',
+          'ci-pr-shards-even',
+          'ci-pr-shards-third',
+          'ci-pr-shards-fourth',
+          'ci-pr-shards-fifth',
+        ].flatMap((group) => [group, `${group}-second`]),
+      ),
     );
     expect(job.concurrency.queue).toBe('max');
     expect(job.concurrency['cancel-in-progress']).toBe(false);
@@ -111,7 +123,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
       ref: 'candidate',
       sha: 'abc',
     };
-    expect(evaluate(github, { shard: 1 }, endsWith, format)).toBe(
+    expect(evaluate(github, { shard: 1 }, endsWith, startsWith, format)).toBe(
       'ci-fast-shard-1-merge_group-candidate-abc-',
     );
     const releaseBot = (login: string, repo: string) => ({
@@ -138,6 +150,7 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           releaseBot('station-automation[bot]', 'kontourai/station'),
           { shard },
           endsWith,
+          startsWith,
           format,
         ),
       ).toBe('ci-pr-release-bot');
@@ -146,18 +159,49 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
           releaseBot('station-automation[bot]', 'someone/station'),
           { shard },
           endsWith,
+          startsWith,
           format,
         ),
-      ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)$/);
+      ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)(-second)?$/);
       expect(
         evaluate(
           releaseBot('octocat', 'kontourai/station'),
           { shard },
           endsWith,
+          startsWith,
           format,
         ),
-      ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)$/);
+      ).toMatch(/^ci-pr-shards-(even|odd|third|fourth|fifth)(-second)?$/);
     }
+  });
+  test('keeps the default queue shared and serializes opt-in short browser runs separately', () => {
+    const entry = readWorkflowDocuments().find(
+      ({ file }) => file === '.github/workflows/browser-specs.yml',
+    );
+    if (!entry) throw Error('Missing browser workflow');
+    const workflow = entry.document as {
+      on: { workflow_dispatch: { inputs: Record<string, unknown> } };
+      concurrency: { group: string };
+      env: Record<string, string>;
+      jobs: { run: { strategy: { 'max-parallel': string } } };
+    };
+    expect(workflow.on.workflow_dispatch.inputs.short).toMatchObject({
+      type: 'boolean',
+      default: false,
+    });
+    expect(workflow.env.BROWSER_QUEUE).toBe(
+      `\${{ inputs.short && 'short' || 'ordinary' }}`,
+    );
+    expect(workflow.jobs.run.strategy['max-parallel']).toBe(
+      `\${{ inputs.short && 1 || 3 }}`,
+    );
+    expect(workflow.concurrency.group).toBe(
+      `\${{ inputs.short && 'browser-specs-short' || 'browser-specs-by-hand' }}`,
+    );
+    const [adapted] = legacyActionlintSources([entry]);
+    expect(lint(adapted.source)).toBe('');
+    workflow.concurrency.group = 'browser-specs-by-hand';
+    expect(() => legacyActionlintSources([entry])).toThrow(/Unreviewed FIFO/);
   });
   test('removes only the validated new key and preserves the original security document', () => {
     const original = structuredClone(document);
@@ -291,5 +335,51 @@ describe('reviewed GitHub FIFO schema compatibility', () => {
     expect(() =>
       legacyActionlintSources([{ file: ci.file, document }]),
     ).toThrow(/Unreviewed PR source FIFO/);
+  });
+});
+
+describe('installer cache policy on pinned actionlint', () => {
+  const installers = '.github/workflows/engine-installers.yml';
+  const original = {
+    'cache-mode': 'none',
+    on: { workflow_dispatch: null },
+    jobs: document.jobs,
+  };
+
+  test('adapts only the installer restriction in the lint copy', () => {
+    const [adapted, other] = legacyActionlintSources([
+      { file: installers, document: original },
+      { file: '.github/workflows/other.yml', document: original },
+    ]);
+    expect(load(adapted.source)).toEqual({
+      on: original.on,
+      jobs: original.jobs,
+    });
+    expect(original['cache-mode']).toBe('none');
+    expect(load(other.source)).toEqual(original);
+    expect(() => lint(adapted.source)).not.toThrow();
+  });
+
+  test.each([undefined, 'read', 'write', 'write-only'])(
+    'refuses workflow cache mode %s',
+    (mode) => {
+      expect(() =>
+        legacyActionlintSources([
+          { file: installers, document: { ...original, 'cache-mode': mode } },
+        ]),
+      ).toThrow(/cache-mode/);
+    },
+  );
+
+  test('refuses a job that overrides the workflow setting', () => {
+    const jobs = {
+      ...original.jobs,
+      another: { ...document.jobs.proof, 'cache-mode': 'write' },
+    };
+    expect(() =>
+      legacyActionlintSources([
+        { file: installers, document: { ...original, jobs } },
+      ]),
+    ).toThrow(/cache-mode/);
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "515ff54a558522e0aabfc9bf6b628dfa4571350e",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Round 3 restructure: the route-namespace section and the reserved status id left with #6655; the defaultAgent paragraph (#5873) stays.","inputs":["docs/reference/api.md","packages/contracts/src/environment-security.ts","src-server/capabilities/__tests__/consumed-capability-flags.test.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/registry.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

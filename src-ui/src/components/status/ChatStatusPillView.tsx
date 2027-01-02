@@ -20,17 +20,19 @@ export function ChatStatusPillView({
   sessionSummary,
   stopControl,
   onRevealApproval,
+  onShowWaiting,
   onRepair,
   onResync,
   onRecoveryFocus,
   onMounted,
   onOpenAgents,
-  onHost,
 }: {
   input: ChatStatusInput;
   sessionSummary?: OrchestrationSessionSummary | null;
   stopControl?: import('react').ReactNode;
   onRevealApproval: () => void;
+  /** Opens the list of messages that wait or weren't sent. */
+  onShowWaiting?: () => void;
   onRepair: () => void;
   /** Re-reads the conversation; absent leaves an unobservable pill inert. */
   onResync?: () => void;
@@ -40,8 +42,6 @@ export function ChatStatusPillView({
   onMounted: () => void;
   /** Opens this chat's Agents list; see `ChatStatusPill`. */
   onOpenAgents?: () => void;
-  /** Receives the pill's host element; see `ChatStatusPill`. */
-  onHost?: (element: HTMLElement | null) => void;
 }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reports the mount once.
   useEffect(onMounted, []);
@@ -109,10 +109,10 @@ export function ChatStatusPillView({
         onOpenAgents={onOpenAgents}
         stopControl={stopControl}
         onRevealApproval={onRevealApproval}
+        onShowWaiting={onShowWaiting}
         onRepair={onRepair}
         onResync={onResync}
         onRecoveryFocus={onRecoveryFocus}
-        onHost={onHost}
       />
     </>
   );

@@ -11,6 +11,7 @@ import {
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
 import { ComposerRunSetupClose } from '../components/ComposerChoiceSummary';
+import { FullAccessGlyph } from '../components/icons/Glyph';
 import { ManagedPolicyContext } from '../contexts/ManagedPolicyContext';
 import { mountedDecisionSurfaces } from '../lib/custom-appearance/decision-surfaces';
 
@@ -64,6 +65,30 @@ function chipValue() {
 }
 
 describe('ApprovalModeChip', () => {
+  test('only the named Full access option uses the bolt', async () => {
+    const icon = render(<FullAccessGlyph />);
+    const path = icon.container.querySelector('path')!.getAttribute('d');
+    icon.unmount();
+    render(
+      <ApprovalModeChip
+        engineConnectionId="codex"
+        sessionOverride="ask"
+        lastAppliedApprovalMode="ask"
+        onChange={vi.fn()}
+      />,
+    );
+    await openSheet();
+    const group = screen.getByRole('radiogroup', { name: 'Approval mode' });
+    const bolts = group.querySelectorAll(`path[d="${path}"]`);
+    expect(bolts).toHaveLength(1);
+    expect(
+      option(/^Full access/)
+        .closest('label')
+        ?.contains(bolts[0]!),
+    ).toBe(true);
+    expect(option(/^Ask first/)).toHaveProperty('checked', true);
+  });
+
   test('Codex Ask discloses the unknown reviewer while preserving picker selection', async () => {
     const onChange = vi.fn();
     const { rerender } = render(

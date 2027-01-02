@@ -12,6 +12,7 @@ import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  alreadyPublished,
   assertNotRegressing,
   assertPayloadIdentity,
   checkArchives,
@@ -24,9 +25,11 @@ import {
   portableNightlyVersion,
   publicationLocations,
   ROLLING_NIGHTLY_TAG,
+  reservedNightlyVersion,
   verifyExpectedManifest,
   verifyPublishedAssets,
 } from '../portable-nightly-publication.mjs';
+import { createCohortPlan } from '../release-cohort.mjs';
 import { platformPayload } from './fixtures/release-manifest-v2';
 
 /**
@@ -71,6 +74,8 @@ const nightly = readWorkflow('nightly.yml');
 const GATE_VARIABLE = 'STATION_PORTABLE_NIGHTLY_PUBLISH';
 const SIGNING_SECRET = 'STATION_PORTABLE_NIGHTLY_MANIFEST_SIGNING_KEY';
 
+const makeTempDir = trackTempDirs({ lifetime: 'file' });
+
 /** Top-level `&&` conjuncts of a `${{ }}` expression (never inside parens). */
 function conjuncts(expression: string): string[] {
   const inner = expression
@@ -97,6 +102,8 @@ function conjuncts(expression: string): string[] {
 }
 
 type Context = {
+  cancelled?: boolean;
+  plan?: string;
   vars: Record<string, string>;
   ref: string;
   workflowRef: string;
@@ -123,6 +130,7 @@ function gateAllows(expression: string, context: Context): boolean {
     const known: Record<string, string> = {
       'github.ref': context.ref,
       'github.workflow_ref': context.workflowRef,
+      'needs.plan.result': context.plan ?? 'success',
       'needs.plan.outputs.reserved': context.reserved,
       'needs.assemble.result': context.assemble,
       'needs.assemble.outputs.verified': context.verified,
@@ -145,6 +153,7 @@ function gateAllows(expression: string, context: Context): boolean {
     return list.includes(context.workflowRef);
   };
   return conjuncts(expression).every((part) => {
+    if (part === '!cancelled()') return !context.cancelled;
     const member = membership(part);
     if (member !== null) return member;
     const comparison = part.match(/^(.+?) (==|!=) (.+)$/);
@@ -292,6 +301,12 @@ describe('portable Nightly publication workflow: the owner gate', () => {
     // one disjunct bypass the variable.
     expect(gate).not.toMatch(/always\(\)|\|\||success\(\)|failure\(\)/);
     expect(publish.needs).toEqual(['plan', 'assemble']);
+    expect(gateAllows(gate, { ...enabledNightly, cancelled: true })).toBe(
+      false,
+    );
+    expect(gateAllows(gate, { ...enabledNightly, plan: 'failure' })).toBe(
+      false,
+    );
     // The plan reports `reserved` only after re-reading the reservation tag.
     const plan = publication.jobs.plan.steps?.find(
       (step) =>
@@ -326,7 +341,11 @@ describe('portable Nightly publication workflow: token, secret and effect scope'
     expect(publication.permissions).toEqual({ contents: 'read' });
     for (const [id, job] of Object.entries(publication.jobs))
       expect(job.permissions, id).toEqual(
-        id === 'publish' ? { contents: 'write' } : { contents: 'read' },
+        id === 'publish'
+          ? { contents: 'write' }
+          : ['check-archives', 'verify-archives'].includes(id)
+            ? { contents: 'read', actions: 'read' }
+            : { contents: 'read' },
       );
     expect(JSON.stringify(publication)).not.toContain('id-token');
   });
@@ -337,6 +356,13 @@ describe('portable Nightly publication workflow: token, secret and effect scope'
     for (const [id, job] of Object.entries(publication.jobs)) {
       if (id === 'publish') continue;
       const inspected = structuredClone(job);
+      if (['check-archives', 'verify-archives'].includes(id)) {
+        const read = inspected.steps?.find((step) =>
+          step.run?.includes('gh api --paginate --slurp'),
+        );
+        expect(read?.env?.GH_TOKEN).toBe(expr('github.token'));
+        delete read?.env?.GH_TOKEN;
+      }
       if (id === 'plan') {
         expect(inspected.permissions).toEqual({ contents: 'read' });
         const historySteps = (inspected.steps ?? []).filter(
@@ -613,23 +639,195 @@ describe('Nightly caller', () => {
     expect(caller.uses).toBe(`./.github/workflows/${PUBLISH_WORKFLOW}`);
     expect(caller.with).toEqual({
       source_sha: expr('needs.test-gate.outputs.source_sha'),
-      marketing_version: expr('needs.native-stage.outputs.marketing_version'),
-      version_code: expr('needs.native-stage.outputs.bundle_version'),
+      marketing_version: expr(
+        'needs.native-reservation.outputs.marketing_version',
+      ),
+      version_code: expr('needs.native-reservation.outputs.version_code'),
+      security_decision: expr(
+        "github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision",
+      ),
+      security_policy: expr(
+        "github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha",
+      ),
     });
-    expect(caller.needs).toEqual(['test-gate', 'native-stage']);
+    expect(caller.needs).toEqual([
+      'test-gate',
+      'native-reservation',
+      'advisory',
+      'security-exception',
+      'advisory-rerun',
+    ]);
     const parts = conjuncts(caller.if ?? '');
     for (const required of [
       "needs['test-gate'].result == 'success'",
       "github.ref == 'refs/heads/main'",
-      "needs['native-stage'].outputs.build == 'true'",
+      "needs['native-reservation'].result == 'success'",
+      "needs['native-reservation'].outputs.build == 'true'",
+      "needs['native-reservation'].outputs.published == 'false'",
     ])
       expect(parts).toContain(required);
     // Native build health does not gate the server; the reservation does.
-    expect(caller.if).not.toContain("needs['native-stage'].result");
+    expect(caller.if).not.toContain('native-stage');
   });
 
-  it('hands the callee contents: write and nothing else', () => {
-    expect(caller.permissions).toEqual({ contents: 'write' });
+  const sha = 'a'.repeat(40);
+  const evaluate = (
+    id: string,
+    needs: Record<string, { result: string; outputs: Record<string, string> }>,
+    cancelled = false,
+  ) =>
+    Function(
+      'needs',
+      'github',
+      'always',
+      'cancelled',
+      `return (${(nightly.jobs[id].if ?? '').slice(3, -2)})`,
+    )(
+      needs,
+      { ref: 'refs/heads/main', sha, event_name: 'schedule' },
+      () => true,
+      () => cancelled,
+    );
+  const gate = { result: 'success', outputs: { source_sha: sha } };
+  const reserved = {
+    result: 'success',
+    outputs: {
+      build: 'true',
+      published: 'false',
+      marketing_version: '0.2.0',
+      version_code: '254801',
+    },
+  };
+
+  // The stage's outputs can arrive empty although planning succeeded, when
+  // GitHub could not start one of its jobs (Nightly runs 51314744319, where no
+  // Mac was free, and 48879187406, where an environment could not be read).
+  it.each(['success', 'failure', 'cancelled'])(
+    'builds the server from the reservation when the native stage ended %s without outputs',
+    (result) => {
+      const needs = {
+        'test-gate': gate,
+        'native-stage': { result, outputs: {} },
+        'native-reservation': reserved,
+      };
+      expect(evaluate('portable-nightly', needs)).toBe(true);
+      expect(evaluate('native-reservation', needs)).toBe(true);
+      // A person cancelling the run still stops both.
+      expect(evaluate('native-reservation', needs, true)).toBe(false);
+      expect(evaluate('portable-nightly', needs, true)).toBe(false);
+    },
+  );
+
+  it.each([
+    ['the plan had nothing to build', 'success', { build: 'false' }],
+    ['the plan could not be read', 'failure', { build: 'true' }],
+    // GitHub reads an unset output as the empty string.
+    [
+      'the read named no version',
+      'success',
+      { build: 'true', version_code: '' },
+    ],
+    ['the read never ran', 'skipped', {}],
+    [
+      'the first attempt already published it',
+      'success',
+      { ...reserved.outputs, published: 'true' },
+    ],
+    [
+      'it is not known whether one is out',
+      'success',
+      { ...reserved.outputs, published: '' },
+    ],
+  ])('builds no server when %s', (_label, result, outputs) => {
+    expect(
+      evaluate('portable-nightly', {
+        'test-gate': gate,
+        'native-stage': { result: 'success', outputs: reserved.outputs },
+        'native-reservation': {
+          result,
+          outputs: outputs as Record<string, string>,
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it('lets no Nightly job depend on outputs a lost runner can empty', () => {
+    const readers: string[] = [];
+    for (const [id, job] of Object.entries(nightly.jobs)) {
+      const text = JSON.stringify(job);
+      for (const need of [job.needs ?? []].flat()) {
+        if (!nightly.jobs[need].uses) continue;
+        const reads =
+          text.includes(`needs.${need}.outputs.`) ||
+          text.includes(`needs['${need}'].outputs.`);
+        const needsSuccess = conjuncts(job.if ?? '').includes(
+          `needs['${need}'].result == 'success'`,
+        );
+        if (reads && !needsSuccess) readers.push(`${id} <- ${need}`);
+      }
+    }
+    // The Mac app's report says so itself when its outcome was lost. Each
+    // publisher checks the security decision itself, and handles an empty one
+    // as STATION_NIGHTLY_SECURITY_GATE says.
+    expect(readers.sort()).toEqual([
+      'desktop-server-start <- native-stage',
+      'native-cohort <- advisory',
+      'native-cohort <- advisory-rerun',
+      'nightly-cli <- advisory',
+      'portable-nightly <- advisory',
+      'portable-nightly <- advisory-rerun',
+      'security-exception <- advisory',
+    ]);
+  });
+
+  it('reads the plan this run uploaded in the last step of planning', () => {
+    const upload = readWorkflow('nightly-native-stage.yml').jobs[
+      'plan-cohort'
+    ].steps?.at(-1);
+    expect(upload?.uses).toMatch(/^actions\/upload-artifact@/);
+    expect(String(upload?.with?.path)).toContain('cohort-plan.json');
+    const job = nightly.jobs['native-reservation'];
+    const download = job.steps?.find((step) =>
+      step.uses?.startsWith('actions/download-artifact@'),
+    );
+    expect(download?.with?.name).toBe(upload?.with?.name);
+    expect(job.permissions).toEqual({ contents: 'read', actions: 'read' });
+  });
+
+  // The step's shell is bash on the Linux runner it uses.
+  it.skipIf(process.platform === 'win32').each([
+    ['0', 0, 'build=false\n'],
+    ['1', 0, 'build=true\n'],
+    ['null', 1, ''],
+    ['', 1, ''],
+  ])('decides from an artifact count of %j', (count, status, output) => {
+    const dir = makeTempDir('station-native-plan-');
+    writeFileSync(join(dir, 'gh'), `#!/bin/sh\nprintf '%s\\n' '${count}'\n`, {
+      mode: 0o755,
+    });
+    const outputPath = join(dir, 'output');
+    writeFileSync(outputPath, '');
+    const find = nightly.jobs['native-reservation'].steps?.find(
+      (step) => step.name === "Find this run's native plan",
+    );
+    const result = spawnSync('bash', ['-c', find?.run ?? 'exit 99'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        GITHUB_OUTPUT: outputPath,
+        GITHUB_REPOSITORY: 'kontourai/station',
+        GITHUB_RUN_ID: '51314744319',
+      },
+      windowsHide: true,
+      timeout: 30_000,
+    });
+    expect(result.status, result.stderr).toBe(status);
+    expect(readFileSync(outputPath, 'utf8')).toBe(output);
+  });
+
+  it('passes Actions read for allocation checks alongside the publisher permission', () => {
+    expect(caller.permissions).toEqual({ contents: 'write', actions: 'read' });
   });
 });
 
@@ -654,6 +852,60 @@ describe('portable Nightly helpers', () => {
       ['0.1.11', '2100000001'],
     ])
       expect(() => portableNightlyVersion(marketing, code)).toThrow();
+  });
+
+  it('reads the reserved version only from this source and run', () => {
+    const facts = (over: Record<string, unknown> = {}) => ({
+      channel: 'nightly',
+      sourceSha: 'a'.repeat(40),
+      workflowRunId: '51314744319',
+      versionIdentities: {
+        android: {
+          packageName: 'io.kontourai.station.nightly',
+          versionCode: 254801,
+          versionName: '0.2.0-nightly.20261223.1',
+        },
+        desktop: {
+          bundleVersion: '254801',
+          releaseTag: 'nightly-desktop',
+          version: '0.2.0-nightly.20261223.1',
+        },
+      },
+      availabilityPolicy: {
+        releaseMode: 'per-platform',
+        requiredReceipt: 'provider-backed',
+        externalEvidenceAuthority: 'github-artifact-attestation',
+      },
+      requiredPlatforms: ['android', 'linux', 'macos', 'windows'],
+      ...over,
+    });
+    const own = { sourceSha: 'a'.repeat(40), runId: '51314744319' };
+    const plan = createCohortPlan(facts());
+    expect(reservedNightlyVersion(plan, own)).toEqual({
+      marketingVersion: '0.2.0',
+      versionCode: '254801',
+    });
+    expect(() =>
+      reservedNightlyVersion(plan, { ...own, sourceSha: 'b'.repeat(40) }),
+    ).toThrow(/names source/);
+    expect(() =>
+      reservedNightlyVersion(plan, { ...own, runId: '51314744320' }),
+    ).toThrow(/belongs to run/);
+    const edited = structuredClone(plan);
+    edited.versionIdentities.android.versionCode = 254802;
+    edited.versionIdentities.desktop.bundleVersion = '254802';
+    expect(() => reservedNightlyVersion(edited, own)).toThrow(/canonical/);
+    expect(() =>
+      reservedNightlyVersion(
+        createCohortPlan(facts({ channel: 'preview' })),
+        own,
+      ),
+    ).toThrow(/not nightly/);
+    const split = facts();
+    split.versionIdentities.desktop.bundleVersion = '254800';
+    expect(() => reservedNightlyVersion(createCohortPlan(split), own)).toThrow(
+      /for desktop/,
+    );
   });
 
   it('orders Nightly versions numerically, release first', () => {
@@ -687,7 +939,6 @@ describe('portable Nightly helpers', () => {
   });
 });
 
-const makeTempDir = trackTempDirs({ lifetime: 'file' });
 const scratch = makeTempDir('station-portable-nightly-');
 let archiveFixtures = 0;
 
@@ -833,13 +1084,13 @@ describe('rolling-manifest re-verify retries only staleness', () => {
 });
 
 describe('publication checks', () => {
-  function signedWith(version: string) {
+  function signedWith(version: string, over: Record<string, unknown> = {}) {
     const { privateKeyPem, keyTable } = createDryRunKeys();
     const keyPath = join(scratch, `key-${version}.pem`);
     writeFileSync(keyPath, privateKeyPem, { mode: 0o600 });
     const payloadPath = writeJson(
       `payload-${version}.json`,
-      platformPayload({ version, releaseTag: `v${version}` }),
+      platformPayload({ version, releaseTag: `v${version}`, ...over }),
     );
     const manifest = join(scratch, `manifest-${version}.json`);
     const created = runNode('scripts/ecosystem-manifest.mjs', [
@@ -946,5 +1197,55 @@ describe('publication checks', () => {
     await expect(
       verifyPublishedAssets(payload, { fetchImpl, attempts: 1 }),
     ).rejects.toThrow(/is not the archive the manifest signs/);
+  });
+
+  it('skips a server that is already out only when it is exactly this Nightly', async () => {
+    const version = '0.7.0-nightly.21';
+    const manifest = 'https://example.test/manifest.json';
+    const served = new Map<string, Buffer>();
+    const published = platformPayload().artifacts as {
+      name: string;
+      url: string;
+    }[];
+    const artifacts = published.map((artifact) => {
+      const bytes = Buffer.from(`published ${artifact.name}`);
+      served.set(artifact.url, bytes);
+      return {
+        ...artifact,
+        size: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      };
+    });
+    const { envelope, keyTable } = signedWith(version, { artifacts });
+    const { sourceSha } = platformPayload();
+    let status = 200;
+    const fetchImpl = async (url: string) =>
+      new Response(served.get(url) ?? null, {
+        status: served.has(url) ? status : 404,
+      });
+    const ask = (over: object = {}) =>
+      alreadyPublished(
+        { manifest, version, sourceSha, keys: keyTable, ...over },
+        { fetchImpl, attempts: 1 },
+      );
+
+    await expect(ask()).resolves.toBe(false);
+    served.set(manifest, Buffer.from(JSON.stringify(envelope)));
+    await expect(ask()).resolves.toBe(true);
+    // Anything else under this version stops the run instead of being skipped.
+    await expect(ask({ sourceSha: 'f'.repeat(40) })).rejects.toThrow(
+      /sourceSha/,
+    );
+    await expect(ask({ version: '0.7.0-nightly.22' })).rejects.toThrow(
+      /version/,
+    );
+    await expect(ask({ keys: createDryRunKeys().keyTable })).rejects.toThrow(
+      /signature did not verify/,
+    );
+    served.set(artifacts[0].url, Buffer.from('swapped'));
+    await expect(ask()).rejects.toThrow(/is not the archive/);
+    // An unreadable answer is not "not published".
+    status = 503;
+    await expect(ask()).rejects.toThrow(/503/);
   });
 });

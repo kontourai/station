@@ -68,6 +68,7 @@ beforeEach(() => {
       capabilities: ['agent-runtime'],
     })),
     selectedProjectConfig: { agents: ['claude', 'codex', 'offline'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: (agent: AgentData) => MODELS[agent.slug] ?? [],
     defaultEffectiveModelForAgent: (agent: AgentData) => ({
       id: MODELS[agent.slug]?.[0]?.id,
@@ -134,6 +135,54 @@ describe('ConversationForkDialog', () => {
       providerId: 'openai',
       providerType: undefined,
     });
+  });
+
+  test('keeps the chat’s own model while its engine still has to say its models, and forks with it', () => {
+    const answered = useNewChatSelectionModel();
+    // The engine told part of its list; the chat's model is not in it yet.
+    useNewChatSelectionModel.mockReturnValue({
+      ...answered,
+      modelsForAgent: (agent: AgentData) =>
+        agent.slug === 'codex' ? [{ id: 'gpt-5', name: 'GPT-5' }] : [],
+      stillAnsweringFor: () => [
+        { id: 'codex', name: 'Codex', noAnswer: false },
+      ],
+    });
+    const { onFork } = renderFork();
+    expect(
+      screen.getByRole('button', { name: /^Agent & model:/ }).textContent,
+    ).toContain("This chat's model");
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fork with Codex reviewer' }),
+    );
+    expect(onFork.mock.calls[0][1]).toEqual({ modelOverride: 'gpt-6' });
+    // Once it has answered, the model is there under its own name.
+    useNewChatSelectionModel.mockReturnValue(answered);
+    openPicker();
+    expect(
+      within(picker())
+        .getByRole('button', { name: /^GPT-6$/ })
+        .getAttribute('aria-current'),
+    ).toBe('true');
+  });
+
+  test('keeps the chat’s own model when the list loads after the dialog opens', () => {
+    const loaded = useNewChatSelectionModel();
+    useNewChatSelectionModel.mockReturnValue({
+      ...loaded,
+      stillAnsweringFor: () => [],
+      modelsForAgent: () => [],
+      modelsLoading: true,
+    });
+    const { onFork } = renderFork();
+    useNewChatSelectionModel.mockReturnValue(loaded);
+    openPicker();
+    closePicker();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Fork with Codex reviewer' }),
+    );
+    // Not the Agent's default, which is first in the list.
+    expect(onFork.mock.calls[0][1].modelOverride).toBe('gpt-6');
   });
 
   test('forks to another Agent on that Agent’s default model', () => {

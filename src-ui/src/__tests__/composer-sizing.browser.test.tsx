@@ -24,7 +24,7 @@ const controls: Plugin = {
       useAgentSchedule: `export const useAgentSchedule=()=>({schedule:{wakeUps:[{id:'wake',dueAt:'2026-11-15T23:00:00Z',state:window.checkBackNeedsApproval?'needs_approval':'pending',note:'Check results'}],jobProposals:[],automationProposals:[]},loaded:true,cancelWakeUp:{mutate(){}},approveWakeUp:{},declineWakeUp:{},declineProposal:{},approveProposal:{},confirmAutomationProposal:{},declineAutomationProposal:{}});`,
 
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
     };
     const names = [
       'ApprovalModeChip',
@@ -42,6 +42,8 @@ const controls: Plugin = {
       'ContextPercentage',
     ];
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
@@ -541,6 +543,9 @@ test('touch Send keeps focus through mobile submit concealment and keyboard Send
 
     for (const key of ['Enter', 'Space']) {
       await draft.fill(key);
+      // Send is disabled until the previous submission has settled and this
+      // draft has rendered; a disabled button takes neither focus nor the key.
+      await expect.poll(() => send.isEnabled()).toBe(true);
       await send.focus();
       await page.keyboard.press(key);
       await expect.poll(() => sent.textContent()).toBe(key);

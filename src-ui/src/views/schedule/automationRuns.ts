@@ -4,15 +4,14 @@ import {
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { occurrenceOf, runLinkLogId } from '../../components/scheduler/runLink';
+import {
+  lateRunDue,
+  occurrenceOf,
+  runLinkLogId,
+} from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
-/** Runs the page's strip and log show. */
-const AUTOMATION_PAGE_RUNS = 16;
-
-/** The next runs the page lists. */
-
-/** What a run on the page is, in the strip's four shapes plus one in flight. */
+/** What a run on the page is, in the strip's shapes plus one in flight. */
 type PageRunOutcome = SchedulerRunOutcome | 'running';
 
 export interface AutomationRun {
@@ -20,6 +19,8 @@ export interface AutomationRun {
   id: string;
   outcome: PageRunOutcome;
   startedAt: string;
+  /** When it should have run, for one that started late (`lateRunDue`). */
+  dueAt?: string;
   manual: boolean;
   durationSecs?: number;
   /** The recorded reason, for a run that did not work. */
@@ -46,8 +47,9 @@ function idsOf(run: RunSummary): string[] {
 }
 
 function outcomeOf(run: RunSummary): PageRunOutcome {
-  if (run.metadata?.skipped === 'late') return 'skipped';
+  if (run.metadata?.skipped) return 'skipped';
   if (run.status === 'completed') return 'worked';
+  if (run.metadata?.interrupted) return 'interrupted';
   if (run.metadata?.schedulerState === 'indeterminate') return 'unknown';
   if (run.status === 'failed' || run.status === 'cancelled') return 'failed';
   return 'running';
@@ -69,7 +71,7 @@ function runConversationId(run: RunSummary): string | undefined {
 export function automationRuns(
   runs: readonly RunSummary[],
   job: Pick<SchedulerJob, 'name' | 'provider'>,
-  limit = AUTOMATION_PAGE_RUNS,
+  limit = Number.POSITIVE_INFINITY,
 ): AutomationRun[] {
   // Group the attempts of each occurrence first. The scheduler gives every
   // attempt of one occurrence the same start time, so the newest attempt is
@@ -117,9 +119,12 @@ export function automationRuns(
       id: run.runId,
       outcome,
       startedAt: run.startedAt,
+      ...(lateRunDue(run) ? { dueAt: lateRunDue(run) } : {}),
       manual: run.metadata?.manual === true,
       ...(typeof durationSecs === 'number' ? { durationSecs } : {}),
-      ...(outcome === 'failed' || outcome === 'unknown'
+      ...(outcome === 'failed' ||
+      outcome === 'interrupted' ||
+      outcome === 'unknown'
         ? run.failureMessage
           ? { reason: run.failureMessage }
           : {}
@@ -134,21 +139,66 @@ export function automationRuns(
   return rows;
 }
 
+/** A run whose chat asks something. */
+export const WAITING_FOR_YOU = 'Waiting for you';
+/** The way to that question, by one name wherever it is offered. */
+export const ANSWER_IN_CHAT = 'Answer in chat';
+
+/** Whether a run is held up by a question in its chat. */
+export function isWaiting(
+  row: AutomationRun,
+  waitingChats: ReadonlySet<string>,
+): boolean {
+  return (
+    row.outcome === 'running' &&
+    row.conversationId !== undefined &&
+    waitingChats.has(row.conversationId)
+  );
+}
+
+/**
+ * The chat of an automation's run that is going now, as the list of runs has
+ * it: `undefined` while none is going, `null` while it is in no chat (yet).
+ */
+export function chatOfRunUnderWay(
+  job: SchedulerJob,
+  runs: readonly RunSummary[],
+): string | null | undefined {
+  const jobId = job.unattendedPrincipal?.jobId;
+  const run = runs.find(
+    (candidate) =>
+      candidate.source === 'schedule' &&
+      candidate.status === 'running' &&
+      candidate.providerId === job.provider &&
+      candidate.sourceId === job.name &&
+      (!jobId ||
+        !candidate.metadata?.jobId ||
+        candidate.metadata.jobId === jobId),
+  );
+  return run && (job.target?.conversationId ?? null);
+}
+
 /** "14 of the last 16 worked", or what can be said of fewer runs. */
-export function runsSummary(rows: readonly AutomationRun[]): string {
-  const finished = rows.filter((row) => row.outcome !== 'running');
+export function runsSummary(finished: readonly AutomationRun[]): string {
   if (finished.length === 0) return 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
-  if (finished.length === 1)
+  if (finished.length === 1) {
+    if (finished[0]!.outcome === 'interrupted') return 'It was interrupted';
+    if (finished[0]!.outcome === 'unknown')
+      return "Station doesn't know whether it worked";
     return worked === 1 ? 'It worked' : "It didn't work";
+  }
   return `${worked} of the last ${finished.length} worked`;
 }
 
 /**
- * What a skipped run says. Station records that the occurrence was more than
- * the cutoff late, not why, so this does not claim Station was off.
+ * What a skipped run says. Of a late one Station records that it was more
+ * than the cutoff late, not why, so this does not claim Station was off.
  */
-export function skippedReason(): string {
+export function skippedReason(run: RunSummary): string {
+  if (run.metadata?.skipped === 'chat-waiting')
+    return 'Its chat was waiting for an answer.';
+  if (run.metadata?.skipped === 'chat-busy') return 'Its chat was still busy.';
   const hours = AUTOMATION_RUN_POLICY.latenessCutoffMs / 3_600_000;
   return `It was more than ${hours} hours late.`;
 }
@@ -163,10 +213,10 @@ export function findRunTarget(
   target: string | null,
 ): AutomationRun | undefined {
   if (!target) return undefined;
-  const logId = runLinkLogId(target);
-  return rows.find((row) =>
-    row.aliases.some((alias) => alias === target || alias === logId),
-  );
+  return rows.find((row) => {
+    const logId = runLinkLogId(target, row.run);
+    return row.aliases.some((alias) => alias === target || alias === logId);
+  });
 }
 
 /**
@@ -206,29 +256,55 @@ export function automationLimits(job: SchedulerJob): string[] {
 
 /**
  * The destination a run's row links to, and what to call it. A run in a chat
- * links to that chat; a run that started a Task links to the Task, which only
- * its recorded output names. A run that failed records its error as its
- * output, not the Task it may have started, so only a run that worked links.
+ * links to that chat, also while it runs, for it may be waiting there. A run
+ * that started a Task links to the Task, which only its recorded output names.
+ * Any other run links to its output. A run that failed records its error as its
+ * output, and the row already says that, so only a run that worked links to
+ * either.
  */
 export function runDestination(
   row: AutomationRun,
   job: Pick<SchedulerJob, 'projectId'>,
 ):
-  | { kind: 'chat'; conversationId: string; label: 'Open in chat' }
+  | {
+      kind: 'chat';
+      conversationId: string;
+      label: 'Open in chat' | 'Open chat';
+    }
   | { kind: 'task'; label: 'Open task' }
+  | { kind: 'output'; label: 'Output' }
   | null {
-  if (row.outcome === 'skipped' || row.outcome === 'running') return null;
-  if (job.projectId)
-    return row.outcome === 'worked' && row.run.outputRef
-      ? { kind: 'task', label: 'Open task' }
-      : null;
-  return row.conversationId
-    ? {
+  if (row.outcome === 'skipped') {
+    // Only the run's own read-authorized target identifies this chat. A
+    // schedule may have moved since then, or skipped before reaching a chat.
+    const reason = row.run.metadata?.skipped;
+    if (
+      !job.projectId &&
+      row.conversationId &&
+      (reason === 'chat-busy' || reason === 'chat-waiting')
+    )
+      return {
         kind: 'chat',
         conversationId: row.conversationId,
-        label: 'Open in chat',
-      }
-    : null;
+        label: 'Open chat',
+      };
+    return null;
+  }
+  if (row.conversationId && !job.projectId)
+    return {
+      kind: 'chat',
+      conversationId: row.conversationId,
+      label: 'Open in chat',
+    };
+  // Its Task is where an interrupted run can be continued.
+  if (row.outcome === 'interrupted')
+    return row.run.outputRef && job.projectId
+      ? { kind: 'task', label: 'Open task' }
+      : null;
+  if (!row.run.outputRef || row.outcome === 'running' || row.reason)
+    return null;
+  if (!job.projectId) return { kind: 'output', label: 'Output' };
+  return row.outcome === 'worked' ? { kind: 'task', label: 'Open task' } : null;
 }
 
 /** The Task a project run started, named by the output that run recorded. */

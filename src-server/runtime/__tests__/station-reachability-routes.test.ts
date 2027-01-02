@@ -34,6 +34,7 @@ import type {
   TailscaleRunResult,
 } from '../../services/connections/tailscale-serve-exposure.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { invitationRoutes } from '../../services/identity/account-sharing-origins.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
@@ -52,10 +53,11 @@ import {
 } from '../routes/runtime-routes.js';
 
 const MASTER_CREDENTIAL = 'master-credential';
+
 const ENVIRONMENT_ID = '22222222-2222-4222-8222-222222222222';
 const REMOTE_PEER = '198.51.100.42';
 const API_PORT = 3481;
-const HOST = 'anderson.python-smelt.ts.net';
+const HOST = 'studio.example.ts.net';
 const BOOTSTRAP_TOKEN = 'reachability-launcher-token';
 
 /** The operator's real `tailscale status --json`, trimmed to what is read. */
@@ -64,7 +66,7 @@ const STATUS_JSON = JSON.stringify({
   Self: { DNSName: `${HOST}.`, Online: true },
   CurrentTailnet: {
     MagicDNSEnabled: true,
-    MagicDNSSuffix: 'python-smelt.ts.net',
+    MagicDNSSuffix: 'example.ts.net',
   },
   CertDomains: [HOST],
 });
@@ -140,7 +142,7 @@ function createHarness(
     /** The typed-address check's probe; omitted, the check is not mounted. */
     checkProbe?: StationEndpointProbe;
     invitationProbe?: StationEndpointProbe;
-    passwordOrigin?: string;
+    invitationAllowed?: (origin: string) => Promise<boolean>;
     status?: string;
   } = {},
 ) {
@@ -243,7 +245,7 @@ function createHarness(
             runner: tailscale.runner,
             probe: options.checkProbe,
             mayCheckInvitation: async (_request: Request, origin: string) =>
-              origin === options.passwordOrigin,
+              (await options.invitationAllowed?.(origin)) === true,
             invitationProbe: options.invitationProbe,
           },
         }
@@ -611,11 +613,30 @@ describe('the typed-address check (#6048)', () => {
     const checkProbe = answering('same-station');
     const invitationProbe = answering('unreachable');
     const endpoint = 'https://design.team.example';
+    let enabled = false;
     const h = createHarness({
       checkProbe,
       invitationProbe,
-      passwordOrigin: endpoint,
+      invitationAllowed: async (origin) =>
+        (
+          await invitationRoutes(
+            {
+              publicOrigin: 'https://station.example',
+              allowedBrowserOrigins: [endpoint],
+            },
+            { admits: async () => true },
+            5443,
+            () => enabled,
+          )
+        )?.passwordOrigins.includes(origin) === true,
     });
+    const check = () =>
+      h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+        endpoint,
+        purpose: 'invitation',
+      });
+    expect((await check()).status).toBe(403);
+    enabled = true;
     const result = await h.post(
       STATION_ENDPOINT_CHECK_PATH,
       MASTER_CREDENTIAL,
@@ -634,6 +655,11 @@ describe('the typed-address check (#6048)', () => {
       result: 'unreachable',
     });
     expect(invitationProbe).toHaveBeenCalledWith(endpoint, ENVIRONMENT_ID, []);
+    invitationProbe.mockImplementationOnce(async () => {
+      enabled = false;
+      return 'same-station';
+    });
+    expect((await check()).status).toBe(403);
     expect(checkProbe).not.toHaveBeenCalled();
   });
 

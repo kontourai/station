@@ -1,0 +1,21 @@
+{
+  "revision": "d76a519c00788d9424c3a2313423b3dce544c789",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the sidebar and Inbox test harness. Its inactive Help launcher now rejects unexpected chat starts explicitly. There is no change to the shell’s sidebar, Boards or Help launch behavior.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked intrinsic wrapping against the existing Task Board and List controls. The same four lane counts, Done keyboard action and New task entry remain available. The narrow browser test also checks clearance around the focused button.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The lane picker wraps to fit its labels and available space. The first Project and Task entry steps, desktop order, phone command labels and available Starter Work choices remain the same.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed Files removal against the renamed test helper. It still opens the real Remove confirmation and selects Cancel or Remove. The upload refusal, retry, and last-file removal assertions and guide instructions are unchanged.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/__tests__/ProjectLibrarySection.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the action inventory and the responsive UI guide’s discovery rules. Added the Project Tasks issue controls with measured phone targets and preview-dependent keyboard coverage. No new exceptions or changes to theming, distributions, plugin APIs, backend dependencies or shared component contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the action inventory and the responsive UI guide’s discovery rules. Added the Project Tasks issue controls with measured phone targets and preview-dependent keyboard coverage. No new exceptions or changes to theming, distributions, plugin APIs, backend dependencies or shared component contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the action inventory and the responsive UI guide’s discovery rules. Added the Project Tasks issue controls with measured phone targets and preview-dependent keyboard coverage. No new exceptions or changes to theming, distributions, plugin APIs, backend dependencies or shared component contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the action inventory and the responsive UI guide’s discovery rules. Added the Project Tasks issue controls with measured phone targets and preview-dependent keyboard coverage. No new exceptions or changes to theming, distributions, plugin APIs, backend dependencies or shared component contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

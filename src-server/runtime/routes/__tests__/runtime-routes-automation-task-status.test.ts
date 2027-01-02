@@ -18,6 +18,7 @@ import {
   STATION_CONTROL_ORIGIN_HEADER,
 } from '../../../tools/station-control-shared.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const tasks = vi.hoisted(() => ({ status: 'in-progress' as string }));
 
@@ -173,6 +174,18 @@ function runtimeContext(app: Hono, homeDir: string) {
               : undefined,
           verifyOperatorCredential: (candidate: string) =>
             candidate === OPERATOR_CREDENTIAL,
+          identifyDevice: (candidate: string) =>
+            candidate === 'paired-device-credential'
+              ? {
+                  id: 'device-1',
+                  kind: 'device',
+                  revokedAt: null,
+                  principalBinding: {
+                    provider: 'tailscale-serve',
+                    subject: 'bob@example.test',
+                  },
+                }
+              : null,
         },
         {
           get(target, property) {
@@ -183,7 +196,7 @@ function runtimeContext(app: Hono, homeDir: string) {
       ),
       // The runtime's own Task read: the composition must decide from it.
       taskGraphService: {
-        listTasks: () => [],
+        ...routeTaskGraphStub(),
         readTaskView: (taskId: string) =>
           taskId === 'task-1'
             ? { id: taskId, status: tasks.status }
@@ -325,7 +338,7 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
         source: 'bearer',
       },
       {},
-      'operator_required',
+      'station_owner_only',
     ],
     [
       'the operator’s credential used from an agent’s tool call',

@@ -472,6 +472,35 @@ describe('EventStore event content spill', () => {
     );
   });
 
+  test('a whole-root spill keeps a shared body referenced by a sibling approval field', () => {
+    const shared = big(2_000, 'shared');
+    const sibling = 'toolInput."[0]';
+    const payload = {
+      toolInput: {
+        copies: [shared, shared],
+        private: big(2_000, 'only here'),
+        items: Array.from({ length: 200 }, (_, i) => big(100, `i${i}`)),
+      },
+      [sibling]: shared,
+    };
+    const event = { ...claudeWriteApproval('thread-shared', 'x'), payload };
+    store.appendEvent(event);
+    const stored = storedPayload(event.eventId).payload;
+    expect(isRuntimeEventContentRef(stored.payload.toolInput)).toBe(true);
+    expect(isRuntimeEventContentRef(stored.payload[sibling])).toBe(true);
+    const written = rows(
+      'SELECT digest FROM orchestration_event_content WHERE thread_id = ?',
+      event.threadId,
+    );
+    expect(written.map((row) => row.digest).sort()).toEqual(
+      [stored.payload.toolInput.ref, stored.payload[sibling].ref].sort(),
+    );
+    const [resolved] = store.resolveEventContent(
+      store.listEvents(event.threadId),
+    );
+    expect(resolved!.payload).toMatchObject({ payload });
+  });
+
   test('excerpts and transcripts show nested references as previews', () => {
     store.appendEvent({
       eventId: 'turn-n',

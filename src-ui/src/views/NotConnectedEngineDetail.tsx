@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import { useDeleteACPConnectionMutation } from '@kontourai/station-sdk';
 import { useMemo, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
@@ -12,6 +13,7 @@ import {
 } from '../components/acp-connections/utils';
 import { Button } from '../components/Button';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
+import { EngineSignInButton } from '../components/engine-sign-in/EngineSignInButton';
 import { EngineSignInDisclosure } from '../components/engine-sign-in/EngineSignInDisclosure';
 import { WarningGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
@@ -20,6 +22,7 @@ import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { StatusChip } from '../components/StatusChip';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   describeEngineProbeFailure,
   describeStationFailure,
@@ -37,9 +40,11 @@ import './page-layout.css';
 function NotConnectedHeader({
   connection,
   slow,
+  signInNeeded,
 }: {
   connection: NotConnectedEngine['connection'];
   slow: boolean;
+  signInNeeded: boolean;
 }) {
   const { id, name, icon } = connection;
   // A saved registry engine shows the mark it showed while it was being added.
@@ -59,14 +64,18 @@ function NotConnectedHeader({
           }
           name={name}
           status={
-            <StatusChip tone={slow ? 'caution' : 'negative'}>
-              {slow ? ACP_SLOW_LABEL : 'Not connected'}
+            <StatusChip tone={slow || signInNeeded ? 'caution' : 'negative'}>
+              {slow
+                ? ACP_SLOW_LABEL
+                : signInNeeded
+                  ? 'Sign in required'
+                  : 'Not connected'}
             </StatusChip>
           }
         />
       ),
     }),
-    [id, name, icon, markId, slow],
+    [id, name, icon, markId, slow, signInNeeded],
   );
   useCustomizeDetailHeader(detail);
   return null;
@@ -92,9 +101,12 @@ export function NotConnectedEngineDetail({
 }) {
   const { connection, custom } = engine;
   const slow = connection.status === 'slow';
+  const signInNeeded =
+    connection.lastError?.code === ENGINE_SIGN_IN_REQUIRED_CODE;
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
-  const remove = useDeleteACPConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const remove = useDeleteACPConnectionMutation({ requestScope });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -122,13 +134,25 @@ export function NotConnectedEngineDetail({
 
   return (
     <>
-      <NotConnectedHeader connection={connection} slow={slow} />
+      <NotConnectedHeader
+        connection={connection}
+        slow={slow}
+        signInNeeded={signInNeeded}
+      />
       <PageFrameActions>
         <ActionRow
           primary={
-            <Button onClick={() => onRepairingChange('recheck')}>
-              Retry check
-            </Button>
+            signInNeeded ? (
+              <EngineSignInButton
+                variant="primary"
+                engineId={connection.id}
+                engineName={connection.name}
+              />
+            ) : (
+              <Button onClick={() => onRepairingChange('recheck')}>
+                Connect again
+              </Button>
+            )
           }
           secondary={
             custom ? (
@@ -142,6 +166,7 @@ export function NotConnectedEngineDetail({
               key: 'remove',
               label: 'Remove engine',
               tone: 'danger',
+              disabled: !requestScope || remove.isPending,
               onSelect: () => setConfirmRemove(true),
             },
           ]}
@@ -151,14 +176,20 @@ export function NotConnectedEngineDetail({
       <div className="page-columns">
         <div className="page-columns__main">
           {/* The verdict is the page's filled callout, as on a connected
-              engine that is failing. Retry check is in the header. */}
+              engine that is failing. Connect again is in the header. */}
           <PageCallout
             calloutId="engine-not-connected"
             tone={slow ? 'warning' : 'error'}
             filled
             icon={<WarningGlyph />}
             titleAs="h2"
-            title={slow ? ACP_SLOW_LABEL : 'Not connected'}
+            title={
+              slow
+                ? ACP_SLOW_LABEL
+                : signInNeeded
+                  ? 'Sign in required'
+                  : 'Not connected'
+            }
             ariaLabel={`${connection.name} is not connected`}
             action={
               <TroubleshootAction
@@ -173,9 +204,11 @@ export function NotConnectedEngineDetail({
             <div>
               {slow
                 ? ACP_SLOW_DETAIL
-                : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
+                : signInNeeded
+                  ? 'It connects by itself once you sign in.'
+                  : "Station saved this engine but couldn't connect. Its agent appears once it connects."}
             </div>
-            {connection.lastError ? (
+            {connection.lastError && !signInNeeded ? (
               <div>
                 {describeEngineProbeFailure(
                   connection.lastError,
@@ -198,14 +231,16 @@ export function NotConnectedEngineDetail({
               />
             </PageSection>
           ) : null}
-          <PageSection title="Sign-in" headingAs="h2">
-            <EngineSignInDisclosure
-              connectionId={connection.id}
-              engineName={connection.name}
-              onSignedIn={() => onRepairingChange('recheck')}
-              pageLevel
-            />
-          </PageSection>
+          {!signInNeeded && (
+            <PageSection title="Sign-in" headingAs="h2">
+              <EngineSignInDisclosure
+                connectionId={connection.id}
+                engineName={connection.name}
+                onSignedIn={() => onRepairingChange('recheck')}
+                pageLevel
+              />
+            </PageSection>
+          )}
         </div>
       </div>
       <ConfirmModal
@@ -217,12 +252,17 @@ export function NotConnectedEngineDetail({
         variant="danger"
         onConfirm={() => {
           setConfirmRemove(false);
+          if (!requestScope?.isCurrent() || remove.isPending) return;
           setRemoveError(null);
-          remove
-            .mutateAsync(connection.id)
-            .then(onRemoved, (error: unknown) =>
-              setRemoveError(describeStationFailure(error).body),
-            );
+          remove.mutateAsync(connection.id).then(
+            () => {
+              if (requestScope.isCurrent()) onRemoved();
+            },
+            (error: unknown) => {
+              if (requestScope.isCurrent())
+                setRemoveError(describeStationFailure(error).body);
+            },
+          );
         }}
         onCancel={() => setConfirmRemove(false)}
       />

@@ -1,0 +1,41 @@
+{
+  "revision": "a24aad21407bd1a57da6e901e7d6dbe0f6e330bb",
+
+  "notes": [
+    {"path":"docs/design/settings-launch-triage.md","note":"Names the row by its new title.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Two older rows in Settings → Chat are now called Chat panel position and Auto-hide the chat panel, and the first has a sentence. Checked the citing pages for the old names: none uses them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The same two titles changed; ids, sections and links stay. The triage table names the new title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The same two titles changed; ids, sections and links stay. The triage table names the new title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The same two titles changed; ids, sections and links stay. The triage table names the new title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The same two titles changed; ids, sections and links stay. The triage table names the new title.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the label and help of dockSlotPlacement and chatDockAutoHide changed; keys, scope and defaults stay. Checked the citing pages: they name the keys.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only the label and help of dockSlotPlacement and chatDockAutoHide changed; keys, scope and defaults stay. Checked the citing pages: they name the keys.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Only the label and help of dockSlotPlacement and chatDockAutoHide changed; keys, scope and defaults stay. Checked the citing pages: they name the keys.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the label and help of dockSlotPlacement and chatDockAutoHide changed; keys, scope and defaults stay. Checked the citing pages: they name the keys.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the label and help of dockSlotPlacement and chatDockAutoHide changed; keys, scope and defaults stay. Checked the citing pages: they name the keys.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Regenerated for the two labels; the deep links page names ids, which stay.","inputs":["src-server/generated/settings-registry.json"]}
+  ]
+}

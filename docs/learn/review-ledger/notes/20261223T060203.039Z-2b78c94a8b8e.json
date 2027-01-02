@@ -1,0 +1,7 @@
+{
+  "revision": "fbbf09df2973cc5870dc0754fb886bca7561baaf",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the merged provider page test: #6744 covers reported usage and coverage, and this branch covers a proxy confirmation left open while the account changes. The guide's usage, proxy routing and account claims match both; no wording change.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/ProviderPage.test.tsx"]}
+  ]
+}

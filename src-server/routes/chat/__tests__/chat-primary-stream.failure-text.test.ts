@@ -5,14 +5,13 @@
  * message, so a model provider's error body reached the chat after a reload.
  * Driven through the REAL `streamPrimaryAgentChat` and `finalizeChatRequest`.
  */
-import { join } from 'node:path';
 import { APICallError } from '@ai-sdk/provider';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { captureRuntimeConfigurationLease } from '../../../runtime/plugins/runtime-configuration-lease.js';
 import { streamPrimaryAgentChat } from '../chat-primary-stream.js';
 import { ChatTurnDedupStore } from '../chat-turn-dedup.js';
+import { trackChatEventStores } from './chat-event-stores.js';
 
 const SECRET = 'sk-live-SECRET-7c6b5a';
 
@@ -27,7 +26,7 @@ function providerError(statusCode: number | undefined) {
 }
 
 describe('streamPrimaryAgentChat failed-turn marker text', () => {
-  const makeTempDir = trackTempDirs();
+  const openStore = trackChatEventStores('chat-primary-stream-failure-');
   let dedupStore: ChatTurnDedupStore;
   let memoryAdapter: Record<string, ReturnType<typeof vi.fn>>;
   let logged: unknown[];
@@ -104,9 +103,7 @@ describe('streamPrimaryAgentChat failed-turn marker text', () => {
   };
 
   beforeEach(() => {
-    dedupStore = new ChatTurnDedupStore(
-      join(makeTempDir('chat-primary-stream-failure-'), 'chat-turn-dedup.json'),
-    );
+    dedupStore = new ChatTurnDedupStore(openStore());
     logged = [];
     const conversations = new Map<string, { id: string }>();
     memoryAdapter = {

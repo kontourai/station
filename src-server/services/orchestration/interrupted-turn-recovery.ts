@@ -9,7 +9,12 @@ import {
   isProviderTriggeredTurn,
   PROVIDER_TURN_TRIGGER,
 } from '@kontourai/station-contracts/runtime-events';
-import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  TURN_ENGINE_ENDED_MESSAGE,
+  TURN_ENGINE_ENDED_WAITING_MESSAGE,
+  TURN_INTERRUPTED_MESSAGE,
+  TURN_INTERRUPTED_WAITING_MESSAGE,
+} from '@kontourai/station-shared/runtime-event-projection';
 // Same directory depth as the service, so this specifier resolves to the id
 // `interrupted-turn-recovery.test.ts` already `vi.mock`s. A module at a
 // different depth would silently get the REAL resolver and red the
@@ -27,6 +32,29 @@ import { isInvocationlessRecoveryAbort } from './session-lifecycle-service.js';
  * it from a person's or an engine's decision.
  */
 const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
+
+/**
+ * Whether this event is recovery ending a request the cut-off turn stood still
+ * for: the work then waited for a person. One that never held the work up does
+ * not count. The one rule for "Station restarted before you answered."
+ */
+export function isRequestCutOff(event: CanonicalRuntimeEvent): boolean {
+  return (
+    event.method === 'request.resolved' &&
+    event.blocking !== false &&
+    (event.response as { reason?: unknown } | undefined)?.reason ===
+      INTERRUPTED_TURN_REQUEST_REASON
+  );
+}
+
+/** The reason of a pass, for a turn that waited for a person when it ended. */
+const REASON_WHILE_WAITING: ReadonlyMap<string, string> = new Map([
+  [TURN_INTERRUPTED_MESSAGE, TURN_INTERRUPTED_WAITING_MESSAGE],
+  [TURN_ENGINE_ENDED_MESSAGE, TURN_ENGINE_ENDED_WAITING_MESSAGE],
+]);
+
+/** Starts the event id of recovery's abort of a cut-off turn; its boundary id follows. */
+export const INTERRUPTED_TURN_ABORT_EVENT_PREFIX = 'turn-interrupted-abort:';
 
 /** Narrow structural logger: this module warns, never debugs. */
 type InterruptedTurnRecoveryLogger = {
@@ -70,7 +98,12 @@ interface InterruptedTurnRecoveryDeps {
    * `void`. Narrowing it would silently convert "declined" into "done".
    */
   publishEvent: (event: CanonicalRuntimeEvent) => boolean;
-  recoverDurableTurn?: DurableTurnHandoff;
+  /** `closed`: nobody may take the turn up again, and the chat says why. */
+  recoverDurableTurn?: (
+    input: Parameters<DurableTurnHandoff>[0],
+  ) => Promise<
+    Awaited<ReturnType<DurableTurnHandoff>> | { readonly closed: string }
+  >;
   logger: InterruptedTurnRecoveryLogger;
 }
 
@@ -775,6 +808,7 @@ export class InterruptedTurnRecovery {
           return false;
         };
         if (movedOn()) continue;
+        let reason = pass.reason;
         const ownStart =
           derivedOwn?.start ??
           (ownTurnId === undefined
@@ -838,7 +872,8 @@ export class InterruptedTurnRecovery {
             continue;
           }
           if (handoff === 'claimed') continue;
-          if (handoff !== 'not-owned')
+          if (typeof handoff === 'object') reason = handoff.closed;
+          else if (handoff !== 'not-owned')
             throw new Error('Invalid durable turn handoff result');
           if (movedOn()) continue;
         }
@@ -1010,7 +1045,21 @@ export class InterruptedTurnRecovery {
             failed.push(record);
             continue;
           }
-          const abortEventId = `turn-interrupted-abort:${record.boundaryId}`;
+          // Read back rather than taken from the loop above: an earlier pass
+          // may have settled them and stopped before the abort.
+          if (
+            turnStartSequence !== undefined &&
+            eventStore
+              .listEventsByMethodsAfterSequence(
+                record.threadId,
+                ['request.resolved'],
+                turnStartSequence,
+                1_000,
+              )
+              .some(({ payload }) => isRequestCutOff(payload))
+          )
+            reason = REASON_WHILE_WAITING.get(reason) ?? reason;
+          const abortEventId = `${INTERRUPTED_TURN_ABORT_EVENT_PREFIX}${record.boundaryId}`;
           if (!eventStore.hasEventId(abortEventId)) {
             const published = this.deps.publishEvent({
               eventId: abortEventId,
@@ -1019,7 +1068,7 @@ export class InterruptedTurnRecovery {
               turnId: providerTurnId,
               createdAt: now,
               method: 'turn.aborted',
-              reason: pass.reason,
+              reason,
               // Carries the marker `TurnAbortedEvent.recoveryTerminal`
               // documents: the boundary-retirement machinery must NOT treat
               // this abort as the turn's own terminal fact (which would
@@ -1064,7 +1113,7 @@ export class InterruptedTurnRecovery {
             sessionId: record.threadId,
             from: 'running',
             to: 'awaiting-approval',
-            reason: pass.reason,
+            reason,
             sessionState: 'needs_input',
             transitionReason: 'runtime_exit',
             transitionSource: 'system_recovery',
@@ -1105,7 +1154,7 @@ export class InterruptedTurnRecovery {
               parts: [
                 {
                   type: 'text',
-                  text: `[SYSTEM_EVENT] [TURN_INTERRUPTED] ${pass.reason}`,
+                  text: `[SYSTEM_EVENT] [TURN_INTERRUPTED] ${reason}`,
                 },
               ],
               metadata: { interruptedTurnBoundaryId: record.boundaryId },

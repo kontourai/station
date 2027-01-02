@@ -164,7 +164,11 @@ describe('OrchestrationService', () => {
         source,
         '\n  async shutdown(): Promise<void> {',
       );
-      const set = body.indexOf('.retiringAdapters()');
+      // Shutdown also reads the set earlier, to tell every adapter that it is
+      // about to end. The read that belongs to the drain is this one.
+      const set = body.indexOf(
+        'const retiringAdapters = this.adapterRetirement.retiringAdapters();',
+      );
       const drain = body.indexOf('.shutdownRetirementTasks()');
       expect(set).toBeGreaterThanOrEqual(0);
       expect(drain).toBeGreaterThan(set);
@@ -201,5 +205,55 @@ describe('OrchestrationService', () => {
         1,
       );
     });
+  });
+
+  /**
+   * A Session gets its number in one place, `startSessionInternal`, where
+   * `assertNumberIsTheirs` asks whose stored chat goes by it. The other starts
+   * below give none: they bring back a Session on record, or are Station's own
+   * work under a number it makes. A new start belongs in that one place.
+   */
+  test('an engine is started for a new Session in one place', () => {
+    const starts: Record<string, number> = {};
+    for (const entry of readdirSync('src-server', {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      const path = join(entry.parentPath, entry.name).replaceAll('\\', '/');
+      if (
+        !entry.isFile() ||
+        !/\.ts$/.test(path) ||
+        /\.(?:test|spec)\.ts$|__tests__|__test-utils__/.test(path)
+      )
+        continue;
+      const code = readFileSync(path, 'utf8').replace(
+        /^\s*(?:\*|\/\/).*$/gm,
+        '',
+      );
+      const count = code.match(
+        /\b(?!deps\b)\w+\??\.startSession\??\.?\(/g,
+      )?.length;
+      if (count) starts[path] = count;
+    }
+    expect(starts).toEqual({
+      // An adapter's own inside: what it wraps, and what it is built from.
+      'src-server/providers/adapters/bedrock-adapter.ts': 1,
+      'src-server/providers/adapters/opencode-adapter.ts': 1,
+      // `factory-<run>`: Station's own number.
+      'src-server/services/orchestration/open-factory-session.ts': 1,
+      // The one place, and another account's engine for a running Session.
+      'src-server/services/orchestration/orchestration-service.ts': 2,
+      // Sessions on record, after a restart.
+      'src-server/services/orchestration/orchestration-session-state.ts': 2,
+    });
+    const service = readFileSync(
+      'src-server/services/orchestration/orchestration-service.ts',
+      'utf8',
+    );
+    const asked = service.indexOf('await this.assertNumberIsTheirs(');
+    expect(asked).toBeGreaterThan(0);
+    expect(service.indexOf('adapter.startSession(input)')).toBeGreaterThan(
+      asked,
+    );
   });
 });

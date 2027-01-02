@@ -42,13 +42,14 @@
 .menu-row.station-switcher__row {
   padding-block: var(--k-space-2);
 }
-/* Station notices read in the caution ink, as the chip's "!" does. The ink is
-   the status pill's recipe (the caution tone pulled toward the text colour, so
-   it holds contrast in both themes). Compound: `.menu-row` (index.css) sets
-   colour at equal weight. */
+/* The label stays in caution ink. The triangle matches the Station button. */
 .menu-row.station-switcher__notices {
   color: color-mix(in srgb, var(--k-caution) 45%, var(--k-text));
 }
+.station-switcher__notices .app-toolbar__conn-notice {
+  font-size: var(--st-prose);
+}
+
 /* A switch under way: the rows hold still and read as unavailable. */
 .menu-row.station-switcher__row[aria-disabled="true"] {
   color: var(--k-text-faint);

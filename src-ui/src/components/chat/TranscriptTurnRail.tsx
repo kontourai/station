@@ -23,6 +23,7 @@ const RAIL_MIN_COLUMN_WIDTH_PX = 560;
 const RAIL_MIN_TRANSCRIPT_HEIGHT_PX = 200;
 
 const MARKER_TEXT: Record<TranscriptTurnMarker, string> = {
+  unknown: 'Outcome unknown',
   failed: 'Ended with an error',
   subagent: 'Started a sub-agent',
 };
@@ -58,7 +59,7 @@ export function useTranscriptTurnViewport({
   landmarks: readonly TranscriptTurnLandmark[];
   rowIndexById: ReadonlyMap<string, number>;
   rowCount: number;
-}): TranscriptTurnViewport {
+}): TranscriptTurnViewport & { onRangeChange: () => void } {
   const [viewport, setViewport] = useState<TranscriptTurnViewport>({
     activeTurn: Math.max(0, landmarks.length - 1),
     activeStartVisible: true,
@@ -145,17 +146,17 @@ export function useTranscriptTurnViewport({
         : { activeTurn, activeStartVisible, latestPromptBelowViewport },
     );
   };
+  const frame = useRef<number | undefined>(undefined);
+  const schedule = useCallback(() => {
+    if (!enabled || frame.current !== undefined) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = undefined;
+      measureRef.current();
+    });
+  }, [enabled]);
   useEffect(() => {
     const element = scrollElement.current;
     if (!enabled || !element) return;
-    let frame: number | undefined;
-    const schedule = () => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        measureRef.current();
-      });
-    };
     element.addEventListener('scroll', schedule, { passive: true });
     const resize =
       typeof ResizeObserver === 'undefined'
@@ -166,16 +167,17 @@ export function useTranscriptTurnViewport({
     return () => {
       element.removeEventListener('scroll', schedule);
       resize?.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      frame.current = undefined;
     };
-  }, [enabled, scrollElement]);
+  }, [enabled, scrollElement, schedule]);
   // Rows arriving or the rail mounting move the map without any scroll.
   useLayoutEffect(() => {
     void landmarks;
     void rowCount;
     if (enabled) measureRef.current();
   }, [enabled, landmarks, rowCount]);
-  return viewport;
+  return { ...viewport, onRangeChange: schedule };
 }
 
 /** The previous/next turn a step from the reader's position lands on. */
@@ -245,6 +247,92 @@ export function turnLabel(
   const marker = landmark.marker ? ` (${MARKER_TEXT[landmark.marker]})` : '';
   return `${turnPosition(index, count, olderHistory)}: ${landmark.prompt}${marker}`;
 }
+
+// Moving the pointer changes the preview on every turn. Only a preview
+// describing the focused button needs to update the tick list.
+const TurnTicks = memo(function TurnTicks({
+  landmarks,
+  rowCount,
+  activeTurn,
+  olderHistory,
+  railRef,
+  onJump,
+  tabStop,
+  describedTurn,
+  previewId,
+}: Pick<
+  TranscriptTurnRailProps,
+  | 'landmarks'
+  | 'rowCount'
+  | 'activeTurn'
+  | 'olderHistory'
+  | 'railRef'
+  | 'onJump'
+> & {
+  tabStop: number;
+  describedTurn: number | undefined;
+  previewId: string;
+}) {
+  const focusTurn = (turn: number) => {
+    const target = Math.min(landmarks.length - 1, Math.max(0, turn));
+    railRef.current
+      ?.querySelector<HTMLElement>(`[data-turn-index="${target}"]`)
+      ?.focus();
+    onJump(target);
+  };
+  const onTickKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    turn: number,
+  ) => {
+    const step: Record<string, number> = {
+      ArrowUp: turn - 1,
+      ArrowLeft: turn - 1,
+      ArrowDown: turn + 1,
+      ArrowRight: turn + 1,
+      Home: 0,
+      End: landmarks.length - 1,
+    };
+    const target = step[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    focusTurn(target);
+  };
+
+  return (
+    <ol className="transcript-turn-rail__ticks">
+      {landmarks.map((landmark, index) => (
+        <li
+          key={landmark.turnId ?? landmark.rowId}
+          className="transcript-turn-rail__item"
+          style={{ top: `${(landmark.rowIndex / rowCount) * 100}%` }}
+        >
+          <button
+            type="button"
+            className="transcript-turn-rail__tick"
+            data-turn-index={index}
+            data-turn-id={landmark.turnId}
+            data-marker={landmark.marker}
+            tabIndex={index === tabStop ? 0 : -1}
+            aria-current={index === activeTurn ? 'location' : undefined}
+            aria-label={turnLabel(
+              landmark,
+              index,
+              landmarks.length,
+              olderHistory,
+            )}
+            aria-describedby={describedTurn === index ? previewId : undefined}
+            onKeyDown={(event) => onTickKeyDown(event, index)}
+            // Pointer presses are handled by the rail (they also drag);
+            // this is the keyboard's Enter and Space.
+            onClick={(event) => {
+              if (event.detail === 0) onJump(index);
+            }}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+});
 
 /**
  * A slim gutter beside the live transcript: one tick per user turn, placed by
@@ -360,31 +448,6 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   };
 
-  const focusTurn = (turn: number) => {
-    const target = Math.min(landmarks.length - 1, Math.max(0, turn));
-    railRef.current
-      ?.querySelector<HTMLElement>(`[data-turn-index="${target}"]`)
-      ?.focus();
-    onJump(target);
-  };
-  const onTickKeyDown = (
-    event: ReactKeyboardEvent<HTMLButtonElement>,
-    turn: number,
-  ) => {
-    const step: Record<string, number> = {
-      ArrowUp: turn - 1,
-      ArrowLeft: turn - 1,
-      ArrowDown: turn + 1,
-      ArrowRight: turn + 1,
-      Home: 0,
-      End: landmarks.length - 1,
-    };
-    const target = step[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    focusTurn(target);
-  };
-
   // Escape dismisses the preview where it stands (WCAG 1.4.13); pointing at
   // or focusing another turn, or leaving the rail, shows previews again.
   const [dismissed, setDismissed] = useState<number>();
@@ -474,40 +537,17 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
         }}
       >
         <div className="transcript-turn-rail__band" aria-hidden="true" />
-        <ol className="transcript-turn-rail__ticks">
-          {landmarks.map((landmark, index) => (
-            <li
-              key={landmark.turnId ?? landmark.rowId}
-              className="transcript-turn-rail__item"
-              style={{ top: `${(landmark.rowIndex / rowCount) * 100}%` }}
-            >
-              <button
-                type="button"
-                className="transcript-turn-rail__tick"
-                data-turn-index={index}
-                data-turn-id={landmark.turnId}
-                data-marker={landmark.marker}
-                tabIndex={index === tabStop ? 0 : -1}
-                aria-current={index === activeTurn ? 'location' : undefined}
-                aria-label={turnLabel(
-                  landmark,
-                  index,
-                  landmarks.length,
-                  olderHistory,
-                )}
-                aria-describedby={
-                  focused === index && preview === index ? previewId : undefined
-                }
-                onKeyDown={(event) => onTickKeyDown(event, index)}
-                // Pointer presses are handled by the rail (they also drag);
-                // this is the keyboard's Enter and Space.
-                onClick={(event) => {
-                  if (event.detail === 0) onJump(index);
-                }}
-              />
-            </li>
-          ))}
-        </ol>
+        <TurnTicks
+          landmarks={landmarks}
+          rowCount={rowCount}
+          activeTurn={activeTurn}
+          olderHistory={olderHistory}
+          railRef={railRef}
+          onJump={onJump}
+          tabStop={tabStop}
+          describedTurn={focused === preview ? preview : undefined}
+          previewId={previewId}
+        />
         {previewed && preview !== undefined && (
           <div
             className="transcript-turn-rail__preview"

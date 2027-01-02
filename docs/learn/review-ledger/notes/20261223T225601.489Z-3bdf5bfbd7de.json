@@ -1,0 +1,7 @@
+{
+  "revision": "90de478d148815dd814865d171870c43800a03b3",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"It cites the session API page for how large event content is read. The change there is one sentence on where a refused composer send returns its text; nothing about event content changed.","inputs":["docs/design/event-content-spill.md","docs/reference/session-api.md"]}
+  ]
+}

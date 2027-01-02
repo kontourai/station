@@ -45,3 +45,35 @@ export async function stageStoredInstruction(page: Page) {
     },
   );
 }
+
+/** Waits until a reload would restore this browser's last provenance read. */
+export async function waitForSavedProvenance(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const name = 'station-query-cache';
+        const databases = await indexedDB.databases();
+        if (!databases.some((database) => database.name === name)) return false;
+        return new Promise<boolean>((resolve, reject) => {
+          const open = indexedDB.open(name);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const read = open.result
+              .transaction('cache')
+              .objectStore('cache')
+              .getAll();
+            read.onerror = () => reject(read.error);
+            read.onsuccess = () => {
+              open.result.close();
+              resolve(
+                read.result.some((snapshot) =>
+                  String(snapshot).includes('["config","provenance",null]'),
+                ),
+              );
+            };
+          };
+        });
+      }),
+    )
+    .toBe(true);
+}

@@ -12,23 +12,23 @@ export function ConfirmWithPasskey({
   stationName,
   reviewUrl,
   asksForNumber,
-  onCancel,
+  onClose,
 }: {
   stationName: string;
   /** Already checked against the Station's own consent origin. */
   reviewUrl: string;
   asksForNumber?: string;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
   return (
     <Dialog
       title="Confirm it’s you"
-      closeLabel="Cancel confirmation"
+      closeLabel="Close confirmation"
       overlayClassName="responsive-sheet"
-      onClose={onCancel}
+      onClose={onClose}
       footer={
         <>
-          <Button onClick={onCancel}>Cancel</Button>
+          <Button onClick={onClose}>Close</Button>
           <Button
             variant="primary"
             onClick={() => window.open(reviewUrl, '_blank', 'noopener')}
@@ -39,9 +39,10 @@ export function ConfirmWithPasskey({
       }
     >
       <p>
-        {stationName} opens a page where you{' '}
-        {asksForNumber ? <>type the number {asksForNumber} shows and </> : null}
-        confirm with your passkey. Nothing is applied until you do.
+        {asksForNumber
+          ? `${stationName} opens a page. Type the number shown on ${asksForNumber}, then confirm with your passkey.`
+          : `${stationName} opens a page where you confirm with your passkey.`}{' '}
+        To cancel, choose Cancel on that page.
       </p>
       <p role="status" className="station-passkey__status">
         Waiting for your confirmation…

@@ -5,11 +5,11 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
+import { rmDirSyncRetrying } from '../../packages/shared/src/fs-windows-compat.ts';
 import { execFileSyncBounded } from './bounded-capture.mjs';
 import { sanitizedGitEnvironment } from './git-environment.mjs';
 
@@ -565,7 +565,7 @@ function removeWorktree(repoRoot, path, runGitRemove = gitWorktreeRemove) {
   if (stillRegistered || !existsSync(path))
     throw new Error((result.stderr || `git exited ${result.status}`).trim());
   makeDirectoriesWritable(path);
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+  rmDirSyncRetrying(path, { maxRetries: 3, retryDelay: 100 });
 }
 
 /**

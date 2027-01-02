@@ -1,0 +1,7 @@
+{
+  "revision": "271f5c07e10f255f5c7b3d135baff29a5d1b927f",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the browser journey against the guide. The radio control accepts the decision, and the Session history assertions target the original completion and the subsequent stopped turn separately. The guide describes the same surfaces and stand-in limits.","inputs":["docs/guides/distribution-profiles.md","tests/minimal-host.spec.ts"]}
+  ]
+}

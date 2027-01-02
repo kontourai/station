@@ -55,6 +55,7 @@ function Fixture() {
       { style: { flex: 1, minHeight: 0 }, 'aria-label': 'Production pane' },
       pane === 'browser'
         ? createElement(BrowserPane, {
+            paneKey: 'capture',
             projectSlug: 'alpha',
             target: {
               kind: 'session',

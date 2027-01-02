@@ -5,22 +5,25 @@ import {
   type CanonicalModelIdentityReference,
   describeConnectionInventoryFailures,
 } from '@kontourai/station-contracts/model-inventory';
-import type {
-  AgentConnectionView,
-  ConnectionConfig,
-  ConnectionPreSaveCheck,
-  ConnectionReadinessEvidence,
-  ModelConnectionConfig,
-  ModelOption,
-  ProviderApiFormat,
-  ProviderFormatAnswer,
+import {
+  type AgentConnectionView,
+  type ConnectionConfig,
+  type ConnectionPreSaveCheck,
+  type ConnectionReadinessEvidence,
+  engineAsksForSignIn,
+  type ModelConnectionConfig,
+  type ModelOption,
+  type ProviderApiFormat,
+  type ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
   captureConnectionReadTarget,
+  captureConnectionWriteScope,
   connectionQueryKey,
+  connectionReadTargetKey,
 } from '../connection-read-target';
 import {
   type MutationOptions,
@@ -147,6 +150,16 @@ export function useConnectionsQuery(config?: QueryConfig<ConnectionConfig[]>) {
   );
 }
 
+/**
+ * `agents:changed` says when an engine or provider has answered. One that
+ * answers before this page listens is found by looking again; each is asked for
+ * twelve seconds at most, so this ends by itself.
+ */
+const recheckWhileAsked = (
+  rows: readonly Pick<ConnectionConfig, 'readiness'>[] | undefined,
+): number | false =>
+  rows?.some(({ readiness }) => readiness === 'checking') ? 5_000 : false;
+
 export function useModelConnectionsQuery(
   config?: QueryConfig<ModelConnectionConfig[]>,
 ) {
@@ -164,7 +177,10 @@ export function useModelConnectionsQuery(
         'model',
       );
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: recheckWhileAsked,
+    },
   );
 }
 
@@ -378,6 +394,10 @@ export function useModelPickerCatalogQuery(
         ...(Array.isArray(connection.config.modelOptions)
           ? { modelOptions: safeModelOptions(connection.config.modelOptions) }
           : {}),
+        // What `connectionMayTryAgain` reads, so a picker offers it.
+        ...(connection.config.signInRefused === true
+          ? { signInRefused: true }
+          : {}),
       });
       const baseProjection = (connection: ConnectionConfig) => ({
         id: connection.id,
@@ -389,6 +409,7 @@ export function useModelPickerCatalogQuery(
           (capability) => typeof capability === 'string',
         ),
         status: connection.status,
+        ...(connection.readiness ? { readiness: connection.readiness } : {}),
         prerequisites: [],
         config: safeConfig(connection),
       });
@@ -400,6 +421,13 @@ export function useModelPickerCatalogQuery(
             ...baseProjection(connection),
             id: connection.id,
             kind: 'agent' as const,
+            config: {
+              ...safeConfig(connection),
+              ...(engineAsksForSignIn(connection) &&
+              connection.config.signInRefused !== true
+                ? { signInNeeded: true }
+                : {}),
+            },
             setup: {
               state: connection.setup.state,
               detected: connection.setup.detected,
@@ -456,7 +484,14 @@ export function useModelPickerCatalogQuery(
         excluded,
       };
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: (catalog) =>
+        recheckWhileAsked([
+          ...(catalog?.agentConnections ?? []),
+          ...(catalog?.modelConnections ?? []),
+        ]),
+    },
   );
 }
 
@@ -477,7 +512,10 @@ export function useEngineConnectionsQuery(
         'engine',
       );
     },
-    config,
+    {
+      ...config,
+      refetchIntervalForData: recheckWhileAsked,
+    },
   );
 }
 
@@ -661,12 +699,7 @@ export function useSaveModelConnectionMutation(
       return result.data as ModelConnectionConfig;
     },
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-      queryClient.invalidateQueries({
-        queryKey: ['connections', 'model-inventory'],
-      });
+      invalidateModelLists(queryClient);
       queryClient.invalidateQueries({ queryKey: ['connections', data.id] });
       options?.onSuccess?.(data, variables);
     },
@@ -681,16 +714,22 @@ export function useSaveModelConnectionMutation(
 }
 
 export function useSaveAgentConnectionMutation(
-  options?: MutationOptions<AgentConnectionView, AgentConnectionMutationInput>,
+  options?: MutationOptions<
+    AgentConnectionView,
+    AgentConnectionMutationInput
+  > & { requestScope?: ApiRequestScope },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-save', requestScope],
     mutationFn: async ({ connection }: AgentConnectionMutationInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
         {
           method: 'PUT',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(connection),
         },
@@ -729,16 +768,25 @@ function deleteWasRefused(error: unknown): boolean {
   return error instanceof StationHttpError && error.persisted === false;
 }
 
+/** The lists that depend on which model connections there are, and work. */
+function invalidateModelLists(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const queryKey of [
+    ['connections'],
+    ['connections', 'models'],
+    ['connections', 'runtimes'],
+    ['connections', 'model-inventory'],
+    // Bedrock's own two lists.
+    ['model-catalog'],
+    ['modelCapabilities'],
+  ])
+    queryClient.invalidateQueries({ queryKey });
+}
+
 function invalidateAfterModelDelete(
   queryClient: ReturnType<typeof useQueryClient>,
   id: string,
 ) {
-  queryClient.invalidateQueries({ queryKey: ['connections'] });
-  queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-  queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-  queryClient.invalidateQueries({
-    queryKey: ['connections', 'model-inventory'],
-  });
+  invalidateModelLists(queryClient);
   queryClient.removeQueries({ queryKey: ['connections', id] });
 }
 
@@ -779,15 +827,19 @@ export function useDeleteModelConnectionMutation(
 }
 
 export function useDeleteAgentConnectionMutation(
-  options?: MutationOptions<void, EngineConnectionId>,
+  options?: MutationOptions<void, EngineConnectionId> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-remove', requestScope],
     mutationFn: async (id: EngineConnectionId) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}`,
-        { method: 'DELETE' },
+        { method: 'DELETE', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -828,12 +880,7 @@ export function useTestModelConnectionMutation(
       return result.data as ConnectionTestResult;
     },
     onSuccess: (data, id) => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-      queryClient.invalidateQueries({
-        queryKey: ['connections', 'model-inventory'],
-      });
+      invalidateModelLists(queryClient);
       queryClient.invalidateQueries({ queryKey: ['connections', id] });
       options?.onSuccess?.(data, id);
     },
@@ -1037,15 +1084,19 @@ export function useCheckProviderFormatsMutation(
 }
 
 export function useTestAgentConnectionMutation(
-  options?: MutationOptions<ConnectionTestResult, EngineConnectionId>,
+  options?: MutationOptions<ConnectionTestResult, EngineConnectionId> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-check', requestScope],
     mutationFn: async (id: EngineConnectionId) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/test`,
-        { method: 'POST' },
+        { method: 'POST', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1079,16 +1130,23 @@ export interface AgentConnectionSmokeInput {
 
 function useSmokeConnectionMutation<
   TInput extends ModelConnectionSmokeInput | AgentConnectionSmokeInput,
->(options?: MutationOptions<ConnectionReadinessEvidence, TInput>) {
+>(
+  options?: MutationOptions<ConnectionReadinessEvidence, TInput> & {
+    requestScope?: ApiRequestScope;
+  },
+) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
 
   return useMutation({
+    mutationKey: ['connection-smoke', requestScope],
     mutationFn: async ({ id, confirmed, timeoutMs }: TInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/smoke`,
         {
           method: 'POST',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed, timeoutMs }),
         },
@@ -1129,7 +1187,7 @@ export function useSmokeAgentConnectionMutation(
   options?: MutationOptions<
     ConnectionReadinessEvidence,
     AgentConnectionSmokeInput
-  >,
+  > & { requestScope?: ApiRequestScope },
 ) {
   return useSmokeConnectionMutation(options);
 }
@@ -1274,13 +1332,22 @@ export function useEnrolmentQuery(
   profileRef: string | undefined,
   config?: QueryConfig<EnrolmentStatus | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['connections', 'agent', connectionId ?? '', 'enrolment', profileRef ?? ''],
-    async () => {
+    [
+      'connections',
+      'agent',
+      connectionId ?? '',
+      'enrolment',
+      profileRef ?? '',
+      ...connectionReadTargetKey(target),
+    ],
+    async (signal) => {
       if (!connectionId || !profileRef) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(connectionId)}/enrolment/${encodeURIComponent(profileRef)}`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1307,13 +1374,21 @@ export function useAppHomeProfileQuery(
   id: string | undefined,
   config?: QueryConfig<AppHomeProfileStatus | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['connections', 'agent', id ?? '', 'app-home'],
-    async () => {
+    [
+      'connections',
+      'agent',
+      id ?? '',
+      'app-home',
+      ...connectionReadTargetKey(target),
+    ],
+    async (signal) => {
       if (!id) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/app-home`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1366,13 +1441,21 @@ export function useCredentialUsageQuery(
   id: string | undefined,
   config?: QueryConfig<CredentialUsageEntry[] | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['connections', 'agent', id ?? '', 'credential-usage'],
-    async () => {
+    [
+      'connections',
+      'agent',
+      id ?? '',
+      'credential-usage',
+      ...connectionReadTargetKey(target),
+    ],
+    async (signal) => {
       if (!id) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-usage`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1417,20 +1500,22 @@ export function useImportAppHomeSnapshotMutation(
   options?: MutationOptions<
     ImportAppHomeSnapshotResult,
     ImportAppHomeSnapshotInput
-  >,
+  > & { requestScope?: ApiRequestScope },
 ) {
   const queryClient = useQueryClient();
-
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['app-home-import', requestScope],
     mutationFn: async ({
       id,
       includeCredentials,
     }: ImportAppHomeSnapshotInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/app-home/import`,
         {
           method: 'POST',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             includeCredentials: includeCredentials === true,
@@ -1469,16 +1554,19 @@ export interface ClearAppHomeProfileResult {
  * silently ignores it).
  */
 export function useClearAppHomeProfileMutation(
-  options?: MutationOptions<ClearAppHomeProfileResult, string>,
+  options?: MutationOptions<ClearAppHomeProfileResult, string> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
-
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['app-home-clear', requestScope],
     mutationFn: async (id: string) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/app-home`,
-        { method: 'DELETE' },
+        { method: 'DELETE', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1502,6 +1590,7 @@ export function useClearAppHomeProfileMutation(
 
 import { apiErrorMessage } from '../api-core';
 import {
+  type ApiRequestScope,
   authenticatedFetch,
   mutateJson,
   readJsonBody,

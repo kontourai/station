@@ -1,0 +1,7 @@
+{
+  "revision": "f7d87469e3e22c6a90d10efb9f501b4c2b8a81c4",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the guide against the read-only change. Create library still needs confirmed source management and no writable library. Empty reads are now reported to read-only viewers too, as the guide says.","inputs":["src-ui/src/views/project-settings/ProjectKnowledgeSources.tsx"]}
+  ]
+}

@@ -3,15 +3,20 @@ import type {
   BoardWidget,
 } from '@kontourai/station-contracts/board';
 import { useBoardQuery } from '@kontourai/station-sdk';
-import { lazy, Suspense } from 'react';
 import { PublishedHtmlReply } from '../components/chat/PublishedHtmlReply';
 import { UIBlockRenderer } from '../components/chat/UIBlockRenderer';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import './BoardView.css';
 
-const RecordedMcpAppPreview = lazy(() =>
-  import('../components/chat/TranscriptMCPApp').then(
-    ({ RecordedMcpAppPreview }) => ({ default: RecordedMcpAppPreview }),
+const RecordedMcpAppPreview = latePart(
+  () =>
+    import('../components/chat/TranscriptMCPApp').then(
+      ({ RecordedMcpAppPreview }) => ({ default: RecordedMcpAppPreview }),
+    ),
+  inItsPlace(
+    'the app preview',
+    <SkeletonBlock label="Loading MCP App preview" />,
   ),
 );
 
@@ -94,16 +99,10 @@ export function BoardView({ reference }: BoardViewProps) {
                           mode="board"
                         />
                       ) : widget.mcpAppPreview ? (
-                        <Suspense
-                          fallback={
-                            <SkeletonBlock label="Loading MCP App preview" />
-                          }
-                        >
-                          <RecordedMcpAppPreview
-                            source={widget.mcpAppPreview}
-                            mode="board"
-                          />
-                        </Suspense>
+                        <RecordedMcpAppPreview
+                          source={widget.mcpAppPreview}
+                          mode="board"
+                        />
                       ) : (
                         <UIBlockRenderer block={widget.block} />
                       )}

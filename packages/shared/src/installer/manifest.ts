@@ -57,6 +57,10 @@ export type VerifyInstallManifestOptions = {
   testKeyPem?: string;
 };
 
+const REPOSITORY_URL = 'https://github.com/kontourai/station';
+export const RELEASES_PAGE = `${REPOSITORY_URL}/releases`;
+const INSTALL_GUIDE_URL = `${REPOSITORY_URL}#one-command-server-install`;
+
 /** Verifies a parsed manifest envelope against `keys`, or throws a ManifestRefusal. */
 export function verifyInstallManifest(
   envelope: unknown,
@@ -118,23 +122,25 @@ export function verifyInstallManifest(
 }
 
 /** install.sh's one-line summary of each verifier exit code. */
-export function manifestFailureSummary(code: number, target: string): string {
+export function manifestFailureSummary(
+  code: number,
+  target: string,
+  channel: string,
+): string {
+  const again = `run this command again, and report it at ${REPOSITORY_URL}`;
   switch (code) {
     case 2:
-      return 'public ecosystem manifest is signed by a key this installer does not pin';
+      return `this release is signed with a key this installer does not know, so nothing was installed; get the current installer with the command at ${INSTALL_GUIDE_URL}`;
     case 3:
-      return 'public ecosystem manifest signing key is not authorized for the manifest channel';
     case 4:
-      return 'public ecosystem manifest signature did not verify';
-    case 5:
-      return 'public ecosystem manifest artifact URL is not in canonical form';
+      return `the release's signature is not valid, so nothing was installed; ${again}/security if it repeats`;
     case 6:
-      return `public ecosystem manifest publishes no server archive for this host (${target})`;
+      return `this release has no download for this computer (${target}), so nothing was installed; ${RELEASES_PAGE} lists what each release offers`;
     case 7:
-      return 'the release needs a newer installer: its launcher protocol is not one this installer writes';
+      return `this release needs a newer installer, so nothing was installed; get it with the command at ${INSTALL_GUIDE_URL}`;
     case 8:
-      return 'requested channel does not match public ecosystem manifest';
+      return `the release offered is not a ${channel} release, so nothing was installed; ${again}/issues if it repeats`;
     default:
-      return 'public ecosystem manifest is invalid';
+      return `the release's signed manifest is damaged, so nothing was installed; ${again}/issues if it repeats`;
   }
 }

@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')).render(
           items={items} workFacts={workFacts} now={now}
           activeChatSessionId="review" openChatSessionIds={['review']}
           onFocusChat={noop} onOpenConversation={noop} onOpenSession={noop}
-          onCloseChat={noop} onOpenHistory={noop} onNewChat={noop}
+          onCloseChat={noop} onNewChat={noop}
           sync={{failed: false, pending: false, updating: false}}
         />
         <article className="chat-dock__conversation-surface">Current reader</article>
@@ -98,12 +98,12 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     });
     const list = page.getByRole('complementary', { name: 'Chats' });
     const search = list.getByRole('searchbox', { name: 'Search chats' });
-    for (const name of ['New chat', 'Row details']) {
+    for (const name of ['New chat', 'Filter chats']) {
       const action = list.getByRole('button', { name, exact: true });
       await action.click({ trial: true });
       const box = await action.boundingBox();
-      expect(box!.width, name).toBeGreaterThanOrEqual(44);
-      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+      expect(box!.width, name).toBeGreaterThanOrEqual(32);
+      expect(box!.height, name).toBeGreaterThanOrEqual(32);
     }
     await expectBrowser(search).toHaveAttribute('placeholder', 'Search chats');
     const space = await search.evaluate((input: HTMLInputElement) => {
@@ -123,7 +123,10 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     await expectBrowser(
       list.getByText('No chats match “no-such-chat”'),
     ).toBeVisible();
-    await list.getByRole('button', { name: 'Clear search' }).click();
+    await list
+      .locator('.chat-list-bar')
+      .getByRole('button', { name: 'Clear search' })
+      .click();
     await expectBrowser(search).toHaveValue('');
     await search.fill('Review the change');
     await expectBrowser(
@@ -132,6 +135,93 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     await expectBrowser(
       list.getByText('Active run', { exact: true }),
     ).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the open chat stays in sight when a panel takes height, until somebody scrolls it away', async () => {
+  const many = fixture
+    .replace(
+      "createRoot(document.getElementById('root')).render(",
+      "const root = createRoot(document.getElementById('root')); window.items = items; window.draw = () => root.render(",
+    )
+    .replace('items={items}', 'items={[...items]}')
+    .replace(/$/, 'window.draw();')
+    .replace(
+      'const activity =',
+      `items[0].updatedAt = now - 1_200_000;
+for (let i = 1; i <= 9; i += 1)
+  items.push({ ...items[0], id: 'other-' + i, chatSessionId: 'other-' + i, title: 'Other chat ' + i, updatedAt: now - i * 60_000 });
+items.push(items.shift());
+const activity =`,
+    );
+  expect(many).not.toBe(fixture);
+  const { browser, page, errors } = await scrollBrowserFixture(many, [], {
+    viewport: { width: 1224, height: 1000 },
+  });
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    await page.addStyleTag({
+      content: '#root, .chat-dock__workspace { block-size: 100dvh; }',
+    });
+    const row = page.locator('.inbox-row__open[aria-current=true]');
+    await row.getByText('Review the change').waitFor();
+    /** How far the row stands out of the list, above or below. */
+    const outside = () =>
+      row.evaluate((button) => {
+        const list = button
+          .closest('.chat-dock-inbox__scroll')!
+          .getBoundingClientRect();
+        const { top, bottom } = button.parentElement!.getBoundingClientRect();
+        return Math.max(0, list.top - top, bottom - list.bottom);
+      });
+    await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
+    // A panel opens below.
+    await page.setViewportSize({ width: 1224, height: 560 });
+    await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
+    const list = page.locator('.chat-dock-inbox__scroll');
+    expect(
+      await list.evaluate((node) => node.scrollTop),
+      'the row is below the fold here',
+    ).toBeGreaterThan(0);
+
+    // It starts to work and moves up to Working. While somebody is in the
+    // list, the list waits until they leave.
+    await list.hover();
+    await page.evaluate(() => {
+      const shown = window as unknown as {
+        items: { id: string; lifecycleLabel: string }[];
+        draw(): void;
+      };
+      shown.items.find(({ id }) => id === 'review')!.lifecycleLabel = 'Running';
+      shown.draw();
+    });
+    // More than a row: out of sight, not off by an edge.
+    await expectBrowser.poll(outside).toBeGreaterThan(100);
+    await page.waitForTimeout(300);
+    expect(await outside()).toBeGreaterThan(100);
+    await page.getByRole('article').hover();
+    await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
+
+    // Scrolled away on purpose, it stays away.
+    await list.hover();
+    await page.mouse.wheel(0, 5000);
+    await expectBrowser.poll(outside).toBeGreaterThan(1);
+    const away = await list.evaluate((node) => node.scrollTop);
+    await page.getByRole('article').hover();
+    await page.setViewportSize({ width: 1224, height: 520 });
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => setTimeout(done, 50)),
+        ),
+    );
+    expect(await list.evaluate((node) => node.scrollTop)).toBe(away);
+    expect(await outside()).toBeGreaterThan(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -229,11 +319,14 @@ test('the 340px Chats column answers its own approval beside the current reader'
       content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
     });
     const list = page.getByRole('complementary', { name: 'Chats' });
-    const allow = list.getByRole('button', { name: 'Allow once', exact: true });
+    // #6710: an answerable approval folds its row to one line; Review
+    // unfolds the decision in place.
     const review = list.getByRole('button', { name: 'Review', exact: true });
+    const allow = list.getByRole('button', { name: 'Allow once', exact: true });
     await expectBrowser(review).toHaveAttribute('aria-expanded', 'false');
     await expectBrowser(allow).toHaveCount(0);
     await review.click();
+    await expectBrowser(review).toHaveAttribute('aria-expanded', 'true');
     await expectBrowser(allow).toBeEnabled();
     expect(writes).toEqual([]);
     const bounds = await list.boundingBox();
@@ -264,7 +357,7 @@ test('the 340px Chats column answers its own approval beside the current reader'
   }
 });
 
-test('only the quiet duration in a Chats row uses the caution color', async () => {
+test('a quiet run’s duration in a Chats row is neutral, never the colour of what needs the person', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
     viewport: { width: 1224, height: 900 },
   });
@@ -274,8 +367,8 @@ test('only the quiet duration in a Chats row uses the caution color', async () =
     });
     const quiet = page
       .getByRole('button', { name: /Quiet run/ })
-      .locator('.work-run-duration__quiet')
-      .filter({ hasText: 'quiet 7m' });
+      .locator('.inbox-row__elapsed.chat-row__quiet')
+      .filter({ hasText: '7m' });
     const active = page
       .getByRole('button', { name: /Active run/ })
       .getByText('7m', { exact: true });
@@ -283,19 +376,24 @@ test('only the quiet duration in a Chats row uses the caution color', async () =
     await active.waitFor();
     const readColors = (node: HTMLElement | SVGElement) => {
       const sample = document.createElement('span');
-      sample.style.color = 'var(--k-caution)';
       node.appendChild(sample);
+      const painted = (color: string) => {
+        sample.style.color = color;
+        return getComputedStyle(sample).color;
+      };
       const colors = {
         text: getComputedStyle(node).color,
-        caution: getComputedStyle(sample).color,
+        neutral: painted('var(--k-text-muted)'),
+        amber: [painted('var(--st-warning)'), painted('var(--st-warning-ink)')],
       };
       sample.remove();
       return colors;
     };
     const quietColor = await quiet.evaluate(readColors);
     const activeColor = await active.evaluate(readColors);
-    expect(quietColor.text).toBe(quietColor.caution);
-    expect(activeColor.text).not.toBe(activeColor.caution);
+    expect(quietColor.text).toBe(quietColor.neutral);
+    expect(quietColor.amber).not.toContain(quietColor.text);
+    expect(activeColor.amber).not.toContain(activeColor.text);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

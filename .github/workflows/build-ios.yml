@@ -37,11 +37,13 @@ name: "PR: iOS build"
 # candidate it tested (push run 35781390232 on 0015690b7 repeated merge_group
 # run 35778933116; push 35768638682 repeated 35766058181 for e2c2d2a60), about
 # 20 macOS minutes per merge for no new verdict. That reasoning still holds,
-# so the push run never builds what a merge group built: it builds only when
-# its `before..after` range touches a post-merge (broad) input and NO native
-# one (`--scope ios-post-merge`). That range is the landed candidate's own
-# range, because main is fast-forwarded to it, so "native input present"
-# means "the merge group already built this exact tree". The push has no
+# so the push run never builds what a merge group built. When the merge queue
+# proved this exact commit (scripts/ci-merge-group-verdict.mjs), it builds
+# only if its `before..after` range touches a post-merge (broad) input and NO
+# native one (`--scope ios-post-merge`): a native input means the merge group
+# already built this tree. Without that proof, nothing was built from this
+# tree, so a native input builds as well (`--scope ios`). An unreadable
+# answer counts as no proof. The push has no
 # `paths` filter on purpose: GitHub's path filters see at most 300 changed
 # files and then skip the run, which would silently drop a large landing's
 # post-merge build. The minute-long Linux classifier decides instead.
@@ -51,11 +53,6 @@ name: "PR: iOS build"
 # newer pending build replaces an older pending one (the newer tree contains
 # it), and a running build is never cancelled. A red push run on main opens
 # a tracker through main-health.yml.
-#
-# The acknowledged gap: a commit pushed to main WITHOUT the merge queue gets
-# no pre-landing build, and if its range has a native input the push run
-# also skips it, because it cannot tell that commit from a queue landing the
-# merge group already built. Dispatch this workflow on main to build one.
 #
 # Draft pull requests, and the same-repository release PR the automation app
 # regenerates on every main push, do not build on PR events (see the build
@@ -89,14 +86,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Did the merge queue already build this exact commit? A job of its own, so
+  # the token that reads run data never meets a candidate: it runs only on
+  # main, on landed code.
+  queue-verdict:
+    if: github.event_name == 'push'
+    permissions: { contents: read, actions: read, pull-requests: read, statuses: read }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      verified: ${{ steps.merge-group-verdict.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - id: merge-group-verdict
+        name: Reuse the merge queue verdict for this exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-merge-group-verdict.mjs
+
   classify:
-    if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    # A skipped or failed `queue-verdict` is no proof, and never stops this.
+    needs: queue-verdict
+    if: "!cancelled() && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 8
     outputs:
       relevant: ${{ steps.relevance.outputs.relevant }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -105,6 +135,7 @@ jobs:
       - id: relevance
         name: Classify iOS verification inputs
         env:
+          QUEUE_VERIFIED: ${{ needs.queue-verdict.outputs.verified }}
           BASE_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || '' }}
           HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.sha }}
         run: |
@@ -116,15 +147,17 @@ jobs:
 
           # Candidates are judged by the native scope from their merge base.
           # A main push is judged by the post-merge scope over exactly what it
-          # added; its classifier comes from `before`, the previous main.
+          # added, and by the native scope too unless the merge queue proved
+          # this commit. Its classifier comes from `before`, the previous main.
           # Anything else (dispatch) always builds.
           case "$GITHUB_EVENT_NAME" in
             pull_request_target|merge_group)
-              scope=ios
+              scopes=ios
               mode=candidate
               ;;
             push)
-              scope=ios-post-merge
+              scopes=ios-post-merge
+              [[ "$QUEUE_VERIFIED" == true ]] || scopes='ios-post-merge ios'
               mode=direct
               ;;
             *)
@@ -137,24 +170,30 @@ jobs:
           git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" || \
             fail_closed "base-controlled classifier unavailable"
           output="$RUNNER_TEMP/ios-change-classification"
-          node "$classifier" --scope "$scope" --mode "$mode" \
-            --before "$BASE_SHA" --after "$HEAD_SHA" > "$output" || \
-            fail_closed "classifier execution failed"
-          classification=$(cat "$output")
-          case "$classification" in
-            relevant=true|relevant=false)
-              printf '%s\n' "$classification" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              fail_closed "classifier returned malformed output"
-              ;;
-          esac
+          answer=relevant=false
+          for scope in $scopes; do
+            node "$classifier" --scope "$scope" --mode "$mode" \
+              --before "$BASE_SHA" --after "$HEAD_SHA" > "$output" || \
+              fail_closed "classifier execution failed"
+            classification=$(cat "$output")
+            case "$classification" in
+              relevant=true) answer=relevant=true ;;
+              relevant=false) ;;
+              *)
+                fail_closed "classifier returned malformed output"
+                ;;
+            esac
+          done
+          printf '%s\n' "$answer" >> "$GITHUB_OUTPUT"
 
       - name: Confirm no native iOS inputs
         if: steps.relevance.outputs.relevant == 'false'
         run: echo "Native iOS build not required by the trusted classifier"
 
+  # Only the verdict emits the required name. A cancelled attempt must
+  # never eject a candidate before the queue can request another Mac.
   build-ios-verification:
+    name: iOS build attempt 1
     needs: classify
     # On PR events only, a draft and the automation app's same-repository
     # release PR skip the build (scripts/__tests__/ci-workflow-contract.test.ts
@@ -169,7 +208,7 @@ jobs:
     # an unknown answer builds, as everywhere else in this workflow. It is not
     # `always()`, which would also start a 25-minute build in a run that was
     # cancelled (a superseded PR head, a dropped merge group).
-    if: "!cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true') && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
+    if: "!cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true') && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
     # One running plus one pending post-merge build on main; a newer push
     # replaces the pending one and never cancels the running one. A job whose
     # `if` is false never joins the group. Every other event gets a group of
@@ -177,10 +216,18 @@ jobs:
     concurrency:
       group: ${{ github.event_name == 'push' && 'build-ios-main-post-merge' || format('build-ios-verification-{0}', github.run_id) }}
       cancel-in-progress: false
-    runs-on: macos-26
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-26' || (vars.STATION_CI_RUNNERS == 'blacksmith' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-26' || 'macos-26' }}
     timeout-minutes: 60
-    steps:
+    outputs: &ios_outputs
+      started: ${{ steps.start.outputs.started }}
+    steps: &ios_build
+      - id: start
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
@@ -218,7 +265,9 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes | grep -F 'iOS 26.5'
       - run: brew install xcodegen libimobiledevice cocoapods
-      - run: npm run dependencies:ci && npm run build:native-client
+      # Stage provenance before init. Tauri's beforeBuildCommand builds the
+      # client once, with the final environment and the normal bundle budget.
+      - run: npm run dependencies:ci && test ! -e dist-ui && node scripts/write-native-client-build-manifest.mjs
       # First boot of a fresh hosted simulator took ~3.5 of the smoke's ~9
       # minutes (run 35781390232: receipt start 20:47:48, first XCUITest
       # attempt 20:51:45). `simctl boot` returns before the device is usable,
@@ -246,12 +295,15 @@ jobs:
           cp "$push_info_plist" src-desktop/gen/apple/station_iOS/Info.plist
       - working-directory: src-desktop
         if: github.event_name != 'workflow_dispatch' || !inputs.push_extensions
+        env:
+          STATION_IOS_VERIFY_CLIENT: '1'
         run: rm -rf gen/apple/build && STATION_CLIENT_BUILD_REUSE=1 npx tauri ios build --target aarch64-sim --no-sign --ci --config tauri.conf.json
       - name: Compile unsigned Stable push package
         if: github.event_name == 'workflow_dispatch' && inputs.push_extensions
         working-directory: src-desktop
         env:
           PUSH_EXTENSIONS: ${{ github.event_name == 'workflow_dispatch' && inputs.push_extensions }}
+          STATION_IOS_VERIFY_CLIENT: '1'
         run: |
           node --input-type=module -e 'import { writeFileSync } from "node:fs"; import { mobileCargoConfig } from "../scripts/ios-store-signing-config.mjs"; writeFileSync(process.argv[1], mobileCargoConfig({ liveActivity: process.env.PUSH_EXTENSIONS === "true" }), { mode: 0o600 });' "$RUNNER_TEMP/station-ios-mobile-env.toml"
           rm -rf gen/apple/build
@@ -262,6 +314,8 @@ jobs:
           simulator_app=$(find src-desktop/gen/apple -type d -name '*.app' -print -quit)
           test -n "$simulator_app"
           simulator_app=$(cd "$simulator_app" && pwd -P)
+          app_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$simulator_app/Info.plist")
+          node scripts/ios-client-assets.mjs --verify "$simulator_app/$app_executable"
           if [ '${{ github.event_name == 'workflow_dispatch' && inputs.push_extensions }}' = true ]; then
             for extension in StationAgentActivity StationNotificationService; do
               appex="$simulator_app/PlugIns/$extension.appex"
@@ -270,7 +324,6 @@ jobs:
               test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$appex/Info.plist")" = "io.kontourai.station.$suffix"
             done
             test "$(/usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$simulator_app/Info.plist")" = true
-            app_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$simulator_app/Info.plist")
             xcrun otool -oV "$simulator_app/$app_executable" > "$RUNNER_TEMP/ios-push-plugin-classes.txt"
             grep -Fq '19AgentActivityPlugin' "$RUNNER_TEMP/ios-push-plugin-classes.txt"
           fi
@@ -306,3 +359,158 @@ jobs:
           # 500 MB allowance) and blocked every `fast-checks` run, because an
           # upload failure turns a passing job into an infrastructure error.
           retention-days: 5
+
+  # A job without a runner can be cancelled in the API and abandoned in
+  # needs. Record both signals. Never repeat a job that got a runner.
+  # Pull requests repeat it like the queue: without a queue, a lost Mac there
+  # would otherwise hold a finished head until a person re-runs it.
+  confirm-first:
+    needs: build-ios-verification
+    if: >-
+      always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'pull_request_target') &&
+      needs.build-ios-verification.result != 'success' && needs.build-ios-verification.result != 'failure' &&
+      needs.build-ios-verification.result != 'skipped' && needs.build-ios-verification.outputs.started == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: { actions: read }
+    env:
+      ATTEMPT: iOS build attempt 1
+      RESULT: ${{ needs.build-ios-verification.result }}
+    steps: &confirm_loss
+      - name: Require one cancelled Mac job with no runner or steps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s needs.result=%s\n' "$ATTEMPT" "$RESULT" | tee -a "$GITHUB_STEP_SUMMARY"
+          for delay in 0 3 6 9; do
+            sleep "$delay"
+            if ! jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100"); then
+              continue
+            fi
+            jq -c --arg name "$ATTEMPT" '[.jobs[] | select(.name == $name) |
+              {status, conclusion, run_attempt, steps: (.steps | length), assigned: ((.runner_id // 0) != 0)}]' \
+              <<< "$jobs" | tee -a "$GITHUB_STEP_SUMMARY"
+            state=$(jq -er --arg name "$ATTEMPT" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" '
+              if (.jobs | type) != "array" or .total_count != (.jobs | length) then "invalid"
+              else [.jobs[] | select(.name == $name)] |
+                if length == 0 then "pending"
+                elif length != 1 then "invalid"
+                else .[0] |
+                  if .run_id != $run or .run_attempt != $attempt or .labels != ["macos-26"] or
+                     .steps != [] or (has("runner_id") and (.runner_id == 0 or .runner_id == null)) == false or
+                     (has("runner_name") and (.runner_name == "" or .runner_name == null)) == false then "invalid"
+                  elif .status == "completed" and .conclusion == "cancelled" then "cancelled"
+                  elif .status == "queued" or .status == "waiting" or .conclusion == null then "pending"
+                  else "invalid" end
+                end
+              end' <<< "$jobs")
+            printf '%s API=%s\n' "$ATTEMPT" "$state" | tee -a "$GITHUB_STEP_SUMMARY"
+            case "$state" in
+              cancelled) exit 0 ;;
+              pending) continue ;;
+              *) break ;;
+            esac
+          done
+          echo "::error::Could not confirm a missing Mac for $ATTEMPT"
+          exit 1
+
+  ios-second:
+    name: iOS build attempt 2
+    needs: confirm-first
+    if: always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'pull_request_target') && needs.confirm-first.result == 'success'
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs: *ios_outputs
+    steps: *ios_build
+
+  confirm-second:
+    needs: ios-second
+    if: >-
+      always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'pull_request_target') &&
+      needs.ios-second.result != 'success' && needs.ios-second.result != 'failure' &&
+      needs.ios-second.result != 'skipped' && needs.ios-second.outputs.started == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: { actions: read }
+    env:
+      ATTEMPT: iOS build attempt 2
+      RESULT: ${{ needs.ios-second.result }}
+    steps: *confirm_loss
+
+  ios-third:
+    name: iOS build attempt 3
+    needs: confirm-second
+    if: always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'pull_request_target') && needs.confirm-second.result == 'success'
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs: *ios_outputs
+    steps: *ios_build
+
+  # A third miss needs the same evidence before reporting a shortage.
+  confirm-third:
+    needs: ios-third
+    if: >-
+      always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'pull_request_target') &&
+      needs.ios-third.result != 'success' && needs.ios-third.result != 'failure' &&
+      needs.ios-third.result != 'skipped' && needs.ios-third.outputs.started == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: { actions: read }
+    env:
+      ATTEMPT: iOS build attempt 3
+      RESULT: ${{ needs.ios-third.result }}
+    steps: *confirm_loss
+
+  # A fixed name keeps the source publisher and the ruleset on one verdict.
+  # In the queue even a classifier exclusion is checked explicitly.
+  # Leave pre-start push cancellations to Main Health. It distinguishes
+  # a newer push replacing a waiting build from a runner shortage.
+  ios-verdict:
+    name: build-ios-verification
+    needs: [classify, build-ios-verification, confirm-first, ios-second, confirm-second, ios-third, confirm-third]
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'merge_group' || needs.build-ios-verification.result != 'skipped') &&
+      !(github.event_name == 'push' && !needs.build-ios-verification.outputs.started &&
+        (needs.build-ios-verification.result == 'cancelled' || needs.build-ios-verification.result == 'abandoned'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require one successful build or an explicit exclusion
+        env:
+          FIRST: ${{ needs.build-ios-verification.result }}
+          SECOND: ${{ needs.ios-second.result }}
+          THIRD: ${{ needs.ios-third.result }}
+          STARTED: ${{ needs.build-ios-verification.outputs.started }}
+          EXCLUDED: ${{ github.event_name == 'merge_group' && needs.classify.result == 'success' && needs.classify.outputs.relevant == 'false' }}
+          CONFIRMATIONS: ${{ needs.confirm-first.result }}/${{ needs.confirm-second.result }}/${{ needs.confirm-third.result }}
+        run: |
+          set -euo pipefail
+          results="$FIRST/$SECOND/$THIRD"
+          if [[ "$EXCLUDED" == true && "$results" == skipped/skipped/skipped && "$CONFIRMATIONS" == skipped/skipped/skipped ]]; then
+            echo 'No native iOS inputs'
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != merge_group && "$GITHUB_EVENT_NAME" != pull_request_target ]]; then
+            if [[ ( "$FIRST" == cancelled || "$FIRST" == abandoned ) && -z "$STARTED" ]]; then
+              echo '::error::No Mac start recorded, nothing was built'
+              exit 1
+            fi
+          fi
+          normalize() {
+            case "$1" in
+              cancelled|abandoned) echo lost ;;
+              success|skipped) echo "$1" ;;
+              *) echo invalid ;;
+            esac
+          }
+          case "$(normalize "$FIRST")/$(normalize "$SECOND")/$(normalize "$THIRD")/$CONFIRMATIONS" in
+            success/skipped/skipped/skipped/skipped/skipped) echo 'Mac on try 1'; exit 0 ;;
+            lost/success/skipped/success/skipped/skipped) echo 'Mac on try 2'; exit 0 ;;
+            lost/lost/success/success/success/skipped) echo 'Mac on try 3'; exit 0 ;;
+            lost/lost/lost/success/success/success) echo '::error::No Mac was available three times'; exit 1 ;;
+          esac
+          echo "::error::The iPhone build failed or could not be verified ($results, confirmations $CONFIRMATIONS)"
+          exit 1

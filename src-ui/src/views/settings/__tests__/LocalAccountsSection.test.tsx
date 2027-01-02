@@ -13,6 +13,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   openOverflow,
   overflowItems,
+  rightClickItems,
 } from '../../../__tests__/helpers/overflow-menu';
 import { LocalAccountsSection } from '../LocalAccountsSection';
 
@@ -155,6 +156,12 @@ test('the account menu holds recovery and a destructive sign-out, and the confir
   mount();
   await screen.findByText('Collaborator');
 
+  expect(await rightClickItems(screen.getByText('Collaborator'))).toEqual([
+    { name: 'Disable sign-in', danger: false },
+    { name: 'Create recovery link', danger: false },
+    { name: 'Sign out all sessions', danger: true },
+  ]);
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(overflowItems(openOverflow('More actions for Collaborator'))).toEqual([
     { name: 'Create recovery link', danger: false },
     { name: 'Sign out all sessions', danger: true },
@@ -300,39 +307,6 @@ test('an operator can reveal setup from Accounts without enabling sign-in or sha
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(toggle.getAttribute('aria-checked')).toBe('false');
   expect(screen.queryByRole('radio')).toBeNull();
-});
-
-test('a configured operator can reveal the sign-in address while the preview is off', async () => {
-  previews.data = [
-    {
-      id: 'project-sharing-setting',
-      label: 'Project sharing setting',
-      description: 'Show setup',
-      enabled: false,
-    },
-  ];
-  const requests = vi.fn(async (url: string) =>
-    url.endsWith('/api/operator/accounts')
-      ? reply(view)
-      : new Response(null, { status: 503 }),
-  );
-  vi.stubGlobal('fetch', requests);
-  mount();
-  const setup = await screen.findByRole('button', { name: 'Show setup' });
-  expect(screen.getByText('Sign-in address')).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'More actions for Collaborator' }),
-  ).toBeTruthy();
-  fireEvent.click(setup);
-  expect(previews.mutate).toHaveBeenCalledWith(
-    { id: 'project-sharing-setting', enabled: true },
-    expect.anything(),
-  );
-  expect(
-    requests.mock.calls.some(([url]) =>
-      url.endsWith('/api/operator/account-sharing'),
-    ),
-  ).toBe(false);
 });
 
 test('the operator sees the sign-in choices advertised to members and can retry without losing account controls', async () => {

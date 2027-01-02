@@ -17,7 +17,7 @@ import './DetailHeader.css';
 
 interface DetailHeaderProps {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   badge?: { label: string; variant?: 'success' | 'warning' | 'info' | 'muted' };
   statusDot?: 'connected' | 'disconnected';
   icon?: React.ReactNode;

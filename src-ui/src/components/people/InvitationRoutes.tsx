@@ -1,4 +1,4 @@
-import { useConnections } from '@kontourai/station-connect';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   authenticatedFetch,
@@ -6,7 +6,7 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useRetainedReadFailure } from '../state';
 
 // Loaded on demand so Project and Task pages do not list the routes contract
@@ -21,34 +21,38 @@ export interface InvitationRoutes {
   confirm: (origin: string) => Promise<boolean>;
 }
 
-/** Only mounted by the operator's invitation form with Station routes enabled. */
-export function InvitationRouteOptions({
-  authority,
-  stationId,
-  defaultOrigin,
-  children,
-}: {
-  authority: ApiRequestScope;
-  stationId: string;
-  defaultOrigin: string;
-  children: (options: InvitationRoutes) => ReactNode;
-}) {
-  const { activeConnection } = useConnections();
-  const saved =
-    activeConnection?.environmentId === stationId
-      ? activeConnection.endpoints.map((endpoint) => endpoint.url)
-      : [];
+/** The host returns only configured account origins admitted for this Station. */
+export function useInvitationRoutes(
+  authority: ApiRequestScope | undefined,
+  stationId: string | undefined,
+  defaultOrigin: string | undefined,
+): InvitationRoutes | undefined {
+  const previews = useFeaturePreviewsQuery(
+    authority?.apiBase,
+    { enabled: !!authority && !!defaultOrigin },
+    authority,
+  );
+  const enabled =
+    !!authority &&
+    !!stationId &&
+    defaultOrigin?.startsWith('https://') === true &&
+    previews.isSuccess &&
+    Array.isArray(previews.data) &&
+    previews.data.some(
+      (item) =>
+        item.id === 'dynamic-route-publications' && item.enabled === true,
+    );
   const routes = useQuery({
     queryKey: [
       'invitation-routes',
-      authority.apiBase,
-      authority.authorityKey,
+      authority?.apiBase,
+      authority?.authorityKey,
       stationId,
       defaultOrigin,
-      activeConnection?.id,
-      saved,
     ],
+    enabled,
     queryFn: async ({ signal }) => {
+      if (!enabled || !authority) return [];
       const {
         isSharingOrigin,
         parseStationRoutesResponse,
@@ -69,15 +73,8 @@ export function InvitationRouteOptions({
         !Array.isArray(data.invitation.passwordOrigins)
       )
         return [];
-      const known = new Set([
-        ...saved,
-        ...report.routes.map((route) => route.url),
-      ]);
       return [...new Set<string>(data.invitation.passwordOrigins)].filter(
-        (origin) =>
-          origin !== defaultOrigin &&
-          known.has(origin) &&
-          isSharingOrigin(origin),
+        (origin) => origin !== defaultOrigin && isSharingOrigin(origin),
       );
     },
     // Cancellation must never count as a fresh read of the allowlist.
@@ -90,16 +87,22 @@ export function InvitationRouteOptions({
   const failure = useRetainedReadFailure(routes, { held: true });
   const current = useRef<string[]>([]);
   useLayoutEffect(() => {
-    current.current = routes.isSuccess ? routes.data : [];
+    current.current = enabled && routes.isSuccess ? routes.data : [];
     return () => {
       current.current = [];
     };
-  }, [routes.data, routes.isSuccess]);
+  }, [enabled, routes.data, routes.isSuccess]);
 
   async function verifyRoute(origin: string) {
     // Never send a token or Station credential to the candidate. The host checks
     // the public handshake, guest page and password provider. An absent check cannot approve an alternate route.
-    if (routes.isFetching || !routes.data?.includes(origin)) return false;
+    if (
+      !authority ||
+      !enabled ||
+      routes.isFetching ||
+      !routes.data?.includes(origin)
+    )
+      return false;
     const fresh = await routes.refetch({ throwOnError: true });
     if (
       !fresh.isSuccess ||
@@ -128,10 +131,11 @@ export function InvitationRouteOptions({
       checked.result === 'same-station'
     );
   }
-  return children({
+  if (!enabled) return undefined;
+  return {
     failure,
     retry: () => void routes.refetch({ cancelRefetch: false }),
     origins: routes.isSuccess ? routes.data : [],
     confirm: verifyRoute,
-  });
+  };
 }

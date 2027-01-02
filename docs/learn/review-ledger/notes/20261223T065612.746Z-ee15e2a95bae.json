@@ -1,0 +1,13 @@
+{
+  "revision": "b460c0e92d871beb266cd420d5700823b5fc9cf4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the Help controller paragraph against retryableUiChunk.ts and HeaderActions.tsx. Opening Help after a failed idle load still retries once, and a reopened Help still shows the error and Retry. Added that a returning connection retries it too.","inputs":["docs/design/chat-composer.md","src-ui/src/lib/retryableUiChunk.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the lazy-surface and Gallery error sections against LazyBoundary.tsx and recoverLazyBoundaries.ts. Corrected the claim that a failed part never retries on its own and described the single retry after a reconnect. The Gallery detection list is unchanged.","inputs":["docs/guides/testing.md","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Connections row with connect-reconnect-banner.spec.ts. The new case covers parts that could not load during an outage, which 'connection repair' already names.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The command still runs connect-reconnect-banner.spec.ts under the same name and suite. One case was added to that file and none was renamed or removed.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

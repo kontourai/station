@@ -17,6 +17,7 @@ import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection
 import type { Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { connectionStatusLabel } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import type { AgentFormData } from './types';
 
 type AgentLike = {
@@ -63,6 +64,7 @@ type AgentLike = {
   };
   icon?: string;
   skills?: string[];
+  skillBindings?: AgentSpec['skillBindings'];
   project?: string;
 };
 
@@ -83,6 +85,7 @@ type AgentLike = {
   guardrails: 'clone',
   tools: 'clone',
   skills: 'clone',
+  skillBindings: 'clone',
   project: 'exclude',
   // #3276: who may use the Agent is an exposure decision, never copied; a
   // member audience also requires the `project` a clone does not keep.
@@ -204,6 +207,11 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     },
     icon: agent.icon || '',
     skills: agent.skills || [],
+    skillBindings: agent.skillBindings,
+    ...(agent.skills === undefined &&
+      (agent.engineId ?? agent.execution?.agentConnectionId) === 'claude' && {
+        inheritConnectionSkills: true,
+      }),
     project: agent.project || '',
   };
 }
@@ -261,6 +269,26 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
     },
     icon: agent.icon || '',
     skills: [...(agent.skills || [])],
+    skillBindings: agent.skillBindings,
+  };
+}
+
+export function selectAgentSkills(
+  form: AgentFormData,
+  names: string[],
+  added?: { name: string; sourceId?: string },
+): AgentFormData {
+  const sources = { ...form.skillBindings?.sources };
+  if (added?.sourceId) sources[added.name] = added.sourceId;
+  for (const name of Object.keys(sources))
+    if (!names.includes(name)) delete sources[name];
+  return {
+    ...form,
+    skills: names,
+    skillBindings: Object.keys(sources).length
+      ? { mode: 'selected', sources }
+      : undefined,
+    inheritConnectionSkills: undefined,
   };
 }
 
@@ -418,9 +446,7 @@ function buildExecutionPayload(form: AgentFormData, creating = false) {
         }),
     runtimeOptions,
     modelOptions,
-    // archive#3530: nothing in this editor sets this, but this object is an
-    // explicit whitelist — omitting it DELETES a pinned account on any
-    // unrelated save.
+    // Execution is replaced as a unit. Preserve the pin across unrelated edits.
     credentialProfileRef: form.execution.credentialProfileRef || undefined,
     // #2436: whitelisted like the pin above, or an unrelated save deletes it.
     approvalMode: form.execution.approvalMode || undefined,
@@ -443,10 +469,13 @@ export function agentSaveErrorMessage(error: unknown): string {
   ) {
     return STATION_ENGINE_SETTING_SAVE_MESSAGE;
   }
+  // A refusal before anything was stored says why in the Station's own words.
+  // Those of a field check name the schema's key, so they are put plainly below.
   if (
     error instanceof StationHttpError &&
     error.persisted === false &&
-    error.code === 'AGENT_TOOL_SETTINGS_REFUSED'
+    error.message &&
+    !error.message.startsWith('Validation failed')
   )
     return error.message;
   return error instanceof Error
@@ -456,7 +485,7 @@ export function agentSaveErrorMessage(error: unknown): string {
 
 export function buildAgentPayload(
   form: AgentFormData,
-  options: { isCreating?: boolean; previousMaxSteps?: string } = {},
+  options: { isCreating?: boolean } = {},
 ) {
   return {
     slug: agentId(form.slug),
@@ -466,11 +495,7 @@ export function buildAgentPayload(
     model: form.modelId || undefined,
     region: form.region || undefined,
     guardrails: form.guardrails || undefined,
-    maxSteps: form.maxSteps
-      ? Number(form.maxSteps)
-      : options.previousMaxSteps
-        ? null
-        : undefined,
+    maxSteps: form.maxSteps ? Number(form.maxSteps) : undefined,
     // Send `tools` when ANY of its fields carries state. Gating on
     // mcpServers alone silently discarded available/autoApprove/aliases for
     // an agent with no MCP servers — a save the editor reported as success
@@ -486,7 +511,8 @@ export function buildAgentPayload(
     // merge to keep it.
     execution: buildExecutionPayload(form, options.isCreating),
     icon: form.icon || undefined,
-    skills: form.skills.length > 0 ? form.skills : undefined,
+    skills: form.skills,
+    skillBindings: form.skillBindings,
     ...(form.project
       ? { project: form.project }
       : options.isCreating
@@ -501,8 +527,13 @@ export function buildAgentUpdatePayload(
   saved: AgentFormData,
 ) {
   const previous = buildAgentPayload(saved);
-  const next = buildAgentPayload(form, { previousMaxSteps: saved.maxSteps });
+  const next = buildAgentPayload(form);
   const { slug: _slug, ...fields } = next;
+  const clears: Record<string, unknown> = {
+    tools: {},
+    guardrails: null,
+    maxSteps: null,
+  };
   const patch = Object.fromEntries(
     Object.entries(fields)
       .filter(
@@ -512,16 +543,23 @@ export function buildAgentUpdatePayload(
       )
       .map(([key, value]) => [
         key,
-        value ??
-          (key === 'skills'
-            ? []
-            : key === 'tools'
-              ? {}
-              : value === null
-                ? null
-                : ''),
+        value !== undefined
+          ? value
+          : Object.hasOwn(clears, key)
+            ? clears[key]
+            : '',
       ]),
   );
+  if (
+    Object.hasOwn(patch, 'skills') ||
+    Object.hasOwn(patch, 'skillBindings') ||
+    (saved.inheritConnectionSkills && !form.inheritConnectionSkills) ||
+    (!form.skills.length &&
+      saved.execution.agentConnectionId !== form.execution.agentConnectionId)
+  ) {
+    patch.skills = form.skills;
+    if (!form.skillBindings) delete patch.skillBindings;
+  }
   if (
     Object.keys(form.toolSourceReview ?? {}).length > 0 ||
     Object.keys(form.toolSourceConsent ?? {}).length > 0
@@ -571,34 +609,13 @@ export function groupAgentToolsByServer(agentTools: Tool[]) {
 function isModelConnectionRunnable(
   connection: ConnectionConfig | undefined,
 ): connection is ConnectionConfig {
-  return Boolean(connection?.enabled && connection.status === 'ready');
+  return connection !== undefined && connectionMayStart(connection);
 }
 
 /**
- * Which model connection a Station-engine agent will actually run on — or why
- * it cannot run — from the LIVE connection list.
- *
- * archive#3743/archive#3740: the Create gate used to test a connection id captured
- * into form state when "Run it on Station" was pressed. Pressed before the
- * connections query resolved, that captured the empty string and nothing ever
- * backfilled it, so the §3.3 picker listed a connection as Ready while Create
- * stayed disabled with nothing on screen saying why — a state-dependent
- * disagreement between two answers to one question. The picker also OFFERS
- * "Use the app default", which the gate read as "no engine", so even with warm
- * data the two disagreed by construction.
- *
- * WHICH connection is bound is not decided here at all: that is
- * `classifyManagedModelBinding`, the rule the runtime itself imports. The
- * first fix re-expressed that rule locally and the copy drifted immediately —
- * it chose "the sole READY candidate" where the runtime counts every ENABLED
- * one and calls two of them ambiguous, so one ready connection beside one
- * enabled-but-degraded connection made Create pressable for an agent the
- * runtime would refuse to run.
- *
- * What is decided here is the SECOND question, and only about the connection
- * the shared rule named: can it run right now? That is this surface's to ask —
- * the gate exists so pressing Create is never how someone learns the engine
- * cannot answer — and it is applied AFTER the binding, never folded into it.
+ * Use the runtime binding rule before checking readiness (archive#3743,
+ * archive#3740). Two enabled providers are ambiguous without a default,
+ * even when only one of them is ready.
  */
 type StationModelBinding =
   | { kind: 'resolved'; connection: ConnectionConfig; explicit: boolean }
@@ -665,15 +682,8 @@ export function resolveStationModelBinding(input: {
 }
 
 /**
- * DESIGN.md §4: may Create be pressed?
- *
- * "The engine choice is made AND that engine is Ready." Both halves read the
- * SERVER's answer: a Station-engine agent needs a selectable managed runtime
- * connection (its `status`), a CLI agent needs the connection it named to be
- * selectable. Neither is a client guess, and neither is a post-submit
- * validation message — the repair for an unready engine is shown inline
- * beside it, so pressing Create can never be the way a person discovers the
- * engine cannot run.
+ * Before creating an Agent, require a runnable provider for Station or a
+ * selectable connection for the chosen external engine.
  */
 export function createEngineIsReady(input: {
   engineKind: 'model' | 'cli';

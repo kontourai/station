@@ -101,6 +101,7 @@ const fixture = `
   let scene = 'base';
   let savedOff = false;
   let visit = 0;
+  window.outsideClientReads = 0;
   const root = createRoot(document.getElementById('root'));
   window.fetch = async (input, init) => {
     const raw = typeof input === 'string' || input instanceof URL ? input : input.url;
@@ -121,11 +122,10 @@ const fixture = `
       station: { name: 'Fixture Station', operator: true, canInstallTools: true },
       projects: [],
     } });
-    if (path === '/outside-agent/clients') return Response.json({
-      resource: apiBase + '/mcp',
-      pending: [],
-      grants: [],
-    });
+    if (path === '/outside-agent/clients') {
+      window.outsideClientReads++;
+      return new Response(null, { status: 404 });
+    }
     if (path === '/integrations') {
       if (scene === 'list-error') return unavailable();
       if (scene === 'list-loading') return waiting();
@@ -332,6 +332,9 @@ test.each([1440, 390])(
           );
         await open('/customize/tools');
         await page.getByRole('button', { name: /^Reports/ }).waitFor();
+        expect(
+          await page.evaluate(() => Reflect.get(window, 'outsideClientReads')),
+        ).toBe(0);
         await capture('tool-servers');
         await page.getByRole('button', { name: /^Reports/ }).click();
         await page
@@ -424,8 +427,21 @@ test.each([1440, 390])(
           .click();
         await open('/customize/tools/new');
         await page.getByRole('tab', { name: 'Your own' }).click();
-        await page.getByRole('textbox', { name: 'Config' }).waitFor();
+        const config = addDialog.getByRole('textbox', { name: 'Config' });
+        await config.waitFor();
         await capture('add-tool-server-own');
+        const url = 'https://fixture.example.test/mcp';
+        await config.fill(JSON.stringify({ mcpServers: { reports: { url } } }));
+        await addDialog.getByRole('button', { name: 'Review config' }).click();
+        await addDialog.getByRole('button', { name: 'Clear config' }).waitFor();
+        expect(await config.inputValue()).toContain(url);
+        await capture('add-tool-server-reviewed');
+        expect(
+          await config.evaluate(
+            (field) => field.scrollHeight <= field.clientHeight,
+          ),
+          'A single reviewed endpoint should be readable without scrolling the field',
+        ).toBe(true);
         await page
           .getByRole('button', { name: 'Close add tool server' })
           .click();
@@ -558,7 +574,10 @@ test.each([1440, 390])(
           await button('Turn on').waitFor();
           await capture('tool-list-off');
           await button('Turn on').click();
-          await submitScreenshot('tool-list-write-outcome', 'Could not apply');
+          await submitScreenshot(
+            'tool-list-write-outcome',
+            'Could not apply: Fixture refused enable.',
+          );
           await scene('list-restart', toolList);
           await button('Turn on').click();
           await submitScreenshot(
@@ -644,18 +663,35 @@ test.each([1440, 390])(
             ['picker-disabled', 'No edit access'],
             ['picker-empty', /Create an agent in Customize/],
             ['picker-success', /Added · Asks first/],
-            [
-              'picker-failure',
-              'Couldn’t confirm which agents got it. Check the server’s Used by list, then try again.',
-            ],
+            ['picker-failure', 'No answer yet'],
           ] as const) {
             await scene(name, detail);
             await button('Add to agent').click();
             if (name === 'picker-success' || name === 'picker-failure') {
-              await page
-                .getByRole('checkbox', { name: 'Report analyst' })
-                .check();
-              await button('Add to agents').click();
+              const picker = page.getByRole('dialog', {
+                name: 'Give it to agents',
+              });
+              const analyst = picker.getByRole('checkbox', {
+                name: 'Report analyst',
+              });
+              const submit = picker.getByRole('button', {
+                name: 'Add to agents',
+              });
+              await analyst.check();
+              await submit.click();
+              if (name === 'picker-failure') {
+                // A 503 leaves the outcome unknown. Keep the selection and
+                // prevent a second submission while Station checks the result.
+                await picker
+                  .getByRole('status')
+                  .getByText(status, { exact: true })
+                  .waitFor();
+                expect(await analyst.isChecked()).toBe(true);
+                expect(await analyst.isDisabled()).toBe(true);
+                expect(await submit.isDisabled()).toBe(true);
+                await capture(name);
+                continue;
+              }
             }
             if (name === 'picker-disabled') {
               const disabled = page.getByText('No edit access', {

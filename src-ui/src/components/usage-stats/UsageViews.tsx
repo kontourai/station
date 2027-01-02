@@ -5,9 +5,7 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { isDeclaredUsageProvider } from '@kontourai/station-shared/usage-fold';
-import { Field, Input, Select } from '@kontourai/ui/react';
 import { type ReactNode, useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -18,28 +16,30 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
+import { ChoiceMenu } from '../ChoiceMenu';
 import { InlineLink } from '../InlineLink';
+import { ChartGlyph, ChecklistGlyph, FolderGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 import { DelegatedRuns, useDelegatedRunsEnabled } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
+import { UsagePeriod } from './UsagePeriod';
+import { UsageRowName } from './UsageRowName';
+import { UsageTable } from './UsageTable';
 import { UsageViewChart } from './UsageViewChart';
 import {
   defaultUsageView,
   formatUsageValue,
   groupLabels,
-  readPersonalUsageViews,
   type UsageGroup,
   type UsageMeasure,
   type UsageViewDefinition,
-  usageGroupLabel,
+  usageGroupLabels,
   usageMeasures,
-  usagePeriods,
   usagePresets,
   usageRowCost,
   usageRowValue,
-  writePersonalUsageViews,
 } from './usage-view-model';
 import './UsageRollupPanel.css';
 
@@ -63,7 +63,6 @@ export function UsageViews() {
       key={JSON.stringify([scope.apiBase, scope.authorityKey, personOnStation])}
       scope={scope}
       agentEnabled={agentEnabled}
-      personOnStation={personOnStation}
     />
   );
 }
@@ -71,37 +70,22 @@ export function UsageViews() {
 function StationUsageViews({
   scope,
   agentEnabled,
-  personOnStation,
 }: {
   scope: Scope;
   agentEnabled: boolean;
-  personOnStation?: string;
 }) {
   const tabId = useId();
   const fleet = useDelegatedRunsEnabled();
   const stationName = useActiveStationName();
   const { projects } = useProjects();
   const showEstimates = useShowEstimatedCosts();
-  const [saved, setSaved] = useState(() =>
-    personOnStation ? readPersonalUsageViews(personOnStation) : [],
-  );
   const [selected, setSelected] = useState<string>('day');
   const [draft, setDraft] = useState<UsageViewDefinition>(defaultUsageView);
-  const [name, setName] = useState('');
-  const [saveError, setSaveError] = useState(false);
-  const [creating, setCreating] = useState(false);
-  // An Agent tab, even one whose grouping was edited, and an Agent-grouped
-  // draft fall back to By day while the preview is off. The choice returns
-  // when it is on again.
   const agentHidden =
-    !agentEnabled &&
-    (draft.groupBy === 'agent' ||
-      selected === 'agent' ||
-      saved.some((view) => view.id === selected && view.groupBy === 'agent'));
+    !agentEnabled && (draft.groupBy === 'agent' || selected === 'agent');
   const active =
     agentHidden || (!fleet && selected === 'delegated') ? 'day' : selected;
   const delegated = active === 'delegated';
-  const activeSaved = saved.find((view) => view.id === active);
   const config =
     active !== selected
       ? defaultUsageView
@@ -115,65 +99,25 @@ function StationUsageViews({
   const allowedGroups = (Object.keys(groupLabels) as UsageGroup[]).filter(
     (group) => group !== 'agent' || agentEnabled,
   );
-  const tabs = [
-    ...usagePresets
-      .filter((group) => group !== 'agent' || agentEnabled)
-      .map((key) => ({ key, label: `By ${groupLabels[key].toLowerCase()}` })),
-    ...saved
-      .filter((view) => view.groupBy !== 'agent' || agentEnabled)
-      .map((view) => ({ key: view.id, label: view.name })),
-    ...(creating && active === 'new'
-      ? [{ key: 'new', label: 'New view' }]
-      : []),
-  ];
+  const tabs: {
+    key: (typeof usagePresets)[number] | 'delegated';
+    label: string;
+  }[] = usagePresets
+    .filter((group) => group !== 'agent' || agentEnabled)
+    .map((key) => ({ key, label: `By ${groupLabels[key].toLowerCase()}` }));
   if (fleet) tabs.splice(1, 0, { key: 'delegated', label: 'Delegated runs' });
   const select = (key: string) => {
-    const stored = saved.find((view) => view.id === key);
     setSelected(key);
-    setDraft(
-      stored ?? {
-        ...defaultUsageView,
-        days: draft.days,
-        groupBy: key === 'delegated' ? 'station' : (key as UsageGroup),
-      },
-    );
-    setName(stored?.name ?? '');
-    setCreating(false);
-    setSaveError(false);
+    setDraft({
+      ...defaultUsageView,
+      days: draft.days,
+      groupBy: key === 'delegated' ? 'station' : (key as UsageGroup),
+    });
   };
   const edit = (changes: Partial<UsageViewDefinition>) => {
     if (active !== selected) setSelected(active);
     setDraft({ ...(active === selected ? draft : config), ...changes });
   };
-  const startCustom = () => {
-    setSelected('new');
-    setCreating(true);
-    setName('');
-    setDraft(config);
-    setSaveError(false);
-  };
-  const save = () => {
-    const title = name.trim();
-    if (!title || !personOnStation || !scope.isCurrent()) return;
-    const view = {
-      ...draft,
-      id: activeSaved?.id ?? `saved-${randomCorrelationId()}`,
-      name: title,
-    };
-    const latest = readPersonalUsageViews(personOnStation);
-    const next = activeSaved
-      ? latest.map((item) => (item.id === view.id ? view : item))
-      : [...latest, view];
-    if (!writePersonalUsageViews(personOnStation, next)) {
-      setSaveError(true);
-      return;
-    }
-    setSaved(next);
-    setSelected(view.id);
-    setCreating(false);
-    setSaveError(false);
-  };
-
   return (
     <section className="usage-views" aria-label="Usage views">
       <div className="usage-views__header">
@@ -182,20 +126,7 @@ function StationUsageViews({
           <p>Recorded on {stationName || 'this Station'}.</p>
         </div>
         {!delegated && <EstimatedCostsSetting />}
-        <fieldset className="usage-views__period" aria-label="Period">
-          {usagePeriods.map((days) => (
-            <Button
-              key={days}
-              size="sm"
-              variant="secondary"
-              active={config.days === days}
-              aria-pressed={config.days === days}
-              onClick={() => edit({ days })}
-            >
-              {days} days
-            </Button>
-          ))}
-        </fieldset>
+        <UsagePeriod value={config.days} onChange={(days) => edit({ days })} />
       </div>
       <div className="usage-views__tabs">
         <Tabs
@@ -206,11 +137,6 @@ function StationUsageViews({
           onSelect={select}
           activation="manual"
         />
-        {!delegated && (
-          <Button size="sm" onClick={startCustom} disabled={!personOnStation}>
-            New view
-          </Button>
-        )}
       </div>
       <div
         className="usage-views__panel"
@@ -222,127 +148,74 @@ function StationUsageViews({
           <DelegatedRuns days={config.days} />
         ) : (
           <>
-            <div className="usage-views__controls">
-              <Field label="Show" htmlFor={`${tabId}-measure`}>
-                <Select
-                  id={`${tabId}-measure`}
-                  value={config.measure}
-                  onChange={(event) =>
-                    edit({ measure: event.target.value as UsageMeasure })
-                  }
-                >
-                  {(Object.keys(usageMeasures) as UsageMeasure[])
-                    .filter(
-                      (measure) => showEstimates || measure !== 'estimatedCost',
-                    )
-                    .map((measure) => (
-                      <option key={measure} value={measure}>
-                        {usageMeasures[measure]}
-                      </option>
-                    ))}
-                </Select>
-              </Field>
-              <Field label="Over" htmlFor={`${tabId}-over`}>
-                <Select
-                  id={`${tabId}-over`}
-                  value={config.groupBy}
-                  onChange={(event) =>
-                    edit({ groupBy: event.target.value as UsageGroup })
-                  }
-                >
-                  {allowedGroups.map((group) => (
-                    <option key={group} value={group}>
-                      {groupLabels[group]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Split by" htmlFor={`${tabId}-split`}>
-                <Select
-                  id={`${tabId}-split`}
-                  value={config.splitBy}
-                  onChange={(event) =>
-                    edit({
-                      splitBy:
-                        event.target.value === 'provider' ? 'provider' : '',
-                    })
-                  }
-                >
-                  <option value="">None</option>
-                  <option value="provider">Engine</option>
-                </Select>
-              </Field>
-              <Field label="Filter" htmlFor={`${tabId}-filter`}>
-                <Select
-                  id={`${tabId}-filter`}
-                  value={config.projectSlug}
-                  onChange={(event) =>
-                    edit({ projectSlug: event.target.value })
-                  }
-                >
-                  <option value="">All projects</option>
-                  {config.projectSlug &&
-                    !projects.some(
-                      (project) => project.slug === config.projectSlug,
-                    ) && (
-                      <option value={config.projectSlug}>
-                        {config.projectSlug}
-                      </option>
-                    )}
-                  {projects.map((project) => (
-                    <option key={project.slug} value={project.slug}>
-                      {project.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Chart" htmlFor={`${tabId}-chart`}>
-                <Select
-                  id={`${tabId}-chart`}
-                  value={config.chart}
-                  onChange={(event) =>
-                    edit({
-                      chart: event.target.value === 'table' ? 'table' : 'bars',
-                    })
-                  }
-                >
-                  <option value="bars">
-                    {config.splitBy && config.groupBy !== 'provider'
-                      ? 'Stacked bars'
-                      : 'Bars'}
-                  </option>
-                  <option value="table">Table</option>
-                </Select>
-              </Field>
+            <div className="usage-views__filters">
+              <ChoiceMenu<UsageMeasure>
+                showLabel
+                label="Show"
+                value={config.measure}
+                options={(Object.keys(usageMeasures) as UsageMeasure[])
+                  .filter((id) => showEstimates || id !== 'estimatedCost')
+                  .map((id) => ({ id, label: usageMeasures[id] }))}
+                onChange={(measure) => edit({ measure })}
+              />
+              <ChoiceMenu<UsageGroup>
+                showLabel
+                label="Over"
+                value={config.groupBy}
+                options={allowedGroups.map((id) => ({
+                  id,
+                  label: groupLabels[id],
+                }))}
+                onChange={(groupBy) => edit({ groupBy })}
+              />
+              <ChoiceMenu<UsageViewDefinition['splitBy']>
+                showLabel
+                label="Split by"
+                value={config.splitBy}
+                options={[
+                  { id: '', label: 'None' },
+                  { id: 'provider', label: 'Engine' },
+                ]}
+                onChange={(splitBy) => edit({ splitBy })}
+              />
+              <ChoiceMenu
+                showLabel
+                icon={<FolderGlyph />}
+                label="Filter"
+                value={config.projectSlug}
+                options={[
+                  { id: '', label: 'All projects' },
+                  ...(config.projectSlug &&
+                  !projects.some(
+                    (project) => project.slug === config.projectSlug,
+                  )
+                    ? [{ id: config.projectSlug, label: config.projectSlug }]
+                    : []),
+                  ...projects.map(({ slug, name }) => ({
+                    id: slug,
+                    label: name,
+                  })),
+                ]}
+                onChange={(projectSlug) => edit({ projectSlug })}
+              />
+              <ChoiceMenu<UsageViewDefinition['chart']>
+                showLabel
+                label="Chart"
+                value={config.chart}
+                options={[
+                  {
+                    id: 'bars',
+                    label:
+                      config.splitBy && config.groupBy !== 'provider'
+                        ? 'Stacked bars'
+                        : 'Bars',
+                    icon: <ChartGlyph />,
+                  },
+                  { id: 'table', label: 'Table', icon: <ChecklistGlyph /> },
+                ]}
+                onChange={(chart) => edit({ chart })}
+              />
             </div>
-            {(creating || activeSaved) && active === selected && (
-              <form
-                className="usage-views__controls"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  save();
-                }}
-              >
-                <Field label="View name" htmlFor={`${tabId}-name`}>
-                  <Input
-                    id={`${tabId}-name`}
-                    value={name}
-                    maxLength={80}
-                    onChange={(event) => setName(event.target.value)}
-                    required
-                  />
-                </Field>
-                <Button type="submit" size="sm">
-                  {activeSaved ? 'Save changes to view' : 'Save view'}
-                </Button>
-                {saveError && (
-                  <ErrorState
-                    variant="compact"
-                    title="Couldn't save this view"
-                  />
-                )}
-              </form>
-            )}
             <UsageViewResults
               scope={scope}
               config={config}
@@ -353,8 +226,8 @@ function StationUsageViews({
       </div>
       <footer>
         What goes to Kontour is set in{' '}
-        <InlineLink to="/settings?view=telemetry&highlight=usage-telemetry">
-          Privacy &amp; sharing › Usage sharing
+        <InlineLink to="/settings?view=usage-numbers&highlight=usage-telemetry">
+          Privacy &amp; sharing › Usage numbers
         </InlineLink>
         .
       </footer>
@@ -464,6 +337,7 @@ function UsageViewResults({
     );
 
   const grouping = groupLabels[config.groupBy];
+  const labelOf = usageGroupLabels(data.rows, config.groupBy);
   const isSplit = config.splitBy && config.groupBy !== 'provider';
   const split =
     isSplit && !providerSplit.error ? (providerSplit.data ?? []) : [];
@@ -539,47 +413,53 @@ function UsageViewResults({
         showEstimates={showEstimates}
       />
       {config.chart === 'table' ? (
-        <div className="usage-rollup__table-wrap">
-          <table aria-label={title}>
-            <thead>
-              <tr>
-                <th scope="col">{grouping}</th>
-                {isSplit && <th scope="col">Engine</th>}
-                <th scope="col">{usageMeasures[config.measure]}</th>
-                <th scope="col">Cost</th>
-                <th scope="col">Cost source</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.flatMap(({ row, parts }) =>
-                (parts.length ? parts : [{ provider: 'All', row }]).map(
-                  (part) => (
-                    <tr key={JSON.stringify([row.key, part.provider])}>
-                      <th scope="row">
-                        {usageGroupLabel(row, config.groupBy)}
-                      </th>
-                      {isSplit && (
-                        <td>
-                          {engineDisplayLabel(part.provider) ?? part.provider}
-                        </td>
-                      )}
-                      <td>{text(part.row)}</td>
-                      <td>{usageRowCost(part.row, showEstimates)}</td>
-                      <td>
-                        {usageCostSource(
-                          part.row,
-                          showEstimates,
-                          part.provider !== 'All' ||
-                            config.groupBy === 'provider',
-                        )}
-                      </td>
-                    </tr>
-                  ),
+        <UsageTable
+          key={JSON.stringify(config)}
+          label={title}
+          rows={rows.flatMap(({ row, parts }) =>
+            (parts.length ? parts : [{ provider: 'All', row }]).map((part) => ({
+              row,
+              part,
+            })),
+          )}
+          rowKey={({ row, part }) => JSON.stringify([row.key, part.provider])}
+          heading={{
+            label: grouping,
+            cell: ({ row }) => (
+              <UsageRowName
+                row={row}
+                group={config.groupBy}
+                name={labelOf(row)}
+              />
+            ),
+          }}
+          columns={[
+            {
+              label: 'Engine',
+              hidden: !isSplit,
+              cell: ({ part }) =>
+                engineDisplayLabel(part.provider) ?? part.provider,
+            },
+            {
+              label: usageMeasures[config.measure],
+              cell: ({ part }) => text(part.row),
+            },
+            {
+              label: 'Cost',
+              cell: ({ part }) => usageRowCost(part.row, showEstimates),
+            },
+            {
+              label: 'Cost source',
+              wide: true,
+              cell: ({ part }) =>
+                usageCostSource(
+                  part.row,
+                  showEstimates,
+                  part.provider !== 'All' || config.groupBy === 'provider',
                 ),
-              )}
-            </tbody>
-          </table>
-        </div>
+            },
+          ]}
+        />
       ) : (
         <>
           <h3>
@@ -618,7 +498,7 @@ function UsageViewResults({
                   value;
               return {
                 key: row.key,
-                label: usageGroupLabel(row, config.groupBy),
+                label: labelOf(row),
                 value,
                 measurement: text(row),
                 detail: [

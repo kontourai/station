@@ -1,0 +1,7 @@
+{
+  "revision": "8a764f34eda4e50335fb0821ec5eed68826fcf50",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone toolbar rules and the Header fallback. The Project link still sits above the title up to 480px when present. Without a loaded link, the name yields space to a single 44px Reload beside it in both stylesheet orders and themes. Account and Station actions keep their reserved space.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

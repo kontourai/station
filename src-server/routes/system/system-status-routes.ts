@@ -26,15 +26,19 @@ import {
   isAcpConnectionBacked,
 } from '../../providers/adapter-identity.js';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
+import { hasLocalAwsCredentials } from '../../providers/llm/aws-traces.js';
 import { checkBedrockCredentials } from '../../providers/llm/bedrock.js';
+import { hasBedrockConnection } from '../../providers/llm/bedrock-credentials.js';
 import { nativeEngineInstall } from '../../providers/llm/native-engine-installs.js';
 import {
   getAllPrerequisites,
   getProviderAdapters,
 } from '../../providers/registries/registry.js';
+import { webSocketListenerState } from '../../runtime/bootstrap/websocket-listener.js';
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { isAddedAddressRequest } from '../../security/station-browser-origins.js';
 import {
   onboardingRecommendations,
@@ -42,6 +46,7 @@ import {
 } from '../../telemetry/metrics.js';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 import { observeCliOnPath } from '../../utils/cli-detection.js';
+import { readGitPresence } from '../../utils/git-exec.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import {
   readBuildProvenance,
@@ -116,6 +121,7 @@ export interface ExternalEngineReadiness {
 }
 
 interface StatusDiscoverySnapshot {
+  /** Of the Bedrock connection, or else a local trace to offer one with. */
   credentialsFound: boolean;
   cliPresence: Record<StatusCli, CliPresenceEvidence>;
   ollamaReachable: boolean;
@@ -205,7 +211,7 @@ async function discoverDeveloperServices(
   signal?: AbortSignal,
 ): Promise<DeveloperServiceStatus[]> {
   const [git, github, gitlab] = await Promise.all([
-    execStatus('git', ['--version'], false, signal),
+    readGitPresence(signal),
     execStatus('gh', ['auth', 'status'], true, signal),
     execStatus('glab', ['auth', 'status'], true, signal),
   ]);
@@ -491,7 +497,8 @@ export async function resolveExternalEngineReadiness(
           const cannotVerify = adapterReadiness.prerequisites.some(
             (prerequisite) =>
               prerequisite.status === 'error' &&
-              !prerequisite.id.endsWith('-cli'),
+              (!prerequisite.id.endsWith('-cli') ||
+                prerequisite.reason === 'timed_out'),
           );
           const completedCliError = adapterReadiness.prerequisites.some(
             (prerequisite) =>
@@ -675,6 +682,10 @@ function buildCapabilityStates(input: {
       provider.enabled && provider.capabilities.includes('vectordb'),
   );
 
+  // Credentials nobody added a connection for are an offer, not a runtime.
+  const bedrockUsable =
+    input.credentialsFound && hasBedrockConnection(input.configuredProviders);
+
   return {
     // archive#1194: chat readiness is engine-agnostic, symmetric with
     // `runtime` below and resolved from the same signals. A ready engine
@@ -704,15 +715,12 @@ function buildCapabilityStates(input: {
             : null,
     },
     runtime: {
-      ready:
-        input.credentialsFound ||
-        input.externalEngineReady ||
-        input.acpConnected,
+      ready: bedrockUsable || input.externalEngineReady || input.acpConnected,
       source: input.acpConnected
         ? 'acp'
         : input.externalEngineReady
           ? input.externalEngineSource
-          : input.credentialsFound
+          : bedrockUsable
             ? 'bedrock-detected'
             : null,
     },
@@ -965,14 +973,18 @@ export function createStatusDiscoveryCache(
         credentialsFound,
         [kiro, codex, claude],
         ollamaReachable,
-        externalEngineReadiness,
+        { externalEngineReadiness, observedAt },
         prerequisites,
         developerServices,
       ] = await Promise.all([
         // The Ollama probe and the credential wait end with this scan's
         // budget: a request or timer still open would otherwise run beside the
         // next scan's (#5831).
-        booleanProbe(checkBedrockCredentials({ signal: controller.signal })),
+        booleanProbe(
+          hasBedrockConnection(deps.listProviderConnections?.() ?? [])
+            ? checkBedrockCredentials({ signal: controller.signal })
+            : hasLocalAwsCredentials(),
+        ),
         Promise.all([
           observePresence('kiro-cli'),
           observePresence('codex'),
@@ -993,7 +1005,12 @@ export function createStatusDiscoveryCache(
                 )
               : connectionIdForAdapter(adapter),
           unconnectedACPRegistryEntries,
-        ),
+        ).then((externalEngineReadiness) => ({
+          externalEngineReadiness,
+          observedAt: controller.signal.aborted
+            ? undefined
+            : new Date().toISOString(),
+        })),
         getAllPrerequisites({
           signal: controller.signal,
           // The same rule as the engine readiness above: an engine adapter
@@ -1034,25 +1051,27 @@ export function createStatusDiscoveryCache(
         prerequisites,
         developerServices,
       };
-      if (
-        Object.values(snapshot.cliPresence).every(
-          (row) => row.freshness === 'observed',
-        )
-      ) {
+      const presenceObserved = Object.values(snapshot.cliPresence).every(
+        (row) => row.freshness === 'observed',
+      );
+      if (presenceObserved) {
         freshUntil = Date.now() + STATUS_PREREQUISITES_CACHE_TTL_MS;
       } else {
         retryAt = Date.now() + STATUS_PREREQUISITES_REFRESH_BUDGET_MS;
       }
-      return {
-        seq,
-        aborted: controller.signal.aborted,
-        // A row that could not be verified in this scan is no observation of
-        // the engine; the cache above may keep an earlier one, this does not.
-        engines: externalEngineReadiness.engines.filter(
-          (engine) => engine.reason !== 'cannot_verify',
-        ),
-        observedAt: new Date().toISOString(),
-      };
+      // A cloud credential or local model probe can exhaust the shared
+      // budget after engine discovery finished. Keep only this scan's own
+      // completed results, never the reconciled snapshot or retained PATH.
+      const engines = externalEngineReadiness.engines.filter(
+        (engine) => engine.reason !== 'cannot_verify',
+      );
+      if (
+        controller.signal.aborted &&
+        (!observedAt || !presenceObserved || !engines.length)
+      ) {
+        return { seq, aborted: true };
+      }
+      return { seq, aborted: false, engines, observedAt };
     })()
       .catch((): ScanOutcome => ({ seq, aborted: controller.signal.aborted }))
       .finally(() => {
@@ -1074,7 +1093,6 @@ export function createStatusDiscoveryCache(
           reason: outcome.aborted ? 'timed_out' : 'failed',
         };
       }
-      if (outcome.aborted) return { status: 'unobserved', reason: 'timed_out' };
       // A scan already running when the caller asked began before its change.
       if (scan.seq <= began) {
         return { status: 'unobserved', reason: 'earlier_scan' };
@@ -1223,6 +1241,10 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       deps.getAppConfig().stationName,
     );
     const homeRecovery = deps.getHomeRecovery?.();
+    const dataFolder =
+      isOperatorActingInPerson(c.req.raw) && !deps.connectedStation?.(c.req.raw)
+        ? deps.dataFolder?.disclosure()
+        : undefined;
     const e2eReady = process.env.STATION_E2E_SYSTEM_STATUS_READY === '1';
     const e2eFirstRun = process.env.STATION_E2E_FIRST_RUN === '1';
     // #156: build provenance is the running build's in every mode, so this
@@ -1416,6 +1438,7 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     });
     return c.json({
       ...(homeRecovery ? { homeRecovery } : {}),
+      ...(dataFolder ? { dataFolder } : {}),
       prerequisites,
       prerequisitesState: discovery.state,
       acp: {
@@ -1501,13 +1524,8 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       context: {
         providers: [
           {
-            id: 'geolocation',
-            name: 'Geolocation',
-            visibleOn: ['mobile'],
-          },
-          {
             id: 'timezone',
-            name: 'Timezone',
+            name: 'Time zone',
             visibleOn: ['all'],
           },
         ],
@@ -1562,6 +1580,15 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     // refused upgrade a browser will not describe.
     if (isAddedAddressRequest(c.req.raw))
       return c.json({ success: true, voice: false });
+    // Another program has the port, or it could not be opened. `voice: false`
+    // also keeps an app from before this answer away from that program.
+    const listener = webSocketListenerState('voice');
+    if (listener?.status === 'unavailable')
+      return c.json({
+        success: true,
+        voice: false,
+        unavailable: { port: listener.port, portInUse: listener.portInUse },
+      });
     const port = deps.port ?? 0;
     return c.json({ success: true, port: port + 2 });
   });

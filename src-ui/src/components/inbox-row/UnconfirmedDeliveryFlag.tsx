@@ -6,7 +6,10 @@ import { recheckChatMessageDelivery } from '../../hooks/useMessageDeliveryState'
 import { describeStationFailure } from '../../utils/stationFailure';
 import type { WorkFacts } from '../../views/home/work-facts';
 import { Button } from '../Button';
-import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
+import {
+  deliveryCheckResult,
+  LAST_MESSAGE_UNCONFIRMED_LABEL,
+} from '../chat/deliveryLabels';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { WarningGlyph } from '../icons/Glyph';
 
@@ -47,6 +50,7 @@ export default function UnconfirmedDeliveryFlag({
   checkable: boolean;
   checkTurn?: (
     turn: NonNullable<WorkFacts['unconfirmedDelivery']>[number],
+    byItself?: boolean,
   ) => Promise<TurnDeliveryOutcome | undefined>;
   /** The row's title, so each row's Check has its own accessible name. */
   title: string;
@@ -66,17 +70,17 @@ export default function UnconfirmedDeliveryFlag({
   const running = useRef(false);
   /** Check held keyboard focus when its answer settled the message. */
   const focusedAtSettle = useRef(false);
-  const checkDeliveries = async () => {
+  const checkDeliveries = async (byItself = false) => {
     const { checkInboxDeliveries } = await import('../../lib/deliveryLookup');
-    return checkInboxDeliveries(
-      turns,
-      checkTurn ??
-        ((turn) =>
-          recheckChatMessageDelivery(
+    return checkInboxDeliveries(turns, (turn) =>
+      checkTurn
+        ? checkTurn(turn, byItself)
+        : recheckChatMessageDelivery(
             turn.chatSessionId,
             turn.clientTurnId,
             connection,
-          )),
+            byItself,
+          ),
     );
   };
   useEffect(() => {
@@ -105,7 +109,7 @@ export default function UnconfirmedDeliveryFlag({
       if (running.current) return 'pending';
       running.current = true;
       try {
-        return (await checkDeliveries()).settled ? 'settled' : 'pending';
+        return (await checkDeliveries(true)).settled ? 'settled' : 'pending';
       } finally {
         running.current = false;
       }
@@ -119,7 +123,7 @@ export default function UnconfirmedDeliveryFlag({
     settled.current = null;
     try {
       const result = await checkDeliveries();
-      const text = result.describe();
+      const text = inboxCheckResult(result.outcomes, result.remaining);
       setResult(text);
       if (text && result.settled) {
         settled.current = { text, at: Date.now() };
@@ -166,4 +170,92 @@ export default function UnconfirmedDeliveryFlag({
       </span>
     </div>
   );
+}
+
+/** One Check answer's weight for the inbox row: most serious first. */
+const CHECK_ANSWER_ORDER = [
+  'not-received',
+  'cannot-confirm',
+  'received',
+  'started',
+] as const;
+type CheckAnswer = (typeof CHECK_ANSWER_ORDER)[number];
+
+/** `undefined` is no answer (nothing to check): it is left out. */
+function checkAnswer(
+  outcome: TurnDeliveryOutcome | undefined,
+): CheckAnswer | undefined {
+  if (outcome === undefined) return undefined;
+  if (outcome === 'not-received' || outcome === 'started') return outcome;
+  if (outcome === 'received' || outcome === 'queued') return 'received';
+  return 'cannot-confirm';
+}
+
+function oneOrMany(count: number) {
+  return count === 1 ? 'it' : 'them';
+}
+
+/** The answer, then where to act on it: one sentence each. */
+function answerSentences(
+  worst: CheckAnswer,
+  count: number,
+  total: number,
+): { answer: string; action?: string } {
+  const some = `${count === total ? total : `${count} of ${total}`} ${
+    total === 1 ? 'message' : 'messages'
+  }`;
+  const them = oneOrMany(count);
+  switch (worst) {
+    case 'not-received':
+      return {
+        answer: `Station did not receive ${some}.`,
+        action: `Open the chat to retry ${them}`,
+      };
+    case 'cannot-confirm':
+      return {
+        answer: `Station still can’t confirm ${some}.`,
+        action: `Open the chat to discard ${them}`,
+      };
+    case 'received':
+      return {
+        answer: `Station has ${some}; the agent has not started ${them}.`,
+      };
+    default:
+      return { answer: `The agent started ${some}.` };
+  }
+}
+
+/**
+ * What one inbox-row Check found across the messages it asked about (#5398),
+ * oldest first. A single answer reads as the message note's sentence.
+ * Several name the most serious answer first, with its count, and where to
+ * act, so a message Station never received is never hidden behind another
+ * one's good news. `remaining` counts the messages left unchecked; the line
+ * stays at two sentences.
+ */
+function inboxCheckResult(
+  outcomes: readonly (TurnDeliveryOutcome | undefined)[],
+  remaining = 0,
+): string | null {
+  const answered = outcomes.filter((outcome) => outcome !== undefined);
+  const answers = answered.map(checkAnswer);
+  const more = remaining > 0 ? ` and check ${remaining} more` : '';
+  const checkMore = `Open the chat to check ${remaining} more.`;
+  if (answered.length === 0) {
+    const nothing = deliveryCheckResult(undefined);
+    return remaining > 0 ? `${nothing} ${checkMore}` : nothing;
+  }
+  const worst =
+    CHECK_ANSWER_ORDER.find((answer) => answers.includes(answer)) ??
+    'cannot-confirm';
+  if (answered.length === 1 && remaining === 0) {
+    const sentence = deliveryCheckResult(answered[0]);
+    return worst === 'cannot-confirm'
+      ? `${sentence} Open the chat to discard it.`
+      : sentence;
+  }
+  const count = answers.filter((answer) => answer === worst).length;
+  const { answer, action } = answerSentences(worst, count, answered.length);
+  if (action) return `${answer} ${action}${more}.`;
+  return remaining > 0 ? `${answer} ${checkMore}` : answer;
 }

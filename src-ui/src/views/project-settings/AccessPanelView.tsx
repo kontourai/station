@@ -1,7 +1,9 @@
 import '../page-layout.css';
 import './project-access.css';
+import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type {
   ProjectAccessAdministrationView,
+  ProjectInvitationView,
   ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
 import type {
@@ -10,6 +12,7 @@ import type {
 } from '@kontourai/station-sdk/project-access';
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import {
   LinkGlyph,
@@ -35,57 +38,99 @@ import {
 } from '../../components/people/projectRoles';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { StatusChip } from '../../components/StatusChip';
-import { guestOrigin } from '../../lib/accountSharingOrigin';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
 
+/**
+ * What stays open after a removal, named in its question. A link that the
+ * removed person sent lets nobody in while they are out, and works again with
+ * their access.
+ */
+function OpenLinks({
+  person,
+  invitations,
+  cancelLinks,
+  onCancelLinksChange,
+  busy,
+}: {
+  person: PrincipalRef;
+  invitations: readonly ProjectInvitationView[];
+  cancelLinks: boolean;
+  onCancelLinksChange: (checked: boolean) => void;
+  busy: boolean;
+}) {
+  const one = invitations.length === 1;
+  const usable = invitations.some(
+    ({ invitedBy }) => invitedBy.id !== person.id,
+  );
+  return (
+    <div className="project-access__open-links">
+      <p>
+        {one
+          ? '1 invitation link is still open.'
+          : `${invitations.length} invitation links are still open.`}{' '}
+        {usable
+          ? `${person.display} can’t use ${one ? 'it' : 'them'}, but others can.`
+          : `Nobody can use ${one ? 'it' : 'them'} until ${person.display} has access again.`}
+      </p>
+      <Checkbox
+        checked={cancelLinks}
+        onChange={onCancelLinksChange}
+        disabled={busy}
+      >
+        {one ? 'Cancel this link too' : 'Cancel these links too'}
+      </Checkbox>
+      <ul>
+        {invitations.map((invitation) => (
+          <li key={invitation.id}>
+            <LinkGlyph />
+            <span>
+              <strong>
+                {invitation.recipientEmail
+                  ? `For ${invitation.recipientEmail}`
+                  : 'For whoever has the link'}
+              </strong>
+              <span>
+                {ROLE_NAMES[invitation.role]} · Sent by{' '}
+                {invitation.invitedBy.display} · Expires{' '}
+                {formatDateTime(invitation.expiresAt)}
+                {usable &&
+                  invitation.invitedBy.id === person.id &&
+                  ' · Works again only with their access'}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Shares the authorized administration view; enablement stays with the caller. */
-interface AccessPanelProps {
+export function AccessPanelView({
+  view,
+  routes,
+  busy,
+  apply,
+  writeDisabledReason,
+  expectedActor,
+  stationActions,
+  addressAction,
+  invitationShareId,
+}: {
   view: ProjectAccessAdministrationView;
+  routes?: InvitationRoutes;
   busy: boolean;
   apply: (command: ProjectAccessCommand) => Promise<ProjectAccessCommandResult>;
   writeDisabledReason?: string;
   /** Captured with the rendered action or confirmation; never replaced by a refresh. */
   expectedActor?: string;
-  routes?: InvitationRoutes;
-  embedded?: boolean;
-  actions?: ReactNode;
   stationActions?: ReactNode;
-  reviewRequests?: ReactNode;
   addressAction?: ReactNode;
   invitationShareId?: string;
-}
-
-export function AccessPanelView(props: AccessPanelProps) {
-  // Retire drafts, confirmations and revealed links when the destination changes.
-  const { view, invitationShareId } = props;
-  const key = JSON.stringify([
-    view.actingPrincipal.id,
-    view.scope.stationId,
-    view.scope.localProjectId,
-    invitationShareId,
-    view.invitationOrigin,
-  ]);
-  return <AccessPanelContent key={key} {...props} />;
-}
-
-function AccessPanelContent({
-  view,
-  busy,
-  apply,
-  writeDisabledReason,
-  expectedActor,
-  routes,
-  embedded,
-  actions,
-  stationActions,
-  reviewRequests,
-  addressAction,
-  invitationShareId,
-}: AccessPanelProps) {
-  const configured = guestOrigin(view.invitationOrigin);
-  const returnToInvite = useRef(false);
+}) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const returnToInvite = useRef(false);
   const [notice, setNotice] = useState<string>();
   const [link, setLink] = useState<{
     url: string;
@@ -93,10 +138,17 @@ function AccessPanelContent({
     role: string;
   }>();
   const [error, setError] = useState<string>();
+  const [cancelLinks, setCancelLinks] = useState(true);
   const [confirmation, setConfirmation] = useState<{
     title: string;
     message: string;
     command: ProjectAccessCommand;
+    /** A removal that also cancels these; `command` is the removal alone. */
+    openLinks?: {
+      person: PrincipalRef;
+      invitations: readonly ProjectInvitationView[];
+      command: ProjectAccessCommand;
+    };
   }>();
   // Capture the actor with the action; refreshing must not restamp stale intent.
   const stamp = (
@@ -118,7 +170,7 @@ function AccessPanelContent({
   /** Sends `command`; resolves whether it created an invitation. */
   async function submit(
     command: ProjectAccessCommand,
-    origin = configured,
+    origin = view.invitationOrigin,
   ): Promise<boolean> {
     setError(undefined);
     setNotice(undefined);
@@ -141,6 +193,41 @@ function AccessPanelContent({
       setError(projectAccessErrorMessage(cause));
       return false;
     }
+  }
+
+  /** The removal, and what would still let somebody in after it. */
+  function askToRevoke(member: ProjectMemberView) {
+    const command = {
+      kind: 'change-member' as const,
+      scope: view.scope,
+      principalId: member.principal.id,
+      revision: member.revision,
+      role: member.role as GrantableProjectRole,
+      status: 'revoked' as const,
+    };
+    // A link without an address works for whoever has it, under any account.
+    const invitations = view.invitations.filter(
+      (invitation) =>
+        invitation.status === 'pending' &&
+        (invitation.recipientEmail === null ||
+          invitation.invitedBy.id === member.principal.id),
+    );
+    setCancelLinks(true);
+    setConfirmation({
+      title: `Revoke ${member.principal.display}’s access?`,
+      message:
+        'They won’t be able to open this Project any more. Their account and their devices stay as they are.',
+      command: stamp(command),
+      ...(invitations.length > 0
+        ? {
+            openLinks: {
+              person: member.principal,
+              invitations,
+              command: stamp({ ...command, cancelInvitations: true }),
+            },
+          }
+        : {}),
+    });
   }
 
   function memberRow(member: ProjectMemberView) {
@@ -188,12 +275,10 @@ function AccessPanelContent({
             <Button
               disabled={busy || readOnly || !canGrant(member.role)}
               title={readOnly ? writeDisabledReason : undefined}
-              onClick={() =>
+              onClick={() => {
+                if (member.status === 'active') return askToRevoke(member);
                 setConfirmation({
-                  title:
-                    member.status === 'active'
-                      ? 'Revoke Project access?'
-                      : 'Restore Project access?',
+                  title: 'Restore Project access?',
                   message: `${member.principal.display}’s account and Device access stay the same.`,
                   command: stamp({
                     kind: 'change-member',
@@ -201,10 +286,10 @@ function AccessPanelContent({
                     principalId: member.principal.id,
                     revision: member.revision,
                     role: member.role as GrantableProjectRole,
-                    status: member.status === 'active' ? 'revoked' : 'active',
+                    status: 'active',
                   }),
-                })
-              }
+                });
+              }}
             >
               {member.status === 'active' ? 'Revoke access' : 'Restore access'}
             </Button>
@@ -240,6 +325,7 @@ function AccessPanelContent({
     <>
       {!link && (
         <InviteFlow
+          routes={routes}
           headingRef={(heading) => {
             if (heading && returnToInvite.current) {
               returnToInvite.current = false;
@@ -248,8 +334,9 @@ function AccessPanelContent({
           }}
           fromTask={!!invitationShareId}
           addressAction={addressAction}
-          invitationOrigin={configured}
-          routes={routes}
+          {...(view.invitationOrigin
+            ? { invitationOrigin: view.invitationOrigin }
+            : {})}
           busy={busy}
           writeDisabledReason={
             review?.blocked
@@ -277,7 +364,6 @@ function AccessPanelContent({
       {link && (
         <InvitationLinkReveal
           link={link.url}
-          alternate={new URL(link.url).origin !== configured}
           roleName={link.role}
           expiresAt={link.expiresAt}
           onAnother={
@@ -298,7 +384,7 @@ function AccessPanelContent({
       )}
     </>
   );
-  if (invitationShareId && configured && !link)
+  if (invitationShareId && !link)
     return (
       <InvitationScope view={view} shareId={invitationShareId}>
         {invitationForm}
@@ -314,7 +400,7 @@ function AccessPanelContent({
     <div className="project-access__member" key={invitation.id}>
       <div>
         <strong>
-          <bdi>{invitation.recipientEmail ?? 'Single-use link'}</bdi>
+          <bdi>{invitation.recipientEmail ?? 'Single-use invitation link'}</bdi>
         </strong>
         <p>
           {ROLE_NAMES[invitation.role]} ·{' '}
@@ -330,7 +416,6 @@ function AccessPanelContent({
       </div>
       {invitation.status === 'pending' && (
         <Button
-          aria-label="Cancel invitation"
           disabled={busy || readOnly || !canGrant(invitation.role)}
           title={readOnly ? writeDisabledReason : undefined}
           onClick={() =>
@@ -343,7 +428,7 @@ function AccessPanelContent({
             )
           }
         >
-          Cancel
+          Cancel invitation
         </Button>
       )}
     </div>
@@ -352,47 +437,37 @@ function AccessPanelContent({
   return (
     <PageSection
       id="section-access"
-      className={
-        embedded ? 'project-access page-section--embedded' : 'project-access'
-      }
+      className="project-access"
       title="People and access"
-      actions={actions}
     >
       {readOnly && (
         <p role="note" className="project-access__read-only">
           {writeDisabledReason}
         </p>
       )}
-      {reviewRequests}
-      {configured && (
-        <ol
-          className="page-section__steps project-access__journey"
-          aria-label="Invitation steps"
-        >
-          <li>
-            <LinkGlyph />
-            <span>Send privately</span>
-          </li>
-          <li>
-            <PeopleGlyph />
-            <span>Guest accepts</span>
-          </li>
-          <li>
-            <ShieldGlyph />
-            <span>Browser approval</span>
-          </li>
-        </ol>
-      )}
+      <ol className="project-access__journey" aria-label="Invitation steps">
+        <li>
+          <LinkGlyph />
+          <span>Send a private link.</span>
+        </li>
+        <li>
+          <PeopleGlyph />
+          <span>Guest signs in and accepts.</span>
+        </li>
+        <li>
+          <ShieldGlyph />
+          <span>Operator approves the browser.</span>
+        </li>
+      </ol>
+      {stationActions}
       {invitationForm()}
-      {stationActions && (
-        <div className="project-access__approval">{stationActions}</div>
-      )}
       {pending.length > 0 && (
-        <div>
-          <h3 className="page-section__title">Pending invitations</h3>
+        <>
+          <h3>Pending invitations</h3>
           {pending.map(invitationRow)}
-        </div>
+        </>
       )}
+      {view.invitations.length === 0 && <p>No invitations yet.</p>}
       <h3>Project members</h3>
       <PersonList
         items={view.members}
@@ -400,8 +475,11 @@ function AccessPanelContent({
         renderItem={memberRow}
         busy={busy}
       />
+      <p className="project-access__hint">
+        Project roles cover shared work. Each browser needs separate approval.
+      </p>
       {history.length > 0 && (
-        <div>
+        <>
           <DisclosureToggle
             className="project-access__history"
             expanded={historyOpen}
@@ -410,7 +488,7 @@ function AccessPanelContent({
             Invitation history · {history.length}
           </DisclosureToggle>
           {historyOpen && history.map(invitationRow)}
-        </div>
+        </>
       )}
       <ConfirmModal
         isOpen={!!confirmation}
@@ -420,8 +498,25 @@ function AccessPanelContent({
         error={error}
         onCancel={() => setConfirmation(undefined)}
         onConfirm={() => {
-          if (confirmation) void submit(confirmation.command);
+          if (confirmation)
+            void submit(
+              cancelLinks && confirmation.openLinks
+                ? confirmation.openLinks.command
+                : confirmation.command,
+            );
         }}
+        {...(confirmation?.openLinks && {
+          confirmLabel: 'Revoke access',
+          cancelLabel: 'Keep access',
+          details: (
+            <OpenLinks
+              {...confirmation.openLinks}
+              cancelLinks={cancelLinks}
+              onCancelLinksChange={setCancelLinks}
+              busy={busy}
+            />
+          ),
+        })}
       />
     </PageSection>
   );

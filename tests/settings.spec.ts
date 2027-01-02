@@ -8,7 +8,10 @@ import { expectProviderTouchArea } from './helpers/lane-q-capture';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
-import { stageStoredInstruction } from './helpers/stored-station-instruction';
+import {
+  stageStoredInstruction,
+  waitForSavedProvenance,
+} from './helpers/stored-station-instruction';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
@@ -229,7 +232,7 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    await expect(nav.getByRole('link')).toHaveCount(11);
+    await expect(nav.getByRole('link')).toHaveCount(12);
     await expect(
       nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
     ).toHaveAttribute('href', '/settings?view=permissions');
@@ -435,6 +438,74 @@ test.describe('Settings', () => {
     await expect(page.locator('#section-knowledge')).toBeInViewport();
   });
 
+  test('Permissions summary keeps the lower edge of each phone action usable', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/settings?view=permissions');
+    const facts = page.getByLabel('At a glance', { exact: true });
+    const safety = page.getByLabel('Safety status', { exact: true });
+    await expect(safety).toBeVisible();
+    await expect(page.locator('.station-startup-frame')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await safety.scrollIntoViewIfNeeded();
+
+    for (const control of [
+      facts.getByRole('link', { name: 'Devices with access' }),
+      facts.getByRole('button', { name: 'Managed limit' }),
+      safety.getByRole('button', { name: 'More about Autopilot' }),
+    ]) {
+      await expect(control).toBeInViewport();
+      // Include the tip's expanded touch area outside its visible icon.
+      const reachable = await control.evaluate((element, floor) => {
+        const { left, width, top, height } = element.getBoundingClientRect();
+        const bottom = top + (height + Math.max(height, floor)) / 2 - 2;
+        return [6, width / 2, width - 6].every((offset) =>
+          element.contains(document.elementFromPoint(left + offset, bottom)),
+        );
+      }, MIN_TOUCH_TARGET_PX);
+      expect(reachable, String(control)).toBe(true);
+    }
+  });
+
+  test('Permissions cards and their contents stay visibly apart', async ({
+    page,
+  }) => {
+    const panel = page.locator('#section-permissions');
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/settings?view=permissions');
+      for (const name of [
+        'Exceptions',
+        'Always-allowed rules',
+        'Guard rails and safety',
+      ])
+        await expect(panel.getByRole('heading', { name })).toBeVisible();
+      await expect(panel.getByText('Default modes apply.')).toBeVisible();
+
+      const gaps = await panel.evaluate((element) =>
+        Array.from(element.querySelectorAll('.page-section__body')).flatMap(
+          (body) => {
+            const boxes = Array.from(body.children)
+              .map((child) => child.getBoundingClientRect())
+              .filter(({ height }) => height > 0);
+            return boxes
+              .slice(1)
+              .map((box, index) => Math.round(box.top - boxes[index].bottom));
+          },
+        ),
+      );
+      // The two outer cards, the three setting cards and what each contains.
+      expect(gaps.length).toBeGreaterThanOrEqual(8);
+      expect(Math.min(...gaps), `${viewport.width}px: ${gaps}`).toBeGreaterThan(
+        7,
+      );
+    }
+  });
+
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
     await page
       .getByRole('link', { name: 'Permissions and safety', exact: true })
@@ -580,6 +651,9 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
+    // The setting is stored elsewhere after this browser saved its last read,
+    // so the dialog is only right if a reload reads it again.
+    await waitForSavedProvenance(page);
     await stageStoredInstruction(page);
     try {
       await page.goto('/settings?view=advanced');
@@ -590,7 +664,9 @@ test.describe('Settings', () => {
         name: 'Reset Station settings',
       });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('Default agent instructions');
+      await expect(dialog).toContainText(
+        "Instructions for Station's own agents",
+      );
       await expect(
         dialog.getByRole('button', { name: 'Reset', exact: true }),
       ).toBeEnabled();
@@ -636,7 +712,10 @@ test.describe('Settings', () => {
         .getByPlaceholder('Format (optional)'),
     ).toBeVisible();
     // Remove the last one
-    await page.locator('.settings__var-remove').last().click();
+    await page
+      .getByRole('button', { name: /^Remove template variable/ })
+      .last()
+      .click();
     await expect(page.locator('.settings__var-row')).toHaveCount(initialCount);
     // Discard if needed
     const pill = page.getByText('Unsaved changes', { exact: true });
@@ -696,7 +775,7 @@ test.describe('Settings', () => {
       name: 'Shortcut for Toggle settings',
     });
     await settingsShortcut.click();
-    await page.keyboard.press('Meta+K');
+    await page.keyboard.press('ControlOrMeta+K');
 
     const conflict = page.getByRole('dialog', {
       name: 'Shortcut already in use',
@@ -705,7 +784,7 @@ test.describe('Settings', () => {
     await conflict.getByRole('button', { name: 'Cancel' }).click();
 
     await settingsShortcut.click();
-    await page.keyboard.press('Meta+K');
+    await page.keyboard.press('ControlOrMeta+K');
     await page
       .getByRole('dialog', { name: 'Shortcut already in use' })
       .getByRole('button', { name: 'Replace' })
@@ -750,14 +829,13 @@ test.describe('Settings', () => {
     );
     await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
-    await page
-      .locator('summary')
-      .filter({ hasText: /^Notification sounds$/ })
-      .click();
-    for (const name of ['Agent notifications', 'Approval requests sound']) {
-      expect(
-        (await page.getByRole('combobox', { name }).boundingBox())!.height,
-      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    for (const control of [
+      page.getByRole('combobox', { name: 'Agent notifications' }),
+      page.getByRole('switch', { name: 'Needs you sound' }),
+    ]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
     }
     await picker.selectOption({ label: 'Keyboard shortcuts' });
     await expect(page).toHaveURL(/view=keyboard-shortcuts/);
@@ -873,7 +951,7 @@ test.describe('Settings', () => {
     ).not.toBeVisible();
   });
 
-  test('notifications switch announces its description', async ({
+  test('notification switches announce their own descriptions', async ({
     page,
     isMobile,
   }) => {
@@ -886,9 +964,16 @@ test.describe('Settings', () => {
         .getByRole('link', { name: 'Notifications', exact: true })
         .click();
     }
-    const toggle = page.locator('#section-notifications [role="switch"]');
-    await expect(toggle).toHaveAccessibleDescription(
+    const section = page.locator('#section-notifications');
+    await expect(
+      section.getByRole('switch', { name: 'Push notifications', exact: true }),
+    ).toHaveAccessibleDescription(
       'Receive alerts from this Station in this browser.',
+    );
+    await expect(
+      section.getByRole('switch', { name: 'Needs you sound', exact: true }),
+    ).toHaveAccessibleDescription(
+      'Play a sound on this device when something needs your input or fails.',
     );
   });
 });
@@ -1054,7 +1139,7 @@ test.describe('Settings discovery and preferences', () => {
     },
     {
       query: 'usage disclosure',
-      title: 'What usage sharing includes',
+      title: 'Everything a report can hold',
       id: 'usage-disclosure',
     },
     {
@@ -1068,6 +1153,22 @@ test.describe('Settings discovery and preferences', () => {
       id: 'model-picker-preferences',
     },
   ];
+
+  test('the search box stands on the same edges as the list under it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await goToSettings(page);
+    const edges = async (box: import('@playwright/test').Locator) => {
+      const { x, width } = (await box.boundingBox())!;
+      return [Math.round(x), Math.round(x + width)];
+    };
+    expect(
+      await edges(page.getByRole('searchbox', { name: 'Filter settings' })),
+    ).toEqual(
+      await edges(page.getByRole('link', { name: 'General', exact: true })),
+    );
+  });
 
   test('discovers the four rows through Settings search and the palette', async ({
     page,
@@ -1101,26 +1202,23 @@ test.describe('Settings discovery and preferences', () => {
         const original = page.viewportSize();
         if (!original)
           throw new Error('Settings discovery requires a viewport.');
-        const summary = target.getByText('View included fields', {
-          exact: true,
+        const contents = target.getByRole('region', {
+          name: 'What’s in a report',
         });
         for (const width of [320, 390, 1440]) {
           await page.setViewportSize({ width, height: 844 });
-          await summary.scrollIntoViewIfNeeded();
+          const look = target.getByRole('button', { name: 'Show the list' });
+          await look.scrollIntoViewIfNeeded();
           if (width <= 390) {
             await expect
-              .poll(async () => (await summary.boundingBox())?.height ?? 0)
+              .poll(async () => (await look.boundingBox())?.height ?? 0)
               .toBeGreaterThanOrEqual(44);
           }
-          await summary.click();
-          await expect(
-            target.getByRole('region', { name: 'Anonymous usage counts' }),
-          ).toBeVisible();
+          await look.click();
+          await expect(contents).toBeVisible();
           await expect(target.getByRole('radio')).toHaveCount(0);
-          await summary.click();
-          await expect(
-            target.getByRole('region', { name: 'Anonymous usage counts' }),
-          ).toBeHidden();
+          await target.getByRole('button', { name: 'Close' }).click();
+          await expect(contents).toBeHidden();
         }
         await page.setViewportSize(original);
       }
@@ -1454,7 +1552,7 @@ test.describe('Desktop Settings shortcuts', () => {
     expect(ring.inset).toBeGreaterThan(0);
     expect(ring.space).toBeGreaterThanOrEqual(ring.inset);
     await expect(
-      page.getByRole('switch', { name: 'Show estimated costs' }),
+      page.getByText('Under each answer', { exact: true }),
     ).toBeInViewport();
     await expect(page.getByText('Text size revealed in Settings.')).toHaveCount(
       0,

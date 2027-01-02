@@ -1,0 +1,9 @@
+/* In the flow above the message box, with the same side space as its
+   neighbours; it pushes nothing over the box when its sentence wraps. */
+.held-for-owner {
+  margin: 0 12px 4px;
+}
+
+.held-for-owner .attached-notice--line > .attached-notice__strip {
+  position: static;
+}

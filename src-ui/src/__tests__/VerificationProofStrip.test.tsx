@@ -25,7 +25,11 @@ test.each<{
     detail: 'Checks satisfied.',
   },
   {
-    observation: { verdict: 'block', gateId: 'verify' },
+    observation: {
+      verdict: 'block',
+      gateId: 'verify',
+      exceptionRequired: true,
+    },
     title: 'Flow gate blocked completion',
     detail: 'A human-accepted exception is required to proceed.',
   },
@@ -148,22 +152,31 @@ test('keyboard switches between exact check details and invokes the matching act
   expect(onInspect).toHaveBeenCalledOnce();
 });
 
-test('a recorded exception leaves the original block visible and identifies its exception', () => {
-  render(
-    <VerificationProofStrip
-      checks={[
-        flowGateProofCheck({
-          id: 'gate',
-          verdict: { runId: 'run', verdict: 'block' },
-          historical: true,
-          recordedExceptionId: 'exception-a',
-        }),
-      ]}
-    />,
-  );
-  const name = /Original verdict.*Flow gate blocked completion/;
-  fireEvent.click(screen.getByRole('button', { name }));
-  const drawer = screen.getByRole('region', { name });
-  expect(within(drawer).getByText('exception-a')).toBeTruthy();
-  expect(within(drawer).queryByText(/exception is required/)).toBeNull();
-});
+test.each([undefined, 'exception-a'])(
+  'an original block with exception %s makes no current demand',
+  (recordedExceptionId) => {
+    render(
+      <VerificationProofStrip
+        checks={[
+          flowGateProofCheck({
+            id: 'gate',
+            verdict: {
+              runId: 'run',
+              verdict: 'block',
+              exceptionRequired: true,
+            },
+            historical: true,
+            recordedExceptionId,
+          }),
+        ]}
+      />,
+    );
+    const name = /Original verdict.*Flow gate blocked completion/;
+    fireEvent.click(screen.getByRole('button', { name }));
+    const drawer = screen.getByRole('region', { name });
+    if (recordedExceptionId)
+      expect(within(drawer).getByText(recordedExceptionId)).toBeTruthy();
+    else expect(within(drawer).queryByText(/Recorded exception/)).toBeNull();
+    expect(within(drawer).queryByText(/exception is required/)).toBeNull();
+  },
+);

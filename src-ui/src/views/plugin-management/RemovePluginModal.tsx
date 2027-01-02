@@ -34,6 +34,7 @@ export function RemovePluginModal({
   name,
   pluginName,
   retainsData = false,
+  bringsAgents = false,
   proposal = null,
   returnFocusTarget,
   onCancel,
@@ -45,6 +46,8 @@ export function RemovePluginModal({
   pluginName?: string;
   /** The plugin keeps its stored data and code versions after removal. */
   retainsData?: boolean;
+  /** The plugin added Agents. They go with it; the chats with them do not. */
+  bringsAgents?: boolean;
   /** An agent's removal proposal being completed, shown for provenance. */
   proposal?: PluginLifecycleProposal | null;
   returnFocusTarget?: HTMLElement | null;
@@ -79,6 +82,7 @@ export function RemovePluginModal({
         {retainsData
           ? ' Its stored data and code versions will be retained.'
           : ' This cannot be undone.'}
+        {bringsAgents && ' Your chats with its agents stay in Chats.'}
       </p>
       {checking && <SkeletonBlock count={1} label="Checking your apps" />}
       {removes.length > 0 && (

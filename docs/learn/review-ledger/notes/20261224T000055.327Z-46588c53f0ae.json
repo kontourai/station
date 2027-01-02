@@ -1,0 +1,7 @@
+{
+  "revision": "7df29f13cf298869a1c9924ab51c49d126eaa43a",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"regionSurfaceToOpen names the surface openInRegion already resolved; openInRegion calls it and answers the same. The page's claims about the intent, its refusals and its callers hold.","inputs":["src-ui/src/contexts/useOpenInRegion.ts"]}
+  ]
+}

@@ -107,6 +107,10 @@ export const REVIEWED_DIRECT_ROUTE_MESSAGE_EGRESS = new Set([
   'src-server/routes/plugins/plugin-lifecycle-routes.ts :: route POST /:name/update :: error.message :: 1',
   'src-server/routes/plugins/plugin-lifecycle-routes.ts :: route DELETE /:name :: error.message :: 1',
   'src-server/routes/projects/projects.ts :: route PUT /:slug/layouts/:layoutSlug :: validLayout.error.issues[0]?.message :: 1',
+  // `answers.message` is the Project answer function, not an error's text:
+  // it returns the layout refusal as written for the owner and without any
+  // folder for everybody else (`project-answers.ts`).
+  'src-server/routes/projects/projects.ts :: route GET /:slug/layouts/:layoutSlug :: answers.message :: 1',
   'src-server/routes/share/answer-share-routes.ts :: route POST / :: error.message :: 1',
   // Per-principal plugin visibility (#2062/#2065/#2067). Three refusals whose
   // messages are authored HERE, not caught from an engine or a CLI:
@@ -162,6 +166,30 @@ export const REVIEWED_DIRECT_ROUTE_MESSAGE_EGRESS = new Set([
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 2',
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 3',
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 4',
+  // A model the chat's connection doesn't offer. Answered only to Station's
+  // own relay of a waiting message (`matchedRelay`), and only for
+  // `instanceof ModelNotOfferedError`: one fixed sentence with the model the
+  // chat asked for and the connection's name from Station's settings, never a
+  // caught error's text.
+  //
+  // What would make this unsafe: putting the provider's own answer, an
+  // address or a key into that class, or answering it without the relay check.
+  'src-server/routes/chat/chat.ts :: route POST /:slug/chat :: error.message :: 1',
+  // Why a chat can't be deleted now. Both routes answer only a person in one
+  // of Station's apps, for a chat of their own (copied chats: the operator),
+  // and only `instanceof` the two classes below:
+  //
+  // - `CopyingIsOnError` (copied-chats-deletion.ts): one fixed sentence.
+  // - `ConversationDeletionRefusedError` (conversation-deletion.ts): fixed
+  //   sentences. Some name what holds this chat, so the person can act on it:
+  //   its Task, its automation, its subagent, the agent that lives in it, or
+  //   the Station working for it. Names Station stores, never caught engine,
+  //   CLI or filesystem text, and never the request's own content.
+  //
+  // What would make this unsafe: wrapping a caught error's message in either
+  // class, or answering a caller whom the chat does not belong to.
+  'src-server/routes/orchestration/orchestration.ts :: function copiedChats :: error.message :: 1',
+  'src-server/routes/orchestration/orchestration.ts :: route GET /conversations/:conversationId/deletion :: error.message :: 1',
 ]);
 
 const TRANSPORT_AND_DIAGNOSTIC_BOUNDARIES = [
@@ -298,6 +326,9 @@ function namesRouteErrorModule(rootDir, fromFile, specifier) {
   );
 }
 
+/** Results of {@link routeErrorExportsOf}, valid while the text matches. */
+const routeErrorExports = new Map();
+
 /**
  * The names `file` exports that ARE the `RouteError` class, following
  * `export { RouteError } from`, `export { RouteError as X } from`, and
@@ -310,14 +341,20 @@ function namesRouteErrorModule(rootDir, fromFile, specifier) {
  * boundary fail loudly instead: it reports any re-export this cannot follow.
  */
 function routeErrorExportsOf(rootDir, absoluteFile) {
+  const text = readFileSync(absoluteFile, 'utf8');
+  // Common modules are imported by hundreds of routes; parse each text once.
+  const key = `${rootDir}\0${absoluteFile}`;
+  const known = routeErrorExports.get(key);
+  if (known?.text === text) return known.names;
   const relativeFile = toPosixPath(relative(rootDir, absoluteFile));
   const sourceFile = ts.createSourceFile(
     relativeFile,
-    readFileSync(absoluteFile, 'utf8'),
+    text,
     ts.ScriptTarget.Latest,
     true,
   );
   const names = new Set();
+  routeErrorExports.set(key, { text, names });
   for (const statement of sourceFile.statements) {
     if (!ts.isExportDeclaration(statement)) continue;
     const specifier = statement.moduleSpecifier;

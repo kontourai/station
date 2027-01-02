@@ -14,7 +14,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { useBasisPaneLauncher } from '../BasisPaneLauncher';
 import {
   adoptLegacyChatDockDocument,
@@ -24,6 +24,7 @@ import {
   regionPaneHostDocumentId,
 } from '../RegionPaneHost';
 import { workspacePaneHostStorageKey } from '../workspacePaneHostStorage';
+import { warmRegionTabs } from './warmRegionTabs';
 
 /**
  * The derivation for a region whose panes need no context (Chat, Agents):
@@ -110,6 +111,7 @@ const AMBIENT_DOCK_STORAGE_KEY =
  * `navigator.locks` exercises the same `browserWorkspacePaneHostLockManager`
  * path production takes.
  */
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,

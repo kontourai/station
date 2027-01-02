@@ -39,6 +39,17 @@ export class BedrockAuthConfigurationError extends Error {
   readonly name = 'BedrockAuthConfigurationError';
 }
 
+/**
+ * Whether somebody set Amazon Bedrock up here. Without that, nothing Station
+ * does by itself may look for AWS credentials: the search ends at a network
+ * address only Amazon's machines have, and waits there for two seconds.
+ */
+export function hasBedrockConnection(
+  connections: ReadonlyArray<{ type: string; enabled: boolean }>,
+): boolean {
+  return connections.some(({ type, enabled }) => type === 'bedrock' && enabled);
+}
+
 export interface BedrockAuthConfig {
   authMode?: BedrockAuthMode;
   profile?: string;

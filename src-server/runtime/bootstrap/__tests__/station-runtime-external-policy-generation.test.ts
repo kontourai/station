@@ -21,6 +21,7 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { ENGINE_TURN_FAILED_CODE } from '@kontourai/station-contracts/provider';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { AgentConfigNotFoundError } from '../../../domain/config-loader-agents.js';
 import { createConformanceEngine } from '../../../providers/__tests__/adapter-conformance-fixtures.js';
@@ -30,6 +31,7 @@ import type {
   ProviderSessionStartInput,
 } from '../../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { AgentStewardshipStore } from '../../../services/agents/agent-stewardship-store.js';
 import { ApprovalGuardianService } from '../../../services/approvals/approval-guardian.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -40,6 +42,8 @@ import type { StagedPreToolPolicyEvaluator } from '../../agents/pre-tool-policy.
 import { PreToolPolicyGenerations } from '../../agents/pre-tool-policy-generation.js';
 import { StationRuntime } from '../station-runtime.js';
 
+// The person starting and using these chats is the Station's owner.
+testUsesOwnerIds('owner');
 const makeTempDir = trackTempDirs();
 const worlds: Array<{ service: OrchestrationService; store: EventStore }> = [];
 afterEach(async () => {
@@ -557,6 +561,34 @@ describe('external engine pre-tool policy generation', () => {
       await w.turn('conversation', 'Push it.');
       expect(w.stops).toEqual([]);
       expect(w.starts).toHaveLength(1);
+    },
+  );
+
+  test.each(ENGINES)(
+    '#6397 %s: suspending the Agent mid-session refuses its next tool call, and resuming allows it again',
+    async (engine) => {
+      const w = world(engine);
+      await w.start('conversation');
+      await w.turn('conversation', 'Run the tests.');
+      expect(await w.call('conversation')).toEqual(allowed);
+      const store = new AgentStewardshipStore(
+        w.runtime.configLoader.getProjectHomeDir(),
+      );
+      const change = (action: 'suspend' | 'resume', from: number) =>
+        store.apply(
+          {
+            slug: w.starts[0]!.agent!.slug,
+            projectId: 'project',
+            action,
+            from,
+            actor: { principalId: 'ada', display: 'Ada' },
+          },
+          async () => {},
+        );
+      await change('suspend', 0);
+      expect(await w.call('conversation')).toMatchObject({ behavior: 'deny' });
+      await change('resume', 1);
+      expect(await w.call('conversation')).toEqual(allowed);
     },
   );
 

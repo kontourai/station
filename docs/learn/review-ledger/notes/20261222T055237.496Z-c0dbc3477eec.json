@@ -1,0 +1,9 @@
+{
+  "revision": "546210b5ad288aac2d1942fbf8b85e169067b0de",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Compared the browser group in SpeechServiceSelect with the shared speechRecipient label and the guide’s recipient table. Browser service names the provider across platforms and retains the warning about online processing. The selected service still describes the current device using currentDeviceNoun.","inputs":["docs/guides/local-speech.md","src-ui/src/components/voice/speechRecipient.ts"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Reviewed the local transcription section and LocalSpeechSTTProvider. The browser service group wording leaves the named Station choice, media tools and the video importer’s use of the local recognizer unchanged.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]}
+  ]
+}

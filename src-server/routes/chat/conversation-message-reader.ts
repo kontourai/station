@@ -16,6 +16,8 @@ import { resolveConversationTranscriptSource } from '../../runtime/conversation/
 import { sanitizeConversationMessagesUIBlockProvenance } from '../../runtime/conversation/ui-block-provenance.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import { sameOwner } from '../../services/identity/operator-owner.js';
+import { mayUseStoredConversation } from '../../services/identity/principal-kinds.js';
 import { approvalMessagesForViewer } from '../../services/orchestration/approval-choices.js';
 import type { ForkConversationTranscriptRead } from '../../services/orchestration/conversation-fork-context.js';
 import type { Logger } from '../../utils/logger.js';
@@ -182,15 +184,19 @@ export function createConversationMessageReader({
     // owner owns (a bound operator caller is not scoped); anyone else's
     // falls through to the owner-scoped runtime projection below, which
     // answers as if the store held nothing.
-    const storeReadable =
-      !adapter ||
-      (fork
-        ? (await adapter.getConversation(sessionId))?.userId ===
-          fork.ownerUserId
-        : (!requireStoredOwner && !isPrincipalScopedAgentRequest(request)) ||
-          (await adapter.getConversation(sessionId))?.userId ===
-            authority.userId);
-    if (adapter && !hosted && storeReadable) {
+    // v2 (E-29): anyone else reads a stored transcript only when it is
+    // theirs, or when they are the operator (`mayUseStoredConversation`). One
+    // without an owner on record is nobody's but the operator's.
+    // A hosted read never consults the store.
+    const agent = isPrincipalScopedAgentRequest(request);
+    const storeReadable = async (): Promise<boolean> => {
+      const storedOwner = (await adapter!.getConversation(sessionId))?.userId;
+      if (fork) return storedOwner === fork.ownerUserId;
+      if (requireStoredOwner || agent)
+        return sameOwner(storedOwner, authority.userId);
+      return mayUseStoredConversation(storedOwner, authority.userId, agent);
+    };
+    if (adapter && !hosted && (await storeReadable())) {
       // archive#4080 follow-up: the conventional-userId-then-
       // conversation-lookup fallback is the ONE shared definition of "which
       // store serves this conversation" — see

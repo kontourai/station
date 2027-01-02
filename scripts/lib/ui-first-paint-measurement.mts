@@ -252,6 +252,25 @@ export function compareFirstPaint(
     assets,
     ambiguousAssets,
     threshold,
-    ok: delta.requests <= 0 && delta.encodedBytes <= 0,
+    ok: delta.requests <= 0 && firstPaintBytesAllowed(delta, candidate),
   };
+}
+
+/**
+ * Rebuilding moves compressed sizes by a few hundred bytes, so one merge may
+ * add a little. The total limit keeps those additions from piling up: above
+ * it, a merge may not add a byte.
+ */
+export const FIRST_PAINT_MERGE_ALLOWANCE_BYTES = 1024;
+export const FIRST_PAINT_TOTAL_LIMIT_BYTES = 780_000;
+
+function firstPaintBytesAllowed(
+  delta: { encodedBytes: number },
+  candidate: { encodedBytes: number },
+) {
+  return (
+    delta.encodedBytes <= 0 ||
+    (delta.encodedBytes <= FIRST_PAINT_MERGE_ALLOWANCE_BYTES &&
+      candidate.encodedBytes <= FIRST_PAINT_TOTAL_LIMIT_BYTES)
+  );
 }

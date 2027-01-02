@@ -2,28 +2,32 @@
 // desktop dock shows beside the chat, in the shared phone sheet. One list,
 // one row component, wherever the chat is read.
 
-import { lazy, Suspense, useEffect, useId } from 'react';
+import { useEffect, useId } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import { useIsChildChatCovered } from '../chat-dock/ChildChatNavigationContext';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { SkeletonBlock } from '../state';
 import './ChatAgentsSheet.css';
 
-const AgentsWorkspacePane = lazy(() =>
-  import('../../workspace-panes/AgentsWorkspacePane').then((module) => ({
-    default: module.AgentsWorkspacePane,
-  })),
+const AgentsWorkspacePane = latePart(
+  () =>
+    import('../../workspace-panes/AgentsWorkspacePane').then((module) => ({
+      default: module.AgentsWorkspacePane,
+    })),
+  inItsPlace('Agents'),
 );
 
 export function ChatAgentsSheet({
+  chatId,
   station,
   returnFocusTarget,
   onClose,
 }: {
   /** The chat's Station: a peer chat lists, and controls, the peer's work. */
+  chatId?: string;
   station?: StationConnection;
   returnFocusTarget?: HTMLElement | null;
   onClose(): void;
@@ -50,9 +54,11 @@ export function ChatAgentsSheet({
         onClose={onClose}
       />
       <div className="chat-agents-sheet__body">
-        <Suspense fallback={<SkeletonBlock count={3} label="Loading Agents" />}>
-          <AgentsWorkspacePane station={station} />
-        </Suspense>
+        <AgentsWorkspacePane
+          chatId={chatId}
+          station={station}
+          onNavigate={onClose}
+        />
       </div>
     </ResponsiveDialogSurface>
   );

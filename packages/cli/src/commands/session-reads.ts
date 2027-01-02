@@ -29,6 +29,7 @@
  * on stderr (never under `--json`) what is waiting for them.
  */
 
+import { INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import {
   getSessionDigest,
@@ -468,7 +469,7 @@ function waitLine(result: SessionWaitResult): string {
     case 'failed':
       return `Session ${id}: the turn ended without completing (${result.settledTurn?.outcome ?? 'unknown'}).`;
     case 'restart-interrupted':
-      return `Session ${id}: turn ${result.interruptedTurn?.turnId} was interrupted when Station restarted, before it finished. Nothing proves its work completed.`;
+      return `Session ${id}: turn ${result.interruptedTurn?.turnId} was interrupted.${result.interruptedTurn?.work ? ` ${INTERRUPTION_SENTENCES[result.interruptedTurn.work]}` : ''} Nothing proves its work completed.`;
     case 'wait-timeout':
       return waitTimeoutLine(result);
     case 'superseded':
@@ -575,7 +576,7 @@ export async function runSessionsDigest(
   }
   const { session } = page;
   console.log(
-    `${session.title ?? session.sessionId} — ${session.status}, ${session.turnCount} turn(s), ${session.engine}${session.projectSlug ? `, Project ${session.projectSlug}` : ''}`,
+    `${printable(session.title ?? session.sessionId)} — ${session.status}, ${session.turnCount} turn(s), ${session.engine}${session.projectSlug ? `, Project ${session.projectSlug}` : ''}`,
   );
   for (const turn of page.turns) {
     const request =
@@ -747,7 +748,7 @@ export async function runSessionsSearch(
   }
   for (const hit of projected.results)
     console.log(
-      `${hit.sessionId ?? '?'}${hit.messageId ? ` (message ${hit.messageId})` : ''}: ${hit.title ?? ''}${hit.snippet ? ` — ${hit.snippet}` : ''}`,
+      `${hit.sessionId ?? '?'}${hit.messageId ? ` (message ${hit.messageId})` : ''}: ${printable(hit.title ?? '')}${hit.snippet ? ` — ${hit.snippet}` : ''}`,
     );
   if (projected.results.length === 0) console.log('No matches.');
   for (const source of projected.incompleteSources)
@@ -816,7 +817,7 @@ export async function runActivityCommand(
         ? ` ${row.workingDirectory}`
         : '';
     console.log(
-      `${row.sessionId}  ${row.status}${row.turnRunning ? ' (turn running)' : ''}  ${row.projectSlug ?? 'global'}  ${row.title ?? ''}${where}`,
+      `${row.sessionId}  ${row.status}${row.turnRunning ? ' (turn running)' : ''}  ${row.projectSlug ?? 'global'}  ${printable(row.title ?? '')}${where}`,
     );
     for (const claim of row.claims ?? [])
       console.log(

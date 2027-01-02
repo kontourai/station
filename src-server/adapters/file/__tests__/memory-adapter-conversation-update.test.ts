@@ -72,6 +72,35 @@ describe('FileMemoryAdapter.updateConversation (station#1566 review HIGH)', () =
     expect(reloaded?.title).toBe('Renamed by object-form call + updater-form');
   });
 
+  test('an update never changes which chat it is or whose, whoever asks', async () => {
+    for (const [id, userId] of [
+      ['mine', 'maya'],
+      ['theirs', 'ben'],
+    ] as const)
+      await adapter.createConversation({
+        id,
+        resourceId: 'agent-a',
+        userId,
+        title: id,
+        metadata: {},
+      });
+    const theirs = await adapter.getConversation('theirs');
+    const patch = { id: 'theirs', userId: 'ben', title: 'Renamed' } as object;
+    for (const updates of [patch, () => patch])
+      expect(await adapter.updateConversation('mine', updates)).toMatchObject({
+        id: 'mine',
+        userId: 'maya',
+        title: 'Renamed',
+      });
+    // From the files, not from what this adapter remembers.
+    const fresh = new FileMemoryAdapter({ projectHomeDir });
+    expect(await fresh.getConversation('mine')).toMatchObject({
+      id: 'mine',
+      userId: 'maya',
+    });
+    expect(await fresh.getConversation('theirs')).toEqual(theirs);
+  });
+
   test('an updater-form call started right after ANOTHER updater-form call also observes the committed result, never a stale snapshot', async () => {
     await adapter.createConversation({
       id: 'c2',

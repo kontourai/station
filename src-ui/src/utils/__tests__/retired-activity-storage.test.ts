@@ -6,11 +6,13 @@ afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
 });
-test('purges only the retired reader namespace', () => {
+test('purges only the retired namespaces', () => {
+  localStorage.setItem('station:toast-recall:v1:station-a', '[]');
   localStorage.setItem('station:activity-review:v1:host:thread', 'private');
   localStorage.setItem('station:activity-review:v2:host:thread', 'keep');
   localStorage.setItem('station:chat-drafts:v1', 'draft');
   purgeRetiredActivityStorage();
+  expect(localStorage.getItem('station:toast-recall:v1:station-a')).toBeNull();
   expect(
     localStorage.getItem('station:activity-review:v1:host:thread'),
   ).toBeNull();

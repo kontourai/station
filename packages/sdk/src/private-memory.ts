@@ -5,6 +5,7 @@ import {
   type MemoryBrief,
   type MemoryDecisionRequest,
   type MemoryDecisionResult,
+  type MemoryDeletionPreview,
   type MemoryDraftRequest,
   type MemoryMeasurement,
   type MemoryQueue,
@@ -54,6 +55,7 @@ export class PrivateMemoryRequestError extends Error {
     readonly failure: PrivateMemoryFailure,
     readonly status: number,
     message: string,
+    readonly code?: string,
   ) {
     super(message);
     this.name = 'PrivateMemoryRequestError';
@@ -65,15 +67,32 @@ interface ClientOptions {
   requestScope?: ApiRequestScope;
 }
 
-async function read<T>(response: Response): Promise<T> {
+async function read<T>(
+  response: Response,
+  confirm?: (data: T) => boolean,
+): Promise<T> {
   if (response.ok) {
-    const body = (await response.json()) as { data: T };
+    const body = (await response.json()) as { success?: boolean; data: T };
+    if (confirm && (body?.success !== true || !confirm(body.data))) {
+      throw new PrivateMemoryRequestError(
+        'unavailable',
+        response.status,
+        'Station could not confirm the private memory change.',
+      );
+    }
     return body.data;
   }
   let message = 'Private memory is unavailable.';
+  let code: string | undefined;
   try {
-    const body = (await response.json()) as { error?: unknown };
+    const body = (await response.json()) as {
+      success?: unknown;
+      error?: unknown;
+      code?: unknown;
+    };
     if (typeof body.error === 'string') message = body.error;
+    if (body.success === false && typeof body.code === 'string')
+      code = body.code;
   } catch (error) {
     // A deadline is not "no message"; anything else keeps the generic one.
     rethrowDeadline(error);
@@ -86,8 +105,12 @@ async function read<T>(response: Response): Promise<T> {
         : 'unavailable',
     response.status,
     message,
+    code,
   );
 }
+
+const titles = (value: unknown) =>
+  Array.isArray(value) && value.every((title) => typeof title === 'string');
 
 async function readChatMode(
   response: Response,
@@ -115,6 +138,8 @@ export function createPrivateMemoryClient(options: ClientOptions) {
   });
   const chat = (conversationId: string) =>
     `${base}/chats/${encodeURIComponent(conversationId)}`;
+  const proposal = (id: string) =>
+    `${base}/proposals/${encodeURIComponent(id)}`;
   return {
     /** Stage an operator statement for review. Keep requestKey stable until the draft changes. */
     propose: async (input: MemoryDraftRequest, signal?: AbortSignal) =>
@@ -184,6 +209,35 @@ export function createPrivateMemoryClient(options: ClientOptions) {
         await getJson(`${base}/recall?${params}`, request(signal)),
       );
     },
+    /** What deleting this memory does. Ask it right before the question. */
+    deletion: async (proposalId: string, signal?: AbortSignal) =>
+      read<MemoryDeletionPreview>(
+        await getJson(`${proposal(proposalId)}/deletion`, request(signal)),
+        (data) =>
+          typeof data?.title === 'string' &&
+          typeof data.revision === 'string' &&
+          data.revision.length > 0 &&
+          titles(data.alsoDeleted) &&
+          titles(data.kept),
+      ),
+    /**
+     * Removes the selected private memory from Station. With `cleaned: false`,
+     * file cleanup is pending. On 409 with `memory_changed`, show a new
+     * preview. If confirmation is lost, retry with the same revision.
+     */
+    remove: async (
+      proposalId: string,
+      revision: string,
+      signal?: AbortSignal,
+    ) =>
+      read<{ cleaned: boolean }>(
+        await mutateJson(
+          `${proposal(proposalId)}?${new URLSearchParams({ revision })}`,
+          'DELETE',
+          request(signal),
+        ),
+        (data) => typeof data?.cleaned === 'boolean',
+      ),
     brief: async (signal?: AbortSignal) =>
       read<MemoryBrief>(await getJson(`${base}/brief`, request(signal))),
     /** The per-run record the evals lane scores. */

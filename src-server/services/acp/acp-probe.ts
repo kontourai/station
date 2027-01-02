@@ -5,6 +5,7 @@ import {
   type SetProviderRequest,
 } from '@agentclientprotocol/sdk/unstable';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { acpTerminalFactsHandler } from '../../providers/adapters/acp-terminal-facts.js';
 import { acpProbeCleanupRetention } from '../../telemetry/metrics.js';
@@ -447,7 +448,9 @@ export const MAX_PENDING_CLEANUP_SIZE = MAX_CLEANUP_RETRY_ATTEMPTS - 1;
 export type AcpProbeFailureCode =
   | 'managed-runtime-not-installed'
   /** The installed engine is older than its built-in entry's `minimumVersion`. */
-  | 'engine-update-required';
+  | 'engine-update-required'
+  /** The engine wants a sign-in before it answers. */
+  | typeof ENGINE_SIGN_IN_REQUIRED_CODE;
 
 /**
  * The typed code for a probe failure Station can name: a managed engine that
@@ -1247,7 +1250,9 @@ export class ACPProbe {
             // `process.start()` both launches and initializes; a command that
             // never launched failed at spawn, not while initializing.
             phase: isLaunchFailure(err) ? 'spawn' : probePhase,
-            ...probeFailureCode(err),
+            ...(signInRefused
+              ? { code: ENGINE_SIGN_IN_REQUIRED_CODE }
+              : probeFailureCode(err)),
           };
       this.lastFailureWasDeadline =
         missedDeadline && !signInRefused && !updateRequired;

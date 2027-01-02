@@ -20,16 +20,20 @@ import {
   normalizeHostInput,
   stationAddressForDisplay,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
+import type { LocalUiAccessNotice } from '../lib/local-ui-bootstrap';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
+import { AfterRefusal } from './AccountInTheWay';
 import { ConnectedToStation } from './ConnectedToStation';
+import { InvitedSignIn } from './InvitedSignIn';
 import { ArrowRightGlyph, CopyGlyph, ExternalLinkGlyph } from './icons/Glyph';
 import { LazyBoundary } from './LazyBoundary';
 import { SkeletonBlock } from './state';
@@ -56,14 +60,56 @@ interface GuidedConnectProps {
    * Rendered inside the screen: it is a full-viewport layer, so anything the
    * gate renders beside it is covered (#2612).
    */
-  notice?: string;
+  notice?: LocalUiAccessNotice;
+  /** The Station answered that this browser has no access. */
+  stationAnswered?: boolean;
 }
 
-export function GuidedConnect({
+/**
+ * What a refused sign-in link means, by status (#2612). The server answers the
+ * same 403 for a token that was spent or replaced (links are single use, and a
+ * new mint replaces any unspent one) and for a page origin it does not trust,
+ * so a 403 names both. A 429 keeps the token retryable on purpose: asking for a
+ * new link would only hit the same limit.
+ */
+function accessNotice(notice: Exclude<LocalUiAccessNotice, Response>): string {
+  if (typeof notice === 'string') return notice;
+  if (notice.kind === 'removed')
+    return `${currentDeviceNoun().sentenceStart} was removed. Use a new sign-in link or code to reconnect.`;
+  const { status } = notice;
+  const freshLink =
+    'Get a fresh one with `station open`, or from Station in the menu bar or tray.';
+  if (status === 403)
+    return `This sign-in link was already used or replaced, or this address isn't trusted. ${freshLink} (403)`;
+  if (status === 429)
+    return 'Too many sign-ins right now. Try this link again shortly (429).';
+  return `Station refused this sign-in link. ${freshLink} (${status})`;
+}
+
+export default function GuidedConnect({
+  notice,
+  ...props
+}: GuidedConnectProps) {
+  return notice instanceof Response ? (
+    <AfterRefusal
+      refusal={notice}
+      onAskAgain={props.onSessionEstablished}
+      connect={<ConnectScreen {...props} />}
+    />
+  ) : (
+    <ConnectScreen {...props} notice={notice} />
+  );
+}
+
+function ConnectScreen({
   onSessionEstablished,
   onRelayOnboardingChange,
-  notice,
-}: GuidedConnectProps) {
+  notice: access,
+  stationAnswered = false,
+}: Omit<GuidedConnectProps, 'notice'> & {
+  notice?: Exclude<LocalUiAccessNotice, Response>;
+}) {
+  const notice = access && accessNotice(access);
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const { paired, pairingError, setPairingError, succeeded, handlePaired } =
@@ -285,6 +331,16 @@ export function GuidedConnect({
               <ExternalLinkGlyph className="guided-connect__row-mark" />
             </a>
           </li>
+          {stationAnswered && !profile.isTauri && !codeOnly && (
+            <InvitedSignIn
+              // A refused link is explained here. After a removal, a guest's
+              // own page is their way back.
+              stay={
+                access !== undefined &&
+                (typeof access === 'string' || access.kind !== 'removed')
+              }
+            />
+          )}
         </ul>
         {showRelay && (
           <div className="guided-connect__relay">

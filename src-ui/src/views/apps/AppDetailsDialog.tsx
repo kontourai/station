@@ -1,42 +1,38 @@
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import {
-  useCreatePersonalLayoutMutation,
-  useUpdatePersonalLayoutMutation,
-} from '@kontourai/station-sdk';
+import { useUpdatePersonalLayoutMutation } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
-import { boardSlugFromName, nextBoardSlug } from '../../app-shell/board-slug';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { describeWriteFailure, ErrorState } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { InspectSavedContent } from './SavedLayoutContent';
 
 export function AppDetailsDialog({
   board,
-  takenSlugs,
+  listedBoard,
   returnFocusTarget,
   onClose,
   onSaved,
 }: {
-  board?: LayoutMetadata;
-  takenSlugs: readonly string[];
+  board: LayoutMetadata;
+  listedBoard?: LayoutMetadata;
   returnFocusTarget: HTMLElement | null;
   onClose: () => void;
-  onSaved: (slug: string, created: boolean) => void;
+  onSaved: () => void;
 }) {
   const formId = useId();
-  const [name, setName] = useState(board?.name ?? '');
-  const [description, setDescription] = useState(board?.description ?? '');
-  const [icon, setIcon] = useState(board?.icon ?? '');
+  const [name, setName] = useState(board.name ?? '');
+  const [description, setDescription] = useState(board.description ?? '');
+  const [icon, setIcon] = useState(board.icon ?? '');
   const [saved, setSaved] = useState(false);
-  const create = useCreatePersonalLayoutMutation();
   const update = useUpdatePersonalLayoutMutation();
-  const pending = create.isPending || update.isPending;
-  const mutationError = create.error ?? update.error;
+  const pending = update.isPending;
+  const mutationError = update.error;
   const dirty =
     !saved &&
-    (name !== (board?.name ?? '') ||
-      description !== (board?.description ?? '') ||
-      icon !== (board?.icon ?? ''));
+    (name !== (board.name ?? '') ||
+      description !== (board.description ?? '') ||
+      icon !== (board.icon ?? ''));
   const { guard, DiscardModal } = useUnsavedGuard(dirty, () => {
     if (pending) return false;
     onClose();
@@ -51,12 +47,7 @@ export function AppDetailsDialog({
   return (
     <>
       <Dialog
-        title={board ? 'Edit app details' : 'New Board'}
-        subtitle={
-          board
-            ? undefined
-            : 'Create a personal dashboard, then choose its sections.'
-        }
+        title="Edit app details"
         closeLabel="Close app details"
         onClose={close}
         dismissible={!pending}
@@ -71,9 +62,9 @@ export function AppDetailsDialog({
               variant="primary"
               type="submit"
               form={formId}
-              disabled={pending || !name.trim() || (Boolean(board) && !dirty)}
+              disabled={pending || !name.trim() || !dirty}
             >
-              {pending ? 'Saving…' : board ? 'Save details' : 'Create Board'}
+              {pending ? 'Saving…' : 'Save details'}
             </Button>
           </>
         }
@@ -90,19 +81,12 @@ export function AppDetailsDialog({
               icon: icon.trim(),
             };
             try {
-              const result = board
-                ? await update.mutateAsync({
-                    layoutSlug: board.slug,
-                    update: details,
-                  })
-                : await create.mutateAsync({
-                    ...details,
-                    slug:
-                      boardSlugFromName(details.name, takenSlugs) ??
-                      nextBoardSlug(takenSlugs),
-                  });
+              await update.mutateAsync({
+                layoutSlug: board.slug,
+                update: details,
+              });
               setSaved(true);
-              onSaved(result.slug, !board);
+              onSaved();
             } catch {
               // The mutation retains the failure and this draft for inspection.
             }
@@ -135,11 +119,15 @@ export function AppDetailsDialog({
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
+          <InspectSavedContent board={board} listedBoard={listedBoard} />
           {mutationError && (
             <ErrorState
               variant="compact"
               title="Could not save app details"
-              description={`${describeWriteFailure(mutationError, create.error ? 'create the board' : 'save the app details')} Refresh the library before retrying an interrupted create.`}
+              description={describeWriteFailure(
+                mutationError,
+                'save the app details',
+              )}
             />
           )}
         </form>

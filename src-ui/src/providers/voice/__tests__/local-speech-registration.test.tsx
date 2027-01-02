@@ -2,6 +2,7 @@
 import { voiceRegistry } from '@kontourai/station-sdk';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import {
   useVoiceProviderContext,
   VoiceProviderContext,
@@ -11,6 +12,8 @@ const state = vi.hoisted(() => ({
   previews: undefined as { id: string; enabled: boolean }[] | undefined,
   apiBase: 'http://station-a',
   connectionId: 'a',
+  verified: true,
+  scopes: {} as Record<string, object>,
 }));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<object>()),
@@ -21,6 +24,24 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     apiBase: state.apiBase,
     connectionId: state.connectionId,
   }),
+  // One captured authority per connection, held across renders as the app does.
+  useHostRequestAuthorityScope: () => {
+    if (!state.verified) return undefined;
+    state.scopes[state.connectionId] ??= {
+      apiBase: state.apiBase,
+      authorityKey: `${state.connectionId}:1`,
+      isCurrent: () => true,
+    };
+    return state.scopes[state.connectionId];
+  },
+}));
+vi.mock('../../../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({
+    observation: { environmentId: 'env-a' },
+  }),
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Studio',
 }));
 vi.mock('../../../hooks/useServerCapabilities', () => ({
   useServerCapabilities: () => {},
@@ -28,16 +49,30 @@ vi.mock('../../../hooks/useServerCapabilities', () => ({
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
     developerToolsEnabled: false,
-    sttProvider: 'station-local',
+    // Dictation follows whichever Station this file connects.
+    sttProvider: `station-local@${JSON.stringify([state.connectionId, 'env-a'])}`,
   }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
+// Browser speech is not under test; its registration would join every list.
+vi.mock('../index', () => ({}));
+/** The runtime arrives after the first view, in its own chunk. */
+async function runtimeReady() {
+  await act(async () => {
+    markHomeStartPainted();
+    await import('../VoiceRuntime');
+  });
+}
 function Probe() {
-  const { availableSTT, activeSTT } = useVoiceProviderContext();
+  const { availableSTT, activeSTT, dictationStatus } =
+    useVoiceProviderContext();
   return (
-    <div>
-      {availableSTT.map((p) => p.name).join(',')} / {activeSTT?.id}
-    </div>
+    <>
+      <div>
+        {availableSTT.map((p) => p.name).join(',')} / {activeSTT?.id}
+      </div>
+      <output>{dictationStatus}</output>
+    </>
   );
 }
 function tree() {
@@ -51,6 +86,8 @@ beforeEach(() => {
   state.previews = undefined;
   state.apiBase = 'http://station-a';
   state.connectionId = 'a';
+  state.verified = true;
+  state.scopes = {};
 });
 afterEach(() => {
   cleanup();
@@ -59,6 +96,7 @@ afterEach(() => {
 
 test('disabling the preview while the provider loads prevents registration', async () => {
   const view = render(tree());
+  await runtimeReady();
   const registrations: string[] = [];
   const unsubscribe = voiceRegistry.subscribe(() => {
     const provider = voiceRegistry.getSTT('station-local');
@@ -81,6 +119,7 @@ test('disabling the preview while the provider loads prevents registration', asy
 
 test('app registration is absent while local-speech is off or unresolved, present while on, and removed on a live disable', async () => {
   const view = render(tree());
+  await runtimeReady();
   expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
   state.previews = [
     { id: 'walkthroughs', enabled: true },
@@ -113,6 +152,7 @@ test('disable and Station switch dispose the old provider including a late micro
   });
   vi.stubGlobal('MediaRecorder', class {});
   const view = render(tree());
+  await runtimeReady();
   await view.findByText('Station (local) / station-local');
   const old = voiceRegistry.getSTT('station-local')!;
   act(() => old.startListening());
@@ -130,6 +170,28 @@ test('disable and Station switch dispose the old provider including a late micro
   expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
 });
 
+test('Station speech is registered only while the Station authority is verified', async () => {
+  state.previews = [{ id: 'local-speech', enabled: true }];
+  state.verified = false;
+  const view = render(tree());
+  await runtimeReady();
+  await act(async () => {
+    await import('../LocalSpeechSTTProvider');
+  });
+  expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
+  expect(view.getByText('station-unverified')).toBeTruthy();
+
+  state.verified = true;
+  view.rerender(tree());
+  expect(await view.findByText('Station (local) / station-local')).toBeTruthy();
+  expect(view.getByText('ready')).toBeTruthy();
+
+  state.verified = false;
+  view.rerender(tree());
+  expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
+  expect(view.getByText('station-unverified')).toBeTruthy();
+});
+
 test('a missing saved local provider never redirects dictation to a browser service', async () => {
   const release = voiceRegistry.registerSTT({
     id: 'browser',
@@ -144,6 +206,7 @@ test('a missing saved local provider never redirects dictation to a browser serv
   try {
     state.previews = [{ id: 'local-speech', enabled: true }];
     const view = render(tree());
+    await runtimeReady();
     await view.findByText(/Station \(local\) \/ station-local/);
     state.previews = [];
     view.rerender(tree());

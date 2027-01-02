@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { npmInvocation } from '../../../../scripts/lib/npm-cli.mjs';
 import { RoutePendingSkeleton } from '../../app-shell/RoutePendingSkeleton';
 import {
   formatSettingsMessage,
@@ -87,7 +88,7 @@ describe('i18n foundation', () => {
         <MessageProbe />
       </LocaleProvider>,
     );
-    expect(screen.getByText(/Station may have been updated/)).toBeTruthy();
+    expect(screen.getByText(/Station may be restarting/)).toBeTruthy();
 
     declareMessageContract((message: LocaleContextValue['message']) => {
       message('route.chunk.description', { product: 'Station' });
@@ -202,31 +203,28 @@ describe('i18n foundation', () => {
   }, async () => {
     const outputDir = await mkdtemp(join(tmpdir(), 'station-i18n-production-'));
     try {
-      await execFile(
-        process.platform === 'win32' ? 'npm.cmd' : 'npm',
-        [
-          'exec',
-          '--',
-          'vite',
-          'build',
-          '--mode',
-          'production',
-          '--outDir',
-          outputDir,
-          // One line per emitted asset (about 4,900 with the compressed
-          // copies) outgrew execFile's 1 MB stdout buffer on hosted runners;
-          // the test reads the files, not the log. Errors still fail it.
-          '--logLevel',
-          'warn',
-        ],
-        {
-          cwd: resolve('.'),
-          env: { ...process.env, NODE_ENV: 'production' },
-          // Vite lists every emitted chunk, about 0.85 MiB here; the 1 MiB
-          // default buffer failed the build in CI on a longer output path.
-          maxBuffer: 32 * 1024 * 1024,
-        },
-      );
+      const { command, args } = npmInvocation([
+        'exec',
+        '--',
+        'vite',
+        'build',
+        '--mode',
+        'production',
+        '--outDir',
+        outputDir,
+        // One line per emitted asset (about 4,900 with the compressed
+        // copies) outgrew execFile's 1 MB stdout buffer on hosted runners;
+        // the test reads the files, not the log. Errors still fail it.
+        '--logLevel',
+        'warn',
+      ]);
+      await execFile(command, args, {
+        cwd: resolve('.'),
+        env: { ...process.env, NODE_ENV: 'production' },
+        // Vite lists every emitted chunk, about 0.85 MiB here; the 1 MiB
+        // default buffer failed the build in CI on a longer output path.
+        maxBuffer: 32 * 1024 * 1024,
+      });
       const javascript = await builtJavaScript(outputDir);
       expect(javascript).not.toBe('');
       expect(javascript).toContain('Loading view');

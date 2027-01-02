@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { rm, writeFile } from 'node:fs/promises';
+import { readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { inspect } from 'node:util';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { parseProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
@@ -22,6 +21,8 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import type {
@@ -34,7 +35,6 @@ import {
   continueDelegatedTask,
   delegateTask,
 } from '../../../tools/station-control-delegation.js';
-import { isSqliteContentionError } from '../../../utils/sqlite-wal.js';
 import { FileDelegationAttemptClaimStore } from '../../orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
@@ -47,6 +47,9 @@ import { TaskRoomAttachments } from '../task-room-attachments.js';
 import { createTaskRoomContext } from '../task-room-context.js';
 import { TaskRoomConversationModule } from '../task-room-conversation-module.js';
 import { TaskRoomWorkModule } from '../task-room-work-module.js';
+
+// The person asking is the Station's owner: their coding engines run.
+testUsesOwnerIds('human:test:alice');
 
 const makeTempDir = trackTempDirs();
 
@@ -171,6 +174,8 @@ async function fixture(observe = true) {
   const bus = new EventBus();
   const adapter = new RoomAdapter();
   const warnings = vi.fn();
+  /** Whether the Task is shared by now. */
+  const readers = { others: false };
   const sessions = new OrchestrationService({
     adapterRegistry: createGateTestRegistry(adapter),
     eventBus: bus,
@@ -180,6 +185,7 @@ async function fixture(observe = true) {
       ...input,
       agent: { slug: 'researcher' },
     }),
+    taskReadByOthers: () => readers.others,
   });
   const graph = new TaskGraphService(directory, {
     resolveProjectWorkspace: async () => directory,
@@ -246,7 +252,8 @@ async function fixture(observe = true) {
     taskCreatedAt: task.createdAt,
     requesterId: principal.id,
   };
-  const authorize = async () => (allowed ? scope : undefined);
+  let roomAway = false;
+  const authorize = async () => (allowed && !roomAway ? scope : undefined);
   const brief = createTaskRoomContext(
     { taskId: task.id, projectId: 'project', taskCreatedAt: task.createdAt },
     {
@@ -259,6 +266,7 @@ async function fixture(observe = true) {
   let room: ProjectTaskRoomRuntime;
   const historyOpens = vi.fn();
   let heldMessageWrite: { entered(): void; wait: Promise<void> } | undefined;
+  let messageWriteChecks = 0;
   let releaseMessageWrite = () => {};
   const holdNextMessageWrite = () => {
     let enter!: () => void;
@@ -270,12 +278,14 @@ async function fixture(observe = true) {
       release = resolve;
     });
     releaseMessageWrite = release;
+    messageWriteChecks = 0;
     heldMessageWrite = { entered: enter, wait };
     return { entered, release };
   };
 
   const conversation = new TaskRoomConversationModule({
     graph,
+    authorOf: () => TEST_AUTHOR,
     work,
     room: () => room,
     authorize,
@@ -283,6 +293,7 @@ async function fixture(observe = true) {
     authorityForOwner: (id) =>
       sessionReadAuthorityFromRequest(id, undefined, undefined),
     readBinding: (id) => store.readProjectTaskRoomExecutionBinding(id),
+    readByOthers: () => readers.others,
   });
   room = new ProjectTaskRoomRuntime({
     attachments: new TaskRoomAttachments(join(directory, 'assets')),
@@ -294,30 +305,17 @@ async function fixture(observe = true) {
         capabilities: {
           resolve: async (input) => {
             const resolution = await authority.capabilities.resolve(input);
+            // The first two checks of an append are the main process's own;
+            // from the third on the worker asks, ready to write.
             if (
               heldMessageWrite &&
               input.required === 'message-write' &&
-              resolution.kind === 'granted'
+              ++messageWriteChecks === 3
             ) {
-              const probe = new DatabaseSync(join(directory, 'events.sqlite'), {
-                timeout: 0,
-              });
-              let locked = false;
-              try {
-                probe.exec('BEGIN IMMEDIATE');
-                probe.exec('ROLLBACK');
-              } catch (error) {
-                if (!isSqliteContentionError(error)) throw error;
-                locked = true;
-              } finally {
-                probe.close();
-              }
-              if (locked) {
-                const held = heldMessageWrite;
-                heldMessageWrite = undefined;
-                held.entered();
-                await held.wait;
-              }
+              const held = heldMessageWrite;
+              heldMessageWrite = undefined;
+              held.entered();
+              await held.wait;
             }
             return resolution;
           },
@@ -443,6 +441,7 @@ async function fixture(observe = true) {
       resolveAttachments: (input) => room.resolveAttachments(input),
       authorize,
       resolveContext: async () => brief,
+      onStarted: (task, request) => conversation.started(task, request),
       onRecorded: (...args) => conversation.recorded(...args),
       onReply: (...args) => conversation.reply(...args),
       admitReply: (...args) => conversation.admission(...args),
@@ -475,6 +474,7 @@ async function fixture(observe = true) {
     });
   return {
     task,
+    readers,
     graph,
     room,
     adapter,
@@ -508,6 +508,9 @@ async function fixture(observe = true) {
         await room.history({ taskId: task.id, request, project: true }),
       ),
     brief,
+    loseRoom: () => {
+      roomAway = true;
+    },
     revoke: () => {
       allowed = false;
     },
@@ -642,7 +645,7 @@ test('a terminal runtime error publishes the failed room line without another re
         .find((e) => e.payload.method === 'runtime.error')?.payload;
       expect(failure).toBeDefined();
     });
-    if (!failure || failure.method !== 'runtime.error')
+    if (failure?.method !== 'runtime.error')
       throw new Error('Canonical failure not persisted');
     const reconciliation = vi.spyOn(f.conversation, 'reconcile');
     await f.conversation.observe({
@@ -908,7 +911,56 @@ test('Task title edits persist for the exact incarnation; room start accepts Rea
   });
 });
 
-async function requestAgent(f: Awaited<ReturnType<typeof fixture>>) {
+test('a request the shared history could not take still moves its Task to In progress', async () => {
+  const f = await fixture();
+  try {
+    vi.spyOn(f.room, 'message').mockRejectedValueOnce(
+      new Error('database is locked'),
+    );
+    await requestAgent(f);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+    expect(f.adapter.turns).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
+test('a room that cannot be reached right after the start still leaves its Task In progress', async () => {
+  const f = await fixture();
+  try {
+    // The store of the shared history stops answering once the agent runs.
+    const send = f.adapter.sendTurn.bind(f.adapter);
+    vi.spyOn(f.adapter, 'sendTurn').mockImplementation(async (...args) => {
+      const turn = await send(...args);
+      f.loseRoom();
+      return turn;
+    });
+    const response = await f.post('/delegations', {
+      prompt: 'Investigate',
+      target: {
+        environment: { kind: 'current' },
+        agent: 'researcher',
+        workspace: { kind: 'project', projectSlug: 'project' },
+      },
+      taskRoomRequest: {
+        taskId: f.task.id,
+        taskCreatedAt: f.task.createdAt,
+        operationId: 'request',
+      },
+    });
+    await response.text();
+    expect(f.adapter.turns).toHaveLength(1);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+  } finally {
+    await f.close();
+  }
+});
+
+async function requestAgent(
+  f: Awaited<ReturnType<typeof fixture>>,
+  operationId = 'request',
+) {
+  const before = f.adapter.turns.length;
   const response = await f.post('/delegations', {
     prompt: 'Investigate',
     target: {
@@ -919,14 +971,14 @@ async function requestAgent(f: Awaited<ReturnType<typeof fixture>>) {
     taskRoomRequest: {
       taskId: f.task.id,
       taskCreatedAt: f.task.createdAt,
-      operationId: 'request',
+      operationId,
     },
   });
   expect(response.status, await response.clone().text()).toBe(200);
   const body = await readJson<{ data: TaskRoomWorkOutcome }>(response);
   if (body.data.kind !== 'recorded') throw new Error('Missing request record');
   expect(body.data.record.state, inspect(f.failures)).toBe('dispatched');
-  expect(f.adapter.turns).toHaveLength(1);
+  expect(f.adapter.turns).toHaveLength(before + 1);
   await vi.waitFor(() =>
     expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress'),
   );
@@ -1052,6 +1104,45 @@ test('an exact raw Session with a successor refuses a room reply with 403 before
   }
 });
 
+test('a thread that began while only its owner could read does not go on once the Task is shared', async () => {
+  const f = await fixture();
+  const reply = (sessionId: string, operationId: string) =>
+    f.post(`/delegations/${sessionId}/continue`, {
+      message: 'And now?',
+      taskRoomReply: {
+        taskId: f.task.id,
+        taskCreatedAt: f.task.createdAt,
+        operationId,
+        attachBrief: false,
+      },
+    });
+  try {
+    const alone = await requestAgent(f);
+    await f.complete(alone, 'turn-1', 'Initial answer');
+    await f.conversation.reconcile(f.task.id);
+    expect(f.sessions.readByOthers(alone)).toBe(false);
+
+    f.readers.others = true;
+    const refused = await reply(alone, 'reply-after-sharing');
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error:
+        'This agent thread can’t go on. Ask the agent again as a new question.',
+    });
+    expect(f.adapter.turns).toHaveLength(1);
+
+    // A new question starts a session that never held what is private.
+    const shared = await requestAgent(f, 'after-sharing');
+    expect(f.sessions.readByOthers(shared)).toBe(true);
+    await f.complete(shared, 'turn-2', 'Second answer');
+    await f.conversation.reconcile(f.task.id);
+    const goesOn = await reply(shared, 'reply-in-the-new-one');
+    expect(goesOn.status, await goesOn.clone().text()).toBeLessThan(300);
+  } finally {
+    await f.close();
+  }
+});
+
 test('a continuation failure after admission posts no human reply', async () => {
   const f = await fixture();
   try {
@@ -1078,6 +1169,57 @@ test('a continuation failure after admission posts no human reply', async () => 
     expect(send).toHaveBeenCalledOnce();
     expect(JSON.stringify(await f.history())).not.toContain('Failed delivery');
   } finally {
+    await f.close();
+  }
+});
+
+test('the same reply sent again starts no second turn and settles its one room line', async () => {
+  const f = await fixture();
+  try {
+    const sessionId = await requestAgent(f);
+    await f.complete(sessionId, 'turn-1', 'Initial answer');
+    await f.conversation.reconcile(f.task.id);
+    vi.spyOn(f.conversation, 'reply').mockRejectedValueOnce(
+      new Error('Controlled history failure'),
+    );
+    const send = async (message: string) => {
+      const response = await f.post(`/delegations/${sessionId}/continue`, {
+        message,
+        taskRoomReply: {
+          taskId: f.task.id,
+          taskCreatedAt: f.task.createdAt,
+          operationId: 'reply-again',
+          attachBrief: false,
+        },
+      });
+      return { status: response.status, body: await readJson(response) };
+    };
+    const delivery = async () =>
+      (
+        (await send('And on Sunday?')).body as {
+          data: { taskRoomReplyDelivery: string };
+        }
+      ).data.taskRoomReplyDelivery;
+    const lines = async () =>
+      (await f.history()).filter(
+        (record) => record.correlationId === `room-thread:${sessionId}`,
+      );
+    expect(await delivery()).toBe('unpublished');
+    expect(await lines()).toHaveLength(0);
+    // Posted now, and still the same reply however often it is repeated.
+    expect(await delivery()).toBe('posted');
+    expect(await delivery()).toBe('posted');
+    expect(await lines()).toHaveLength(1);
+    expect(f.adapter.turns).toHaveLength(2);
+    // The same number with another text is a different reply.
+    expect(await send('And on Monday?')).toMatchObject({
+      status: 409,
+      body: { success: false, code: 'client_turn_input_conflict' },
+    });
+    expect(f.adapter.turns).toHaveLength(2);
+    expect(await lines()).toHaveLength(1);
+  } finally {
+    vi.restoreAllMocks();
     await f.close();
   }
 });
@@ -1193,6 +1335,65 @@ test.each(['initial', 'reply'] as const)(
     }
   },
 );
+
+test('an agent that answers at once, while the request is still being posted, is never reported as failed', async () => {
+  const f = await fixture();
+  const send = f.adapter.sendTurn.bind(f.adapter);
+  vi.spyOn(f.adapter, 'sendTurn').mockImplementation(async (input) => {
+    const turn = await send(input);
+    // The whole answer is there before the start even returns.
+    f.adapter.answer(input.threadId, turn.turnId, 'Instant answer');
+    return turn;
+  });
+  // The request's own message waits for its permission meanwhile.
+  const post = f.holdNextMessageWrite();
+  let longest = 0;
+  let last = performance.now();
+  const pulse = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 20);
+  try {
+    const asked = requestAgent(f);
+    asked.catch(() => {});
+    await post.entered;
+    await vi.waitFor(() =>
+      expect(
+        f.sessions
+          .listActiveTurnThreadIds()
+          .filter((id) => id.startsWith('task:')),
+      ).toEqual([]),
+    );
+    post.release();
+    const sessionId = await asked;
+    await f.conversation.reconcile(f.task.id);
+    expect(
+      f.store
+        .listEvents(sessionId)
+        .some((event) => event.payload.method === 'turn.completed'),
+    ).toBe(true);
+    const records = await f.history();
+    const position = (text: string) =>
+      records.findIndex(
+        ({ body }) => body.kind === 'human-message' && body.text === text,
+      );
+    expect(position('**@researcher** Investigate')).toBeGreaterThan(-1);
+    expect(position('Instant answer')).toBeGreaterThan(
+      position('**@researcher** Investigate'),
+    );
+    expect(JSON.stringify(records)).not.toContain('"failed"');
+    expect(inspect(f.warnings.mock.calls, { depth: 6 })).not.toMatch(
+      /database is locked/,
+    );
+    // Nobody else had to wait for it.
+    expect(longest).toBeLessThan(2_000);
+  } finally {
+    clearInterval(pulse);
+    post.release();
+    vi.restoreAllMocks();
+    await f.close();
+  }
+}, 20_000);
 
 test.each([undefined, 'room-reply:forged-dock-send'])(
   'the second turn from the private dock stays private, including a forged room tag (%s)',
@@ -1471,12 +1672,14 @@ test('canonical initial answers remain readable without a reply journal, while c
   try {
     const sessionId = await requestAgent(f);
     await f.complete(sessionId, 'turn-1', 'Initial canonical answer');
-    await rm(f.workFile);
+    const requests = f.workFile.replace(/\.json$/, '');
+    const [journal] = await readdir(requests);
+    await rm(join(requests, journal));
     const input = { sessionId, ownerOperatorId: f.principal.id };
     await expect(f.conversation.answers(input)).resolves.toMatchObject([
       { turnId: 'turn-1', text: 'Initial canonical answer' },
     ]);
-    await writeFile(f.workFile, '{corrupt');
+    await writeFile(join(requests, journal), '{corrupt');
     await expect(f.conversation.answers(input)).rejects.toThrow();
   } finally {
     await f.close();
@@ -1667,7 +1870,6 @@ test('an image reply remains durably posted when its room write overlaps provide
   let releaseWrite = () => {};
   let deliverStart: (() => boolean) | undefined;
   let pending: Promise<Response> | undefined;
-  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
   const push = f.adapter.events.push.bind(f.adapter.events);
   const events = vi.spyOn(f.adapter.events, 'push');
   try {
@@ -1709,18 +1911,18 @@ test('an image reply remains durably posted when its room write overlaps provide
       }),
     );
     await commit.entered;
-    // Hold past both short observed-event retry delays: publication must wait
-    // for write availability, while leaving this authorization release runnable.
-    releaseTimer = setTimeout(commit.release, 300);
     if (!deliverStart) throw Error('Provider start prerequisite');
     deliverStart();
     deliverStart = undefined;
+    // The room write still waits for its permission, and must not hold the
+    // database meanwhile: the turn's start is stored before it is released.
+    await f.started(sessionId, 'turn-2');
+    commit.release();
     const response = await pending;
     expect(response.status).toBe(200);
     expect(await readJson(response)).toMatchObject({
       data: { taskRoomReplyDelivery: 'posted' },
     });
-    await f.started(sessionId, 'turn-2');
     expect(f.adapter.turns[1]?.attachments).toEqual([image]);
     expect(await f.history()).toEqual(
       expect.arrayContaining([
@@ -1730,7 +1932,6 @@ test('an image reply remains durably posted when its room write overlaps provide
       ]),
     );
   } finally {
-    if (releaseTimer) clearTimeout(releaseTimer);
     releaseWrite();
     deliverStart?.();
     await pending?.catch(() => {});

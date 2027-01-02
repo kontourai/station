@@ -31,7 +31,9 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { gitPath } from '../../../__test-utils__/git-path.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -41,6 +43,8 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_REASON } from '../../../services/orchestration/coding-engine-for-others.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { captureExecutionWorkspaceBinding } from '../../../services/orchestration/execution-workspace-binding.js';
@@ -70,7 +74,9 @@ const FINALIZED = { timeout: 15_000, interval: 50 };
 
 const CURRENT_API = 'http://task-dispatch-worktree.test';
 const ENVIRONMENT_ID = 'environment-current';
-const OWNER = 'owner';
+// The Station's owner in person: the operator. Coding engines run only for
+// them, so a made-up id would be refused (see the row near the end).
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 
 class FakeClaudeAdapter implements ProviderAdapterShape {
   readonly provider = 'claude' as const;
@@ -274,6 +280,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     worktreeProvisioning?: NonNullable<
       ConstructorParameters<typeof TaskGraphService>[1]
     >['worktreeProvisioning'],
+    reader: string = OWNER,
   ) {
     const eventStore = new EventStore(join(home, 'orchestration.sqlite'));
     stores.push(eventStore);
@@ -340,7 +347,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     const routes = createTaskRoutes(graph, {
       taskDispatcher: dispatcher,
       readAuthorityForRequest: () =>
-        sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+        sessionReadAuthorityFromRequest(reader, undefined, undefined),
       canReadSession: () => true,
       resolveProjectWorkspace: (projectId: string) =>
         projectId === 'project-alpha' ? workspace : undefined,
@@ -725,7 +732,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
       details: { worktreeParentPath: parent, worktreePath: metadata.path },
     });
     expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
-      metadata.path,
+      gitPath(metadata.path),
     );
     expect(claude.startSession).not.toHaveBeenCalled();
   });
@@ -1145,6 +1152,41 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     expect(linkedWorktrees(workspace)).toEqual([]);
   });
 
+  test.each([
+    {
+      name: 'somebody who is not the Station’s owner starts no Task engine, and is told why',
+      claims: {},
+    },
+    {
+      name: 'a Task dispatch body cannot name the Station’s owner for another caller',
+      claims: {
+        ownerUserId: OWNER,
+        userId: OWNER,
+        metadata: { userId: OWNER },
+        runtimeConfig: { metadata: { userId: OWNER } },
+      },
+    },
+  ])('$name', async ({ claims }) => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose(undefined, 'someone-made-up');
+    const taskId = await createTask(app, 'Not the owner’s Task');
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+        ...claims,
+      }),
+    });
+    const body = await readJson(response);
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(body).toMatchObject({
+      success: false,
+      error: ENGINE_OWNER_ONLY_REASON,
+    });
+  });
+
   test('a dispatch that times out during provisioning leaves no unowned worktree', async () => {
     installCurrentStation(workspace, 'worktree');
     const real = new WorktreeProvisioningService();
@@ -1169,6 +1211,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
       agentId: 'task-lead',
       ownerUserId: OWNER,
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       timeoutMs: 200,
     });
 

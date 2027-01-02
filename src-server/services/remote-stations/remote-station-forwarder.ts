@@ -28,6 +28,7 @@
 import { createHash } from 'node:crypto';
 import {
   type PeerStationReadiness,
+  STATION_PRINCIPAL_KINDS_HEADER,
   stationReadinessReason,
 } from '@kontourai/station-contracts/environment-security';
 import { errorMessage } from '../../utils/error-message.js';
@@ -37,6 +38,9 @@ import type {
   SshEnvironmentService,
   SshEnvironmentView,
 } from '../ssh/ssh-environment-service.js';
+
+export const AMBIGUOUS_SSH_DESTINATION =
+  'Multiple SSH folders point to this Station. In Computers, remove the extra entries and keep the folder you want to use.';
 
 /** A reachable other Station, as this Station addresses it. */
 export interface RemoteStationTarget {
@@ -490,10 +494,10 @@ export function createRemoteStationForwarder(
   // later as a generic dispatch failure.
   const timeoutMs = remoteStationRequestTimeoutMs(deps.env);
   type Peer = NonNullable<ReturnType<typeof deps.peers.get>>;
-  const sshProfile = (environmentId: string) =>
+  const sshProfiles = (environmentId: string) =>
     deps.ssh
       .list()
-      .find((view) => view.profile.environmentId === environmentId);
+      .filter((view) => view.profile.environmentId === environmentId);
   const readPeer = (environmentId: string) => {
     try {
       return deps.peers.get(environmentId);
@@ -520,6 +524,8 @@ export function createRemoteStationForwarder(
         assertCurrent(peer);
         return `Bearer ${peer.credential}`;
       },
+      // RD-10: this Station reads its own `station:` principal in answers.
+      [STATION_PRINCIPAL_KINDS_HEADER]: 'station',
     });
 
   const connectSsh = async (
@@ -567,9 +573,17 @@ export function createRemoteStationForwarder(
           : 'The selected SSH environment could not be connected',
       );
     }
+    const current = sshProfiles(environmentId);
     if (
-      view.profile.environmentId !== environmentId ||
-      view.profile.verifiedProjectPath !== saved.profile.verifiedProjectPath
+      current.length !== 1 ||
+      [current[0], view].some(
+        (candidate) =>
+          candidate?.profile.id !== saved.profile.id ||
+          candidate.profile.environmentId !== environmentId ||
+          candidate.profile.hostIdentity !== saved.profile.hostIdentity ||
+          candidate.profile.verifiedProjectPath !==
+            saved.profile.verifiedProjectPath,
+      )
     ) {
       throw new Error(
         'The SSH environment binding changed while connecting; select it again',
@@ -600,7 +614,7 @@ export function createRemoteStationForwarder(
 
   return {
     readPeerBinding(environmentId) {
-      if (sshProfile(environmentId)) return;
+      if (sshProfiles(environmentId).length) return;
       const peer = readPeer(environmentId);
       if (!peer) return;
       const grantBinding = peerGrantBinding({
@@ -612,11 +626,13 @@ export function createRemoteStationForwarder(
       if (grantBinding) return { grantBinding, peerUpdatedAt: peer.updatedAt };
     },
     async resolve(environmentId, requestedProjectPath, options) {
-      const saved = sshProfile(environmentId);
+      const [saved, other] = sshProfiles(environmentId);
       // Only an absent SSH profile may fall back to a direct peer. Do not
       // interpret a connection error's text as permission to change routes.
       if (saved) {
         if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
+        // A Station id identifies the remote home, not an SSH folder.
+        if (other) throw new Error(AMBIGUOUS_SSH_DESTINATION);
         return connectSsh(saved, environmentId, requestedProjectPath);
       }
       const peer = readPeer(environmentId);

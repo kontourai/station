@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { startFixtureUi } from './lib/ui-profile-server.mjs';
@@ -447,9 +448,16 @@ export async function main(argv = process.argv.slice(2)) {
     throw new Error(
       'Usage: test:journeys:profile [--samples=1..10] [--spec=<registered spec>] [--group=<registered primary journey>] [--allow-dirty] [--ui-only [--trace=off|on|retain-on-failure]]',
     );
+  const realRoot = realpathSync(root);
+  const safeArgs = [
+    '-c',
+    `safe.directory=${root}`,
+    ...(realRoot !== root ? ['-c', `safe.directory=${realRoot}`] : []),
+  ];
   const git = (args) =>
-    execFileSyncBounded('git', args, {
+    execFileSyncBounded('git', [...safeArgs, ...args], {
       cwd: root,
+      env: isolatedRunnerEnv(),
       encoding: 'utf8',
       windowsHide: true,
     }).trim();
@@ -508,7 +516,13 @@ export async function main(argv = process.argv.slice(2)) {
             ],
             {
               cwd: root,
-              env: { ...process.env, STATION_JOURNEY_PROFILE_DIR: directory },
+              env: {
+                ...isolatedRunnerEnv([
+                  'PLAYWRIGHT_BROWSERS_PATH',
+                  'STATION_E2E_STARTUP_DEADLINE_MS',
+                ]),
+                STATION_JOURNEY_PROFILE_DIR: directory,
+              },
               encoding: 'utf8',
               maxBuffer: 4 * 1024 * 1024,
               windowsHide: true,

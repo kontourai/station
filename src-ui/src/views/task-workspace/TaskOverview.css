@@ -1,71 +1,100 @@
 .task-room-panel.task-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--k-space-5);
-  align-content: start;
+  align-content: flex-start;
   padding-inline: var(--k-space-4);
   scroll-padding-block: var(--k-space-4);
-}
-.task-overview > .task-relationships {
-  padding: 0;
-}
-.task-overview :is(.task-relationships, .task-room-results) > .empty {
-  padding: 0;
-  margin-block: var(--k-space-2);
-}
-.task-overview .task-relationships ul:empty {
-  display: none;
-}
-.task-overview .task-relationships form {
-  align-items: end;
-}
-.task-overview .task-relationships form label {
-  display: grid;
-  gap: var(--k-space-1);
-  min-width: 0;
-  font-size: var(--k-text-sm);
-}
-.task-overview .task-relationships form input {
-  min-width: 0;
-}
-.task-overview .task-relationships form .button {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-}
-.task-overview :is(.task-relationships, .task-room-results) > h2 {
-  font-size: var(--k-text-md);
 }
 .task-overview[hidden] {
   display: none;
 }
-.task-overview .task-room-rail-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: var(--k-space-5);
+/* On a phone, what is happening stands above both columns. */
+.task-overview > :is(.task-next, .skeleton-block) {
+  flex: 1 1 100%;
+  min-inline-size: 0;
 }
-.task-relationships {
-  padding: var(--k-space-5);
+/* Two quiet lines, not two cards. */
+.task-overview > .skeleton-block .skeleton {
+  block-size: 1.25rem;
+  max-inline-size: 16rem;
+}
+/* Read already, shown once what stands above it is there. */
+.task-overview > [hidden] {
+  display: none;
+}
+.task-relationships .page-section__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
 }
 .task-relationships ul {
   list-style: none;
   padding: 0;
+  margin: 0;
+}
+.task-relationships ul:empty {
+  display: none;
 }
 .task-relationships li,
-.task-relationships form {
+.task-relationships form,
+.task-relationships [role="alert"] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--k-space-3);
-  padding-block: var(--k-space-2);
 }
-.task-relationships input,
-.task-relationships select {
-  box-sizing: border-box;
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  color: var(--k-text);
-  background: var(--k-panel);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  padding: var(--k-space-2);
+.task-relationships li.task-chat-row {
+  flex-wrap: nowrap;
+}
+.task-relationships .task-chat-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-width: 0;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.task-chat-row__text {
+  display: grid;
+  min-width: 0;
+}
+.task-chat-row__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-chat-row__detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.task-relationships li + li {
+  margin-block-start: var(--k-space-2);
+}
+.task-relationships .empty {
+  padding: 0;
+  margin: 0;
+}
+.task-relationships form {
+  align-items: end;
+  justify-content: flex-end;
+}
+.task-relationships .field {
+  flex: 1 1 14rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.task-relationships :is(.control, .button) {
+  min-block-size: 44px;
+}
+.task-relationships .button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .task-room-results > ul {
@@ -76,16 +105,21 @@
   gap: var(--k-space-3);
 }
 .task-room-results > ul > li {
-  padding-block: var(--k-space-4);
+  padding: var(--k-space-4) 0;
+  border: 0;
   border-bottom: 1px solid var(--k-line);
+  border-radius: 0;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.task-room-results > ul > li:not(.task-outputs__item) {
   display: flex;
   align-items: start;
   gap: var(--k-space-3);
   flex-wrap: wrap;
-  overflow-wrap: anywhere;
 }
-.task-room-results .task-outputs__summary {
-  min-width: 0;
+.task-room-result-state {
+  block-size: var(--st-chip-h);
 }
 .task-room-result-kind {
   color: var(--k-text-faint);
@@ -93,18 +127,36 @@
   min-width: calc(var(--k-space-6) * 2);
 }
 
-.task-room-rail-content {
+.task-room-result-support {
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+.task-room-answer-preview {
+  flex: 1 0 100%;
+  min-height: var(--st-touch);
+}
+.task-room-answer-preview .disclosure-toggle__label {
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.task-room-rail-content > section:first-child {
-  grid-column: 1 / -1;
+/* What the Task is for, on the page itself: the boxes are for what happens. */
+.task-room-rail-content {
+  position: relative;
+  display: grid;
+  gap: var(--k-space-4);
+  max-inline-size: 48rem;
+  overflow-wrap: anywhere;
 }
 .task-room-rail-content > section > h3 {
-  font-size: var(--k-text-md);
+  margin: 0 0 var(--k-space-2);
+  font-size: var(--k-text-sm);
   font-weight: var(--st-w-strong);
-  margin: 0 0 var(--k-space-1);
+}
+.task-room-rail-content > section > h3 > span {
+  margin-inline-start: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-weight: 400;
 }
 .task-room-rail-content p {
   margin: 0;
@@ -112,4 +164,31 @@
 }
 .task-room-rail-content > section > p {
   color: var(--k-text-muted);
+}
+.task-room-done {
+  block-size: 4px;
+  margin-block-end: var(--k-space-3);
+  overflow: hidden;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line);
+}
+.task-room-done > span {
+  display: block;
+  block-size: 100%;
+  background: var(--st-accent);
+}
+.task-room-plan-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-4);
+}
+/* A link alone starts where the words above it start. */
+.task-room-plan-links > .button--link,
+.task-relationships > .button--link,
+.task-relationships .page-section__body > .button--link {
+  justify-self: start;
+  padding-inline: 0;
+}
+.task-room-checklist li:last-child {
+  margin-bottom: 0;
 }

@@ -72,6 +72,7 @@ import {
   readVitestErrorReport,
   vitestErrorIdentity,
 } from './lib/vitest-error-reporter.mjs';
+import { observeProcessFiles } from './lib/vitest-process-progress.mjs';
 import { groupFiles, VITEST_CORPUS_GROUPS } from './run-vitest-corpus.mjs';
 import {
   buildTestImpactManifest,
@@ -143,6 +144,42 @@ const vitest = await createVitest('test', {
   root, watch: false, run: true, passWithNoTests: true, related,
 });
 const repoPath = (path) => relative(root, path).split(sep).join('/');
+// Match Vitest's getTestDependencies, including dynamic edges. Resolve every
+// shared file once per project instead of walking its subtree for every test.
+async function importsOf(project, id) {
+  const ssr = project.vite.environments.ssr;
+  const transformed = ssr.moduleGraph.getModuleById(id)?.transformResult || await ssr.transformRequest(id);
+  if (!transformed) return [];
+  return [...(transformed.deps || []), ...(transformed.dynamicDeps || [])].map((dep) =>
+    dep.startsWith('/@fs/') ? dep.slice(process.platform === 'win32' ? 5 : 4) : join(project.config.root, dep))
+    .filter((path) => !path.includes('node_modules') && existsSync(path));
+}
+
+async function hostedSpecifications() {
+  const targets = vitest.config.related;
+  if (!targets.length) return [];
+  // Keep Vitest's own path for multi-project configurations. A module can
+  // resolve to different files in different projects.
+  if (vitest.projects.length !== 1) return vitest.getRelevantTestSpecifications();
+  const specs = await vitest.globTestSpecifications();
+  const parents = new Map();
+  async function visit(id) {
+    if (parents.has(id)) return;
+    parents.set(id, new Set());
+    const imports = await importsOf(vitest.projects[0], id);
+    await Promise.all(imports.map(async (dep) => {
+      await visit(dep);
+      parents.get(dep).add(id);
+    }));
+  }
+  await Promise.all(specs.map((spec) => visit(spec.moduleId)));
+  const affected = new Set(targets);
+  // Iterating a Set visits newly added entries and stops on cycles.
+  for (const id of affected)
+    for (const importer of parents.get(id) ?? []) affected.add(importer);
+  return specs.filter((spec) => affected.has(spec.moduleId));
+}
+
 // The suites within two import edges of each escalated seed, read from the
 // same Vite SSR module graph getRelevantTestSpecifications walks (and reusing
 // its transforms when it already walked them). Seeds and graph modules are
@@ -159,14 +196,7 @@ async function escalatedImporters({ seeds, limits }) {
   const direct = new Map();
   const depsOf = (project, id) => {
     const key = project.name + '\\0' + id;
-    if (!direct.has(key)) direct.set(key, (async () => {
-      const ssr = project.vite.environments.ssr;
-      const transformed = ssr.moduleGraph.getModuleById(id)?.transformResult || await ssr.transformRequest(id);
-      if (!transformed) return [];
-      return [...new Set([...(transformed.deps || []), ...(transformed.dynamicDeps || [])].map((dep) =>
-        dep.startsWith('/@fs/') ? dep.slice(process.platform === 'win32' ? 5 : 4) : join(project.config.root, dep))
-        .filter((path) => !path.includes('node_modules') && existsSync(path)).map(real))];
-    })());
+    if (!direct.has(key)) direct.set(key, importsOf(project, id).then((paths) => [...new Set(paths.map(real))]));
     return direct.get(key);
   };
   const bySeed = new Map(seeds.map((seed) => [real(seed), seed]));
@@ -215,7 +245,7 @@ try {
       return false;
     });
   }
-  const specifications = await vitest.getRelevantTestSpecifications();
+  const specifications = deferGlobalTriggers ? await hostedSpecifications() : await vitest.getRelevantTestSpecifications();
   const files = [...new Set(specifications.map((item) => repoPath(item.moduleId)))].sort();
   const importers = escalated ? { escalatedImporters: await escalatedImporters(escalated) } : {};
   process.stdout.write(JSON.stringify(deferGlobalTriggers ? { files, globalTriggeredPaths, ...importers } : files));
@@ -473,6 +503,7 @@ export async function runOwnedChangedCommand(
     env,
     execute = executeOwnedCommand,
     emitOutput = false,
+    processFiles = undefined,
     maxBytes = CHANGED_CHILD_OUTPUT_LIMIT_BYTES,
     processLabel,
     signal,
@@ -498,7 +529,9 @@ export async function runOwnedChangedCommand(
       // child inherits this process's. Either way the selector's discovery
       // deadline (#2855) is its own, and no child inherits it.
       env: withoutChangedDeadline(env ?? process.env),
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: processFiles
+        ? ['ignore', 'pipe', 'pipe', 'ipc']
+        : ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
   } catch (error) {
@@ -542,6 +575,16 @@ export async function runOwnedChangedCommand(
     maxBytes,
     onOverflow: () => void cancel(`output exceeded ${maxBytes} bytes`),
   });
+  const stopProgress =
+    processFiles && launch.started
+      ? observeProcessFiles(execution.child, processFiles, (line) => {
+          const safe = boundedRedactedText(line.trimEnd(), 1024).replace(
+            /[\p{Cc}\p{Cf}]/gu,
+            ' ',
+          );
+          process.stderr.write(`${safe}\n`);
+        })
+      : undefined;
   const abort = () => void cancel(signal?.reason ?? 'aborted');
   signal?.addEventListener?.('abort', abort, { once: true });
   let timer;
@@ -606,6 +649,7 @@ export async function runOwnedChangedCommand(
                 : undefined),
     };
   } finally {
+    stopProgress?.();
     clearTimeout(timer);
     signal?.removeEventListener?.('abort', abort);
   }
@@ -1545,6 +1589,7 @@ async function runVitest(
   selection,
   {
     beforeCleanup = () => {},
+    continueAfterFailure = false,
     discoverRelated,
     failedReportDir,
     partition,
@@ -1588,8 +1633,8 @@ async function runVitest(
     };
   }
   // An execution record is evidence that a child was actually started. Keep
-  // the plan separate: a non-zero related run is fail-fast, so later planned
-  // commands never acquire an exit status or a JSON report. Recording those
+  // the plan separate: a non-zero related run is fail-fast (a shard is not:
+  // `continueAfterFailure`), so later planned commands never acquire an exit status or a JSON report. Recording those
   // plans as executions made an otherwise truthful failing diagnostic look
   // corrupt to its consumer (#701).
   const executions = [];
@@ -1609,12 +1654,26 @@ async function runVitest(
       }
       const reportPath = join(reportDirectory, `${index}.json`);
       const structuredPath = `${reportPath}.errors.json`;
+      // Hosted shards run on Ubuntu. On Windows the job launcher owns IPC.
+      const processFiles =
+        process.platform !== 'win32' &&
+        execution.kind === 'shard' &&
+        execution.resourceGroup === 'process-heavy'
+          ? selection.groups.find(
+              (group) => group.resourceGroup === 'process-heavy',
+            ).files
+          : undefined;
       let child;
       try {
         child = await run(
           process.execPath,
           [
             ...execution.command,
+            ...(processFiles
+              ? [
+                  `--reporter=${fileURLToPath(new URL('./lib/vitest-process-progress.mjs', import.meta.url))}`,
+                ]
+              : []),
             '--reporter=json',
             `--reporter=${fileURLToPath(new URL('./lib/vitest-error-reporter.mjs', import.meta.url))}`,
             `--outputFile=${reportPath}`,
@@ -1623,6 +1682,7 @@ async function runVitest(
           {
             cwd: root,
             emitOutput: true,
+            ...(processFiles ? { processFiles } : {}),
             processLabel: `Changed Vitest ${execution.resourceGroup}`,
             signal: selection.signal,
             ...(env ? { env } : {}),
@@ -1712,7 +1772,7 @@ async function runVitest(
             };
           }
         }
-        break;
+        if (!continueAfterFailure || execution.infrastructureError) break;
       }
     }
     beforeCleanup(executions, preparation);
@@ -2899,6 +2959,9 @@ export async function runChangedVerificationShard(
       planned,
       env: childEnv,
       failedReportDir,
+      // One run names every failure of the slice. A child that was killed or
+      // did not start still ends it: the next one would meet the same fault.
+      continueAfterFailure: true,
       ...(readReport ? { readReport } : {}),
     },
   );

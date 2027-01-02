@@ -56,7 +56,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ),
 }));
 
-import { GuidedConnect } from '../components/GuidedConnect';
+import GuidedConnect from '../components/GuidedConnect';
 
 /** Reads back what the connection store holds, the way the app shell would. */
 function SavedGrant() {

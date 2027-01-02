@@ -80,6 +80,22 @@ export function markPinnedHostRequest(request: Request, pin: string): void {
   pinnedRequests.set(request, pin);
 }
 
+/** Preserve listener identity when buffering the same request's body. */
+export function transferPinnedHostRequest(
+  previous: Request,
+  replacement: Request,
+): void {
+  const pin = pinnedRequests.get(previous);
+  if (
+    pin === undefined ||
+    previous.url !== replacement.url ||
+    previous.method !== replacement.method
+  )
+    return;
+  pinnedRequests.delete(previous);
+  pinnedRequests.set(replacement, pin);
+}
+
 /**
  * Runs `run` as `request` arrived: pinned if the listener recorded it, and
  * with no scope otherwise. For code that checks a request's principal again

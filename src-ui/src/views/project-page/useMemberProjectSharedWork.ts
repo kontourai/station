@@ -14,33 +14,23 @@ import { useEffect, useMemo } from 'react';
 import { taskHistoryReadDenied } from '../../components/conversation/task-history-policy';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
-/**
- * Read the exact shared-work summaries published for a member Project. The
- * authority scope is supplied by the page-detail capture and reused for both
- * cache identity and SDK dispatch.
- */
-export function useScopedMemberProjectSharedTasksQuery(
-  project: Pick<MemberProjectView, 'id' | 'slug'>,
-  requestScope: ReturnType<typeof useHostRequestAuthorityScope>,
+type SharedWorkProject = Pick<MemberProjectView, 'id' | 'slug'>;
+type SharedWorkScope = ReturnType<typeof useHostRequestAuthorityScope>;
+
+/** The read of one Project's shared Tasks, for one Project or for several. */
+export function memberProjectSharedTasksOptions(
+  project: SharedWorkProject,
+  requestScope: SharedWorkScope,
 ) {
-  const queryClient = useQueryClient();
-  const apiBase = requestScope?.apiBase ?? 'unavailable';
-  const authorityKey = requestScope?.authorityKey ?? 'unavailable';
-  const queryKey = useMemo(
-    () =>
-      [
-        'member-project-shared-work',
-        apiBase,
-        authorityKey,
-        project.id,
-        project.slug,
-      ] as const,
-    [apiBase, authorityKey, project.id, project.slug],
-  );
-  const scopeIsCurrent = Boolean(requestScope?.isCurrent());
-  const query = useQuery<ProjectSharedTaskSummary[]>({
-    queryKey,
-    queryFn: async ({ signal }) => {
+  return {
+    queryKey: [
+      'member-project-shared-work',
+      requestScope?.apiBase ?? 'unavailable',
+      requestScope?.authorityKey ?? 'unavailable',
+      project.id,
+      project.slug,
+    ] as const,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
       const captured = requestScope;
       if (!captured?.isCurrent())
         throw new Error('Access to this Station is unavailable.');
@@ -70,15 +60,39 @@ export function useScopedMemberProjectSharedTasksQuery(
         throw new Error('Shared work returned a different Project scope.');
       return values;
     },
-    enabled: Boolean(
-      project.id && project.slug && requestScope && scopeIsCurrent,
-    ),
+    enabled: Boolean(project.id && project.slug && requestScope?.isCurrent()),
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
     gcTime: 0,
-  });
+  };
+}
+
+/**
+ * Read the exact shared-work summaries published for a member Project. The
+ * authority scope is supplied by the page-detail capture and reused for both
+ * cache identity and SDK dispatch.
+ */
+export function useScopedMemberProjectSharedTasksQuery(
+  project: SharedWorkProject,
+  requestScope: SharedWorkScope,
+) {
+  const queryClient = useQueryClient();
+  const options = memberProjectSharedTasksOptions(project, requestScope);
+  const [, apiBase, authorityKey] = options.queryKey;
+  const queryKey = useMemo(
+    () =>
+      [
+        'member-project-shared-work',
+        apiBase,
+        authorityKey,
+        project.id,
+        project.slug,
+      ] as const,
+    [apiBase, authorityKey, project.id, project.slug],
+  );
+  const query = useQuery<ProjectSharedTaskSummary[]>(options);
 
   useEffect(
     () => () => {

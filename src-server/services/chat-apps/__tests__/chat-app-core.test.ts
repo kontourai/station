@@ -6,6 +6,7 @@ import {
   DISCORD_CAPABILITIES,
   type DiscordGatewayConfiguration,
 } from '@kontourai/station-contracts/discord';
+import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -42,6 +43,17 @@ function policy(): DiscordGatewayConfiguration {
     ],
     sessionBindings: [{ guildId, channelId, sessionId: 'conversation-a' }],
   };
+}
+
+/**
+ * The same link, to the Station owner by the exact id. A turn from a channel
+ * starts only for a link that names a person Station knows; a bare name reads
+ * as an older owner record and starts nothing.
+ */
+function ownerPolicy(): DiscordGatewayConfiguration {
+  const configuration = policy();
+  configuration.identities![0].stationIdentity = 'human:local:operator';
+  return configuration;
 }
 
 function fixture(configuration = policy()) {
@@ -848,7 +860,7 @@ function reviewMessage(socket: GatewaySocket, messageId: string) {
 }
 
 test('busy ingress has a durable inbound refusal', async () => {
-  const { homeDir } = fixture();
+  const { homeDir } = fixture(ownerPolicy());
   const socket = new GatewaySocket();
   let finish!: (value: { providerTurnId: string }) => void;
   const pending = new Promise<{ providerTurnId: string }>((resolve) => {
@@ -893,23 +905,49 @@ test('busy ingress has a durable inbound refusal', async () => {
   }
 });
 
-test('a long Discord response is delivered in full as bounded chunks', async () => {
-  const { homeDir } = fixture();
-  const socket = new GatewaySocket();
+// The event wakes the gateway. Only the bound chat's record proves completion.
+function reviewTurn(id: string) {
+  let completed = false;
   let emit!: (event: { event: string; data?: Record<string, unknown> }) => void;
+  function notify() {
+    emit({
+      event: SERVER_EVENTS.ORCHESTRATION_EVENT,
+      data: { event: { method: 'turn.completed', turnId: id } },
+    });
+  }
+  return {
+    gateway: {
+      executeForegroundMessage: async () => ({ providerTurnId: id }),
+      eventBus: {
+        subscribe(listener: typeof emit) {
+          emit = listener;
+          return () => {};
+        },
+      },
+      turnEnd: (turn: { sessionId: string; turnId: string }) =>
+        completed && turn.sessionId === 'conversation-a' && turn.turnId === id
+          ? ({ kind: 'completed', sessionId: turn.sessionId } as const)
+          : ({ kind: 'open' } as const),
+    },
+    notify,
+    complete() {
+      completed = true;
+      notify();
+    },
+  };
+}
+
+test('a long Discord response is delivered in full as bounded chunks', async () => {
+  const { homeDir } = fixture(ownerPolicy());
+  const socket = new GatewaySocket();
+  const turn = reviewTurn('review-turn');
   const delivered: string[] = [];
   const transcript = 'x'.repeat(2001);
   const service = new DiscordGatewayService({
     homeDir,
     logger: createLogger({ name: 'review-probe' }),
     socketFactory: () => socket,
-    executeForegroundMessage: async () => ({ providerTurnId: 'review-turn' }),
-    eventBus: {
-      subscribe(listener) {
-        emit = listener;
-        return () => {};
-      },
-    },
+    ...turn.gateway,
     readTranscript: () => transcript,
     deliverMessage: async ({ content }) => {
       delivered.push(content);
@@ -920,13 +958,10 @@ test('a long Discord response is delivered in full as bounded chunks', async () 
     service.start();
     reviewMessage(socket, '4'.repeat(18));
     await reviewFlush();
-    const { SERVER_EVENTS } = await import(
-      '@kontourai/station-contracts/runtime-events'
-    );
-    emit({
-      event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-      data: { event: { method: 'turn.completed', turnId: 'review-turn' } },
-    });
+    turn.notify();
+    await reviewFlush();
+    expect(delivered).toEqual([]);
+    turn.complete();
     await reviewFlush();
     expect(delivered.map((s) => s.length)).toEqual([2000, 1]);
     expect(delivered.join('')).toBe(transcript);
@@ -963,24 +998,15 @@ test('chunks preserve grapheme boundaries at the Discord limit', () => {
 test.each(['overflow', 'failure'] as const)(
   'bounded Discord relay: %s',
   async (scenario) => {
-    const { homeDir } = fixture();
+    const { homeDir } = fixture(ownerPolicy());
     const socket = new GatewaySocket();
-    let emit!: (event: {
-      event: string;
-      data?: Record<string, unknown>;
-    }) => void;
+    const turn = reviewTurn('chunk-turn');
     const delivered: string[] = [];
     const service = new DiscordGatewayService({
       homeDir,
       logger: createLogger({ name: 'chunk-test' }),
       socketFactory: () => socket,
-      executeForegroundMessage: async () => ({ providerTurnId: 'chunk-turn' }),
-      eventBus: {
-        subscribe(listener) {
-          emit = listener;
-          return () => {};
-        },
-      },
+      ...turn.gateway,
       readTranscript: () => 'x'.repeat(scenario === 'overflow' ? 22000 : 4001),
       deliverMessage: async ({ content }) => {
         if (scenario === 'failure' && delivered.length === 1)
@@ -993,16 +1019,9 @@ test.each(['overflow', 'failure'] as const)(
       service.start();
       reviewMessage(socket, '4'.repeat(18));
       await reviewFlush();
-      const { SERVER_EVENTS } = await import(
-        '@kontourai/station-contracts/runtime-events'
-      );
-      const event = {
-        event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-        data: { event: { method: 'turn.completed', turnId: 'chunk-turn' } },
-      };
-      emit(event);
+      turn.complete();
       await reviewFlush();
-      emit(event);
+      turn.notify();
       await reviewFlush();
       const receipts = new ChatAppCore(homeDir)
         .deliveryLog()
@@ -1031,24 +1050,15 @@ test.each(['overflow', 'failure'] as const)(
 test.each(['capability', 'kill-switch', 'policy'] as const)(
   'stops a reply when %s is revoked between chunks',
   async (scenario) => {
-    const { homeDir, config, core } = fixture();
+    const { homeDir, config, core } = fixture(ownerPolicy());
     const socket = new GatewaySocket();
-    let emit!: (event: {
-      event: string;
-      data?: Record<string, unknown>;
-    }) => void;
+    const turn = reviewTurn('chunk-turn');
     const sent: string[] = [];
     const service = new DiscordGatewayService({
       homeDir,
       logger: createLogger({ name: 'chunk-authorization-test' }),
       socketFactory: () => socket,
-      executeForegroundMessage: async () => ({ providerTurnId: 'chunk-turn' }),
-      eventBus: {
-        subscribe(listener) {
-          emit = listener;
-          return () => {};
-        },
-      },
+      ...turn.gateway,
       readTranscript: () => 'x'.repeat(4001),
       deliverMessage: async ({ content }) => {
         sent.push(content);
@@ -1081,13 +1091,7 @@ test.each(['capability', 'kill-switch', 'policy'] as const)(
       service.start();
       reviewMessage(socket, '4'.repeat(18));
       await reviewFlush();
-      const { SERVER_EVENTS } = await import(
-        '@kontourai/station-contracts/runtime-events'
-      );
-      emit({
-        event: SERVER_EVENTS.ORCHESTRATION_EVENT,
-        data: { event: { method: 'turn.completed', turnId: 'chunk-turn' } },
-      });
+      turn.complete();
       await reviewFlush();
       expect(sent.map((part) => part.length)).toEqual([2000]);
       const receipts = new ChatAppCore(homeDir)

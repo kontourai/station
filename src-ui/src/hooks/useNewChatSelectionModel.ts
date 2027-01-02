@@ -14,7 +14,10 @@ import {
 import type { RefetchOptions } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { agentRunnability } from '../components/agent-runnability';
+import { projectAgentScopeAllows } from '../components/agent-selection-policy';
+import type { SettledAgent } from '../components/chat-start/start-agent-problem';
 import {
+  agentIsUpdating,
   buildNewChatModalViewModel,
   buildNewChatModelOverrideKey,
   GLOBAL_CONTEXT,
@@ -58,6 +61,7 @@ export {
   stationEligibleModels,
 } from './useAgentModelCatalog';
 
+import { useStationReachable } from './useOwnFailure';
 import { useRecordNewChatDefault } from './useRecordNewChatDefault';
 
 const EMPTY_CONNECTIONS: never[] = [];
@@ -83,16 +87,18 @@ export function resolveProviderManagedAgentConnectionId(
 }
 
 import { getRecentAgentSlugs, useContextAgent } from './useRecentAgents';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 /**
- * Keep the new-chat picker converging while the server calls its own agents
- * read reconciling. The enriched list serves its last stable snapshot during
+ * Keep a surface that reads agents (the new-chat picker, a schedule, an
+ * Agent's page) converging while the server calls its own agents read
+ * reconciling. The enriched list serves its last stable snapshot during
  * post-write reconciliation, and this surface fetches once per mount with a
  * multi-minute cache: without a refresh, a just-created agent can miss the
- * picker for the whole cache lifetime even though the server converges
+ * surface for the whole cache lifetime even though the server converges
  * seconds later. Each reconciling response re-arms exactly one delayed
  * refetch; a stable read (or unmount) stops the loop, so a wedged server
- * costs one lightweight read per second only while the picker is open.
+ * costs one lightweight read per second only while that surface is open.
  */
 export function useReconcilingCatalogRefresh(
   catalogState: string | undefined,
@@ -129,8 +135,19 @@ export function useNewChatSelectionModel({
       selectedProjectLayout: state.selectedProjectLayout,
     }));
   const appConfig = useConfig();
-  const { namespace } = useAuthorityPersistence();
+  const { namespace, status } = useAuthorityPersistence();
+  const reachable = useStationReachable();
+  const member = useIsStationMember();
   const agentCatalog = useAgentsQuery();
+  // A restored list or the last answer before a disconnect can show a known
+  // Agent, but can't establish that one is gone. Wait for the next answer.
+  const [lastOfflineRead, setLastOfflineRead] = useState(
+    performance.timeOrigin,
+  );
+  useEffect(() => {
+    if (!reachable && agentCatalog.dataUpdatedAt > lastOfflineRead)
+      setLastOfflineRead(agentCatalog.dataUpdatedAt);
+  }, [reachable, agentCatalog.dataUpdatedAt, lastOfflineRead]);
   useReconcilingCatalogRefresh(
     agentCatalog.catalogState,
     agentCatalog.dataUpdatedAt,
@@ -175,34 +192,23 @@ export function useNewChatSelectionModel({
   // Raw `connections` queries stay out of persistence because `config` can
   // hold credentials; using them here left New Chat empty on relaunch until
   // the network returned.
-  const {
-    data: pickerCatalog,
-    isLoading: catalogLoading,
-    isFetching: catalogFetching,
-    error: catalogError,
-    refetch: refetchPickerCatalog,
-  } = useModelPickerCatalogQuery();
-  const agentConnections = pickerCatalog?.agentConnections ?? EMPTY_CONNECTIONS;
-  const modelConnections = pickerCatalog?.modelConnections ?? EMPTY_CONNECTIONS;
-  const runtimeLoading = catalogLoading;
-  const modelsLoading = catalogLoading;
-  const runtimeFetching = catalogFetching;
-  const modelsFetching = catalogFetching;
-  const runtimeError = catalogError;
-  const modelsError = catalogError;
-  const refetchAgentConnections = refetchPickerCatalog;
-  const refetchModelConnections = refetchPickerCatalog;
-  const {
-    data: acpConnections = [],
-    refetch: refreshACPConnections,
-    isFetching: acpFetching,
-    error: acpError,
-  } = useACPConnectionsQuery() as {
+  const picker = useModelPickerCatalogQuery({ enabled: !member });
+  const acp = useACPConnectionsQuery({ enabled: !member }) as {
     data?: ACPSelectionConnection[];
     isFetching?: boolean;
     error?: unknown;
     refetch: (options?: { throwOnError?: boolean }) => Promise<unknown>;
   };
+  // A disabled observer still sees other readers' cached results and errors.
+  const pickerCatalog = member ? undefined : picker.data;
+  const agentConnections = pickerCatalog?.agentConnections ?? EMPTY_CONNECTIONS;
+  const modelConnections = pickerCatalog?.modelConnections ?? EMPTY_CONNECTIONS;
+  const acpConnections = member
+    ? EMPTY_CONNECTIONS
+    : (acp.data ?? EMPTY_CONNECTIONS);
+  const catalogLoading = !member && picker.isLoading;
+  const catalogFetching = !member && picker.isFetching;
+  const catalogError = member ? null : picker.error;
   const selectedProjectSlug =
     selectedContext !== GLOBAL_CONTEXT ? selectedContext : null;
   const selectedProjectQuery = useScopedProjectQuery(
@@ -303,6 +309,12 @@ export function useNewChatSelectionModel({
   // Live, like the Model memory above: a choice remembered on one surface
   // re-derives the other surface's default Agent.
   const rememberedAgentSlug = useContextAgent(namespace, selectedContext);
+  // The Station's default for new chats (#5401), recorded once when a single
+  // engine is ready and read after every closer default below.
+  const storedNewChatDefaultSlug = appConfig?.newChatDefault?.agent;
+  const storedProjectDefaultSlug = selectedProjectSlug
+    ? selectedProjectConfig?.defaultAgent
+    : undefined;
   const viewModel = useMemo(
     () =>
       buildNewChatModalViewModel({
@@ -322,6 +334,7 @@ export function useNewChatSelectionModel({
           selectedContext,
           getRecentAgentSlugs(),
         ),
+        savedDefaults: [storedProjectDefaultSlug, storedNewChatDefaultSlug],
       }),
     [
       activeChatsSnapshot,
@@ -336,13 +349,12 @@ export function useNewChatSelectionModel({
       providerManagedAgentSlugs,
       selectedContext,
       selectedProjectConfig?.agents,
+      storedProjectDefaultSlug,
+      storedNewChatDefaultSlug,
     ],
   );
-  // The Station's default for new chats (#5401), recorded once from the
-  // fixed order and read after every closer default below.
-  const storedNewChatDefaultSlug = appConfig?.newChatDefault?.agent;
-  useRecordNewChatDefault({
-    stored: appConfig ? appConfig.newChatDefault : null,
+  const recordChosen = useRecordNewChatDefault({
+    stored: !member && appConfig ? appConfig.newChatDefault : null,
     agents: modalAgents,
     agentConnections,
     settled:
@@ -353,38 +365,129 @@ export function useNewChatSelectionModel({
       agentCatalog.catalogState !== 'reconciling',
   });
   const listedAgents = viewModel.scopedAgents ?? viewModel.flatList;
+  /** Whether chats in this context may use it, also one Station doesn't have. */
+  const offers = (agent: Pick<AgentData, 'slug' | 'project'>) =>
+    projectAgentScopeAllows(
+      selectedProjectSlug ?? undefined,
+      selectedProjectConfig?.agents,
+      agent,
+    );
+  // The list leaves out an Agent the Station calls available whose engine takes
+  // no chat now. It is here all the same, and can't start.
+  const knownAgents = [
+    ...listedAgents,
+    ...(pickerCatalog ? modalAgents : [])
+      .filter(
+        (agent) =>
+          offers(agent) &&
+          !listedAgents.some(({ slug }) => slug === agent.slug),
+      )
+      .map((agent) => ({
+        ...agent,
+        available: false,
+        unavailableReason: "Its engine isn't ready for chats.",
+      })),
+  ];
+  // What the Project doesn't offer doesn't count in it.
+  const offered = (slug: string | undefined) =>
+    slug &&
+    offers(
+      modalAgents.find((agent) => agent.slug === slug) ?? {
+        slug: slug as AgentData['slug'],
+      },
+    )
+      ? slug
+      : undefined;
   // The stored default as the row the menu shows: an engine's alias row
   // that another of that engine's own Agents stands in for resolves to it,
   // for the selection and the tag alike.
   const newChatDefaultSlug = newChatDefaultRow(
-    listedAgents,
+    knownAgents,
     storedNewChatDefaultSlug,
   );
+  // What somebody saved as the default, for the Project or the Station. The
+  // chat starts on nothing else until a person picks it.
+  const projectDefaultSlug = newChatDefaultRow(
+    knownAgents,
+    storedProjectDefaultSlug,
+  );
+  const savedDefaults = [projectDefaultSlug, newChatDefaultSlug].map(offered);
+  // Station recorded the first engine that was signed in by itself; once that
+  // Agent doesn't exist any more, nobody is waiting for it.
+  const chosenDefaults = [
+    projectDefaultSlug,
+    appConfig?.newChatDefault?.reason === 'chosen'
+      ? newChatDefaultSlug
+      : undefined,
+  ].map(offered);
+  const lastUsedSlug = offered(
+    selectedProjectSlug ? projectChatDefaults?.lastAgent : rememberedAgentSlug,
+  );
+  // The list may still lack some, or say of each that it is on its way.
+  const agentsUpdating =
+    agentCatalog.catalogState === 'reconciling' ||
+    modalAgents.some(agentIsUpdating);
+  const agentsRead =
+    agentCatalog.data !== undefined &&
+    !agentCatalog.error &&
+    !!pickerCatalog &&
+    !agentsUpdating;
+  const preferredAgentSlug = preferredStartAgentSlug(
+    knownAgents,
+    selectedProjectSlug
+      ? projectAgentOrder({
+          projectDefault: offered(projectDefaultSlug),
+          lastUsedHere: lastUsedSlug,
+          layoutDefault: layout?.defaultAgent,
+        })
+      : [
+          lastUsedSlug,
+          ...getRecentAgentSlugsForContext(
+            activeChatsSnapshot,
+            selectedContext,
+            [],
+          ),
+          layout?.defaultAgent,
+        ],
+    {
+      savedDefaults,
+      chosenDefaults,
+      lastUsed: lastUsedSlug,
+      agentsUpdating: !agentsRead,
+    },
+  );
+  const settledAgent: SettledAgent | undefined =
+    preferredAgentSlug === undefined
+      ? undefined
+      : savedDefaults.includes(preferredAgentSlug)
+        ? { slug: preferredAgentSlug, by: 'default' }
+        : preferredAgentSlug === lastUsedSlug
+          ? { slug: preferredAgentSlug, by: 'last' }
+          : undefined;
   const defaultSelection = resolveNewChatDefaultSelection({
     flatList: viewModel.flatList,
-    listedAgents,
+    listedAgents: knownAgents,
     agentConnections,
     modelConnections,
     acpConnections,
     projectDefaultModel: selectedProjectConfig?.defaultModel,
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
-    preferredAgentSlug: firstStartableAgentSlug(
-      listedAgents,
-      [
-        rememberedAgentSlug,
-        ...getRecentAgentSlugsForContext(
-          activeChatsSnapshot,
-          selectedContext,
-          [],
-        ),
-        selectedProjectConfig?.defaultAgent,
-        layout?.defaultAgent,
-      ],
-      newChatDefaultSlug,
-    ),
-
+    preferredAgentSlug,
+    keepPreferred: settledAgent !== undefined,
+    agentsUpdating: !agentsRead,
     lastChosenModelByBinding,
   });
+  // Reading it again takes nothing back, so nothing flickers meanwhile.
+  const agentsConfirmed =
+    agentsRead &&
+    reachable &&
+    status === 'verified' &&
+    agentCatalog.isSuccess &&
+    !agentCatalog.isPlaceholderData &&
+    agentCatalog.dataUpdatedAt > lastOfflineRead;
+  const settledListed = knownAgents.some(
+    ({ slug }) => slug === settledAgent?.slug,
+  );
   const [modelChoices, setModelChoices] = useState<
     Record<string, NewChatModelChoice>
   >({});
@@ -403,13 +506,17 @@ export function useNewChatSelectionModel({
   const setModelPickerAgent = useCallback((agent: AgentData | null) => {
     setModelPickerAgentSlug(agent?.slug ?? null);
   }, []);
-  const { modelConnectionForAgent, modelsForAgent, executionModelsForAgent } =
-    useAgentModelCatalog({
-      agents: modalAgents,
-      agentConnections,
-      modelConnections,
-      acpConnections,
-    });
+  const {
+    modelConnectionForAgent,
+    modelsForAgent,
+    executionModelsForAgent,
+    stillAnsweringFor,
+  } = useAgentModelCatalog({
+    agents: modalAgents,
+    agentConnections,
+    modelConnections,
+    acpConnections,
+  });
 
   const modelChoiceKey = (agent: AgentData) =>
     buildNewChatModelOverrideKey(agent, selectedContext);
@@ -452,16 +559,36 @@ export function useNewChatSelectionModel({
   };
 
   const setupError =
-    runtimeError ??
-    modelsError ??
-    acpError ??
+    catalogError ??
+    (member ? null : acp.error) ??
     agentCatalog.error ??
     projectCatalog.error ??
     selectedProjectQuery.error;
+  /** Which of these it was, for a place that says it in its own words. */
+  const setupErrorOf =
+    setupError === undefined || setupError === null
+      ? undefined
+      : setupError === (catalogError ?? (member ? null : acp.error))
+        ? ('engines' as const)
+        : setupError === agentCatalog.error
+          ? ('agents' as const)
+          : ('projects' as const);
+  // Keep the error in the start checks. If only the Agent list failed,
+  // offer its retry in the space already held for the Agent it is about.
+  const retrySettledAgent =
+    settledAgent &&
+    !settledListed &&
+    agentCatalog.error &&
+    setupError === agentCatalog.error &&
+    !projectCatalog.error &&
+    !selectedProjectQuery.error
+      ? reachable && !agentCatalog.isFetching
+        ? () => void agentCatalog.refetch()
+        : null
+      : undefined;
   const setupFetching = Boolean(
-    runtimeFetching ||
-      modelsFetching ||
-      acpFetching ||
+    catalogFetching ||
+      (!member && acp.isFetching) ||
       agentCatalog.isFetching ||
       projectCatalog.isFetching ||
       selectedProjectQuery.isFetching ||
@@ -482,9 +609,7 @@ export function useNewChatSelectionModel({
         : undefined;
     });
     const outcomes = await Promise.allSettled([
-      refetchAgentConnections(options),
-      refetchModelConnections(options),
-      refreshACPConnections(options),
+      ...(!member ? [picker.refetch(options), acp.refetch(options)] : []),
       agentCatalog.refetch(options),
       projectsRead,
       selectedProjectRead,
@@ -507,12 +632,45 @@ export function useNewChatSelectionModel({
   return {
     viewModel,
     defaultSelection,
+    /** Whom the person counts on, when they picked nobody in this tab. */
+    settledAgent,
+    /**
+     * Station is updating its Agents, or still asks the engines it could take
+     * one of; what nobody picked waits for them.
+     */
+    agentsUpdating: agentsUpdating || defaultSelection.stillChecking,
+    /** The Agents and their engines were read; only then can one be missing. */
+    agentsRead,
+    /** That list is from now: only then is one missing from it gone. */
+    agentsConfirmed,
+    retrySettledAgent,
+    /** Every Agent this context offers, also one the list leaves out. */
+    knownAgents,
+    /** Whether Station has it at all, offered in this context or not. */
+    onStation: (slug: string) =>
+      modalAgents.some((agent) => agent.slug === slug),
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
+    /**
+     * A chat was started on `agent`, which the person picked. When Station has
+     * no default and several are ready, that pick is its default from now on,
+     * so an engine that turns up later changes nothing. A default that only
+     * can't start right now is left as it is.
+     */
+    recordAnswer: (agent: AgentData) => {
+      if (
+        !member &&
+        !selectedProjectSlug &&
+        appConfig &&
+        !appConfig.newChatDefault &&
+        defaultSelection.severalReady
+      )
+        recordChosen(agent);
+    },
     agentConnections,
     modelConnections,
     acpConnections,
-    refreshACPConnections,
+    refreshACPConnections: member ? undefined : acp.refetch,
     selectedProjectConfig,
     /** The selected Project's new-chat defaults; absent for No project. */
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
@@ -520,10 +678,10 @@ export function useNewChatSelectionModel({
     /** A Project is selected and its new-chat defaults could not be read. */
     projectChatDefaultsUnavailable:
       !!selectedProjectSlug && projectChatDefaultsQuery.data === undefined,
-    runtimeLoading,
-    modelsLoading,
-    runtimeFetching,
-    modelsFetching,
+    runtimeLoading: catalogLoading,
+    modelsLoading: catalogLoading,
+    runtimeFetching: catalogFetching,
+    modelsFetching: catalogFetching,
     setupFetching,
     projectCatalogResolved:
       projectCatalog.isSuccess && !projectCatalog.isFetching,
@@ -539,15 +697,16 @@ export function useNewChatSelectionModel({
       !selectedProjectSlug ||
       (selectedProjectQuery.isSuccess && !projectChatDefaultsQuery.isPending),
     setupError,
+    setupErrorOf,
     refreshSetup,
     // archive#771: both flow into a single `flatList.length === 0` gate in
     // `NewChatModal` that previously only checked `runtimeLoading ||
     // modelsLoading` — a settled error rendered as "Nothing to chat with
     // yet" (a fabricated negative fact), never as a read failure.
-    runtimeError,
-    modelsError,
-    refetchAgentConnections,
-    refetchModelConnections,
+    runtimeError: catalogError,
+    modelsError: catalogError,
+    refetchAgentConnections: member ? undefined : picker.refetch,
+    refetchModelConnections: member ? undefined : picker.refetch,
     lastChosenModelByBinding,
     modelChoices,
     setModelChoices,
@@ -555,32 +714,69 @@ export function useNewChatSelectionModel({
     setModelPickerAgent,
     modelsForAgent,
     executionModelsForAgent,
+    stillAnsweringFor,
     modelChoiceKey,
     defaultEffectiveModelForAgent,
   };
 }
 
 /**
- * The new chat's preferred Agent: the first of the remembered, recent and
- * configured Agents that can start, then the Station's default for new chats
- * if it can start. One that needs setup is passed over, so a stale memory
- * never outranks a working default. When none can start, the first one named
- * is kept, so a missing Agent is still reported as missing; the Station's
- * default never is: a stale record is passed over everywhere, and the fixed
- * order (or quick-start preparation) takes it from there.
+ * Which Agent a new chat in a Project starts with, best first. The same on
+ * every device: the Project's own choice, then the one Station remembers this
+ * person used last in the Project. What a browser remembers has no say here.
  */
-export function firstStartableAgentSlug(
+export function projectAgentOrder(choices: {
+  projectDefault?: string;
+  lastUsedHere?: string;
+  layoutDefault?: string;
+}): readonly (string | undefined)[] {
+  return [choices.projectDefault, choices.lastUsedHere, choices.layoutDefault];
+}
+
+/**
+ * The new chat's preferred Agent: the first of the remembered, recent and
+ * configured Agents, then of the saved defaults, that can start. The one used
+ * last and a saved default count while they can't start, too, and while the
+ * list lacks them because Station is updating its Agents: the box says what is
+ * wrong, and nothing goes to another Agent unless the person picks one.
+ *
+ * One that this Station really doesn't have any more:
+ * - used last: a saved default takes its place, which is the person's own
+ *   choice as well. Without one it is kept, so it is reported.
+ * - a default somebody chose: kept, and reported.
+ * - the default Station recorded by itself: passed over.
+ */
+export function preferredStartAgentSlug(
   agents: readonly AgentData[],
   candidates: readonly (string | undefined)[],
-  stationDefault?: string,
+  {
+    savedDefaults = [],
+    chosenDefaults = savedDefaults,
+    lastUsed,
+    agentsUpdating = false,
+  }: {
+    savedDefaults?: readonly (string | undefined)[];
+    /** Those of them that a person chose. */
+    chosenDefaults?: readonly (string | undefined)[];
+    lastUsed?: string;
+    agentsUpdating?: boolean;
+  } = {},
 ): string | undefined {
+  const find = (slug: string | undefined) =>
+    slug ? agents.find((candidate) => candidate.slug === slug) : undefined;
   const named = candidates.filter((slug): slug is string => Boolean(slug));
-  const startable = (slug: string) => {
-    const agent = agents.find((candidate) => candidate.slug === slug);
-    return agent !== undefined && agentRunnability(agent).runnable;
-  };
-  return (
-    named.find(startable) ??
-    (stationDefault && startable(stationDefault) ? stationDefault : named[0])
-  );
+  for (const slug of [...named, ...savedDefaults]) {
+    if (!slug) continue;
+    const agent = find(slug);
+    const saved = savedDefaults.includes(slug);
+    if (agent) {
+      if (saved || slug === lastUsed || agentRunnability(agent).runnable)
+        return slug;
+    } else if (agentsUpdating) {
+      if (saved || slug === lastUsed) return slug;
+    } else if (chosenDefaults.includes(slug)) return slug;
+    else if (slug === lastUsed)
+      return savedDefaults.find(find) ?? chosenDefaults.find(Boolean) ?? slug;
+  }
+  return undefined;
 }

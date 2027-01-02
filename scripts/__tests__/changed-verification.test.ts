@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { INDEPENDENT_GATES } from '../independent-gates.mjs';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import { incompleteDiagnosticReasons } from '../lib/changed-verification-diagnostics.mjs';
 import { directUiComponentImporterTests } from '../lib/dependency-change-scan.mjs';
@@ -128,6 +129,7 @@ const EXPECTED_GOVERNED_READERS = {
     'scripts/__tests__/android-network-policy.test.ts',
     'scripts/__tests__/backlog-priority-policy.test.ts',
     'scripts/__tests__/ci-event-environment.test.ts',
+    'scripts/__tests__/ci-fast-checks-job-graph.test.ts',
     'scripts/__tests__/ci-workflow-contract.test.ts',
     'scripts/__tests__/ci-workflow-governance.test.ts',
     'scripts/__tests__/container-release.test.ts',
@@ -137,6 +139,7 @@ const EXPECTED_GOVERNED_READERS = {
     'scripts/__tests__/node-runtime-contract.test.ts',
     'scripts/__tests__/promotion-full-regression-workflow.test.ts',
     'scripts/__tests__/publish-oidc-exchange-status.test.ts',
+    'scripts/__tests__/publish-package-releases.test.ts',
     'scripts/__tests__/release-cargo-producer.test.ts',
     'scripts/__tests__/release-ring-workflow.test.ts',
     'scripts/__tests__/release-workflow.test.ts',
@@ -2265,9 +2268,14 @@ setInterval(() => {}, 1000);`,
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts['verification:policy:gate']).toContain(
-      'node scripts/product-law-gate.mjs',
+    expect(pkg.scripts['verification:policy:gate']).toBe(
+      'node scripts/independent-gates.mjs verification:policy:gate',
     );
+    expect(
+      INDEPENDENT_GATES['verification:policy:gate'].map(
+        (script) => pkg.scripts[script],
+      ),
+    ).toContain('node scripts/product-law-gate.mjs');
     expect(
       FAST_STATIC_COMMANDS.some(
         ([command, args]) =>
@@ -4599,5 +4607,180 @@ describe('an escalated path also runs its near importers in the hosted plan (#50
       await expect(discover(answer(malformed))).rejects.toThrow(
         /Invalid escalated importer discovery metadata.*escalated-importer query/,
       );
+  });
+});
+
+describe('push-gateway pin parity selection (#7121)', () => {
+  const PIN_SUITE = 'deploy/push-gateway/test/apns-token.test.ts';
+  const GATEWAY_MANIFEST = 'deploy/push-gateway/package.json';
+  const root = process.cwd();
+
+  // The base side of #7121's signing-library bump.
+  function beforeBump(path: string): string | null {
+    const absolute = join(root, path);
+    if (!existsSync(absolute)) return null;
+    const text = readFileSync(absolute, 'utf8');
+    if (path === 'package.json' || path === GATEWAY_MANIFEST) {
+      const manifest = JSON.parse(text);
+      const section =
+        path === 'package.json' ? 'devDependencies' : 'dependencies';
+      for (const name of ['@noble/curves', '@noble/hashes']) {
+        expect(manifest[section]?.[name], name).toBeDefined();
+        manifest[section][name] = '2.5.0';
+      }
+      return `${JSON.stringify(manifest, null, 2)}\n`;
+    }
+    if (path === 'pnpm-lock.yaml')
+      return text.replace(
+        /('@noble\/(?:curves|hashes)':\n\s+specifier: )[^\n]+(\n\s+version: )[^\n]+/g,
+        (_match, specifier: string, version: string) =>
+          `${specifier}2.5.0${version}2.5.0`,
+      );
+    return text;
+  }
+
+  const hosted = (paths: readonly string[]) =>
+    prepareChangedSelection('HEAD', {
+      root,
+      changedPathsFn: () => ({ mergeBase: 'HEAD', paths: [...paths] }),
+      readBaseFile: beforeBump,
+      preserveMappedTargets: true,
+    });
+  const executed = (result: ReturnType<typeof hosted>) =>
+    result.executionSelection.tests.map(
+      (entry: { path: string }) => entry.path,
+    );
+  const lanes = (result: ReturnType<typeof hosted>) =>
+    Object.fromEntries(
+      result.selection.lanes.map((lane: { id: string; reasons: string[] }) => [
+        lane.id,
+        lane.reasons,
+      ]),
+    ) as Record<string, string[]>;
+
+  // `git diff --name-only --no-renames 4d76e11d88ca^1 4d76e11d88ca`: both
+  // sides of the renamed patch, as the queue planner counted them.
+  const INCIDENT = [
+    'config/dependency-lifecycle-allowlist.json',
+    'docs/conformance/station-runtime-conformance.json',
+    'docs/conformance/station-runtime-conformance.md',
+    'docs/conformance/tool-policy-delivery.md',
+    'docs/design/ai-sdk-engine-consolidation.md',
+    'docs/design/ai-sdk-engine.md',
+    'docs/design/conduit-runtime-integration.md',
+    'docs/guides/dependency-security.md',
+    'docs/guides/development.md',
+    'docs/learn/review-ledger/notes/20261229T022112.299Z-c2d82de5e71f.json',
+    'docs/learn/review-ledger/notes/20261229T022758.227Z-5fc813ed66cd.json',
+    'docs/learn/review-ledger/notes/20261229T051612.804Z-780d297635d4.json',
+    'docs/learn/review-ledger/records/docs/architecture/module-map.md.json',
+    'docs/learn/review-ledger/records/docs/conformance/tool-policy-delivery.md.json',
+    'docs/learn/review-ledger/records/docs/guides/desktop-build.md.json',
+    'docs/learn/review-ledger/records/docs/guides/development.md.json',
+    'docs/learn/review-ledger/records/examples/mcp-ui-demo/README.md.json',
+    'docs/reference/cedar-policy.md',
+    'examples/builder-delivery-viewer/package.json',
+    'examples/fieldwork-review/package.json',
+    'package.json',
+    'packages/basis-pane/package.json',
+    'packages/board-pane/package.json',
+    'packages/cli/package.json',
+    'packages/cli/src/__tests__/bundle.test.ts',
+    'packages/connect/package.json',
+    'packages/sdk/package.json',
+    'packages/shared/package.json',
+    'packages/telemetry-broker/package.json',
+    'packaging/licenses/cedar/README.md',
+    'patches/modelcontextprotocol-client-2.5.0.patch',
+    'patches/modelcontextprotocol-client-2.6.0.patch',
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    'scripts/__tests__/classify-ci-change.test.ts',
+    'scripts/__tests__/release-sbom-generation.test.ts',
+    'src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts',
+    'src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts',
+  ];
+
+  test('the hosted selection for the #7121 diff runs the pin suite', () => {
+    expect(INCIDENT).toHaveLength(38);
+    const result = hosted(INCIDENT);
+    expect(result.selection.escalated).toBe(true);
+    expect(lanes(result)['ci-fast']).toEqual(
+      expect.arrayContaining([
+        'escalation: package.json',
+        'escalation: pnpm-lock.yaml',
+        'escalation: patches/modelcontextprotocol-client-2.5.0.patch',
+        'escalation: patches/modelcontextprotocol-client-2.6.0.patch',
+      ]),
+    );
+    expect(lanes(result)['test-full']).toContain(
+      'documentation validator framework runtime qualification: package.json',
+    );
+    expect(executed(result)).toEqual(
+      expect.arrayContaining([
+        PIN_SUITE,
+        'scripts/__tests__/public-doc-contract-examples.test.ts',
+        'scripts/__tests__/basis-mcp-apps.test.ts',
+      ]),
+    );
+  });
+
+  test('a root manifest change keeps its escalation and readers', () => {
+    const result = hosted(['package.json']);
+    expect(result.selection.escalated).toBe(true);
+    expect(Object.keys(lanes(result))).toEqual(['ci-fast', 'test-full']);
+    expect(lanes(result)['ci-fast']).toContain('escalation: package.json');
+    expect(result.selection.relatedPaths).toEqual([]);
+    expect(result.executionSelection.escalatedSeeds).toEqual(['package.json']);
+    expect(executed(result)).toEqual(
+      expect.arrayContaining([
+        PIN_SUITE,
+        'scripts/__tests__/public-doc-contract-examples.test.ts',
+        'scripts/__tests__/basis-mcp-apps.test.ts',
+      ]),
+    );
+  });
+
+  test('a gateway manifest change keeps its escalation', () => {
+    const result = hosted([GATEWAY_MANIFEST]);
+    expect(result.selection.escalated).toBe(true);
+    expect(lanes(result)).toEqual({
+      'ci-fast': [`unknown changed path: ${GATEWAY_MANIFEST}`],
+    });
+    expect(result.selection.relatedPaths).toEqual([]);
+    expect(executed(result)).toContain(PIN_SUITE);
+  });
+
+  test('changing both manifests runs the pin suite once', () => {
+    const result = hosted(['package.json', GATEWAY_MANIFEST]);
+    expect(result.selection.escalated).toBe(true);
+    expect(lanes(result)['ci-fast']).toEqual(
+      expect.arrayContaining([
+        'escalation: package.json',
+        `unknown changed path: ${GATEWAY_MANIFEST}`,
+      ]),
+    );
+    expect(result.selection.relatedPaths).toEqual([]);
+    const entries = result.executionSelection.tests.filter(
+      (entry: { path: string }) => entry.path === PIN_SUITE,
+    );
+    expect(entries).toHaveLength(1);
+    expect(
+      entries[0].reasons.map((reason: string) => reason.split(': ').at(-1)),
+    ).toEqual([GATEWAY_MANIFEST, 'package.json']);
+  });
+
+  test('unrelated manifests and gateway files do not select it', () => {
+    const sdk = executed(hosted(['packages/sdk/package.json']));
+    expect(sdk).toContain('packages/sdk/src/__tests__/publicBarrel.test.ts');
+    expect(sdk).not.toContain(PIN_SUITE);
+    for (const path of [
+      'deploy/telemetry-worker/package.json',
+      'deploy/push-gateway/README.md',
+      'pnpm-lock.yaml',
+    ]) {
+      expect(existsSync(join(root, path)), path).toBe(true);
+      expect(executed(hosted([path])), path).not.toContain(PIN_SUITE);
+    }
   });
 });

@@ -1,0 +1,9 @@
+{
+  "revision": "586a0f2d9dd7a011439d1c8ba1167ccabe20eb48",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the revised retry guidance against the Apps library dialog and inspection query. The current listing must still match the owner, subject and address. Routing, module ownership and steps to copy a proposal are unchanged.","inputs":["src-ui/src/views/apps/AppDetailsDialog.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the revised retry guidance against the Apps library dialog and inspection query. The current listing must still match the owner, subject and address. Routing, module ownership and steps to copy a proposal are unchanged.","inputs":["src-ui/src/views/apps/AppDetailsDialog.tsx"]}
+  ]
+}

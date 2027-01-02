@@ -23,24 +23,34 @@ import {
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { rmDirSyncRetrying } from '../packages/shared/src/fs-windows-compat.ts';
 import { installNodeHttpCompatibility } from '../packages/shared/src/node-http-compat.mjs';
 import { lookupProcessBirthFingerprint } from '../packages/shared/src/process-identity.mjs';
 import {
   e2eManifest,
   getProductE2EExecutionPhases,
+  getPrSmokeSpecs,
   getSpecsForSuite,
   PR_BROWSER_SMOKE_CONTRACT,
   validateE2EManifest,
 } from '../tests/e2e-manifest.mjs';
+import { changedPathsForGitRange } from './classify-ci-change.mjs';
 import {
-  ACCOUNT_DISABLED_HEADING,
-  ACCOUNT_DISABLED_REASON,
+  accountsAbsent,
   appendStepSummary,
   formatE2EDisabledLine,
   partitionAccountDependentSpecs,
   renderAccountDisabledMarkdown,
 } from './lib/account-requirement.mjs';
-import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import {
+  execFileSyncBounded,
+  spawnSyncBounded,
+} from './lib/bounded-capture.mjs';
+import {
+  assertNoHostEngines,
+  assertNoHostSignIn,
+  hiddenHostEnginesEnv,
+} from './lib/e2e-host-engines.mjs';
 import { copyBoundedE2EEvidence } from './lib/e2e-latest-evidence.mjs';
 import {
   resolveE2ERunnerSelection,
@@ -371,7 +381,11 @@ function startOwned(command, args, options = {}, processLabel = command) {
     shell: false,
     windowsHide: true,
     ...spawnOverrides,
-    env: withValidatedNodePath(env),
+    // For isolated runs the validated Node directory was already filtered.
+    env:
+      env.STATION_DISABLE_LOGIN_PATH_RESOLVE === '1'
+        ? env
+        : withValidatedNodePath(env),
   });
   // Children run in their own process groups so a crash-recovery owner can
   // target exactly one run. Register both terminal signals immediately: a
@@ -829,17 +843,24 @@ async function runWithinOwnedDeadline(
   throw new Error(`${command} ${args.join(' ')} exited with ${result.status}`);
 }
 
-function stopE2EInstance(instance, onOutcome) {
-  return runWithinOwnedDeadline(
-    './station',
-    ['stop', `--instance=${instance}`],
-    {
-      deadlineMs: E2E_STOP_DEADLINE_MS,
-      terminationGraceMs: E2E_STOP_SETTLEMENT_MS,
-      terminationForceMs: E2E_STOP_SETTLEMENT_MS,
-      onOutcome,
-    },
-  );
+async function stopE2EInstance(instance, onOutcome, env) {
+  // Recovery has no live suite environment to borrow.
+  const recovery = env ? null : hiddenHostEnginesEnv(withValidatedNodePath());
+  try {
+    return await runWithinOwnedDeadline(
+      './station',
+      ['stop', `--instance=${instance}`],
+      {
+        env: env ?? recovery.env,
+        deadlineMs: E2E_STOP_DEADLINE_MS,
+        terminationGraceMs: E2E_STOP_SETTLEMENT_MS,
+        terminationForceMs: E2E_STOP_SETTLEMENT_MS,
+        onOutcome,
+      },
+    );
+  } finally {
+    if (recovery) rmSync(recovery.remove, { recursive: true, force: true });
+  }
 }
 
 export function appendE2EStartupOutputTail(
@@ -1527,12 +1548,7 @@ function removeExactLeaseAndOutputs(
       const info = lstatSync(target, { throwIfNoEntry: false });
       if (info?.isSymbolicLink())
         throw new Error(`refusing symlink output: ${target}`);
-      rmSync(target, {
-        recursive: true,
-        force: true,
-        maxRetries: 3,
-        retryDelay: 100,
-      });
+      rmDirSyncRetrying(target, { maxRetries: 3, retryDelay: 100 });
     }
   }
   const leaseInfo = lstatSync(leasePath, { throwIfNoEntry: false });
@@ -2357,10 +2373,12 @@ export function suiteStationE2EEnv(suite, selectedSpecs = undefined) {
   const museProvider =
     suite === 'smoke-live' && !humanOnly ? SMOKE_LIVE_MUSE_PROVIDER : undefined;
   // #875: explicit in every branch for the same inherited-environment reason
-  // as the Muse override. Only the screenshot server requests suppression;
-  // the server still requires its temp-home + e2e-screenshot instance
+  // as the Muse override. Only the screenshot and clean-install servers
+  // request suppression, so engines installed on the host never reach them;
+  // the server still requires its temp-home + matching e2e instance
   // conjunction before honoring this value.
-  const suppressNativeEngineAdoption = suite === 'screenshot' ? '1' : undefined;
+  const suppressNativeEngineAdoption =
+    suite === 'screenshot' || isCleanInstallE2ESuite(suite) ? '1' : undefined;
   if (suite === 'starter-clean-install') {
     return {
       STATION_E2E_FIRST_RUN: '1',
@@ -2412,36 +2430,90 @@ export function suiteStationE2EEnv(suite, selectedSpecs = undefined) {
  */
 export const SMOKE_LIVE_MUSE_PROVIDER = 'echo';
 
+// The portable receiver starts its own two Stations. Give only its Playwright
+// phase the selected Muse path. The suite server needs no host engine.
+export function portableReceiverPlaywrightEnv(specs, env = process.env) {
+  return {
+    STATION_TEST_MUSE_BINARY: specs.includes(
+      'tests/portable-receiver-live-proof.spec.ts',
+    )
+      ? env.STATION_TEST_MUSE_BINARY
+      : undefined,
+  };
+}
+
 export function establishedUserPlaywrightEnv(suite) {
   return isCleanInstallE2ESuite(suite)
     ? {}
     : { STATION_E2E_ESTABLISHED_USER: '1' };
 }
 
-/** Isolate imported history without removing authentication from live engines. */
-export function e2eProviderConfigEnv(
-  suite,
-  roots,
-  inheritedEnv = process.env,
-  selectedSpecs = undefined,
-) {
-  const retainHostAuthentication =
-    suite === 'smoke-live' &&
-    !isHumanOnlyTaskRecoverySelection(suite, selectedSpecs);
+// Only the named fixture, evidence and Playwright settings are inherited.
+const BROWSER_VARIABLES = [
+  'PLAYWRIGHT_BROWSERS_PATH',
+  'STATION_E2E_GALLERY_DIR',
+  'STATION_E2E_OUTPUT_DIR',
+  'STATION_E2E_RUN_ID',
+  'STATION_E2E_UI_DIR',
+  'STATION_E2E_SEED_REGRESSION',
+  'STATION_E2E_SPACING_DIR',
+  'STATION_E2E_SPACING_WIDTHS',
+  'STATION_REQUIRE_CHROMIUM',
+  'STATION_UI_JOURNEY_BROWSER',
+  'STATION_UI_JOURNEY_RESULTS',
+  'BROWSER_SPECS_RESULTS',
+  'STATION_CRITICAL_BROWSER_REPORT',
+  'STATION_CRITICAL_BROWSER_SPECS',
+  'STATION_REQUIRED_SOURCE_SHA',
+  'STATION_JOURNEY_BUILD_PROVENANCE',
+  'STATION_JOURNEY_MOTION',
+  'STATION_JOURNEY_PROFILE_DIR',
+  'STATION_DAILY_DRIVER_UI_OBSERVATION_PATH',
+  'STATION_DAILY_DRIVER_UI_OBSERVATION_WRAPPER',
+  'STATION_DAILY_DRIVER_UI_SOURCE_REVISION',
+  'STATION_DAILY_DRIVER_SCENARIO_OBSERVATION_DIR',
+  'STATION_DAILY_DRIVER_SCENARIO_OBSERVATION_WRAPPER',
+  'STATION_DAILY_DRIVER_SCENARIO_SOURCE_REVISION',
+  'STATION_BOOT_FILMSTRIP',
+  'STATION_BOOT_SLOW',
+  'STATION_BOOT_SURVEY',
+  'STATION_GUEST_AGENT_PILOT_MODEL',
+  'STATION_MUSE_LAUNCH_LOG',
+  'STATION_PERFORMANCE_BRIEF_FUNCTIONAL',
+  'STATION_PERFORMANCE_ONE_HOUR_REFERENCE',
+  'STATION_PERFORMANCE_REPORT_OUTPUT',
+  'STATION_PERFORMANCE_WORK_BOARD_REFERENCE',
+  'MACHINE_HANDOFF_SHOT_DIR',
+  'PORTABLE_PROOF_ARTIFACT_DIR',
+  'STATION_AGENT_EDITOR_EVIDENCE_DIR',
+  'STATION_CLIENT_AUTHORITY_EVIDENCE_DIR',
+  'STATION_COMPOSER_EVIDENCE_DIR',
+  'STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR',
+  'STATION_GUIDED_SETUP_CAPTURE_DIR',
+  'STATION_INBOX_SCREENSHOT_DIR',
+  'STATION_NOTIFICATION_DEEP_LINK_EVIDENCE_DIR',
+  'STATION_NOTIFICATION_EVIDENCE_DIR',
+  'STATION_REPLAY_EVIDENCE_DIR',
+  'STATION_REVIEW_SHOTS_DIR',
+  'STATION_ROOM_MEMBER_SHOTS_DIR',
+  'STATION_S4_SHOT_DIR',
+  'STATION_TASK_CODE_REVIEW_SHOTS',
+  'STATION_UI_EVIDENCE_DIR',
+  'STATION_UI_REVIEW_SCREENSHOT_DIR',
+];
+
+/** History always uses fixture roots, including on an authorized live server. */
+export function e2eProviderConfigEnv(roots, host = undefined) {
   return {
     STATION_EXTERNAL_CLAUDE_SOURCE_ROOT: roots.claude,
     STATION_EXTERNAL_CODEX_SOURCE_ROOT: roots.codex,
     STATION_EXTERNAL_OPENCODE_SOURCE_ROOT: roots.opencode,
     STATION_EXTERNAL_GROK_SOURCE_ROOT: roots.grok,
-    CLAUDE_CONFIG_DIR: retainHostAuthentication
-      ? inheritedEnv.CLAUDE_CONFIG_DIR
-      : roots.claude,
-    CODEX_HOME: retainHostAuthentication
-      ? inheritedEnv.CODEX_HOME
-      : roots.codex,
+    CLAUDE_CONFIG_DIR: host ? host.CLAUDE_CONFIG_DIR : roots.claude,
+    CODEX_HOME: host ? host.CODEX_HOME : roots.codex,
     // #3467: the Grok session source prefers STATION_EXTERNAL_GROK_SOURCE_ROOT,
     // but GROK_HOME is isolated too so nothing falls back to the real home.
-    GROK_HOME: retainHostAuthentication ? inheritedEnv.GROK_HOME : roots.grok,
+    GROK_HOME: host ? host.GROK_HOME : roots.grok,
   };
 }
 
@@ -2528,25 +2600,59 @@ export function sweepInterruptedBuildDirs(
   return reclaimed;
 }
 
+class AccountSelectionError extends Error {}
+
 /**
  * Drop specs that declare `requiresAccount` when this host has no account
- * (CI, until #2318) BEFORE any Station boots, and say so where a reader of
+ * (CI, until #2318), or that would send real turns nobody asked for, BEFORE
+ * any Station boots, and say so where a reader of
  * the run will look: the log, a machine line the coverage coordinator folds
  * into its report, and the job's step summary.
  */
 export function selectAccountRunnableSpecs(
   suite,
   specs,
-  { env = process.env, log = console.log, manifest = e2eManifest } = {},
+  {
+    env = process.env,
+    log = console.log,
+    manifest = e2eManifest,
+    explicit = false,
+  } = {},
 ) {
+  const account =
+    explicit &&
+    manifest.find(
+      (entry) => entry.requiresAccount && specs.includes(entry.path),
+    );
+  if (account) {
+    if (suite !== 'smoke-live' || specs.length !== 1)
+      throw new AccountSelectionError(
+        'Run the account spec alone in smoke-live.',
+      );
+    if (env.STATION_E2E_HOST_SPEC !== account.path)
+      throw new AccountSelectionError(
+        `Host sign-in requires STATION_E2E_HOST_SPEC=${account.path} for this spec.`,
+      );
+    if (
+      accountsAbsent(env) ||
+      (account.sendsRealTurns && env.STATION_CI_ACCOUNTS !== 'present')
+    )
+      throw new AccountSelectionError(
+        'This spec needs a signed-in account and STATION_CI_ACCOUNTS=present.',
+      );
+  }
+  const useHostEngines = Boolean(account);
   const { runnable, disabled } = partitionAccountDependentSpecs(
     specs,
     manifest,
     env,
+    useHostEngines
+      ? undefined
+      : 'host sign-in requires one named account spec and its separate opt-in',
   );
   if (disabled.length > 0) {
     log(
-      `[e2e] ${suite}: ${disabled.length} spec(s) ${ACCOUNT_DISABLED_HEADING.toLowerCase()} — ${ACCOUNT_DISABLED_REASON}:`,
+      `[e2e] ${suite}: ${disabled.length} spec(s) not run — ${disabled[0].reason}:`,
     );
     for (const entry of disabled) {
       log(`[e2e]   DISABLED ${entry.path} (requires ${entry.requires})`);
@@ -2558,11 +2664,43 @@ export function selectAccountRunnableSpecs(
           name: `${suite}: ${entry.path}`,
           requires: entry.requires,
         })),
+        disabled[0].reason,
       ),
       env,
     );
   }
-  return { runnable, disabled };
+  return { runnable, disabled, useHostEngines };
+}
+
+/**
+ * The smoke for the change since `STATION_PR_SMOKE_BASE`. Without a base (a
+ * local or Nightly run) it is the standing journeys; a base that cannot be
+ * compared runs everything.
+ */
+export function prSmokeSpecsForRun({
+  base = process.env.STATION_PR_SMOKE_BASE,
+  cwd = process.cwd(),
+} = {}) {
+  if (!base) return getSpecsForSuite('pr-smoke');
+  let changed = null;
+  try {
+    const after = execFileSyncBounded('git', ['rev-parse', 'HEAD'], {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim();
+    changed = changedPathsForGitRange({
+      before: base,
+      after,
+      mode: 'candidate',
+      cwd,
+    });
+  } catch (error) {
+    console.error(
+      `[e2e] pr-smoke: cannot compare with ${base}, so every journey runs: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+  return getPrSmokeSpecs(changed);
 }
 
 async function main() {
@@ -2577,7 +2715,8 @@ async function main() {
       `E2E manifest is invalid:\n${manifestResult.errors.join('\n')}`,
     );
   }
-  const suiteSpecs = getSpecsForSuite(suite);
+  const suiteSpecs =
+    suite === 'pr-smoke' ? prSmokeSpecsForRun() : getSpecsForSuite(suite);
   const {
     specs: selectedSpecs,
     grep,
@@ -2596,10 +2735,16 @@ async function main() {
     );
     return;
   }
-  const { runnable: specs } = selectAccountRunnableSpecs(suite, selectedSpecs);
+  const { runnable: specs, useHostEngines } = selectAccountRunnableSpecs(
+    suite,
+    selectedSpecs,
+    {
+      explicit: argv.some((arg) => arg.startsWith('--spec=')),
+    },
+  );
   if (specs.length === 0) {
     console.log(
-      `[e2e] ${suite}: every selected spec requires an account this host does not have; nothing to run.`,
+      `[e2e] ${suite}: every selected spec requires an account; nothing to run.`,
     );
     return;
   }
@@ -2661,10 +2806,14 @@ async function main() {
   const lifecycleAttempts = [];
   const stopWithEvidence = async (onOutcome) => {
     lifecycleStop = null;
-    await stopE2EInstance(instance, (outcome) => {
-      lifecycleStop = nativeCommandOutcome(outcome);
-      onOutcome?.(lifecycleStop);
-    });
+    await stopE2EInstance(
+      instance,
+      (outcome) => {
+        lifecycleStop = nativeCommandOutcome(outcome);
+        onOutcome?.(lifecycleStop);
+      },
+      childEnv,
+    );
     return lifecycleStop;
   };
   // Fixture writers and external-session readers share isolated history roots.
@@ -2673,6 +2822,23 @@ async function main() {
   const codexConfigDir = mkdtempSync(join(tmpdir(), `${instance}-codex-`));
   const openCodeDataDir = mkdtempSync(join(tmpdir(), `${instance}-opencode-`));
   const grokHomeDir = mkdtempSync(join(tmpdir(), `${instance}-grok-`));
+  const hiddenEngines = useHostEngines
+    ? null
+    : hiddenHostEnginesEnv(
+        withValidatedNodePath(),
+        undefined,
+        BROWSER_VARIABLES,
+      );
+  const childEnv = hiddenEngines?.env ?? {
+    ...process.env,
+    STATION_E2E_HOST_SPEC: undefined,
+  };
+  const roots = {
+    claude: claudeConfigDir,
+    codex: codexConfigDir,
+    opencode: openCodeDataDir,
+    grok: grokHomeDir,
+  };
   const suitePorts = E2E_SUITE_PORTS[suite];
   // station#1177: de-herd concurrent sessions off the shared preferred block.
   const jitter = portBiasJitter(Math.random, suite);
@@ -2691,6 +2857,22 @@ async function main() {
   let runFailure = null;
   let cleanupFailure = null;
   try {
+    // The Actions container mounts the checkout under another UID. Its
+    // original HOME trusts that mount, but the suite must not inherit the
+    // host's Git config or credentials. Reset any system-wide exceptions.
+    if (hiddenEngines && process.env.GITHUB_ACTIONS === 'true') {
+      const checkout = realpathSync(process.cwd());
+      if (
+        process.env.GITHUB_WORKSPACE === checkout &&
+        !checkout.endsWith('/*')
+      ) {
+        writeFileSync(
+          join(childEnv.HOME, '.gitconfig'),
+          `[safe]\n\tdirectory =\n\tdirectory = ${JSON.stringify(checkout)}\n`,
+          { flag: 'wx', mode: 0o600 },
+        );
+      }
+    }
     started = await startWithPortRetry({
       label: instance,
       logPath: serverLog,
@@ -2738,7 +2920,7 @@ async function main() {
               // first-run suite intentionally boots with no host-discovered
               // provider.
               env: {
-                ...process.env,
+                ...childEnv,
                 // Scrubbed, not merely assumed absent (#2091).
                 // `tests/device-pane.spec.ts` asserts that an UNCONFIGURED
                 // Station renders its setup card through the real route and
@@ -2753,17 +2935,14 @@ async function main() {
                 // BEFORE the two spreads so a suite that ever does want a
                 // device helper can still name one explicitly.
                 STATION_MOBILE_DEVICE_HUB_URL: undefined,
+                // A cloud CI host can lend its own identity to any process
+                // that asks the metadata service. Station then lists that
+                // account's models, is refused, and answers 500.
+                AWS_EC2_METADATA_DISABLED: 'true',
                 ...stationE2EEnv,
                 ...e2eProviderConfigEnv(
-                  suite,
-                  {
-                    claude: claudeConfigDir,
-                    codex: codexConfigDir,
-                    opencode: openCodeDataDir,
-                    grok: grokHomeDir,
-                  },
-                  process.env,
-                  specs,
+                  roots,
+                  useHostEngines ? process.env : undefined,
                 ),
               },
               onSpawn: (child) => {
@@ -2875,6 +3054,8 @@ async function main() {
     rmSync(codexConfigDir, { recursive: true, force: true });
     rmSync(openCodeDataDir, { recursive: true, force: true });
     rmSync(grokHomeDir, { recursive: true, force: true });
+    if (hiddenEngines)
+      rmSync(hiddenEngines.remove, { recursive: true, force: true });
     // The coordinator supplies a unique root only for the full coverage run.
     // Retain each failed bucket's screenshots, traces, and bounded logs before
     // its runner-local cleanup can reclaim the instance directory.
@@ -2906,6 +3087,13 @@ async function main() {
       uiPort,
       operatorCredential,
     });
+    if (hiddenEngines) {
+      const station = `http://localhost:${serverPort}`;
+      const headers = e2eOperatorAuthorizationHeaders(operatorCredential);
+      // The sign-in first: its stand-ins are gone again when engines are sought.
+      await assertNoHostSignIn(station, headers, hiddenEngines.probe);
+      await assertNoHostEngines(station, headers);
+    }
     // Ordinary suites exercise an established, ready Station. Persist the
     // explicit Station-engine choice in their throwaway home. Playwright also
     // receives an established-user browser profile below because many product
@@ -2931,7 +3119,9 @@ async function main() {
     const criticalSmoke =
       suite === 'pr-smoke' &&
       !grep &&
-      specs.length === PR_BROWSER_SMOKE_CONTRACT.journeys.length;
+      PR_BROWSER_SMOKE_CONTRACT.journeys.every(({ path }) =>
+        specs.includes(path),
+      );
     const reporter = [
       ...new Set([
         ...(process.env.PW_REPORTER || 'line').split(','),
@@ -2972,7 +3162,7 @@ async function main() {
           ],
           {
             env: {
-              ...process.env,
+              ...childEnv,
               PLAYWRIGHT_JSON_OUTPUT_FILE: join(outputRoot, 'report.json'),
               PLAYWRIGHT_BROWSERS_PATH:
                 process.env.PLAYWRIGHT_BROWSERS_PATH ?? '0',
@@ -2996,23 +3186,15 @@ async function main() {
               STATION_E2E_SCREENS: screens ? screens.join(',') : undefined,
               ...stationE2EEnv,
               ...establishedUserPlaywrightEnv(suite),
+              ...portableReceiverPlaywrightEnv(phase.specs),
               CLAUDE_CONFIG_DIR: claudeConfigDir,
               CODEX_HOME: codexConfigDir,
               GROK_HOME: grokHomeDir,
-              ...(humanOnly
-                ? e2eProviderConfigEnv(
-                    suite,
-                    {
-                      claude: claudeConfigDir,
-                      codex: codexConfigDir,
-                      opencode: openCodeDataDir,
-                      grok: grokHomeDir,
-                    },
-                    process.env,
-                    specs,
-                  )
-                : {}),
+              ...(humanOnly ? e2eProviderConfigEnv(roots) : {}),
               STATION_E2E_UI_DIR: join(process.cwd(), `dist-ui-${instance}`),
+              STATION_CRITICAL_BROWSER_SPECS: criticalSmoke
+                ? specs.join(',')
+                : undefined,
               STATION_CRITICAL_BROWSER_REPORT: criticalSmoke
                 ? join(
                     process.cwd(),
@@ -3083,6 +3265,8 @@ async function main() {
         rmSync(codexConfigDir, { recursive: true, force: true });
         rmSync(openCodeDataDir, { recursive: true, force: true });
         rmSync(grokHomeDir, { recursive: true, force: true });
+        if (hiddenEngines)
+          rmSync(hiddenEngines.remove, { recursive: true, force: true });
         if (!runFailure && cleanup.errors.length === 0) {
           try {
             removeE2ETestResults(process.cwd(), instance);
@@ -3122,7 +3306,9 @@ if (invokedDirectly(import.meta.url)) {
     .then(() => writeE2EManifest(manifestDirectory, null))
     .catch((error) => {
       writeE2EManifest(manifestDirectory, error);
-      console.error(error);
+      console.error(
+        error instanceof AccountSelectionError ? error.message : error,
+      );
       process.exit(1);
     });
 }

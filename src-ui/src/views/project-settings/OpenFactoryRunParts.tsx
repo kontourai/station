@@ -6,7 +6,10 @@ import type {
   OpenFactoryRunStatus,
   OpenFactoryStageHostView,
 } from '@kontourai/station-contracts/open-factory-run';
-import { OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE } from '@kontourai/station-contracts/open-factory-run';
+import {
+  OPEN_FACTORY_LOCAL_ENGINE,
+  OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE,
+} from '@kontourai/station-contracts/open-factory-run';
 import type { SemanticTone } from '@kontourai/ui/react';
 import { type ReactNode, useId, useState } from 'react';
 import { Count } from '../../components/Count';
@@ -18,10 +21,11 @@ import { plural } from '../../utils/plural';
 
 export const READ_ONLY_HOST_LABEL = 'Station read-only host';
 
-/** What the operator sees for the one local stage host. */
+/** Display only known labels for local stage hosts. */
 export function hostLabel(host: string | null): string {
   if (host === OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE)
     return READ_ONLY_HOST_LABEL;
+  if (host === OPEN_FACTORY_LOCAL_ENGINE) return 'Local Ollama agent';
   return host ?? 'Not mapped';
 }
 
@@ -29,25 +33,25 @@ export const short = (value: string | null | undefined, length = 12) =>
   value ? value.replace(/^sha256:/, '').slice(0, length) : '—';
 
 /**
- * The limit every Factory run surface leads with, before any action: this
- * host records facts and answers; it does the work of no stage.
+ * Show both execution modes before the operator chooses a host.
  */
 export function RehearsalLimits() {
   return (
     <PageCallout
       calloutId="open-factory-rehearsal-limits"
-      ariaLabel="What a rehearsal does"
+      ariaLabel="How stages run"
       tone="warning"
-      title="Rehearsal only. No model runs."
+      title="Choose how stages run"
     >
       <p className="open-factory-run__line">
-        Station records git facts at each stage and waits at each gate for you.
+        Rehearsals record git facts without a model. A local run sends stage
+        prompts to the Ollama model you grant access to.
       </p>
       <p className="open-factory-run__line">
-        Stage prompts are shown, never carried out.
+        Only you can answer human gates. A model answer cannot approve work.
       </p>
       <p className="open-factory-run__line">
-        Finishing one doesn’t review code, check evidence or approve a release.
+        Neither mode verifies evidence or approves a release.
       </p>
     </PageCallout>
   );
@@ -58,12 +62,12 @@ const SUPPORT: Array<{ what: string; here: 'yes' | 'no'; note: string }> = [
   {
     what: 'factory.yaml with schemaVersion 0.2.0',
     here: 'yes',
-    note: 'Read from git objects at one commit; uncommitted edits are ignored.',
+    note: 'Local runs require clean blueprint files at the current commit.',
   },
   {
     what: 'One worker (the foreman), inline stages',
     here: 'yes',
-    note: 'Mapped to the Station read-only host.',
+    note: 'Choose a rehearsal or a Project agent with a local Ollama model.',
   },
   {
     what: 'Unconditional stage order',
@@ -78,10 +82,10 @@ const SUPPORT: Array<{ what: string; here: 'yes' | 'no'; note: string }> = [
   {
     what: 'networkPolicy: {} and model: auto',
     here: 'yes',
-    note: 'The host makes no network calls and runs no model.',
+    note: 'Rehearsals stay offline. Model calls go only to local Ollama.',
   },
   {
-    what: 'Agents or provider models on stages',
+    what: 'External providers or agents with tools',
     here: 'no',
     note: 'Station can’t yet enforce network, tool and write limits on them.',
   },
@@ -93,12 +97,12 @@ const SUPPORT: Array<{ what: string; here: 'yes' | 'no'; note: string }> = [
   {
     what: 'Evidence, secrets, skills, hooks, runners and unknown extensions',
     here: 'no',
-    note: 'Refused by name; nothing is dropped silently.',
+    note: 'Station names each unsupported setting.',
   },
   {
     what: 'Automations declared in the Factory',
     here: 'no',
-    note: 'Listed only; never created.',
+    note: 'Listed for review only.',
   },
 ];
 
@@ -112,12 +116,12 @@ export function SupportMatrix() {
         controls={id}
         onToggle={() => setOpen((value) => !value)}
       >
-        What a rehearsal supports
+        What this Station supports
       </DisclosureToggle>
       <div id={id} hidden={!open} className="open-factory-run__folded-body">
         <table className="open-factory-run__table">
           <caption className="open-factory-run__muted">
-            Station read-only host, version 1
+            Rehearsal and local model hosts, version 1
           </caption>
           <thead>
             <tr>
@@ -329,11 +333,11 @@ export function StageHostSummary({ host }: { host: OpenFactoryStageHostView }) {
       <dl className="open-factory-run__facts">
         <div>
           <dt>Model</dt>
-          <dd>None</dd>
+          <dd>{host.runsModel ? 'Local Ollama' : 'None'}</dd>
         </div>
         <div>
           <dt>Network</dt>
-          <dd>None</dd>
+          <dd>{host.runsModel ? 'Local Ollama only' : 'None'}</dd>
         </div>
         <div>
           <dt>Files</dt>

@@ -516,6 +516,8 @@ export function TerminalView({
           rootRef.current && moveFocus(rootRef.current, direction),
         onContextMenu: (position) => setMenu(position),
         onFindRequest: () => setFindOpen(true),
+        onOutputDropped: () =>
+          setNotice('Some earlier output is no longer kept.'),
       },
     );
     setController(next);

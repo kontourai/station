@@ -225,6 +225,8 @@ describe.skipIf(process.platform === 'win32')(
         try {
           expect(await probe.probe()).toBe(false);
           expect(probe.lastError).toEqual({
+            // The code lets a screen offer the sign-in instead of an error.
+            code: 'engine-sign-in-required',
             phase: 'session creation',
             message: 'Authentication required: Sign in to goose first',
           });

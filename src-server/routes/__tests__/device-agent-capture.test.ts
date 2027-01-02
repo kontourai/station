@@ -353,6 +353,7 @@ async function harness(
       localProjectIdFor: (id) => (id === PROJECT ? PROJECT : undefined),
       authorizeProject: async () => ({ kind: 'operator' }),
       isStationInternalRequest: () => false,
+      isAgentRequest: () => false,
       isRequestPrincipalCurrent: () => true,
       logger: { warn: () => {} },
     }),
@@ -384,6 +385,11 @@ async function harness(
         store,
         readTask: taskGraph.readTaskView,
         readLead: async () => undefined,
+        startedTurn: () => undefined,
+        leadCanReply: () => false,
+        readTurn: () => {
+          throw new Error('nothing was sent');
+        },
         conversationOf: (sessionId) => sessionId,
         inbox: undefined,
         logger: { warn: () => {} },
@@ -674,10 +680,21 @@ test('refuses another Task argument and derives the target from each caller’s 
     ok: false,
     code: 'invalid-request',
   });
-  expect(h.shots()).toBe(0);
+  // The first Task's chat has just used the device; the other one waits for it.
   expect(await (await h.capture({}, h.otherToken)).json()).toMatchObject({
-    ok: true,
+    ok: false,
+    code: 'device-in-use',
   });
+  expect(h.shots()).toBe(0);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    expect(await (await h.capture({}, h.otherToken)).json()).toMatchObject({
+      ok: true,
+    });
+  } finally {
+    vi.useRealTimers();
+  }
   expect(await h.list('task-a')).toEqual([]);
   expect(await h.list('task-b')).toHaveLength(1);
 });

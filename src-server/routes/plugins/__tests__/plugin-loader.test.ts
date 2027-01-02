@@ -8,6 +8,7 @@ import {
   listProviders,
   providerAdapterLaunchabilitySource,
 } from '../../../providers/registries/registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -201,10 +202,14 @@ describe('loadPluginProviders', () => {
         cooperativeStopBudgetMs: 25,
         logger: { debug: vi.fn(), warn: vi.fn() },
       });
-      await service.dispatch({
-        type: 'startSession',
-        input: { threadId: 'legacy-plugin-turn', provider: 'plugin-runtime' },
-      });
+      // The Station's owner starts a chat on the plugin's engine.
+      await service.dispatch(
+        {
+          type: 'startSession',
+          input: { threadId: 'legacy-plugin-turn', provider: 'plugin-runtime' },
+        },
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      );
       eventStore.appendEvent({
         eventId: 'legacy-plugin-turn-started',
         provider: 'plugin-runtime',

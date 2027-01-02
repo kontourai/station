@@ -131,10 +131,12 @@ export async function invitationRoutes(
   accounts: { publicOrigin: string; allowedBrowserOrigins?: readonly string[] },
   originPolicy: Pick<StationOriginPolicy, 'admits'>,
   apiPort: number,
+  dynamicRoutesEnabled: () => boolean,
   consentOrigin?: string | null,
 ) {
   const defaultOrigin = accounts.publicOrigin;
-  if (!isSharingOrigin(defaultOrigin)) return undefined;
+  if (!dynamicRoutesEnabled() || !isSharingOrigin(defaultOrigin))
+    return undefined;
   const passwordOrigins: string[] = [];
   for (const origin of new Set(accounts.allowedBrowserOrigins)) {
     if (
@@ -146,7 +148,7 @@ export async function invitationRoutes(
     if (Number(new URL(origin).port || 443) === apiPort) continue;
     if (await originPolicy.admits(origin)) passwordOrigins.push(origin);
   }
-  return passwordOrigins.length
+  return passwordOrigins.length && dynamicRoutesEnabled()
     ? { defaultOrigin, passwordOrigins }
     : undefined;
 }

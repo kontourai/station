@@ -176,11 +176,13 @@ export function PermissionsSettings({
   return (
     <PageSection
       id="section-permissions"
+      bodyClassName="content-stack"
       title="Permissions and safety"
       description={`What agents can do without asking across all projects on ${stationName}.`}
     >
       <PageSection
         className="permissions-settings__summary"
+        bodyClassName="content-stack"
         headingAs="h3"
         title="How it is set up now"
         description="Select a summary item to open its setting."
@@ -284,6 +286,7 @@ export function PermissionsSettings({
       </PageSection>
 
       <PageSection
+        bodyClassName="content-stack"
         headingAs="h3"
         title="Change settings"
         description={
@@ -359,6 +362,7 @@ export function PermissionsSettings({
         </PageSection>
         <PageSection
           id="permissions-safety"
+          bodyClassName="content-stack"
           headingAs="h4"
           title="Guard rails and safety"
         >

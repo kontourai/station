@@ -54,6 +54,7 @@ export function BackgroundTaskActivity({
   latestTool,
   elapsedMs,
   kindShown = false,
+  agentName,
 }: {
   entry: BackgroundTaskEntry;
   /** A delegate's latest tool, read from its own transcript. */
@@ -61,15 +62,25 @@ export function BackgroundTaskActivity({
   elapsedMs: number | undefined;
   /** The row already names the kind (its glyph): no kind word here. */
   kindShown?: boolean;
+  /** Who does the work: leads its activity, in place of the kind word. */
+  agentName?: string;
 }) {
   const activity =
     entry.state === 'running' && (entry.latestTool || latestTool) ? (
-      <ChildWorkActivity
-        tool={entry.latestTool ?? latestTool}
-        progress={entry.source === 'provider-task' ? entry.detail : undefined}
-      />
+      <>
+        {agentName && (
+          <>
+            <span className="background-tasks-sheet__agent">{agentName}</span>
+            {'\u00a0·\u00a0'}
+          </>
+        )}
+        <ChildWorkActivity
+          tool={entry.latestTool ?? latestTool}
+          progress={entry.source === 'provider-task' ? entry.detail : undefined}
+        />
+      </>
     ) : kindShown ? null : (
-      KIND_LABEL[entry.kind]
+      (agentName ?? KIND_LABEL[entry.kind])
     );
   const elapsed =
     elapsedMs === undefined ? null : formatChildWorkElapsed(elapsedMs);
@@ -301,7 +312,7 @@ export function ChatBackgroundStrip({
     .filter((entry) => !shownAbove(entry));
   return (
     <div className="background-tasks-strip">
-      {onOpen && localTasks.length > 0 ? (
+      {onOpen && work.some((item) => item.kind === 'agent') ? (
         // archive#1301: a `<button>` cannot also carry `role="status"` (an
         // interactive element and a live region are mutually exclusive ARIA
         // roles), so a visually hidden sibling carries the live region and
@@ -311,7 +322,7 @@ export function ChatBackgroundStrip({
             type="button"
             className="background-tasks-banner"
             onClick={onOpen}
-            aria-label={`${label} — open background tasks`}
+            aria-label={`${label} — open agents`}
           >
             {dots}
             <span className="background-tasks-banner__label" aria-hidden="true">

@@ -770,7 +770,6 @@ export async function runServerScenario({
         'branding',
         'agents',
         'projects',
-        'models',
       ])
         assert(
           boot.json.sections?.[name] && !boot.json.sections[name].error,

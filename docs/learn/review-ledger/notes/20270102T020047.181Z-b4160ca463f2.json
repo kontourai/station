@@ -1,0 +1,89 @@
+{
+  "revision": "ecc7bcd19914c91dd21bad065632656e4fb8c9b1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked manual Run now through owner and Project admission, the built-in hold before claimManual, HTTP conflict mapping, and SDK receipt handling. An existing key may already have run. The new Project hold test checks both keys and the single surviving history entry.","inputs":["docs/reference/api.md","src-server/services/projects/task-graph-service.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced the Task graph adapter through catalog refresh, current Project defaults, provider matching, worktree setup and Session reservation. The real dispatch route test observes one successful engine start after refresh.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Verified the shared refresh wait against the dispatch abort signal and start limit. An exhausted refresh is retryable before reservation. A refused engine and an uncertain provider start keep their existing outcomes.","inputs":["docs/design/task-dispatcher.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed API consumers in the terminal, shared Task channels and integration guides. The change describes a hold before manual scheduler admission only. No change to their transport, execution or sharing APIs.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed API consumers in the terminal, shared Task channels and integration guides. The change describes a hold before manual scheduler admission only. No change to their transport, execution or sharing APIs.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed API consumers in the terminal, shared Task channels and integration guides. The change describes a hold before manual scheduler admission only. No change to their transport, execution or sharing APIs.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The combined cancellation signal now reaches preparation. No change to the public intent, claim order, dispatch authorship, provider settlement, publication or rollback. Checked the module map, channel ownership, work plane and Task docs against these boundaries.","inputs":["src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The combined cancellation signal now reaches preparation. No change to the public intent, claim order, dispatch authorship, provider settlement, publication or rollback. Checked the module map, channel ownership, work plane and Task docs against these boundaries.","inputs":["src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The combined cancellation signal now reaches preparation. No change to the public intent, claim order, dispatch authorship, provider settlement, publication or rollback. Checked the module map, channel ownership, work plane and Task docs against these boundaries.","inputs":["src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The combined cancellation signal now reaches preparation. No change to the public intent, claim order, dispatch authorship, provider settlement, publication or rollback. Checked the module map, channel ownership, work plane and Task docs against these boundaries.","inputs":["src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/work-plane-composition.md","note":"The combined cancellation signal now reaches preparation. No change to the public intent, claim order, dispatch authorship, provider settlement, publication or rollback. Checked the module map, channel ownership, work plane and Task docs against these boundaries.","inputs":["src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The combined cancellation signal now reaches preparation. No change to the public intent, claim order, dispatch authorship, provider settlement, publication or rollback. Checked the module map, channel ownership, work plane and Task docs against these boundaries.","inputs":["src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only read-only Agent resolution can repeat before reservation. Task creation, resume, project scope, worktree isolation, room collaboration, starter setup, assignment and the dispatch result shape stay as described. Reviewed the task guides, architecture, SDK and contract consumers.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"An existing hold now raises the scheduler conflict type before manual claim. Checked that rules, clock ticks, storage, starter setup, config, project permission and request-key retention are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"An existing hold now raises the scheduler conflict type before manual claim. Checked that rules, clock ticks, storage, starter setup, config, project permission and request-key retention are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"An existing hold now raises the scheduler conflict type before manual claim. Checked that rules, clock ticks, storage, starter setup, config, project permission and request-key retention are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"An existing hold now raises the scheduler conflict type before manual claim. Checked that rules, clock ticks, storage, starter setup, config, project permission and request-key retention are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"An existing hold now raises the scheduler conflict type before manual claim. Checked that rules, clock ticks, storage, starter setup, config, project permission and request-key retention are unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The resolver now hosts the existing foreground catalog wait. Only an explicit current-host refresh is retried. Reviewed Agent and connection setup, isolated runs, delegation, CLI, SDK and Session contracts. Policy denials, binding checks and missing Agents remain final.","inputs":["src-server/services/execution-target/execution-target-resolver.ts"]},
+
+    {"path":"docs/architecture.md","note":"Foreground starts call the same bounded Agent read loop from the resolver. Reviewed chat execution, channel and isolated Session ownership, continuation and terminal settlement. The move does not retry a send or change grant scope.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Foreground starts call the same bounded Agent read loop from the resolver. Reviewed chat execution, channel and isolated Session ownership, continuation and terminal settlement. The move does not retry a send or change grant scope.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Foreground starts call the same bounded Agent read loop from the resolver. Reviewed chat execution, channel and isolated Session ownership, continuation and terminal settlement. The move does not retry a send or change grant scope.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Foreground starts call the same bounded Agent read loop from the resolver. Reviewed chat execution, channel and isolated Session ownership, continuation and terminal settlement. The move does not retry a send or change grant scope.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Foreground starts call the same bounded Agent read loop from the resolver. Reviewed chat execution, channel and isolated Session ownership, continuation and terminal settlement. The move does not retry a send or change grant scope.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Foreground starts call the same bounded Agent read loop from the resolver. Reviewed chat execution, channel and isolated Session ownership, continuation and terminal settlement. The move does not retry a send or change grant scope.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]}
+  ]
+}

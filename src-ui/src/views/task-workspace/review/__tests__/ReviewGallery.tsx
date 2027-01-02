@@ -38,6 +38,16 @@ export function ReviewGallery({
         value.threadId === 'sent'
           ? {
               ...value,
+              ...(deliveryState === 'queued'
+                ? {}
+                : {
+                    leadTurn: {
+                      agentName: 'Claude Code',
+                      sessionId: 'lead',
+                      turnId: 'turn-1',
+                      state: 'working' as const,
+                    },
+                  }),
               deliveryStatus:
                 deliveryState === 'unconfirmed'
                   ? ('unconfirmed' as const)
@@ -105,10 +115,7 @@ export function ReviewGallery({
             onSend={(threadIds, mode) =>
               setLastAction(`${mode}:${threadIds.join(',')}`)
             }
-            delivery={{
-              agentName: 'Claude Code',
-              working: deliveryState === 'queued',
-            }}
+            lead={{ agentName: 'Claude Code', canReply: true }}
             onOpenEvidence={(evidence) =>
               setLastAction(JSON.stringify(evidence))
             }

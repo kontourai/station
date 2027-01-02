@@ -93,7 +93,7 @@ export function SpatialBoardWorkspacePane({
         <LazyBoundary
           load={loadWorkBoardPerformanceInstrumentation}
           componentProps={{ rootRef }}
-          pending={null}
+          quiet
         />
       ) : null}
       <header className="spatial-board__header">

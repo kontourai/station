@@ -1,0 +1,79 @@
+.chat-needs__head {
+  padding: var(--k-space-4) var(--k-space-4) 0;
+}
+
+.chat-needs__title {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+  line-height: var(--k-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* The way to the chat: as tall as a finger needs, without taking that room. */
+a.chat-needs__title {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-block: calc(-1 * var(--k-space-3));
+  padding-block: var(--k-space-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.chat-needs__title:hover {
+  text-decoration: underline;
+}
+
+.chat-needs__arrow {
+  inline-size: 0.75em;
+  block-size: 0.75em;
+  flex: none;
+  color: var(--k-text-muted);
+}
+
+/* Each thing in a frame of its own, so its buttons are plainly its own. */
+.chat-needs[data-several] > :is(.attention-item, .needs-list) {
+  margin: var(--k-space-3) var(--k-space-4) 0;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+/* One thing alone stands in the frame of the list, without a second one. */
+.chat-needs:not([data-several]) > .chat-needs__head + .attention-item {
+  padding-block-start: var(--k-space-3);
+}
+
+.chat-needs:not([data-several]) > .attention-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.chat-needs[data-several] > :last-child {
+  margin-block-end: var(--k-space-4);
+}
+
+.chat-needs[data-several] > .attention-item {
+  --decision-surface: var(--k-panel);
+  padding: var(--k-space-3);
+}
+
+/* Its mark stands at the first line, as every other. */
+.chat-needs[data-several] .need-row > .need-row__mark {
+  align-self: flex-start;
+}
+
+/* Its mark and words start where those of the request above it do. The words
+   come first: without room beside them, menu and button go below. */
+.chat-needs[data-several] .need-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--k-space-2);
+  padding: var(--k-space-3);
+}
+
+.chat-needs[data-several] .need-row > .need-row__text {
+  /* In a row under 21rem all that the mark leaves, else a share of it. */
+  flex: 1 1 clamp(10rem, (21rem - 100%) * 999, 100% - 2rem - var(--k-space-3));
+}
