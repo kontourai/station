@@ -122,7 +122,7 @@ export const LANE_LADDER = Object.freeze([
     stage: 'Ordinary PR integration',
     command: null,
     detail:
-      'required hosted fast-checks owns readiness and all typecheck lanes; the merge queue checks the combined candidate',
+      'hosted fast-checks covers typechecks and Landing proof verifies the PR head before auto-merge',
   }),
   Object.freeze({
     stage: 'Promotion completion',
