@@ -388,7 +388,11 @@
 
     ".github/workflows/room-copy-platforms.yml",
 
-    "scripts/main-health-comment-policy.mjs"
+    "scripts/main-health-comment-policy.mjs",
+
+    "tests/gallery-screen-sources.json",
+
+    "tests/helpers/runtime-conversation-fixture.ts"
   ],
 
   "checks": [

@@ -68,7 +68,10 @@ export function useSessionWorktreeDiscard(
         }),
       ]);
     },
-    onSuccess: () => refreshAllFolderReads(queryClient),
+    onSuccess: () => {
+      // A slow diff in another view must not hold the discard dialog open.
+      void refreshAllFolderReads(queryClient);
+    },
   });
   return {
     inspection,
