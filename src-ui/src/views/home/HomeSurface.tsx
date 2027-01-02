@@ -267,6 +267,7 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
       <AfterFirstView>
         <LazyBoundary
           load={loadHomeSurfaceCards}
+          quiet
           componentProps={{ fresh: showWelcome, onNavigate }}
         />
       </AfterFirstView>
