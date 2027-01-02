@@ -2046,7 +2046,7 @@ requests return 404. Other callers are refused. Reads are private, no-store.
 
 Use `projection=work-facts&projectId=<local-id>` on the GETs below.
 All return `{success: true, data: ProjectWorkFacts}`. Choose the audience
-before reading. The existing previews and access rules still apply.
+before reading. Private reads require the Work map preview.
 
 - `GET /api/pull-request-feedback/work-map` uses the personal Work map.
   Each page reads the Task graph, joins local Session and PR records,
@@ -2057,12 +2057,11 @@ before reading. The existing previews and access rules still apply.
   carry a verdict. Older observations are stale. This read never contacts
   the forge. Linked PR waits require linked snapshots and readable chats.
 - `GET /api/projects/:slug/room/coordinator` on personal Stations requires
-  the same owner and Work map access, the coordinator preview and view
-  access in `#general`. It uses the same private read. Both private paths
+  the same owner and Work map access, plus view access in `#general`. It uses the same private read. Both private paths
   can report free coordinator slots against the Project setting when the
   coordinator is readable and occupying rows belong to this room.
-- `GET /api/projects/:slug/shared-work` requires Task collaboration and
-  Project read access. It checks explicit shares (up to 512), Task state
+- `GET /api/projects/:slug/shared-work` requires Project read access and
+  a matching local Project ID. It checks explicit shares (up to 512), Task state
   and publication access, then repeats that check before releasing the
   response. Only shared summaries are in scope. This deployment has no
   room coordinator. Slots, private claims, supervision and PR evidence

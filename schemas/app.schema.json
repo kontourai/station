@@ -189,7 +189,10 @@
                   "type": "string",
                   "pattern": "^(?!.*(?:--|[.][.]))[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?$"
                 },
-                "packageDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+                "packageDigest": {
+                  "type": "string",
+                  "pattern": "^sha256:[a-f0-9]{64}$"
+                }
               }
             },
             "registrySources": {

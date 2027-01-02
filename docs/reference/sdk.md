@@ -109,7 +109,8 @@ return a Work map snapshot, which the reader rejects.
 For a Task inventory, call
 [`getProjectWorkFacts(scope, { audience, projectId, projectSlug }, { limit, cursor, signal })`](../../packages/sdk/src/client/project-work-facts.ts)
 from `@kontourai/station-sdk/client`. Choose `private` for the personal Work
-map or `room` for explicit shares under Task collaboration. See [page costs and scope](api.md#read-project-work-facts).
+map or `room` for Tasks explicitly shared with the Project that the reader
+can open. See [page costs and scope](api.md#read-project-work-facts).
 Keep pages in memory only for the same Station, reader, Project, audience
 and revision. Drop them on revocation, scope change, conflict or failed
 refresh. Call `openProjectWorkTask(scope, page, row)` on drill-in to check

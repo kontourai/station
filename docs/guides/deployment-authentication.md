@@ -86,9 +86,8 @@ your label visible without sharing typing.
 
 **Hide me** ends this visit. Hiding the tab or going offline stops renewals.
 A disconnected visit can remain visible for up to 30 seconds. Reopening
-starts hidden. Turning the preview off clears visits and leaves the Task shared.
-
-This preview does not change Project roles or Device grants.
+starts hidden. Showing your presence leaves Project roles and Device grants
+unchanged.
 
 ## Enable local accounts without email
 
@@ -126,7 +125,7 @@ to confirm the restart on the separate page.
   consent dialog over the authenticated Station connection. It does not require
   exposing the separate consent port to the phone. Browser review over Tailscale
   still requires a separate HTTPS consent mapping, selected through the
-  dynamic publication preview or legacy `STATION_TRUSTED_CONSENT_ORIGIN`; see
+  **Dynamic HTTPS routes** setting or legacy `STATION_TRUSTED_CONSENT_ORIGIN`; see
   [reaching the consent origin](deployment.md#reaching-the-consent-origin-over-https).
   This is not a passkey or proof that a person is present: a local script with
   the operator credential can automate the review and decision. A device-bound
