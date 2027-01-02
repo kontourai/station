@@ -1,0 +1,57 @@
+{
+  "revision": "ef313c55745fdd2e9b5305a15f373693902e88fe",
+
+  "notes": [
+    {"path":"README.md","note":"Project invitations still use configured sharing and membership. A guest opting into presence changes neither roles nor the invitation flow.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked coordinator facts and configurable routing against the Agent contract, contribution catalog and attention projection. Station tools now link to a setting. Plugin enablement, recovery and snooze storage remain independent of presentation choices.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md","src-server/services/plugins/plugin-operational-contributions.ts","docs/decisions/agent-proposed-automations.md","docs/design/extensibility-audit.md","packages/contracts/src/agent.ts","src-server/services/projects/attention-projection.ts","src-server/services/projects/project-room-coordinator.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Compared the parsed schema before and after reformatting packageDigest. Telemetry choices and enrollment tiers are unchanged.","inputs":["docs/decisions/telemetry-tiers.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The package digest still requires the same SHA-256 encoding. Engine configuration, provider selection and fallback order are unchanged by the formatting edit.","inputs":["docs/design/ai-sdk-engine.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/automations.md","note":"The threat model now names Dynamic HTTPS routes. The restriction on public ingress and the automation design's no-ingress approach still apply.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Verified the digest pattern and type are identical after formatting. Install identity, grants and recovery behavior retain their existing contracts.","inputs":["docs/design/plugin-installation-lifecycle.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Removing the shared work facts selector leaves explicit publication and room access checks in place. Task history is still scoped to its reader.","inputs":["docs/design/project-task-room-history.md","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Verified registry package digests still use the same anchored pattern and trust decisions have no new input.","inputs":["docs/design/registry-trust-policy.md","schemas/app.schema.json"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Coordinator access in the personal room still requires view permission in #general. Shared summary reads remain distinct from shared Agent requests and decisions.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The work facts changes do not alter the terminal socket handshake, operator restriction or flow control documented in the API.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Context compaction and Learning lifecycle review remain previews. Task supervision and GitHub automation controls remain separate default-off settings.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified matching Project and publication access on shared facts. Guest presence still needs a participating browser and starts hidden. Updated HTTPS consent guidance to the setting.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the fifteen current rows against the lifecycle list. Chat workspace and setup bundles stay switchable. Work map points to its separate feedback setting.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API and SDK still distinguish personal Work map from explicit Project shares. The authentication adapter's session and invitation requirements are unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the lab's Project access and application channel assumptions. Shared work reads still require publication access and check the reader at delivery.","inputs":["docs/guides/local-collaboration-lab.md","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Remote readers still see only explicit shares. Removing the collaboration selector does not grant host execution or private Session access.","inputs":["docs/guides/machine-relationships.md","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked that formatting packageDigest leaves plugin configuration, package identity and operator approval unchanged.","inputs":["docs/guides/plugins.md","schemas/app.schema.json"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Reviewed install routes. The engine offer depends on a composed choice and the recovery inventory is available without a switch. Inspection and install authorization remain separate.","inputs":["docs/reference/agent-plugins.md","src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced both private paths through personal Work map and #general view access and checked shared-work against local Project ID, explicit publication, actor and revision checks.","inputs":["docs/reference/api.md","src-server/runtime/routes/setup-bundle-routes.ts","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The reformatted packageDigest retains its exact JSON type and pattern. The existing configuration reference for the default-off settings still applies.","inputs":["docs/reference/config.md","schemas/app.schema.json"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked getProjectWorkFacts audiences, pagination and revocation against the shared route. Room rows come from explicit shares accessible to the reader.","inputs":["docs/reference/sdk.md","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The packageDigest object has identical parsed content. Usage collection, opt-in and reporting fields have no schema change from this formatting edit.","inputs":["docs/reference/usage-telemetry.md","schemas/app.schema.json"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified the renamed settings against their owner controls. Membership and explicit shares do not grant host execution. Shared facts still recheck publication and actor before delivery.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/projects/project-shared-tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the turn menu's text and speech capability conditions, guest presence choices and sharing instructions. Reading a reply needs no Station voice preview.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md","src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Chat workspace patch comment instructions after Parallel worktree graduated and linked PR observations to the feedback setting. The fifteen preview switches still match the registry.","inputs":["docs/user/settings.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference still names the same public getProjectWorkFacts export and parameters. Its room guidance now describes publication access without the retired switch.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}
