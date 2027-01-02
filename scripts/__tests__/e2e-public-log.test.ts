@@ -26,6 +26,9 @@ if (process.argv.includes('--lane=native-relay-key-prepare')) {
   console.log('[relay-proof] WebView visible');
   console.log('[relay-proof] waiting for Home');
   console.log('[relay-proof] local server answered');
+  console.log('[relay-proof] sidecar exited');
+  console.log('[relay-proof] sidecar exited ${SECRET}');
+  console.log('[relay-proof] sidecar ${SECRET}');
   console.log('[relay-proof] page preparing');
   console.log('[relay-proof] page home');
   console.log('[relay-proof] page preparing ${SECRET}');
@@ -166,6 +169,7 @@ it('only names known stages of the private packaged WebView check', () => {
     'Packaged WebView: WebView visible',
     'Packaged WebView: waiting for Home',
     'Packaged WebView: local server answered',
+    'Packaged WebView: sidecar exited',
     'Packaged WebView: page preparing',
     'Packaged WebView: page home',
   ]);

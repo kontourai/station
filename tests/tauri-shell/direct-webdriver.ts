@@ -299,16 +299,30 @@ export class DirectWebDriver {
     });
   }
 
-  /** Home can paint before the app owns its reserved listener. */
-  ownsSidecar(port: number) {
-    return this.executeAsyncSource<boolean, [number]>(
+  /** Keep paths, identities and failure details inside the WebView. */
+  sidecarState(port: number) {
+    return this.executeAsyncSource<string, [number]>(
       `const [port, done] = arguments;
        window.__TAURI_INTERNALS__.invoke('bundled_server_status').then(
-         status => done(status.phase === 'running' &&
-           status.ownership === 'sidecar' && status.port === port),
-         () => done(false));`,
+         status => {
+           if (status.ownership !== 'sidecar') return done('not owned');
+           if (status.phase === 'running')
+             return done(status.port === port ? 'ready' : 'wrong port');
+           if (status.failClosed) return done('refused');
+           if (status.phase === 'failed')
+             return done(status.lastExitCode == null ? 'failed' : 'exited');
+           if (status.phase === 'starting' || status.phase === 'restarting')
+             return done('starting');
+           done('unavailable');
+         },
+         () => done('unavailable'));`,
       port,
     );
+  }
+
+  /** Home can paint before the app owns its reserved listener. */
+  async ownsSidecar(port: number) {
+    return (await this.sidecarState(port)) === 'ready';
   }
 
   async refresh() {

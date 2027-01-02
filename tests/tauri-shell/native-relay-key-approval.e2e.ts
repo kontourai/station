@@ -112,6 +112,10 @@ async function readProof(
           : '[relay-proof] local server unreachable',
       );
       await response?.body?.cancel().catch(() => {});
+      const sidecar = await driver
+        .sidecarState(fixture.serverPort)
+        .catch(() => 'unavailable');
+      console.log(`[relay-proof] sidecar ${sidecar}`);
       const stage = await driver
         .execute(() => {
           if (document.querySelector('[data-access-checking]'))
