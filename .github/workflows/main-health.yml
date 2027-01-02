@@ -124,7 +124,6 @@ jobs:
             const headSha = process.env.HEAD_SHA;
             const event = process.env.RUN_EVENT;
             const conclusion = process.env.RUN_CONCLUSION;
-            const title = trackerTitle(workflowName);
             const { dependencyAuditOwner, isOverdueBody, withAuditFailure } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const advisoryOwner = dependencyAuditOwner(workflowName);
             // Read the run before any issue write: a cancelled run stays silent
@@ -186,6 +185,7 @@ jobs:
               core.warning(`Room copy not checked. GitHub could not assign a runner. See ${runUrl} (attempt ${attempt}).`);
               return;
             }
+            const title = trackerTitle(workflowName, jobs);
             const { labels, note: labelNote } = await trackerLabels(github, context.repo, core);
             const body = renderTrackerBody({
               workflowName,
@@ -315,12 +315,11 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         with:
           script: |
-            const { consolidateTracker, greenHasHeld, listTrackers, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
+            const { consolidateTracker, dailyDriverComplete, greenHasHeld, listTrackers, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
             const { cronIntervalMs, decideOverdue, dependencyAuditOwner, isOverdueBody, readWatchedSchedules } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const workflowName = process.env.WORKFLOW_NAME;
             const runUrl = process.env.RUN_URL;
             const headSha = process.env.HEAD_SHA;
-            const title = trackerTitle(workflowName);
             const run = context.payload.workflow_run;
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               owner: context.repo.owner,
@@ -328,6 +327,7 @@ jobs:
               run_id: run.id,
               per_page: 100,
             });
+            const title = trackerTitle(workflowName, jobs);
             // A run conclusion of `success` is not evidence the gate ran.
             // container-smoke.yml's `smoke` job is conditional on changed
             // paths, so a push touching no container files skips it while the
@@ -369,6 +369,8 @@ jobs:
                   return;
                 }
               }
+            } else if (workflowName === 'Main: Daily-driver baseline') {
+              if (!dailyDriverComplete(run, jobs)) return;
             } else if (workflowName === 'PR: iOS build' || workflowName === 'PR: Windows') {
               // iOS retries are queue-only. Windows skips its PR classifier on
               // main, and its verdict can pass even when the floor skipped.

@@ -607,7 +607,6 @@ describe('CI verification workflow contracts', () => {
       );
       expect(job).toContain('github.event.workflow_run.html_url');
       expect(job).toContain('github.event.workflow_run.head_sha');
-      expect(job).toContain('trackerTitle(workflowName)');
       // One consistent listing of the bot's issues, never a scan of every
       // issue (scheduled-failure-reporting.test.ts executes it).
       expect(job).toContain(

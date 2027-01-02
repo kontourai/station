@@ -766,6 +766,106 @@ describe('scheduled workflow failure reporting', () => {
     }
   });
 
+  it('requires complete Daily Driver evidence on one attempt despite the optional packaged start', async () => {
+    const name = 'Main: Daily-driver baseline';
+    const fake = fakeGithub();
+    const baseline = job(1, 'baseline', 'success');
+    const chromium = job(2, 'ui-journeys (chromium)', 'success');
+    const webkit = job(3, 'ui-journeys (webkit)', 'success');
+    const speech = job(4, 'macos (speech)', 'success');
+    const keychain = job(5, 'macos (keychain)', 'success');
+    const packaged = job(6, 'packaged-start', 'skipped');
+    const full = [baseline, chromium, webkit, speech, keychain, packaged];
+    const report = async (
+      jobs: typeof full,
+      conclusion = 'success',
+      event = 'workflow_dispatch',
+    ) => {
+      fake.setRun({ jobs, annotations: {} });
+      await runMainHealth(
+        fake,
+        workflowRunEvent(name, conclusion, {
+          id: baseline.run_id,
+          run_attempt: baseline.run_attempt,
+          event,
+        }),
+        { only: REPORT },
+      );
+    };
+    await report([{ ...keychain, conclusion: 'failure' }, packaged], 'failure');
+    const [tracker] = fake.issues;
+    const packagedOnly = [
+      job(7, 'baseline', 'skipped'),
+      job(8, 'ui-journeys', 'skipped'),
+      job(9, 'macos', 'skipped'),
+      { ...packaged, conclusion: 'success' },
+    ];
+    await report(packagedOnly);
+    expect(tracker.state).toBe('open');
+    for (const required of full.slice(0, -1)) {
+      await report(full.filter((entry) => entry !== required));
+      expect(tracker.state, required.name).toBe('open');
+    }
+    for (const change of [
+      { run_id: 901 },
+      { run_attempt: 2 },
+      { conclusion: 'cancelled' },
+      { conclusion: 'skipped' },
+    ]) {
+      await report(
+        full.map((entry) =>
+          entry === keychain ? { ...entry, ...change } : entry,
+        ),
+      );
+      expect(tracker.state, JSON.stringify(change)).toBe('open');
+    }
+    // GitHub copies prior successes to attempt 2 with new IDs and
+    // run_attempt, but preserves the original job start timestamps.
+    const rerun = workflowRunEvent(name, 'success', {
+      id: baseline.run_id,
+      run_attempt: 2,
+      run_started_at: '2027-01-02T02:05:14Z',
+    });
+    const copied = full.map((entry) => ({
+      ...entry,
+      run_attempt: 2,
+      started_at:
+        entry === keychain ? '2027-01-02T02:05:34Z' : '2027-01-02T01:31:33Z',
+    }));
+    fake.setRun({ jobs: copied, annotations: {} });
+    await runMainHealth(fake, rerun, { only: REPORT });
+    expect(tracker.state, 'partial rerun').toBe('open');
+    await report([...full, job(10, 'another gate', 'skipped')]);
+    expect(tracker.state).toBe('open');
+
+    await report(
+      [...packagedOnly.slice(0, -1), { ...packaged, conclusion: 'failure' }],
+      'failure',
+    );
+    expect(fake.issues).toHaveLength(2);
+    const packagedTracker = fake.issues[1];
+    expect(tracker.title).toBe(`Main pipeline red: ${name}`);
+    expect(packagedTracker.title).toBe(
+      `Main pipeline red: ${name} (packaged start)`,
+    );
+    expect(tracker.body).toContain('macos (keychain)');
+    expect(packagedTracker.body).toContain('packaged-start');
+    fake.setRun({
+      jobs: copied.map((entry) => ({
+        ...entry,
+        started_at: '2027-01-02T02:05:34Z',
+      })),
+      annotations: {},
+    });
+    await runMainHealth(fake, rerun, { only: REPORT });
+    expect(tracker.state).toBe('closed');
+    expect(packagedTracker.state).toBe('open');
+    await report([...packagedOnly, job(10, 'another gate', 'skipped')]);
+    expect(packagedTracker.state).toBe('open');
+    await report(packagedOnly);
+    expect(packagedTracker.state).toBe('closed');
+  });
+
   it('reports a Windows failure and closes only after a complete main push despite the PR-only skip', async () => {
     const name = 'PR: Windows';
     expect(mainHealth().on?.workflow_run?.workflows).toContain(name);

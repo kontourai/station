@@ -1,0 +1,7 @@
+{
+  "revision": "467eb9a7c2b8c42edd541909169c01443c8f762d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified the one-attempt recovery rule against job timestamps from Daily Driver run 53229885336. A regression in the real workflow script rejected partial retries carrying earlier successes and accepted a complete second attempt.","inputs":["docs/guides/testing.md","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/main-health-comment-policy.mjs"]}
+  ]
+}
