@@ -32,6 +32,7 @@ import {
 import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useResolvedThemeMode } from '../hooks/useResolvedThemeMode';
+import { useUiLabels } from '../i18n/UiMessages';
 import { SCENE_NAMES } from '../lib/appearance-scenes';
 import type { ResolvedThemeMode } from '../lib/theme-mode';
 import './AppearanceStudio.css';
@@ -156,6 +157,7 @@ function BackgroundChoices({
   chooseImage(): void;
   loading: boolean;
 }) {
+  const text = useUiLabels();
   const selected = visual?.background
     ? 'image'
     : visual?.landscape
@@ -197,7 +199,9 @@ function BackgroundChoices({
                   <span className="appearance-studio__sample">
                     {key !== 'plain' && <StationLandscape scene={scene} />}
                   </span>
-                  <span>{key === 'plain' ? 'Plain' : SCENE_NAMES[key]}</span>
+                  <span>
+                    {key === 'plain' ? 'Plain' : text(SCENE_NAMES[key])}
+                  </span>
                   {selected === key && <CheckGlyph />}
                 </Button>
               );

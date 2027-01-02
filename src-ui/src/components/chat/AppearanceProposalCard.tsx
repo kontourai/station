@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAppearanceStudioEnabled } from '../../hooks/useAppearanceStudioEnabled';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { SCENE_NAMES } from '../../lib/appearance-scenes';
 import {
   getCustomAppearanceSnapshot,
@@ -28,6 +29,7 @@ export function AppearanceProposalCard({
   proposal: CustomAppearanceProposalReference;
   sessionId?: string;
 }) {
+  const text = useUiLabels();
   const connection = useOptionalConversationConnection();
   const hostScope = useHostRequestAuthorityScope();
   const scope = connection?.requestScope;
@@ -204,7 +206,7 @@ export function AppearanceProposalCard({
           {shown?.visual?.background
             ? 'Background image'
             : shown?.visual?.landscape
-              ? SCENE_NAMES[shown.visual.scene ?? 'valley']
+              ? text(SCENE_NAMES[shown.visual.scene ?? 'valley'])
               : shown
                 ? 'Custom palette'
                 : 'Appearance proposal'}

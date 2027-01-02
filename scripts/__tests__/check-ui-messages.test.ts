@@ -111,6 +111,11 @@ test.each([
   ['app-shell/destination-registry.ts', ['Chats', 'Automations']],
   ['app-shell/page-frame-registry.ts', ['Appearance']],
   [
+    'lib/appearance-scenes.ts',
+    ['River valley', 'Beacon coast', 'Moonlit dunes'],
+  ],
+  ['lib/font-preferences.ts', ['System', 'Humanist', 'Serif']],
+  [
     'components/host-action/host-action-copy.ts',
     ['this computer', 'the computer Station runs on'],
   ],

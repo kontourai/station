@@ -24,6 +24,8 @@ const header = 'src-ui/src/components/header/utils.ts';
 const crumbs = 'src-ui/src/components/header/section-crumbs.ts';
 const hosts = 'src-ui/src/components/host-action/host-action-copy.ts';
 
+const scenes = 'src-ui/src/lib/appearance-scenes.ts';
+const fonts = 'src-ui/src/lib/font-preferences.ts';
 const settings = 'src-ui/src/views/settings/settings-catalog.ts';
 const summaries = 'src-ui/src/views/settings/SettingDescription.tsx';
 const scopes = 'src-ui/src/views/settings/SettingsScopeBadge.tsx';
@@ -32,6 +34,8 @@ const registry = [
   'packages/contracts/src/settings-registry.ts',
 ];
 const staticFiles = [
+  scenes,
+  fonts,
   destinations,
   frames,
   hosts,
@@ -64,6 +68,8 @@ export function inspectSource(source: string, file: string) {
             (((file === scopes || registry.includes(file)) &&
               /^(label|description|help)$/.test(name)) ||
               (file === settings && name === 'title') ||
+              file === scenes ||
+              (file === fonts && name === 'label') ||
               ((file === settings || file === summaries) &&
                 ts.isVariableDeclaration(declaration) &&
                 ['SETTINGS_MESSAGES', 'SUMMARIES'].includes(
