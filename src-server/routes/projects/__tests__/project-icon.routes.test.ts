@@ -4,19 +4,31 @@
  * contracts rule (`projectIconProblem`), the service persists or clears, and
  * the assertions read the record back from the file store the writer wrote.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { readdir, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   PROJECT_ICON_MAX_IMAGE_BYTES,
   PROJECT_ICON_PROBLEM_MESSAGES,
 } from '@kontourai/station-contracts/project';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createProjectRoutes } from '../projects.js';
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...fs, readdir: vi.fn(fs.readdir), realpath: vi.fn(fs.realpath) };
+});
 
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -180,6 +192,48 @@ describe('POST / applies the same rule at creation', () => {
 });
 
 describe('GET / derives repository artwork', () => {
+  test('skips file probes under missing public directories and picks up later artwork in rank order', async () => {
+    const { app, stored } = await harness();
+    const root = realpathSync(stored().workingDirectory as string);
+    mkdirSync(join(root, '.git'));
+    for (const parent of ['apps', 'packages']) {
+      for (let i = 0; i <= 64; i++) {
+        mkdirSync(join(root, parent, String(i).padStart(2, '0')), {
+          recursive: true,
+        });
+      }
+      const beyond = join(root, parent, '64', 'public');
+      mkdirSync(beyond);
+      writeFileSync(join(beyond, 'favicon.png'), Buffer.from(PNG_SIGNATURE));
+    }
+    const first = await json(await app.request('/'));
+    expect(first.data[0]).not.toHaveProperty('derivedIcon');
+    expect(
+      vi
+        .mocked(realpath)
+        .mock.calls.filter(([path]) =>
+          String(path).startsWith(join(root, 'packages', '00')),
+        ),
+    ).toHaveLength(0);
+
+    const artwork = join(root, '.artwork');
+    mkdirSync(artwork);
+    writeFileSync(join(artwork, 'favicon.png'), Buffer.from(PNG_SIGNATURE));
+    symlinkSync(artwork, join(root, 'packages', '63', 'public'), 'junction');
+    expect((await json(await app.request('/'))).data[0].derivedIcon).toBe(
+      pngDataUrl(8),
+    );
+    const earlier = join(root, 'apps', '63', 'public');
+    mkdirSync(earlier);
+    writeFileSync(
+      join(earlier, 'favicon.png'),
+      Buffer.from([...PNG_SIGNATURE, 0]),
+    );
+    expect((await json(await app.request('/'))).data[0].derivedIcon).toBe(
+      pngDataUrl(9),
+    );
+  });
+
   test('returns the same derived artwork in list and detail without persisting it', async () => {
     const { app, stored, put } = await harness();
     const directory = stored().workingDirectory as string;
@@ -188,6 +242,9 @@ describe('GET / derives repository artwork', () => {
     const response = await app.request('/');
     expect(response.status).toBe(200);
     const body = await json(response);
+    expect(vi.mocked(readdir).mock.calls.map(([path]) => path)).not.toContain(
+      realpathSync(directory),
+    );
     expect(body.data[0].derivedIcon).toBe(pngDataUrl(8));
     const detail = await json(await app.request('/demo'));
     expect(detail.data.derivedIcon).toBe(body.data[0].derivedIcon);

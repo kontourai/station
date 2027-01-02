@@ -719,7 +719,10 @@ describe('Task review send over the durable inbox', () => {
     const ids = ['large-one', 'large-two', 'large-three'].map((op) =>
       thread(w, op),
     );
-    for (const id of ids) {
+    // Fit the budget exactly halfway through a round of removals. The final
+    // replies include a surrogate pair and differ by one UTF-16 code unit.
+    for (const [index, id] of ids.entries()) {
+      const latest = `LATEST🦊${'x'.repeat(497 + index)}`;
       for (let n = 0; n < 151; n++) {
         expect(
           w.store.taskReviewStore().appendReviewEvent({
@@ -727,7 +730,7 @@ describe('Task review send over the durable inbox', () => {
             threadId: id,
             event: {
               kind: 'reply',
-              body: `${n === 150 ? 'LATEST' : `older-${n}`}\n${'x\n'.repeat(396)}`,
+              body: n === 150 ? latest : `older-${n}\n${'x\n'.repeat(396)}`,
               operationId: `reply-${n}`,
             },
           }).success,
@@ -764,8 +767,23 @@ describe('Task review send over the durable inbox', () => {
     expect(messages[0]).not.toContain('earlier replies omitted');
     for (let n = 0; n < 150; n++)
       expect(messages[0]).toContain(`> older-${n}\n`);
-    expect(messages[1]).toMatch(/earlier replies omitted, [1-9][0-9]*/);
-    expect(messages[1]).not.toContain('> older-0');
+    expect(messages[1]).toHaveLength(CHAT_INPUT_MAX_CHARS - 10_000);
+    const sections = messages[1]!.split('\nThread ').slice(1);
+    expect(sections).toHaveLength(2);
+    for (const [index, omitted] of [42, 41].entries()) {
+      const section = sections[index]!;
+      expect(section).toContain(JSON.stringify(ids[index + 1]));
+      expect(section).toContain(
+        `> Please fix the quoted section.\n[earlier replies omitted, ${omitted}]`,
+      );
+      expect(section.match(/^> older-\d+$/gm)).toEqual(
+        Array.from(
+          { length: 150 - omitted },
+          (_, n) => `> older-${n + omitted}`,
+        ),
+      );
+      expect(section).toContain('> LATEST🦊');
+    }
     expect(read(w, ids[1]!).events).toHaveLength(153);
   });
   test('a selection whose minimal opening and latest comments cannot fit is refused before Sent with an actionable next step', async () => {

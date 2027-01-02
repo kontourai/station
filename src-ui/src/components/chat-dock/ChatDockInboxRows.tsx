@@ -989,10 +989,10 @@ export function InboxRow({
   // #3075: the server's read state. The current chat in a focused window is
   // being read as its output lands, so it never reads as unread here (the
   // dock is telling the server the same thing).
-  const documentFocused = useDocumentFocused();
   const onScreen = useConversationOnScreen(item);
-  const unread = rowReadsUnread(item, onScreen && documentFocused);
-  const readUnknown = rowReadStateUnknown(item, onScreen && documentFocused);
+  const beingRead = useDocumentFocused(onScreen);
+  const unread = rowReadsUnread(item, beingRead);
+  const readUnknown = rowReadStateUnknown(item, beingRead);
   // The ONE status read (#3042): the line here and the lane this row was
   // filed under come from the same function.
   const status = useObservedWorkStatus(item, now, facts);
