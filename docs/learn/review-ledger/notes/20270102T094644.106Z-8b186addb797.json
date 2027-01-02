@@ -1,0 +1,7 @@
+{
+  "revision": "423f36196017a8ad66e0069749a1e04556dcb171",
+
+  "notes": [
+    {"path":"docs/reference/agent-plugins.md","note":"Regenerated all four standalone validators with Ajv 8.21.0. The four schema digests, exported validators and caller boundaries match the existing manifest and Skill readers. Generated equality and unique-item bookkeeping changed. Installation still uses the vendored schemas offline and preserves the Station namespace policy.","inputs":["packages/shared/src/agent-plugin-validators.generated.mjs"]}
+  ]
+}
