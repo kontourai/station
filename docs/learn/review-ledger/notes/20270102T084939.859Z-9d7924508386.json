@@ -1,0 +1,11 @@
+{
+  "revision": "c13b8de1e04af62d476ae876919a2e3dc7a1b184",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Compared the SDK diff with the Agent development entry linked from Removable Station defaults. The saved template query and exact stored type filter still match the template route. The new standalone jj refusal affects only Git diff reads. The integration guide and SDK contributor instructions still point to the same public surface.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the SDK diff with the Agent development entry linked from Removable Station defaults. The saved template query and exact stored type filter still match the template route. The new standalone jj refusal affects only Git diff reads. The integration guide and SDK contributor instructions still point to the same public surface.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Compared the SDK diff with the Agent development entry linked from Removable Station defaults. The saved template query and exact stored type filter still match the template route. The new standalone jj refusal affects only Git diff reads. The integration guide and SDK contributor instructions still point to the same public surface.","inputs":["docs/reference/sdk.md"]}
+  ]
+}
