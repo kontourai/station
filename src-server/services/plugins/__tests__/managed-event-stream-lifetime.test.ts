@@ -4,7 +4,7 @@ import {
   setRemoteTransportFetchPolicy,
 } from '@kontourai/station-shared/mcp';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { z } from 'zod';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
@@ -40,14 +40,20 @@ function installEventSource(open: (id: number) => ReadableStream<Uint8Array>) {
       ),
     { legacy: 'reject' },
   );
-  return setRemoteTransportFetchPolicy(() => async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init);
-    if (request.headers.get('mcp-method') !== 'events/stream')
-      return handler.fetch(request);
-    const { id } = z.object({ id: z.number() }).parse(await request.json());
-    return new Response(open(id), {
-      headers: { 'content-type': 'text/event-stream' },
-    });
+  const previousFetch = setRemoteTransportFetchPolicy(
+    () => async (input, init) => {
+      const request =
+        input instanceof Request ? input : new Request(input, init);
+      if (request.headers.get('mcp-method') !== 'events/stream')
+        return handler.fetch(request);
+      const { id } = z.object({ id: z.number() }).parse(await request.json());
+      return new Response(open(id), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    },
+  );
+  onTestFinished(() => {
+    setRemoteTransportFetchPolicy(previousFetch);
   });
 }
 
@@ -71,7 +77,7 @@ function reply(id: number) {
 }
 
 async function readChunks(chunks: (id: number) => Uint8Array[]) {
-  const previousFetch = installEventSource(
+  installEventSource(
     (id) =>
       new ReadableStream({
         start(controller) {
@@ -94,7 +100,6 @@ async function readChunks(chunks: (id: number) => Uint8Array[]) {
     return frames;
   } finally {
     await prepared.close();
-    setRemoteTransportFetchPolicy(previousFetch);
   }
 }
 
@@ -134,7 +139,7 @@ test('a pooled event stream retains admission until its source cancellation sett
   const firstFrame = deferred();
   const secondSource = deferred();
   let streams = 0;
-  const previousFetch = installEventSource((id) => {
+  installEventSource((id) => {
     streams += 1;
     if (streams === 2) secondSource.resolve();
     return new ReadableStream({
@@ -217,6 +222,5 @@ test('a pooled event stream retains admission until its source cancellation sett
     nextController.abort();
     await Promise.allSettled([reading, attemptedWhileClosing, nextRead]);
     await prepared.close();
-    setRemoteTransportFetchPolicy(previousFetch);
   }
 });
