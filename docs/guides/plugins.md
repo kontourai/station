@@ -940,7 +940,11 @@ For an app that contributes a layout, open the Project’s **Overview**.
 In **Views**, choose **Add view**, then **Add** beside the app. You can also
 open **What it adds** in **Apps › Library**. With one Project, the button
 names it. Otherwise, choose **Add to project…** to pick a destination.
-If the app already has a Project view, choose **Add another view**.
+To open a saved view, select the installed app. Open a personal view by
+name. For a Project view, choose the Project if asked, then **Open in**
+that Project. This leaves the Project’s tabs unchanged. The project picker
+also offers **Open** for existing views. **Show** restores a hidden tab.
+If a list fails to load, choose **Retry** before adding anything.
 Reorder or hide tabs in **Project settings → Views**.
 
 For a pane that needs no Project, turn on the **Plugin apps** preview and

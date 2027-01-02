@@ -54,7 +54,17 @@
 
     "packages/shared/src/runtime-event-projection.ts",
 
-    "tests/native-conversation-restart.spec.ts"
+    "tests/native-conversation-restart.spec.ts",
+
+    "src-server/routes/orchestration/orchestration.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/services/orchestration/orchestration-service.ts",
+
+    "src-server/services/orchestration/__tests__/active-turn-thread-ids.test.ts",
+
+    "src-server/routes/orchestration/__tests__/read-model-coalescing.routes.test.ts"
   ],
 
   "checks": []

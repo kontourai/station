@@ -2898,6 +2898,12 @@ newest `limit` sessions, still oldest first; an older host ignores it and
 answers every session. A `limit` that is not an integer from 1 to 1,000
 rejects with `RangeError` before any request is sent.
 
+On a full Session list, treat
+[`workspaceWriters`](session-api.md#other-writers-in-the-same-folder) as
+an optional snapshot for this reader. Replace it on refresh, including
+when a newer row omits it. Only named entries provide a Conversation or
+Task id. A limited list or an older Station can omit the entire field.
+
 ### `useAgentsQuery(config?)`
 
 Reads the Agent catalog under `['agents']`. `data` projects its Agent array;

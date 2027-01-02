@@ -1,0 +1,7 @@
+{
+  "revision": "8601c4c704178859c2f566ab145b5aba2e40ac5d",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked the saved-view steps in Install and use a bundled app against PluginDetailPanel, InstalledAppViews, useInstalledAppPlacements and AddAppToProjectMenu: personal views open by name, a Project is chosen only when there are several, Open in names that Project, the picker offers Open and Show, and a failed list offers Retry while adding stays disabled. Covered by InstalledAppViews, PluginManagementView and rail-save tests.","inputs":["docs/guides/plugins.md","src-ui/src/views/plugin-management/PluginDetailPanel.tsx"]}
+  ]
+}

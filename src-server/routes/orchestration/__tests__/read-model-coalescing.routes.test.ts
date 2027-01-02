@@ -11,8 +11,10 @@
  */
 import { join } from 'node:path';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, type MockInstance, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -30,12 +32,18 @@ afterEach(() => {
 
 const OWNER = 'route-owner';
 
-function seed(store: EventStore, threadId: string, index: number) {
+function seed(
+  store: EventStore,
+  threadId: string,
+  index: number,
+  cwd?: string,
+) {
   const createdAt = new Date(2026, 0, 1, 0, 0, index).toISOString();
   store.upsertSession({
     provider: 'claude',
     threadId,
     status: 'ready',
+    ...(cwd ? { cwd } : {}),
     createdAt,
     updatedAt: createdAt,
   });
@@ -46,18 +54,32 @@ function seed(store: EventStore, threadId: string, index: number) {
     createdAt,
     method: 'session.started',
     sessionId: threadId,
-    metadata: { userId: OWNER, agentSlug: 'claude' },
+    metadata: {
+      userId: OWNER,
+      agentSlug: 'claude',
+      ...(cwd ? { projectSlug: 'demo' } : {}),
+    },
   } as never);
+  if (cwd)
+    store.appendEvent({
+      eventId: `${threadId}:configured`,
+      provider: 'claude',
+      threadId,
+      createdAt,
+      method: 'session.configured',
+      cwd,
+      metadata: { userId: OWNER, agentName: 'Tide\u202e\nreader' },
+    } as never);
 }
 
-function routeWorld(count: number) {
+function routeWorld(count: number, cwd?: string) {
   const store = new EventStore(
     join(makeTempDir('route-read-model-coalescing-'), 'orchestration.sqlite'),
   );
   cleanup.push(() => store.close());
   const threadIds = Array.from({ length: count }, (_, index) => {
     const threadId = `route-${index}`;
-    seed(store, threadId, index);
+    seed(store, threadId, index, cwd);
     return threadId;
   });
   const service = new OrchestrationService({
@@ -76,6 +98,99 @@ function routeWorld(count: number) {
   });
   return { store, service, bus, app, threadIds };
 }
+
+test('a shared listing discloses folder writers only to this request’s current personal reader', async () => {
+  const { service, bus, threadIds } = routeWorld(2, makeTempDir('writers-'));
+  const coordinator = Reflect.get(service, 'sessionExecutionCoordinator');
+  for (const threadId of threadIds)
+    coordinator.observe({
+      method: 'turn.started',
+      threadId,
+      turnId: `${threadId}-turn`,
+    });
+  // Reuse the same listing while request authority changes.
+  const rows = await service.listSessionReadModel(
+    sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+    { purpose: 'session-list' },
+  );
+  vi.spyOn(service, 'listSessionReadModel').mockResolvedValue(rows);
+  vi.spyOn(service, 'readTaskRoomExecutionBinding').mockImplementation((id) =>
+    id === 'route-1'
+      ? { projectId: 'demo', taskId: 'restricted-task' }
+      : undefined,
+  );
+  const read = async (
+    options: {
+      task?: boolean;
+      held?: boolean | 'unknown';
+      forwarded?: boolean;
+      internal?: boolean;
+      expired?: boolean;
+      hosted?: boolean;
+      limited?: boolean;
+    } = {},
+  ) => {
+    const request = new Request(
+      'http://station.test/sessions/read-model' +
+        (options.limited ? '?limit=2' : ''),
+    );
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: options.internal ? 'internal' : 'credential',
+      authority: 'operator-credential',
+      credential: 'fixture',
+      source: 'bearer',
+    });
+    const app = createOrchestrationRoutes(service, {
+      eventBus: bus,
+      logger: { debug: vi.fn() },
+      getUserId: () => OWNER,
+      ...(options.hosted
+        ? {
+            hostedTenantRegistry: {
+              schemaVersion: 1 as const,
+              tenants: [],
+              authorityToTenant: {},
+            },
+          }
+        : {}),
+      isRequestPrincipalCurrent: () => !options.expired,
+      resolveInboundDeviceKind: () =>
+        options.forwarded ? 'delegation' : undefined,
+      heldToProjects: () => {
+        if (options.held === 'unknown') throw new Error('roles unavailable');
+        return options.held === true;
+      },
+      mayReadWriterTask: (caller, id) =>
+        caller === request && options.task === true && id === 'restricted-task',
+    });
+    const response = await app.request(request);
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as { data: typeof rows };
+    expect(data.map((row) => row.threadId)).toEqual(threadIds);
+    return data[0]!;
+  };
+  try {
+    expect((await read({ task: true })).workspaceWriters).toMatchObject([
+      { kind: 'task', id: 'restricted-task', name: 'Tide reader' },
+    ]);
+    expect((await read()).workspaceWriters).toEqual([{ kind: 'anonymous' }]);
+    for (const denied of [
+      { held: true },
+      { held: 'unknown' },
+      { forwarded: true },
+      { internal: true },
+      { expired: true },
+      { hosted: true },
+      { limited: true },
+    ] as const)
+      expect(await read({ ...denied, task: true })).not.toHaveProperty(
+        'workspaceWriters',
+      );
+    expect(rows[0]).not.toHaveProperty('workspaceWriters');
+  } finally {
+    await service.shutdown();
+  }
+});
 
 test('concurrent GET /sessions/read-model requests from one principal share builds and listing reads', async () => {
   const { service, app, threadIds } = routeWorld(10);
