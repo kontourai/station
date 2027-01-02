@@ -1860,6 +1860,24 @@ without the directory retain the explicitly labelled loaded-window map.
 
 History replay has its own timeline and shows no rail.
 
+### Work in the same folder
+
+The [folder notice](../../src-ui/src/components/chat/FolderWriterNotice.tsx)
+is a status above the message box. Show it only for the current execution
+in a live host chat. A named button opens a Conversation or Task.
+**Somebody else** has no action. When several entries are present, lead
+with a named entry if possible and put the rest behind a count. The
+**Working in this folder** dialog lists all entries. Close it when the
+list shrinks to one or the execution changes. Returning entries leave it
+closed until the person opens it again. The notice leaves the draft and
+send controls available.
+
+After [worktree discard](../../src-ui/src/components/chat-dock/useSessionWorktreeDiscard.ts)
+succeeds, start refreshing folder views in the background. The dialog
+waits for the chat’s worktree and the scoped Project worktree queries to
+refresh. A slow diff in another view can finish later. A lost response
+still requires retrying the same decision with the same request key.
+
 ### Ephemeral notices
 
 An ephemeral notice is a system line the browser adds to a chat. It is not part

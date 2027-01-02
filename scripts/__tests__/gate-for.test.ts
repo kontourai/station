@@ -174,7 +174,7 @@ describe('gate-for report', () => {
         command.replace('npm run ', 'npm run --silent '),
       );
     // Each runnable rung is a real package script; the rungs that are not
-    // local commands (the merge queue, a manual dispatch) say so with null.
+    // local commands (hosted checks, a manual dispatch) say so with null.
     const runnable = plan.ladder.filter((rung) => rung.command !== null);
     expect(runnable.map((rung) => rung.command)).toEqual(
       expect.arrayContaining([

@@ -98,37 +98,20 @@ export function selectStarved(pullRequests) {
 
 export function reportBody(number) {
   return `${REPORT_MARKER}
-This pull request is **ready and will not merge**: every required check is green, it is not in the merge queue, and auto-merge is not enabled. Nothing is scheduled to land it.
+All required checks are green and auto-merge is off. If you own this PR and have finished reviewing it, arm it after your final push and confirm the result once.
 
-Arm it when you are satisfied it is ready:
-
-\`\`\`
-gh pr merge ${number} --auto    # no method flag: the merge queue owns the strategy and refuses --squash/--merge
-\`\`\`
-
-**Verify the arming took rather than assuming it did.** Arming is lost in several ways on this repo: entering the merge queue consumes it (benign — the pull request is moving); a conflict-resolution push has dropped it; and an already-queued pull request has fallen back out to CLEAN and unarmed with no author action at all. A push does not always clear it, so this is "check afterwards", not a rule about pushes.
-
-Check with \`isInMergeQueue\`, never \`autoMergeRequest\` alone — that field reads null both for "never armed" and "already queued", which are opposite facts:
-
-\`\`\`
-gh api graphql -f query='query{repository(owner:"kontourai",name:"station"){
-  pullRequest(number:${number}){isInMergeQueue mergeStateStatus autoMergeRequest{enabledAt}}}}'
+\`\`\`bash
+gh pr merge ${number} --repo kontourai/station --auto --merge
+gh pr view ${number} --repo kontourai/station --json state,autoMergeRequest
 \`\`\`
 
-**One case where arming will not help.** A pull request can also reach this state by being removed from the merge queue while the queue was jammed, rather than by never being armed — and the two look identical from here. A stuck head blocks the entries behind it, and entries behind it have been observed dropping back to CLEAN and unarmed with no author action. The mechanism is not established; only the correlation is. If the queue's head has been AWAITING_CHECKS for a long time, re-arming this pull request just returns it behind the same blockage, and the head is what needs attention:
-
-\`\`\`
-gh api graphql -f query='query{repository(owner:"kontourai",name:"station"){mergeQueue{
-  entries(first:5){nodes{position state enqueuedAt pullRequest{number}}}}}}'
-\`\`\`
+The PR may merge immediately. For an open PR, a non-null \`autoMergeRequest\` confirms arming. Only \`MERGED\` confirms delivery.
 
 If it is held deliberately, say so and this will stop reporting it — either apply the \`${HOLD_LABEL}\` label, or add a line to the PR body naming the reason:
 
 \`\`\`
 ${HOLD_MARKER} waiting on review of the fix round -->
 \`\`\`
-
-**Why this is worth a comment rather than a dashboard.** Ready-and-unarmed is the only PR state with no surface: red shows in checks, conflicted shows as \`DIRTY\`, drafts are visibly draft. And \`autoMergeRequest\` reads null both for "never armed" and "already queued", so the obvious field cannot tell a stuck PR from one that is actively merging.
 
 *Reported by \`scripts/starved-pr-report.mjs\` (station#1153). This comment is posted once per pull request.*`;
 }

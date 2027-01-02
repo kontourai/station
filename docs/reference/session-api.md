@@ -2416,6 +2416,35 @@ It records no decision, completion time or failure. The generic
 `GET /api/runs?source=orchestration` and `GET /api/runs/:runId` readers
 use the same status and carry the observation in `metadata.answerability`.
 
+### Other writers in the same folder
+
+`GET /api/orchestration/sessions/read-model` can include
+`data[].workspaceWriters` on a Project chat with live work. This optional
+field is for a current personal Station reader with a person's credential
+and access to folder information. Hosted requests, Station Control Agents,
+requests forwarded by a paired Station, readers restricted to Project
+roles and requests with `limit` omit it.
+
+The [Session summary](../../packages/contracts/src/orchestration.ts) lists
+up to five distinct entries for other work in the same folder.
+
+| Entry | Fields |
+| --- | --- |
+| Readable chat | `kind: "chat"`, Conversation `id` and display `name` |
+| Readable Task | `kind: "task"`, Task `id` and display `name` |
+| One or more hidden writers | Only `kind: "anonymous"` |
+
+The single-line name comes from the Agent’s display name or slug, with
+`Another agent` as a fallback. Station never substitutes the chat’s title.
+A named entry can include `waitingFor` (`"approval"` or `"answer"`).
+Only a wait on a Session whose recorded owner matches the reader can
+include `yours: true`. Opening the target and responding to a request each
+require their usual authorization.
+
+Use the latest list response. Drop earlier entries if the field disappears.
+Older hosts can omit it entirely. A missing list gives no assurance that a
+folder is idle, and sharing a folder says nothing about which files changed.
+
 ### Parallel worktree changes
 
 `GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`

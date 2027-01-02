@@ -52,6 +52,7 @@ import { isProjectShared } from '../lib/project-sharing';
 import { visibleProjectViews } from '../lib/project-views';
 import { workspaceModeCopy } from '../lib/workspace-mode-copy';
 import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
+import { CopiedChatsRow } from './project-settings/CopiedChatsRow';
 import { ProjectSettingsPhoneNav } from './project-settings/ProjectSettingsPhoneNav';
 import {
   type AgentFeedbackSwitches,
@@ -741,6 +742,16 @@ function ProjectSettingsEditor({
                   checked={fields.form.copyEngineChats}
                   onChange={(checked) =>
                     fields.setField('copyEngineChats', checked)
+                  }
+                />
+                <CopiedChatsRow
+                  project={slug}
+                  projectName={savedForm.name}
+                  copying={savedForm.copyEngineChats}
+                  changing={
+                    write.pending ||
+                    fields.form.copyEngineChats !== savedForm.copyEngineChats ||
+                    fields.form.workingDirectory !== savedForm.workingDirectory
                   }
                 />
               </PageSection>

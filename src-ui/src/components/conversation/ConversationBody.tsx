@@ -150,6 +150,7 @@ import {
 } from '../chat/citation-editor-store';
 import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
+import { FolderWriterNotice } from '../chat/FolderWriterNotice';
 import type {
   ForkTurnSource,
   MessageResendRequest,
@@ -1283,12 +1284,13 @@ function LiveConversationBody({
   // The inventory can omit an unloaded child. An authorized point-read of
   // this exact child is stronger evidence than absence from that list.
   const openResolution = activeSession.conversationOpenState;
+  const currentSessionId =
+    activeSession.currentSessionId ??
+    activeSession.conversationId ??
+    activeSession.id;
   const currentChildKnown =
     openResolution?.status === 'resolved' &&
-    openResolution.currentSessionId ===
-      (activeSession.currentSessionId ??
-        activeSession.conversationId ??
-        activeSession.id);
+    openResolution.currentSessionId === currentSessionId;
   const sessionRecordMissing =
     claimsServerSession &&
     activeOrchestrationSessionRead === 'absent' &&
@@ -3929,6 +3931,21 @@ function LiveConversationBody({
                       ),
                   }
                 : undefined
+            }
+            folderNotice={
+              !activeSession.replay &&
+              (!station || station.routeKind === 'host') &&
+              activeOrchestrationSessionRead === 'present' &&
+              activeOrchestrationSession?.threadId === currentSessionId &&
+              activeOrchestrationSession.workspaceWriters?.length ? (
+                <FolderWriterNotice
+                  key={JSON.stringify([
+                    activeOrchestrationSession.threadId,
+                    activeOrchestrationSession.workspaceWriters.length > 1,
+                  ])}
+                  writers={activeOrchestrationSession.workspaceWriters}
+                />
+              ) : undefined
             }
             composerNotice={
               unavailableWorktreeNotice ??

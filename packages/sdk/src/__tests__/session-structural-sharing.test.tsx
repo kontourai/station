@@ -134,6 +134,20 @@ test('sessions retain rows across observation clocks but expose changed verdicts
   }
 });
 
+test('a writer losing visibility replaces the cached name even when the Session itself did not change', () => {
+  const visible = sessions(first);
+  visible[0].workspaceWriters = [
+    { kind: 'chat', id: 'peer', name: 'Reviewer' },
+  ];
+  const restricted = sessions(first);
+  restricted[0].workspaceWriters = [{ kind: 'anonymous' }];
+  const redacted = shareSessionReadModel(visible, restricted);
+  expect(redacted[0].workspaceWriters).toEqual([{ kind: 'anonymous' }]);
+  const cleared = shareSessionReadModel(redacted, sessions(first));
+  expect(cleared[0]).not.toHaveProperty('workspaceWriters');
+  expect(cleared[1]).toBe(visible[1]);
+});
+
 // This case is enforced by typecheck:sdk; the invalid hook is never mounted.
 test('session sharing rejects a query returning unrelated data', () => {
   const useRejectedSharing = () =>

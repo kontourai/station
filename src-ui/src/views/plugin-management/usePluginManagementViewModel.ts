@@ -234,11 +234,7 @@ export function usePluginManagementViewModel() {
     ? preferredLocalSource(localSources, selectedReady.name)
     : undefined;
 
-  const placements = useInstalledAppPlacements(
-    selectedReady,
-    soleLayoutTargetProject(projects),
-    !!plugins.length,
-  );
+  const placements = useInstalledAppPlacements(selectedReady, !!plugins.length);
   const settings = usePluginSettingsQuery(selectedReady?.name, {
     enabled: !!selectedReady?.hasSettings,
   });
@@ -1175,6 +1171,7 @@ export function usePluginManagementViewModel() {
     isLoading,
     items,
     ...placements,
+    placement: { ...placements.placement, projectSettings },
     retrySettings: settings.isError ? () => void settings.refetch() : undefined,
     layoutAssignment,
     loadingProviderDetails,

@@ -47,11 +47,12 @@ import {
 } from '../components/chat-dock/ChatDockInboxRows';
 import { InboxTaskRow } from '../components/chat-dock/InboxTaskRow';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildHomeWorkItems } from '../views/home/home-view-model';
-import { buildWorkFacts } from '../views/home/work-facts';
+import { buildWorkFacts, type WorkFactsById } from '../views/home/work-facts';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 const NOW = Date.parse('2026-08-18T12:00:00Z');
@@ -289,6 +290,125 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       snoozed: false,
       earlier: false,
     });
+  });
+
+  function showFamily(
+    tasks: HomeWorkItem[],
+    workFacts: WorkFactsById,
+    activeChatSessionId: string | null = null,
+  ) {
+    enableInboxRowActions();
+    return render(
+      <MobileInboxPanel
+        open
+        tasks={tasks}
+        workFacts={workFacts}
+        activeChatSessionId={activeChatSessionId}
+        triggerRef={createRef<HTMLButtonElement>()}
+        onClose={vi.fn()}
+        onFocusChat={vi.fn()}
+        onOpenConversation={vi.fn()}
+        onOpenSession={vi.fn()}
+        now={NOW}
+      />,
+    );
+  }
+
+  const historyRow = (index: number) =>
+    screen.getByRole('button', {
+      name: new RegExp(`^Historical work ${index}\\b`),
+    });
+  const toggleEarlier = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Earlier(?: · \d+)?$/ }),
+    );
+  const toggleFamily = () =>
+    fireEvent.click(screen.getByRole('button', { name: '1 subtask' }));
+
+  it('drops a folded child from phone selection even after reopening the family', () => {
+    const rows = historicalItems().slice(0, 2);
+    showFamily(rows, new Map([[rows[1].id, { runRootId: rows[0].id }]]));
+    toggleEarlier();
+    toggleFamily();
+    fireEvent.contextMenu(historyRow(1));
+    expect(screen.getByText('1 selected')).toBeTruthy();
+    toggleFamily();
+    expect(screen.queryByText(rows[1].title)).toBeNull();
+    expect(screen.getByText('0 selected')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: 'Mark done' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    toggleFamily();
+    expect(historyRow(1).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(historyRow(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+    expect(Object.keys(readInboxPins())).toEqual([rows[0].id]);
+  });
+
+  it('pins only the current child and unsent chat still selected under a folded section', () => {
+    const rows = historicalItems().slice(0, 5);
+    const draft = rows[2].chatSessionId!;
+    chatDraftsStore.set(draft, 'Check the dates');
+    try {
+      showFamily(
+        rows,
+        new Map([
+          [rows[1].id, { runRootId: rows[0].id }],
+          [rows[4].id, { runRootId: rows[3].id }],
+        ]),
+        rows[1].chatSessionId,
+      );
+      toggleEarlier();
+      toggleFamily();
+      fireEvent.contextMenu(historyRow(1));
+      for (const index of [2, 3, 4]) fireEvent.click(historyRow(index));
+      expect(screen.getByText('4 selected')).toBeTruthy();
+      toggleEarlier();
+      for (const index of [3, 4])
+        expect(screen.queryByText(rows[index].title)).toBeNull();
+      for (const index of [1, 2])
+        expect(historyRow(index).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+      expect(Object.keys(readInboxPins()).sort()).toEqual([
+        rows[1].id,
+        rows[2].id,
+      ]);
+    } finally {
+      act(() => chatDraftsStore.clear(draft));
+    }
+  });
+
+  it('keeps a child with an open approval visible and selectable from the bell facts', () => {
+    const rows = historicalItems().slice(0, 2);
+    showFamily(
+      rows,
+      new Map([
+        [
+          rows[1].id,
+          { runRootId: rows[0].id, attention: 'approval', openRequests: 1 },
+        ],
+      ]),
+    );
+    const section = screen.getByRole('region', { name: /^Needs you/ });
+    expect(within(section).getByText('1 subtask · 1 needs you')).toBeTruthy();
+    fireEvent.contextMenu(historyRow(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+    expect(Object.keys(readInboxPins())).toEqual([rows[1].id]);
+  });
+
+  it('lets a family fold when the bell has cleared a stale attention label', () => {
+    const rows = historicalItems().slice(0, 2);
+    rows[1] = { ...rows[1], lifecycleLabel: 'Needs attention' };
+    showFamily(
+      rows,
+      new Map([[rows[1].id, { runRootId: rows[0].id, openRequests: 0 }]]),
+    );
+    toggleEarlier();
+    expect(screen.queryByText(rows[1].title)).toBeNull();
+    toggleFamily();
+    expect(historyRow(1)).toBeTruthy();
   });
 
   it('keeps an auto-opened family expanded after resolution and clears hidden child details', async () => {

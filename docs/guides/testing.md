@@ -1765,9 +1765,9 @@ Three Ubuntu groups run the product suite, two split the extended suite
 by estimated duration, and one runs the remaining public suites. Each
 extended group uses its own Station and one worker. At most three Ubuntu
 groups run at once. Waiting pull requests and merge groups have priority.
-A final macOS group runs
-the font swaps with Arial and Task review with installed Chrome and a
-private walkthrough output directory. This does not qualify Windows fonts.
+The final macOS group checks font swaps with Arial and runs Task review
+with installed Chrome and a private walkthrough output directory. This
+does not qualify Windows fonts.
 
 The smoke group runs the Brief autosave check and requires the reference
 host mismatch receipt. The Windows benchmark belongs to **Tool: Interactive
@@ -1776,6 +1776,13 @@ run and remains unqualified. Both are outside the public case selection.
 Each group has 45 minutes for tests. Missing results, blocked cases and
 failed groups turn the run red. The public report omits test titles,
 errors, traces and machine names.
+
+To locate a failure, open the group's `counts.json` artifact. Each row's
+`index` is the zero-based manifest position on the tested commit.
+`failedCases` lists one-based positions in that file's Playwright plan
+after selection, including skipped cases in the numbering. Match them to
+the same commit and filters. Completion order and retries do not change
+the positions. The issue summary still reports counts and known failures.
 
 Set `BROWSER_HEALTH_ISSUE` to the number of the issue named
 `Browser journeys: nightly runs`. Each run has one comment, updated on a

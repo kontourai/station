@@ -344,6 +344,25 @@ callers runs one build. [Coalescing tests](../../../src-server/services/orchestr
 cover concurrent and arriving callers, peer writes, ownership changes,
 cancellation and result isolation.
 
+The [Session list route](../../../src-server/routes/orchestration/orchestration.ts)
+adds [same-folder notices](../../reference/session-api.md#other-writers-in-the-same-folder)
+after the shared build. Only a current personal Station request from a
+person with folder access can receive them. Limited reads skip this step.
+Keep the result out of shared rows, stored events and stream snapshots.
+The [route tests](../../../src-server/routes/orchestration/__tests__/read-model-coalescing.routes.test.ts)
+reuse one listing across readers to check this boundary.
+
+For that read, [OrchestrationService](../../../src-server/services/orchestration/orchestration-service.ts)
+groups local running turns, open engine work and reported running children
+by resolved working directory. A missing directory setting or read-only
+attachment excludes a writer. The service skips the same Conversation,
+shared delegation roots and direct parent and child pairs. A named link
+requires a listed Session and current read access to both the Session and
+its Conversation. A Task binding also needs the
+[runtime’s Task read check](../../../src-server/runtime/routes/runtime-routes.ts).
+Hidden writers share one anonymous entry. The advisory leaves the guards
+on folder changes, parallel starts and worktree discard in force.
+
 A summary marks a working folder Station made for one chat. To decide, a
 build uses one [per-build classifier](../../../src-server/services/orchestration/no-project-chat-folder.ts).
 The classifier checks the chat workspace root first, then the legacy home

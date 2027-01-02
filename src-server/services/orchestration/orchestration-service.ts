@@ -106,6 +106,7 @@ import type {
   SteerChildWorkResult,
   SteerInputInspectionResult,
   SteerTurnResult,
+  WorkspaceWriter,
 } from '@kontourai/station-contracts/orchestration';
 import {
   CONTINUATION_UNCONFIRMED_CODE,
@@ -116,6 +117,7 @@ import {
   OWNER_ANSWERS_FIRST_MESSAGE,
   PENDING_TURN_INTERRUPT_TTL_MS,
   SESSION_CONFIGURATION_REPLACED_CODE,
+  sanitizeUntrustedDisplayText,
   unconfirmedStartMessage,
 } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
@@ -22598,9 +22600,11 @@ export class OrchestrationService {
     return at.includes(undefined) ? 'unknown' : 'nobody';
   }
 
-  private activeWorkspaceWriters(excluded: ReadonlySet<string>) {
+  private activeWorkspaceWriters(
+    excluded: ReadonlySet<string>,
+    activeTurns = new Set(this.listActiveTurnThreadIds()),
+  ) {
     const store = this.options.eventStore;
-    const activeTurns = new Set(this.listActiveTurnThreadIds());
     const candidates = new Set([
       ...activeTurns,
       ...this.sessionAdapters.keys(),
@@ -22626,6 +22630,118 @@ export class OrchestrationService {
         return [];
       return [{ sessionId: id, cwd: session.cwd }];
     });
+  }
+
+  /** The session list already updates on turn boundaries. Group only live
+   * writers, resolving each distinct directory once per read. Never annotate
+   * the shared listing itself with a reader's links. */
+  workspaceWritersForChats(
+    sessions: readonly OrchestrationSessionSummary[],
+    authority: SessionReadAuthority,
+    canReadTask: (taskId: string) => boolean,
+  ): Map<string, WorkspaceWriter[]> {
+    const result = new Map<string, WorkspaceWriter[]>();
+    const coordinator = this.sessionExecutionCoordinator;
+    const running = new Set(
+      coordinator
+        .threadIdsWithTurnState()
+        .filter((id) => coordinator.hasTurnRunningHere(id)),
+    );
+    const active = this.activeWorkspaceWriters(new Set(), running);
+    if (active.length < 2) return result;
+    const folders = new Map<string, string>();
+    const groups = new Map<string, string[]>();
+    for (const { sessionId, cwd } of active) {
+      const folder = folders.get(cwd) ?? this.workspaceFolderKey(cwd);
+      folders.set(cwd, folder);
+      const group = groups.get(folder) ?? [];
+      group.push(sessionId);
+      groups.set(folder, group);
+    }
+    const listed = new Map(sessions.map((row) => [row.threadId, row]));
+    for (const ids of groups.values()) {
+      if (ids.length < 2) continue;
+      const writers = ids.map((id) => {
+        const session = listed.get(id);
+        const store = this.options.eventStore;
+        const conversation =
+          store?.conversationForSession(id)?.conversationId ??
+          session?.conversationId ??
+          id;
+        const delegation = this.readAttestedDelegationOfThread(id);
+        const root =
+          delegation?.rootConversationId ??
+          delegation?.parentConversationId ??
+          conversation;
+        const task = this.readTaskRoomExecutionBinding(id);
+        const readable =
+          session &&
+          this.canUserReadSession(id, authority) &&
+          this.canUserReadConversation(conversation, authority) &&
+          (!task || canReadTask(task.taskId));
+        const waitingFor =
+          session?.lifecycleState === 'review_pending'
+            ? 'approval'
+            : session?.lifecycleState === 'needs_input'
+              ? 'answer'
+              : undefined;
+        const writer: WorkspaceWriter = readable
+          ? {
+              kind: task ? 'task' : 'chat',
+              id: task?.taskId ?? conversation,
+              name:
+                sanitizeUntrustedDisplayText(
+                  store?.sessionAgentPresentation(id)?.agentDisplayName ||
+                    session.assignedAgentSlug ||
+                    '',
+                  SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
+                ) || 'Another agent',
+              ...(waitingFor ? { waitingFor } : {}),
+              ...(waitingFor &&
+              this.sessionRecordedOwnerId(id) === authority.userId
+                ? { yours: true }
+                : {}),
+            }
+          : { kind: 'anonymous' };
+        return {
+          id,
+          root,
+          conversation,
+          task,
+          writer,
+          parent: delegation?.parentSessionId,
+          project: session?.projectSlug,
+        };
+      });
+      for (const subject of writers) {
+        if (
+          !subject.project ||
+          subject.task ||
+          subject.writer.kind === 'anonymous'
+        )
+          continue;
+        const others = new Map<string, WorkspaceWriter>();
+        for (const other of writers) {
+          if (
+            other.root === subject.root ||
+            other.conversation === subject.conversation ||
+            other.parent === subject.id ||
+            subject.parent === other.id
+          )
+            continue;
+          const writer = other.writer;
+          others.set(
+            writer.kind === 'anonymous'
+              ? 'anonymous'
+              : `${writer.kind}:${writer.id}`,
+            writer,
+          );
+          if (others.size === 5) break;
+        }
+        if (others.size) result.set(subject.id, [...others.values()]);
+      }
+    }
+    return result;
   }
 
   async readWorkspaceFileCollisionWarnings(

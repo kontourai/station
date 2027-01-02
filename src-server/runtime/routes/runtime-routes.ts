@@ -11425,6 +11425,7 @@ export function configureRuntimeRoutes(
           threadId,
         ),
       automationChatHold,
+      mayReadWriterTask: canonicalTaskSourceMayRead,
       workspaceCollisionWarnings: (threadId, authority) =>
         context.orchestrationService.readWorkspaceFileCollisionWarnings(
           threadId,

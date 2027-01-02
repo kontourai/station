@@ -1423,8 +1423,10 @@ kind of work and its status.
 
 When a delegation identifies a paired Station or an SSH destination, show
 that Station’s display name with a monitor icon. An unnamed destination gets
-a generic label. Keep internal IDs out of the label. A local dispatch record
-alone does not tell us which engine or model ran on the other Station.
+a generic label. Keep internal IDs out of the label. For a running task
+sent to a paired Station, show **View only** beside the destination.
+The row opens the local progress record. That record cannot stop the task
+or tell us which engine or model ran on the other Station.
 
 A writable Codex parent can receive a visible, addressed request when direct
 steering is unavailable.
@@ -1640,6 +1642,11 @@ that a user can find: a Boards row or a project's Layout chip is right-clicked
 and its menu offers **Open in Left / Open in Right / Open in Bottom**. The pill
 stays a destination — a plain click still navigates, and a `contextmenu` never
 does.
+
+On a phone, choosing **Open beside chat** for an app or **Open in Bottom**
+for a Board or Project view closes the drawer once the panel opens. If the
+placement is refused, the drawer stays open. Dismissing the menu alone
+leaves the drawer open too.
 
 **The drag is #2175.** The owner asked for both routes and this sequences them.
 The menu is the route every device gets, and the only one a keyboard or a

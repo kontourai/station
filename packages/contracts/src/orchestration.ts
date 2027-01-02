@@ -1615,7 +1615,19 @@ export interface WorkspaceFileCollision {
   paths: string[];
 }
 
+export type WorkspaceWriter =
+  | { kind: 'anonymous' }
+  | {
+      kind: 'chat' | 'task';
+      id: string;
+      name: string;
+      waitingFor?: 'approval' | 'answer';
+      yours?: true;
+    };
+
 export interface OrchestrationSessionSummary extends ProviderSession {
+  /** Other live writers in this execution's folder, scoped to the reader. */
+  workspaceWriters?: WorkspaceWriter[];
   workspaceFileCollisions?: WorkspaceFileCollision[];
   /** Soonest armed check-back in this conversation; approval proposals are excluded. */
   nextWakeUpAt?: string;
