@@ -1,9 +1,21 @@
+let clockFormatter: Intl.DateTimeFormat | undefined;
+
 /** "8:00 AM" for an hour and minute of the wall clock, in the reader's locale. */
 export function wallClock(hour: number, minute: number): string {
-  return new Date(Date.UTC(2001, 0, 1, hour, minute)).toLocaleTimeString(
-    undefined,
-    { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' },
-  );
+  const time = Date.UTC(2001, 0, 1, hour, minute);
+  if (Number.isNaN(time)) return new Date(time).toLocaleTimeString();
+  if (!clockFormatter) {
+    clockFormatter = new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'UTC',
+    });
+    // Share the formatter across the list, then pick up any locale change.
+    queueMicrotask(() => {
+      clockFormatter = undefined;
+    });
+  }
+  return clockFormatter.format(time);
 }
 
 /** A stored "08:00" as the reader writes it; anything else reads as nothing. */

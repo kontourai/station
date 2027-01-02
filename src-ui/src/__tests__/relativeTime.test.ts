@@ -5,7 +5,7 @@
  * 2026-10 design audit (C9) counted seven formats across the same rows.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   absoluteTime,
   clockTime,
@@ -162,8 +162,31 @@ describe('run times: one formatter for every schedule surface', () => {
     same(runInstant(at), runInstant(at, {}));
   });
 
-  it('says a stamp that is not a time plainly instead of throwing', () => {
-    expect(runInstant(Number.NaN)).toBe('Invalid Date');
+  it('keeps schedule zones separate and follows the reader across renders', async () => {
+    const time = (timeZone: string) =>
+      new Date(at).toLocaleString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone,
+      });
+    try {
+      vi.stubEnv('TZ', 'UTC');
+      expect(runInstant(at)).toBe(time('UTC'));
+      for (const timeZone of ['America/Denver', 'Asia/Kolkata']) {
+        expect(runInstant(at, { timeZone })).toBe(time(timeZone));
+      }
+      await Promise.resolve();
+      vi.stubEnv('TZ', 'Asia/Kolkata');
+      expect(runInstant(at)).toBe(time('Asia/Kolkata'));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('checks the stamp before validating the requested zone', () => {
+    const parts = { timeZone: '' };
+    expect(runInstant(Number.NaN, parts)).toBe('Invalid Date');
+    expect(() => runInstant(at, parts)).toThrow(RangeError);
   });
 
   it('a run under a minute is seconds, longer is minutes, and no measurement is a dash', () => {

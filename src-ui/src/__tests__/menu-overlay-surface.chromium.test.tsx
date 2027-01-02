@@ -78,6 +78,8 @@ const NOT_A_SURFACE: Readonly<Record<string, string>> = {
     'the same frame, opted out in control-surfaces.css so the picker is not ringed twice',
   'project-page__modal':
     'delivery-owned (ProjectPage.css): handed to the delivery lane with the project page',
+  'update-journey':
+    'a full-screen frame around StationPreparingSurface, which paints the launch screen itself',
 };
 
 // Panels that are overlays but depart from the recipe in named properties only.

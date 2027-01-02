@@ -5,8 +5,7 @@
  * Shared by the environment and device-access commands.
  */
 export function terminalSafeText(value: string): string {
-  return Array.from(value, (character) => {
-    if (!/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(character)) return character;
+  return value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (character) => {
     const codePoint = character.codePointAt(0) ?? 0;
     if (codePoint <= 0xffff) {
       return `\\u${codePoint.toString(16).padStart(4, '0')}`;
@@ -15,7 +14,7 @@ export function terminalSafeText(value: string): string {
     const high = 0xd800 + (offset >> 10);
     const low = 0xdc00 + (offset & 0x3ff);
     return `\\u${high.toString(16)}\\u${low.toString(16)}`;
-  }).join('');
+  });
 }
 
 // Format characters (`Cf`) include the zero-width joiner, so an emoji
