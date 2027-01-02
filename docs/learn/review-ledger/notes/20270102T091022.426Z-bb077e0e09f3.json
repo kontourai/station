@@ -1,0 +1,49 @@
+{
+  "revision": "ea889f2d0dcb62c536a014f2c61e5006469b72ab",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"TaskProposalCard still owns the answer controls inside the conversation. It moves focus to the matching enabled button when the answer commits and keeps the same creation and navigation owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The interface check now starts through Node and loads the TypeScript verifier through tsx. This changes no engine dependency or SDK resolution.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the command change against the engine design. Conduit generation, conformance commands and SDK version are unchanged.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The existing proposal stays in the conversation on acceptance. Open Task receives focus on commit. Declining and restoring a proposal keep their separate actions and never submit the brief.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The new entry point serves only the interface message check. Conduit checks and session context assembly have the same inputs and commands.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The npm script invokes the locked tsx loader from Node. It adds no dependency or install hook and preserves the managed pnpm workflow.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the package scripts against the hygiene commands. Message validation joins the static push checks without changing the hygiene rules or command names.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The i18n command now uses a Node entry point shared with the push checks. The implementation check, lint and code health commands still resolve unchanged.","inputs":["docs/guides/code-quality.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The script uses the existing tsx dependency. Frozen installation, audit policy and dependency lifecycle commands are unchanged.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"The existing UI-contract command runs the same message checks as the pre-push list. This adds coverage without changing the documented developer commands or the push procedure.","inputs":["docs/guides/development.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"The script edit changes only how message inspection starts. The knowledge exporter and documentation freshness commands are unchanged.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the UI-contract script graph with the static push list. The new message gate runs the same validator in both. It preserves the scope rules and the final accessibility gate.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/guides/theming.md","note":"The startup renderer still redraws when theme attributes change. It reuses the current logo while its path is unchanged and requests new artwork when the release channel changes.","inputs":["docs/guides/theming.md","src-ui/src/lib/startup-animation.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Message validation shares the static push list with the copy checks. The copy length, style and CSS limits and their update commands are unchanged.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The Node entry point loads the same TypeScript verifier for npm run i18n:check and pre-push. Missing translations remain informational. Invalid transformed code and broken placeholders still fail.","inputs":["docs/patterns/frontend.md","scripts/check-ui-messages.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the static list and its input paths. The message verifier adds a separate UI check. Agent plugin schema roots, vendored schema and manifest rules are unchanged.","inputs":["docs/reference/agent-plugins.md","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/reference/api.md","note":"The Task proposal change focuses the matching local button after render. Task creation uses the same request body, shaping source and session link reads.","inputs":["docs/reference/api.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The proposal card uses the same create mutation and relation queries. The focus change adds no SDK input, output or cache contract.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the proposal instructions against the answer controls. Only Create Task accepts the brief. The chat stays open and Open Task still requires a separate action.","inputs":["docs/reference/station-docs.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The command behind i18n:check changed. Receipt identity, recorded commands and reconciliation of the full regression lane remain unchanged.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The proposal still offers Create Task followed by Open Task. Keyboard focus now follows the committed answer without navigating away.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"scripts/evals/README.md","note":"The package edit changes the interface verifier entry point. It changes no evaluation runner, model input, tool schema or injected instruction.","inputs":["scripts/evals/README.md","package.json#/scripts"]}
+  ]
+}
