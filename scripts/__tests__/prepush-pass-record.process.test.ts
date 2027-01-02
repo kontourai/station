@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   cpSync,
   mkdirSync,
@@ -10,6 +11,12 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { sanitizedGitEnvironment } from '../lib/git-environment.mjs';
+import {
+  resolveVerifiedChecksForPush,
+  VERITAS_RECEIPT_FILE,
+  VERITAS_RECEIPT_MAX_AGE_MS,
+  writeVerifiedShaReceipt,
+} from '../lib/local-verified-sha.mjs';
 import {
   isSshRemote,
   PASS_RECORD_MAX_AGE_MS,
@@ -573,3 +580,217 @@ describe('which remote addresses are SSH', () => {
     expect(isSshRemote(url)).toBe(false);
   });
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'exact-SHA Veritas readiness receipt sharing in pre-push',
+  () => {
+    const NON_VERITAS_GATES = [
+      'scripts/check-prepush-push-range.mjs',
+      'scripts/check-prepush-orchestration-transfer.mjs',
+      SLOW_GATE,
+      'scripts/check-prepush-sdk-barrel.mjs',
+      'scripts/commit-message-gate.mjs',
+    ];
+
+    it(
+      'skips duplicate Veritas-proved checks on matching clean HEAD and fails closed on every mismatch',
+      () => {
+        const f = fixture();
+        const head = f.commit('src/a.ts', 'export const a = 1;\n', 'feat: a');
+        const receiptPath = resolve(
+          f.repo,
+          f.git(['rev-parse', '--git-dir']),
+          VERITAS_RECEIPT_FILE,
+        );
+
+        const wrote = writeVerifiedShaReceipt({
+          cwd: f.repo,
+          checks: [
+            'lint:check',
+            'proof:repo-governance',
+            'docs:freshness:check',
+          ],
+        });
+        expect(wrote.written).toBe(true);
+
+        // Matching exact HEAD, tree, base, and clean working tree -> reuses receipt.
+        const reused = f.push({ dryRun: true });
+        expect(reused.status, reused.output).toBe(0);
+        expect(reused.output).toContain(
+          `[pre-push] reusing verified Veritas receipt for ${head.slice(0, 12)}`,
+        );
+        expect(reused.gates).toEqual(NON_VERITAS_GATES);
+        rmSync(f.recordPath(), { force: true });
+
+        // Escape hatch: STATION_PREPUSH_NO_REUSE=1 runs the full hook.
+        const noReuse = f.push({
+          dryRun: true,
+          env: { STATION_PREPUSH_NO_REUSE: '1' },
+        });
+        expect(noReuse.status, noReuse.output).toBe(0);
+        expect(noReuse.gates).toEqual(EVERY_CHECK);
+        expect(noReuse.output).not.toContain(
+          'reusing verified Veritas receipt',
+        );
+        rmSync(f.recordPath(), { force: true });
+
+        // Advisory docs freshness mode never skips docs:freshness:check.
+        const advisory = f.push({
+          dryRun: true,
+          env: { STATION_DOCS_FRESHNESS: 'advisory' },
+        });
+        expect(advisory.status, advisory.output).toBe(0);
+        expect(advisory.gates).toContain(
+          'scripts/check-prepush-docs-freshness.mjs',
+        );
+        expect(advisory.gates).not.toContain('lint:check');
+        rmSync(f.recordPath(), { force: true });
+
+        // Dirty tracked file -> fails closed (full hook).
+        writeFileSync(join(f.repo, 'src/a.ts'), 'export const a = 2;\n');
+        expect(f.push({ dryRun: true }).gates).toEqual(EVERY_CHECK);
+        f.git(['checkout', '-q', '--', 'src/a.ts']);
+
+        // Untracked file -> fails closed (full hook).
+        writeFileSync(join(f.repo, 'untracked.txt'), 'dirty\n');
+        expect(f.push({ dryRun: true }).gates).toEqual(EVERY_CHECK);
+        rmSync(join(f.repo, 'untracked.txt'));
+
+        // Corrupt, stale, future, or mismatched receipts -> fail closed.
+        const fresh = JSON.parse(readFileSync(receiptPath, 'utf8'));
+        for (const bad of [
+          {
+            ...fresh,
+            verifiedAt: fresh.verifiedAt - VERITAS_RECEIPT_MAX_AGE_MS,
+          },
+          {
+            ...fresh,
+            verifiedAt: fresh.verifiedAt + VERITAS_RECEIPT_MAX_AGE_MS,
+          },
+          { ...fresh, treeSha: '0'.repeat(40) },
+          { ...fresh, baseSha: '0'.repeat(40) },
+          { ...fresh, version: fresh.version + 1 },
+          '{ bad json',
+        ]) {
+          writeFileSync(
+            receiptPath,
+            typeof bad === 'string' ? bad : JSON.stringify(bad),
+          );
+          const run = f.push({ dryRun: true });
+          expect(run.gates, JSON.stringify(bad)).toEqual(EVERY_CHECK);
+          rmSync(f.recordPath(), { force: true });
+        }
+
+        // Restoring receipt then pushing a non-HEAD commit fails closed.
+        writeFileSync(receiptPath, JSON.stringify(fresh));
+        const headTwo = f.commit(
+          'src/b.ts',
+          'export const b = 2;\n',
+          'feat: b',
+        );
+        // Receipt is for `head`, not `headTwo`.
+        expect(f.push({ dryRun: true }).gates).toEqual(EVERY_CHECK);
+        rmSync(f.recordPath(), { force: true });
+
+        // Receipt for `headTwo`, pushing `head` (non-HEAD) -> fails closed.
+        expect(
+          writeVerifiedShaReceipt({
+            cwd: f.repo,
+            checks: ['lint:check', 'proof:repo-governance'],
+          }).written,
+        ).toBe(true);
+        const nonHead = resolveVerifiedChecksForPush({
+          cwd: f.repo,
+          refLines: [
+            `refs/heads/other ${head} refs/heads/other ${'0'.repeat(40)}`,
+          ],
+          checkVeritasArtifact: false,
+        });
+        expect(nonHead.reuse).toBe(false);
+        expect(nonHead.checks).toEqual([]);
+        expect(headTwo).not.toBe(head);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      'combines clean-tree check confirmations with a passing Veritas evidence artifact and rejects tampered file hashes',
+      () => {
+        const f = fixture();
+        const fileContent = 'export const a = 1;\n';
+        f.commit('src/a.ts', fileContent, 'feat: a');
+        // Simulate clean-tree check confirmations written by proof-family-lane
+        // and docs-truth-gate during `npx --no @kontourai/veritas readiness`.
+        expect(
+          writeVerifiedShaReceipt({
+            cwd: f.repo,
+            checks: ['proof:repo-governance', 'docs:freshness:check'],
+          }).written,
+        ).toBe(true);
+
+        const evidenceDir = join(f.repo, '.kontourai', 'veritas', 'evidence');
+        mkdirSync(evidenceDir, { recursive: true });
+        writeFileSync(
+          join(f.repo, '.git', 'info', 'exclude'),
+          ['.githooks/', '/scripts/', '/packages/', '/.kontourai/'].join('\n'),
+        );
+        const artifactPath = join(evidenceDir, 'veritas-latest.json');
+        const sha256 = createHash('sha256').update(fileContent).digest('hex');
+        const baseArtifact = {
+          timestamp: new Date().toISOString(),
+          source_kind: 'branch-diff',
+          baseline_ci_fast_passed: true,
+          selected_evidence_checks: [
+            { id: 'style-standard', passed: true },
+            { id: 'repo-governance', passed: true },
+            { id: 'documentation-truth', passed: true },
+            { id: 'component-style-hygiene', passed: true },
+          ],
+          policy_results: [{ enforcement: 'deny', passed: true }],
+          integrity: {
+            fileRefs: [{ path: 'src/a.ts', hash: `sha256:${sha256}` }],
+          },
+        };
+        writeFileSync(artifactPath, JSON.stringify(baseArtifact, null, 2));
+
+        const matched = resolveVerifiedChecksForPush({ cwd: f.repo });
+        expect(matched.reuse).toBe(true);
+        expect(matched.checks).toEqual(
+          expect.arrayContaining([
+            'lint:check',
+            'proof:repo-governance',
+            'docs:freshness:check',
+            'component-style-hygiene',
+          ]),
+        );
+
+        // Tampered file hash -> artifact is rejected, so `lint:check` is NOT reused.
+        writeFileSync(
+          artifactPath,
+          JSON.stringify({
+            ...baseArtifact,
+            integrity: {
+              fileRefs: [
+                { path: 'src/a.ts', hash: `sha256:${'f'.repeat(64)}` },
+              ],
+            },
+          }),
+        );
+        const tampered = resolveVerifiedChecksForPush({ cwd: f.repo });
+        expect(tampered.checks).not.toContain('lint:check');
+
+        // Failing required evidence -> artifact is rejected.
+        writeFileSync(
+          artifactPath,
+          JSON.stringify({
+            ...baseArtifact,
+            baseline_ci_fast_passed: false,
+          }),
+        );
+        const failed = resolveVerifiedChecksForPush({ cwd: f.repo });
+        expect(failed.checks).not.toContain('lint:check');
+      },
+      TIMEOUT,
+    );
+  },
+);

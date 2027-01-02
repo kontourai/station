@@ -117,20 +117,16 @@ describe('E-10: agents never write a person’s apps', () => {
     },
   );
 
-  test('an agent still reads the apps and proposes a Board', async () => {
+  test('an agent still reads apps without an authoring endpoint', async () => {
     const { send } = harness();
     expect(
       (await send('person', 'POST', '/layouts', { slug: 'daily', name: 'D' }))
         .status,
     ).toBe(201);
     expect((await send('internal', 'GET', '/layouts')).status).toBe(200);
-    const proposal = await send('internal', 'POST', '/boards/daily/proposal', {
-      revision: 'stale',
-      definition: {},
-    });
-    // Refused or not on its own merits, but never as an app write.
-    const body = (await proposal.json()) as { code?: string };
-    expect(body.code).not.toBe('agent_proposes_only');
+    expect(
+      (await send('internal', 'POST', '/boards/daily/proposal', {})).status,
+    ).toBe(404);
   });
 
   test('single-user mode: the operator adds, reorders, renames and removes apps as before', async () => {

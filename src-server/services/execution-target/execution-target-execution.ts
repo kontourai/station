@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import {
   type ConversationKeyInspection,
   conversationKeyDecision,
@@ -59,7 +58,6 @@ import {
   FullAccessNotGrantedError,
   isFullAccessGrant,
 } from '../../security/coding-authority.js';
-import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
@@ -93,17 +91,13 @@ import {
   legacyWorktreeContinuationRefusal,
 } from './continuation-workspace-error.js';
 import {
-  AgentCatalogRefreshingError,
   agentExecutionBindingMetadata,
   type EnvironmentAccess,
   type ExecutionTargetResolverDependencies,
   resolveExecutionTarget,
+  resolveOnceAgentsAreRead,
 } from './execution-target-resolver.js';
-import {
-  boundStart,
-  remainingStartMs,
-  startDeadline,
-} from './start-deadline.js';
+import { boundStart } from './start-deadline.js';
 
 export { ContinuationWorkspaceError };
 
@@ -850,37 +844,6 @@ async function refuseUngrantedCarriedPick(
       })
     : pick === 'never' || pick === 'connection-default';
   if (fullAccess) throw new FullAccessNotGrantedError();
-}
-
-const AGENTS_LOOK_MS = 200;
-
-/**
- * Resolves the target, and again while Station reads its Agents anew: after a
- * sign-in or a changed setting that takes a moment, and is no reason to refuse
- * a message. Nothing is reserved or sent yet, so whoever goes away meanwhile
- * has sent nothing.
- */
-async function resolveOnceAgentsAreRead<T>(
-  resolve: () => Promise<T>,
-  signal: AbortSignal | undefined,
-): Promise<T> {
-  const giveUpAt = startDeadline();
-  for (;;) {
-    signal?.throwIfAborted();
-    try {
-      // The very first read can itself be waiting on shared discovery.
-      // Abandon this start without cancelling discovery for other callers.
-      const resolved = await raceWithSignal(resolve(), signal);
-      signal?.throwIfAborted();
-      return resolved;
-    } catch (error) {
-      if (!(error instanceof AgentCatalogRefreshingError)) throw error;
-      const left = remainingStartMs(giveUpAt);
-      if (!left) throw error;
-      await sleep(Math.min(AGENTS_LOOK_MS, left), undefined, { signal });
-      if (!remainingStartMs(giveUpAt)) throw error;
-    }
-  }
 }
 
 /**

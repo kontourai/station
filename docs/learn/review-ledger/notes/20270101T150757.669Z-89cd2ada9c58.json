@@ -1,0 +1,211 @@
+{
+  "revision": "67472db8fe12ca2700ecb3198625603fbee1faba",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked local install, update, recovery and removal. A recognized no-code review can now return a running-turn conflict before configuration changes. Preview, visibility and independent permission withdrawals remain available.","inputs":["docs/reference/api.md","src-server/routes/plugins/plugin-install-routes.ts","src-server/routes/plugins/plugin-lifecycle-routes.ts","src-server/routes/plugins/plugins.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reproduced interrupted replies on the shipped service. On the rebuilt host, the CLI explained the running-turn refusal for install, replacement and removal. The same operations succeeded after the held chats completed.","inputs":["docs/reference/cli.md","packages/cli/src/commands/plugin-share.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The added 409 guidance is specific to local review lifecycle writes. It changes no endpoint, authentication, terminal or shared Task protocol.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The added 409 guidance is specific to local review lifecycle writes. It changes no endpoint, authentication, terminal or shared Task protocol.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The added 409 guidance is specific to local review lifecycle writes. It changes no endpoint, authentication, terminal or shared Task protocol.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Checked recovery advice for a busy host and the distinction between saved work and running turns. CLI target resolution, diagnostics and distribution remain unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked recovery advice for a busy host and the distinction between saved work and running turns. CLI target resolution, diagnostics and distribution remain unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked recovery advice for a busy host and the distinction between saved work and running turns. CLI target resolution, diagnostics and distribution remain unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked recovery advice for a busy host and the distinction between saved work and running turns. CLI target resolution, diagnostics and distribution remain unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked recovery advice for a busy host and the distinction between saved work and running turns. CLI target resolution, diagnostics and distribution remain unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Restore confirmation now includes a warning that changing a review reloads Agents. The reviewed package, local target, digest and authorization checks remain in place.","inputs":["packages/cli/src/commands/plugin-share.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Restore confirmation now includes a warning that changing a review reloads Agents. The reviewed package, local target, digest and authorization checks remain in place.","inputs":["packages/cli/src/commands/plugin-share.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Extended the two-home route test to exercise a busy update and removal, verify unchanged selection and retained data, and continue with idle replacement and recovery.","inputs":["src-server/routes/plugins/__tests__/plugin-review-transfer.test.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Install and recovery supply the active-turn check. The install handler returns a retryable conflict for a busy review. No preview or authorization behavior changed.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Install and recovery supply the active-turn check. The install handler returns a retryable conflict for a busy review. No preview or authorization behavior changed.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Install and recovery supply the active-turn check. The install handler returns a retryable conflict for a busy review. No preview or authorization behavior changed.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Install and recovery supply the active-turn check. The install handler returns a retryable conflict for a busy review. No preview or authorization behavior changed.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Traced direct update and removal to the review transaction. A running turn can refuse a review change before the reload. Ordinary apps, grants and command withdrawal keep their existing behavior.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The plugin router passes the current activity check to the installation and lifecycle handlers. The change leaves operator gates, visibility, and grant routes intact.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The plugin router passes the current activity check to the installation and lifecycle handlers. The change leaves operator gates, visibility, and grant routes intact.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The plugin router passes the current activity check to the installation and lifecycle handlers. The change leaves operator gates, visibility, and grant routes intact.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The runtime passes a boolean derived from the existing active-turn list only to the plugin router. Verified the review conflict during a live local chat. No session details leave the check and unrelated route registrations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked both transaction boundaries before the Agent configuration revision changes. Only a recognized review consults the supplied activity check. Ordinary plugin activation, journal selection, trust, grants, compensation and retained data keep their existing owners.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "revision": "9bbdb38aef2c3e680ad13402763c101863cbc10b",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/work-follow-up.ts","src-server/services/projects/project-work-facts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["src-server/services/projects/project-work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["src-server/services/projects/project-work-facts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["src-server/services/projects/__tests__/work-follow-up.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["packages/contracts/src/work-follow-up.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the private watch label against the Task writer, the 300-character storage limit and disclosed PR identities. Only a unique non-derived match adds an identity. This adds no public room data or new fetch, and leaves prior links, reminders, glossary and package ownership unchanged.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "cc35ec927d53678b1c3c3d0d45db38be1131797b",
+
+  "notes": [
+    {"path":"examples/README.md","note":"Verified that Search before building links to the new single-Skill walkthrough and the conformance check lists the example.","inputs":["examples/README.md"]},
+
+    {"path":"examples/search-before-building/README.md","note":"Checked the CLI installation target and removal syntax, manifest name, no-tool Skill content and resolver link against the CLI guide and managed enrollment test. No live CLI or model trial.","inputs":["examples/search-before-building/README.md","examples/search-before-building/plugin.json","examples/search-before-building/skills/search-before-building/SKILL.md","src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]}
+  ]
+}

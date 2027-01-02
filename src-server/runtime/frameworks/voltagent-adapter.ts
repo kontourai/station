@@ -1476,6 +1476,7 @@ export class VoltAgentFramework implements IAgentFramework {
 
     // Load tools
     let tools = await this.loadTools(slug, spec, opts);
+    if (opts.skillTool) tools = addAgentTools([opts.skillTool], tools);
     tools = opts.guardTools?.(tools) ?? tools;
 
     // Calculate fixed token counts

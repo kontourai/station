@@ -111,19 +111,6 @@ export const ROOM_VIRTUALIZE_AFTER = 120;
 /** Live rows (a working agent) ride at the end of the virtual list. */
 const TRAILING_ROW = 'room-conversation:trailing';
 
-function gutterTime(at: string) {
-  // The gutter is narrow: hours and minutes without the day period.
-  const parts = new Intl.DateTimeFormat([], {
-    hour: 'numeric',
-    minute: '2-digit',
-  }).formatToParts(new Date(at));
-  return parts
-    .filter((part) => part.type !== 'dayPeriod')
-    .map((part) => part.value)
-    .join('')
-    .trim();
-}
-
 function RowTime({ at, gutter = false }: { at?: string; gutter?: boolean }) {
   if (!at || !Number.isFinite(Date.parse(at))) return null;
   return (
@@ -132,7 +119,7 @@ function RowTime({ at, gutter = false }: { at?: string; gutter?: boolean }) {
       dateTime={at}
       title={roomFullTime(at)}
     >
-      {gutter ? gutterTime(at) : roomShortTime(at)}
+      {roomShortTime(at, gutter)}
     </time>
   );
 }

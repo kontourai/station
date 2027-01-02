@@ -1,3 +1,4 @@
+import { constants } from 'node:buffer';
 import crypto from 'node:crypto';
 import type { AgentFrame, DurableApproval } from '@kontourai/agent-runtime';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
@@ -2097,6 +2098,8 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    const fragments: string[] = [];
+    let pendingLength = 0;
     let durableMarker: DurableFrameMarker | undefined;
     let outputText = '';
     let resolvedFinishReason: ReturnType<typeof finishReason> = 'stop';
@@ -2138,9 +2141,29 @@ export class StationAgentAdapter implements ProviderAdapterShape {
             : (ms) => new StationAgentStreamStallError(ms),
         );
         if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
+        // Scan only new text. Joining the unfinished line on every read
+        // makes a fragmented tool result quadratic.
+        const chunk = decoder.decode(value, { stream: true });
+        // The original concatenation had to fit the entire read, including
+        // text after the first newline, before it could dispatch any event.
+        pendingLength += chunk.length;
+        if (pendingLength > constants.MAX_STRING_LENGTH) {
+          throw new RangeError('Invalid string length');
+        }
+        const lines = chunk.split('\n');
+        // Batch tiny fragments after admission so we retain at most 256
+        // between joins. Before admission every read must check the tail,
+        // even before accepting an invocation in that same chunk.
+        if (!onInvocation && lines.length === 1 && fragments.length < 256) {
+          fragments.push(chunk);
+          continue;
+        }
+        if (buffer || fragments.length) {
+          lines[0] = buffer + fragments.join('') + lines[0];
+          fragments.length = 0;
+        }
         buffer = lines.pop() ?? '';
+        pendingLength = buffer.length;
         if (onInvocation && buffer.length > 16_384) throw invocationMissing();
         for (const line of lines) {
           if (onInvocation) {

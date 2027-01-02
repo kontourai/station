@@ -1,0 +1,17 @@
+{
+  "revision": "f078d09cd35305050c36b409c5b27fb69ba3735a",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked the native guide links against the sidecar decision, broker setup, local lab, Project pilot and testing guide. Their targets and limits still apply. The shell runner now supplies a real temporary macOS Keychain inside the isolated test home. No production credentials, mobile proof, desktop ownership or broker enrollment changed.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the native guide links against the sidecar decision, broker setup, local lab, Project pilot and testing guide. Their targets and limits still apply. The shell runner now supplies a real temporary macOS Keychain inside the isolated test home. No production credentials, mobile proof, desktop ownership or broker enrollment changed.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the native guide links against the sidecar decision, broker setup, local lab, Project pilot and testing guide. Their targets and limits still apply. The shell runner now supplies a real temporary macOS Keychain inside the isolated test home. No production credentials, mobile proof, desktop ownership or broker enrollment changed.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the native guide links against the sidecar decision, broker setup, local lab, Project pilot and testing guide. Their targets and limits still apply. The shell runner now supplies a real temporary macOS Keychain inside the isolated test home. No production credentials, mobile proof, desktop ownership or broker enrollment changed.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the native guide links against the sidecar decision, broker setup, local lab, Project pilot and testing guide. Their targets and limits still apply. The shell runner now supplies a real temporary macOS Keychain inside the isolated test home. No production credentials, mobile proof, desktop ownership or broker enrollment changed.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Checked the native guide links against the sidecar decision, broker setup, local lab, Project pilot and testing guide. Their targets and limits still apply. The shell runner now supplies a real temporary macOS Keychain inside the isolated test home. No production credentials, mobile proof, desktop ownership or broker enrollment changed.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}

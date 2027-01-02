@@ -60,7 +60,8 @@ function describeUse({ id, when }: KeyboardShortcut): string {
  * run nothing from here. The page's own registration takes over when it opens,
  * and one that is there already is left alone.
  */
-function useChatsPageShortcutsListed() {
+export function KeyboardShortcutsSection() {
+  const [ready, setReady] = useState(false);
   const { getAllShortcuts } = useShortcutRegistry();
   const { register } = useKeyboardShortcuts();
   // Once, for as long as the list is open: a changed key is not a new list.
@@ -72,10 +73,15 @@ function useChatsPageShortcutsListed() {
       .map((shortcut) =>
         register({ ...shortcut, when: { or: [] }, handler: () => false }),
       );
+    setReady(true);
     return () => {
       for (const release of releases) release();
     };
   }, [register]);
+
+  // A deep link scrolls as soon as its row mounts. Include the Chats
+  // commands on the first render so they cannot push Skill shortcuts away.
+  return ready ? <ShortcutEditor /> : null;
 }
 
 function capturedBinding(
@@ -100,7 +106,7 @@ function capturedBinding(
   };
 }
 
-export function KeyboardShortcutsSection() {
+function ShortcutEditor() {
   const {
     getAllShortcuts,
     getDefaultBinding,
@@ -109,7 +115,6 @@ export function KeyboardShortcutsSection() {
     restoreBinding,
     setBinding,
   } = useShortcutRegistry();
-  useChatsPageShortcutsListed();
   const isMobile = useIsMobile();
   const [search, setSearch] = useState('');
   const [capturingId, setCapturingId] = useState<string | null>(null);

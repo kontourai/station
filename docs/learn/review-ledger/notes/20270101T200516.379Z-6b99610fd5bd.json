@@ -1,0 +1,7 @@
+{
+  "revision": "1a76002a1dea86c9d475de3c8f85967c1e4e4e11",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed VoiceOrb, useDictationEntry and the start composer against the SDK voice provider and foreground dictation contracts. The microphone now exposes its dialog state so Escape can restore focus. Provider registration, consent, recording and message delivery are unchanged.","inputs":["src-ui/src/components/voice/VoiceOrb.tsx"]}
+  ]
+}

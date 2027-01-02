@@ -1,0 +1,21 @@
+{
+  "revision": "d00acdaac2ec06a191c5e0f041531d250d70d540",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/reference/product-laws.md","note":"Verified against batched file-grouped Vitest observation in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed re-verification on nonzero exit, and exit-code mapping (80/2/1) are unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]}
+  ]
+}

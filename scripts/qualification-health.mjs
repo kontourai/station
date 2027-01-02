@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { appendFileSync } from 'node:fs';
+import { PORTABLE_SERVER_TARGETS } from '../packages/shared/src/portable-server-targets.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   FAILED_SOURCE_WINDOW_MS,
@@ -70,13 +71,12 @@ const TITLE = 'Main qualification health';
 const HOUR = 60 * 60_000;
 const DELIVERY_LEGS = ['native', 'cli', 'validation'];
 const VALIDATION_JOB_PREFIX = 'delivery-validation / ';
-const VALIDATION_FAMILIES = [
-  'install',
-  'portable',
-  'native',
-  'desktop',
-  'ecosystem',
-];
+const VALIDATION_FAMILIES = ['install', 'native', 'desktop', 'ecosystem'];
+const PORTABLE_PREFIX = `${VALIDATION_JOB_PREFIX}portable / `;
+const NIGHTLY_REPLACEMENTS = new Set([
+  `${PORTABLE_PREFIX}Replace and smoke darwin-arm64`,
+  `${PORTABLE_PREFIX}Replace and smoke darwin-x64`,
+]);
 const NIGHTLY_LIVE_STATES = new Set([
   'queued',
   'pending',
@@ -136,8 +136,18 @@ function passedDeliveryValidation(item) {
     job.name.startsWith(VALIDATION_JOB_PREFIX),
   );
   return (
+    // Only Nightly can replace a lost Mac. Its two dormant jobs are
+    // expected skips here and never count as evidence for an archive.
     jobs.every(
-      (job) => job.status === 'completed' && job.conclusion === 'success',
+      (job) =>
+        job.status === 'completed' &&
+        job.conclusion ===
+          (NIGHTLY_REPLACEMENTS.has(job.name) ? 'skipped' : 'success'),
+    ) &&
+    PORTABLE_SERVER_TARGETS.every(({ os, arch }) =>
+      jobs.some(
+        (job) => job.name === `${PORTABLE_PREFIX}Build and smoke ${os}-${arch}`,
+      ),
     ) &&
     VALIDATION_FAMILIES.every((family) =>
       jobs.some((job) =>

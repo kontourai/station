@@ -240,15 +240,38 @@ describe('WorkspaceFilePreviewService', () => {
   });
 
   test.each([
-    ['NUL', Buffer.from([0x61, 0x00, 0x62])],
-    ['C0 control', Buffer.from([0x61, 0x1b, 0x62])],
+    ['empty file', '', '', 0],
+    ['BOM alone', '\uFEFF', '', 0],
+    [
+      'mixed line endings and allowed controls',
+      '\uFEFF',
+      `${'日'.repeat(12_000)}😀\b\t\n\v\f\r \x7f\u0085\r\n\n`,
+      4,
+    ],
+  ])('counts only LF in decoded text for %s', (_, bom, content, lineCount) => {
+    writeFileSync(join(workspace, 'lines.txt'), bom + content);
+
+    expect(service.preview(workspace, { path: 'lines.txt' })).toMatchObject({
+      status: 'ready',
+      content,
+      lineCount,
+      sizeBytes: Buffer.byteLength(bom + content),
+    });
+  });
+
+  test.each([
+    ['NUL', 'a\0b'],
+    ['BEL', `\x07${'日'.repeat(12_000)}`],
+    ['shift out', 'a\x0eb'],
+    ['unit separator', `${'日'.repeat(12_000)}\x1f`],
+    ['C0 control', 'a\x1bb'],
   ])('classifies valid UTF-8 containing %s bytes as binary', (_, content) => {
     writeFileSync(join(workspace, 'control.txt'), content);
 
     expect(service.preview(workspace, { path: 'control.txt' })).toMatchObject({
       status: 'binary',
       renderKind: 'text',
-      sizeBytes: 3,
+      sizeBytes: Buffer.byteLength(content),
     });
   });
 

@@ -1,0 +1,9 @@
+{
+  "revision": "b70ee8d402a7ba53fb0690168db5971ad933887d",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the child-work contract and README against cutChildWorkText, Claude and Codex transcript readers, and ACP summaries. Only the amount of text converted to code points changes. The 4,000-code-point previews, truncation flags, transcript references and reducer behavior stay the same. Focused contract, adapter and route tests passed using local fixtures. Live engines were outside this review.","inputs":["packages/contracts/src/child-work.ts"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked the child-work contract and README against cutChildWorkText, Claude and Codex transcript readers, and ACP summaries. Only the amount of text converted to code points changes. The 4,000-code-point previews, truncation flags, transcript references and reducer behavior stay the same. Focused contract, adapter and route tests passed using local fixtures. Live engines were outside this review.","inputs":["packages/contracts/src/child-work.ts"]}
+  ]
+}

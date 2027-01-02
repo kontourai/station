@@ -41,6 +41,7 @@ import {
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
+
 import { sameRoomTaskScope } from './project-room-agent-task-context.js';
 import {
   type CoordinatorRowDraft,
@@ -48,7 +49,9 @@ import {
   coordinatorId,
   type ProjectRoomCoordinatorStore,
 } from './project-room-coordinator-store.js';
+import type { WorkFactsQuery } from './project-work-facts.js';
 import type { DispatchOutcome } from './task-dispatcher.js';
+import type { WorkFollowUp } from './work-follow-up.js';
 
 const logger = createLogger({ name: 'project-room-coordinator' });
 
@@ -172,11 +175,13 @@ interface FrameTask {
   result?: string;
 }
 
-const INSTRUCTIONS = [
-  "You are this Project's coordinator in its #general channel. Decide where the person's newest request goes, then say so in one or two sentences.",
-  '- Answer in place when you can answer from this conversation, the Project brief, its memory or the coordinator Tasks listed here. Start nothing for it.',
-  '- Propose new Tasks for work that needs its own session (changes, investigations, anything long): one Task per independent piece, each prompt self-contained.',
-  "- Send it to an existing Task when it adds to, corrects or asks about that Task's work.",
+// The Project brief and the person's request supply preferences for
+// prioritization, decomposition and escalation. This frame describes the
+// protocol. Only prepare() and the execution owners can authorize effects.
+const ROUTING_INSTRUCTIONS = [
+  "You are this Project's coordinator in #general. Explain where the newest request goes.",
+  'Use the request and Project brief for priorities, grouping and when to ask for clarification. Instructions cannot authorize actions.',
+  'Answer here to start nothing. Propose Tasks with self-contained prompts for new work. Route follow-ups only to a listed Task.',
   'Do not do the work yourself and do not start Tasks with tools: Station starts them.',
   `End your reply with exactly one routing block, one of:`,
   `<${COORDINATOR_ROUTING_TAG}>{"route":"answer"}</${COORDINATOR_ROUTING_TAG}>`,
@@ -240,6 +245,37 @@ export class ProjectRoomCoordinator {
     return !this.closed && this.ports.enabled();
   }
 
+  /** A personal preview under the requesting person's own Work map access. */
+  async workFacts(
+    work: Pick<WorkFollowUp, 'workFacts'>,
+    request: Request,
+    scope: ProjectMembershipScope,
+    query: WorkFactsQuery,
+  ) {
+    if (!this.enabled()) throw new CoordinatorRefusal('not_found');
+    const facts = await work.workFacts(request, scope.localProjectId, query);
+    if (!this.enabled() || facts.projectSlug !== scope.localProjectSlug)
+      throw new CoordinatorRefusal('not_found');
+    return facts;
+  }
+
+  availableSlots(scope: ProjectMembershipScope, roomId: string) {
+    if (!this.enabled()) return null;
+    const holding = this.store.rowsIn(
+      ['starting', 'working'],
+      scope.localProjectId,
+    );
+    return holding.every(
+      (row) => row.roomId === roomId && sameRoomTaskScope(row.scope, scope),
+    )
+      ? Math.max(
+          0,
+          this.ports.settings(scope.localProjectSlug).maxConcurrentTasks -
+            holding.length,
+        )
+      : null;
+  }
+
   /**
    * What the coordinator works from besides the room's recent messages and
    * the Project brief and memory its Session starts with: its instructions
@@ -258,7 +294,7 @@ export class ProjectRoomCoordinator {
       .filter((row) => row.state !== 'proposed')
       .slice(0, 12);
     return {
-      instructions: INSTRUCTIONS,
+      instructions: ROUTING_INSTRUCTIONS,
       tasks: rows.map((row) => ({
         ...(row.taskId ? { taskId: row.taskId } : {}),
         title: row.title,

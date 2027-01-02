@@ -56,6 +56,7 @@
  */ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import {
   type CanonicalRuntimeEvent,
@@ -1751,7 +1752,7 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
    * out of the replayed event log — which is exactly what the declined
    * cheaper read (a stored column, no replay) could not have delivered.
    */
-  test('resolveSessionProjectSlug resolves the delegation-scoped project, outranking a later session-level binding', async () => {
+  test('resolveSessionProjectSlug prefers the delegated project and isolates corruption to the requested session', async () => {
     const threadId = 'thread-delegated-project';
     eventStore.upsertSession({
       provider: 'codex',
@@ -1803,6 +1804,24 @@ describe('OrchestrationService — read-time orphan projection (station#1284, st
     );
     expect(detail?.session.delegation?.projectSlug).toBe('delegated-project');
 
+    eventStore.upsertSession({
+      provider: 'codex',
+      threadId: 'damaged',
+      status: 'running',
+      createdAt: OBSERVED_AT,
+      updatedAt: OBSERVED_AT,
+    });
+    const db = new DatabaseSync(join(tmp, 'orchestration.sqlite'));
+    try {
+      db.exec(
+        "UPDATE provider_session_state SET resume_cursor = '{' WHERE thread_id = 'damaged'",
+      );
+    } finally {
+      db.close();
+    }
+    expect(() => service.resolveSessionProjectSlug('damaged')).toThrow(
+      SyntaxError,
+    );
     expect(service.resolveSessionProjectSlug(threadId)).toBe(
       'delegated-project',
     );

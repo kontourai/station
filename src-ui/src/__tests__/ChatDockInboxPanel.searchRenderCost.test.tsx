@@ -5,8 +5,8 @@
 // same groups and stable row actions on the key's own render, so that render
 // redraws no row.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react';
-import { Profiler } from 'react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { Profiler, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
@@ -31,6 +31,7 @@ vi.mock('../components/chat-dock/ChatDockInboxRows', async (importOriginal) => {
 });
 
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
+import { ChatWorkspaceLists } from '../components/chat-dock/ChatWorkspaceLists';
 
 const NOW = Date.parse('2026-11-05T00:00:00Z');
 const item = (id: string, title: string): HomeWorkItem => ({
@@ -61,9 +62,19 @@ beforeEach(() => {
   deviceSettingsStore.reloadFromStorage();
   renderLog.events = [];
 });
-afterEach(() => client.clear());
+afterEach(() => act(() => client.clear()));
 
-function renderPanel() {
+const chatProps = {
+  items: ITEMS,
+  activeChatSessionId: null,
+  openChatSessionIds: NO_OPEN_CHATS,
+  onFocusChat: () => {},
+  onOpenConversation: async () => true,
+  onOpenSession: () => {},
+  now: NOW,
+};
+
+function renderPanel(children: ReactNode) {
   return renderWithIsolatedConnections(
     <QueryClientProvider client={client}>
       <AuthorityPersistenceContext.Provider
@@ -75,16 +86,7 @@ function renderPanel() {
       >
         <KeyboardShortcutsProvider>
           <Profiler id="inbox" onRender={() => renderLog.events.push('commit')}>
-            <ChatDockInboxPanel
-              items={ITEMS}
-              activeChatSessionId={null}
-              openChatSessionIds={NO_OPEN_CHATS}
-              onFocusChat={() => {}}
-              onOpenConversation={async () => true}
-              onOpenSession={() => {}}
-              onCloseChat={() => {}}
-              now={NOW}
-            />
+            {children}
           </Profiler>
         </KeyboardShortcutsProvider>
       </AuthorityPersistenceContext.Provider>
@@ -93,7 +95,7 @@ function renderPanel() {
 }
 
 test('a search key commits before any row redraws, and the rows then follow it', async () => {
-  renderPanel();
+  renderPanel(<ChatDockInboxPanel {...chatProps} onCloseChat={() => {}} />);
   expect(await screen.findByText('Fix the build')).toBeTruthy();
   const search = screen.getByRole('searchbox', { name: 'Search chats' });
   search.focus();
@@ -125,4 +127,57 @@ test('a search key commits before any row redraws, and the rows then follow it',
         `"${title}" after "${value}"`,
       ).toBe((visible as readonly string[]).includes(title));
   }
+});
+
+test('moving the chat palette selection skips unrelated rows', async () => {
+  const onSelectChat = vi.fn();
+  renderPanel(
+    <ChatWorkspaceLists
+      {...chatProps}
+      paletteId="test-palette"
+      paletteOpen
+      anchor={() => null}
+      isMobile={false}
+      pending={false}
+      loadError={false}
+      project={undefined}
+      onClosePalette={() => {}}
+      onSelectChat={onSelectChat}
+      onNewChat={() => {}}
+      onSearchMessages={() => {}}
+    />,
+  );
+  const search = await screen.findByRole('combobox', { name: 'Search chats' });
+  const build = screen.getByRole('option', {
+    name: /Fix the build/,
+    selected: true,
+  });
+  const release = screen.getByRole('option', {
+    name: /Draft the release notes/,
+  });
+  const review = screen.getByRole('option', {
+    name: /Review the inbox change/,
+  });
+  expect(renderLog.events).toContain('row:review');
+
+  renderLog.events = [];
+  fireEvent.keyDown(search, { key: 'ArrowDown' });
+  expect(build.getAttribute('aria-selected')).toBe('false');
+  expect(release.getAttribute('aria-selected')).toBe('true');
+  expect(search.getAttribute('aria-activedescendant')).toBe(release.id);
+  expect(renderLog.events).not.toContain('row:review');
+
+  renderLog.events = [];
+  fireEvent.pointerMove(review);
+  expect(release.getAttribute('aria-selected')).toBe('false');
+  expect(review.getAttribute('aria-selected')).toBe('true');
+  expect(search.getAttribute('aria-activedescendant')).toBe(review.id);
+  expect(renderLog.events).not.toContain('row:build');
+
+  fireEvent.keyDown(search, { key: 'Enter' });
+  await waitFor(() =>
+    expect(onSelectChat).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'review' }),
+    ),
+  );
 });

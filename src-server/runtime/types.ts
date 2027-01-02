@@ -813,6 +813,7 @@ export interface AgentCreationOptions {
   logger: any;
   /** Actually-bound Station listener port used in OAuth redirect registration. */
   serverPort: number;
+  skillTool?: ITool;
   guardTools?: (tools: ITool[]) => ITool[];
   runtimeOwnedStation?: boolean;
   /** Runtime-composed only; never exposed through ToolDef/configuration. */

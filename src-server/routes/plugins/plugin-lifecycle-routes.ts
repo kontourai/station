@@ -73,6 +73,7 @@ import {
   ensureCanonicalRegistryInstallAliases,
   installPluginFromSource,
   PluginChangedSinceReviewError,
+  PluginReviewBusyError,
   resolvePluginRegistryInstall,
   settleEarlierPluginChange,
   settleUnfinishedPluginChanges,
@@ -153,6 +154,7 @@ import {
 } from './plugin-proposal-routes.js';
 
 interface PluginLifecycleRouteDeps {
+  hasActiveTurns?: () => boolean;
   /**
    * #6085: the engine an update gives each Agent it adds that names none, as
    * an install does (#5995). Agents already installed keep theirs.
@@ -797,6 +799,7 @@ export function registerPluginLifecycleRoutes(
                 registryTrustPolicyAuthority: deps.registryTrustPolicyAuthority,
                 packageMcpJournal: deps.packageMcpJournal,
                 installationHost: deps.installationHost,
+                hasActiveTurns: deps.hasActiveTurns,
                 beginConfigurationMutation: beginMutation,
                 eventBus,
               },
@@ -1485,6 +1488,7 @@ export function registerPluginLifecycleRoutes(
             registryTrustPolicyAuthority: deps.registryTrustPolicyAuthority,
             packageMcpJournal: deps.packageMcpJournal,
             installationHost: deps.installationHost,
+            hasActiveTurns: deps.hasActiveTurns,
             beginConfigurationMutation: beginMutation,
             buildPlugin,
             eventBus,
@@ -1545,7 +1549,10 @@ export function registerPluginLifecycleRoutes(
       if (isContextSafetyError(error)) {
         return c.json({ success: false, error: error.message }, 400);
       }
-      if (error instanceof PluginChangedSinceReviewError)
+      if (
+        error instanceof PluginChangedSinceReviewError ||
+        error instanceof PluginReviewBusyError
+      )
         return c.json({ success: false, error: errorMessage(error) }, 409);
       logRefusedPluginChange(logger, 'removal', error, deps.packageMcpJournal);
       return c.json({ success: false, error: errorMessage(error) }, 500);

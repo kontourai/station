@@ -1,0 +1,7 @@
+{
+  "revision": "0729ee75da4405a50ce00dffa9668f278952cf3c",
+
+  "notes": [
+    {"path":"examples/unblock-review/README.md","note":"Checked the formatted manifest and both updated bindings through the bundled CLI. Each previous digest was refused, and the selected reviewers and override counts match the walkthrough.","inputs":["examples/unblock-review/README.md","examples/unblock-review/bindings/release.json","examples/unblock-review/bindings/research.json","examples/unblock-review/package/plugin.json"]}
+  ]
+}

@@ -1,3 +1,5 @@
+import { formatLocalDate } from '../../utils/relativeTime';
+
 /** Rows from one author this close together share a group. */
 export const ROOM_GROUP_WINDOW_MS = 5 * 60_000;
 
@@ -94,30 +96,16 @@ export function roomDayLabel(at: string, now = Date.now()): string {
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (sameDay(date, yesterday)) return 'Yesterday';
-  return date.toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
-  });
+  const sameYear = date.getFullYear() === today.getFullYear();
+  return formatLocalDate(date, sameYear ? 'roomDay' : 'roomDayWithYear');
 }
 
 /** The short time shown on a row: hours and minutes only. */
-export function roomShortTime(at: string): string {
-  return new Date(at).toLocaleTimeString([], {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+export function roomShortTime(at: string, gutter = false): string {
+  return formatLocalDate(new Date(at), gutter ? 'clockWithoutPeriod' : 'clock');
 }
 
 /** The full timestamp shown in a row's tooltip. */
 export function roomFullTime(at: string): string {
-  return new Date(at).toLocaleString([], {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  return formatLocalDate(new Date(at), 'full');
 }

@@ -81,6 +81,15 @@ bundle, not a watcher. Use that guide for manifest, entrypoint and installation
 steps. Package availability on npm and live plugin activation are separate from
 source/build verification.
 
+The Node-only `/agent-plugin-review` subpath exposes
+`inspectPluginReview(directory, binding?)`. It validates a local
+[no-code review](../../docs/reference/agent-plugins.md#no-code-reviews)
+and returns its source, Skill text and proposed changes. For a selected
+copy, `portableReviewSkill(text)` drops Skill metadata and tool preferences
+while retaining instructions that the author must review. The optional
+host check belongs to the CLI. Author builds validate these packages
+without producing a bundle.
+
 Portable packages with visual Skill declarations also use this build path for
 local author validation of referenced definitions and bundled Skill bytes.
 See the [authoring contract](../../docs/reference/skill-experiences.md);

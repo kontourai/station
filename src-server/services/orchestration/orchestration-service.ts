@@ -9346,9 +9346,7 @@ export class OrchestrationService {
    * calls unrelated to the thread that just opened a request.
    */
   resolveSessionProjectSlug(threadId: string): string | undefined {
-    const persisted = this.options.eventStore
-      ?.readSessions()
-      .find((session) => session.threadId === threadId);
+    const persisted = this.options.eventStore?.readSessionByThread(threadId);
     const loaded = this.sessionReadModel.get(threadId);
     if (!persisted && !loaded) return undefined;
     const events = (
@@ -11241,6 +11239,7 @@ export class OrchestrationService {
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
     options: {
+      includeExecutionFlags?: boolean;
       limit: number;
       cursor?: string;
       agentSlug?: string;

@@ -6,6 +6,12 @@ import { resolveE2EApiBase } from './e2e-target';
 import { writePreviewFixture } from './preview-write';
 
 const preferencesPath = '/api/me/preferences';
+// Station enforces a real 300-mutation / 60-second window per principal
+// (`RuntimeMutationBudget`). Toggling every offered preview on and off spends
+// ~256 writes in a few seconds; let that window expire before returning so
+// subsequent tests and specs on the shared Station do not immediately hit 429.
+const MUTATION_BUDGET_WINDOW_MS = 60_500;
+const HIGH_WRITE_COOLDOWN_THRESHOLD = 120;
 
 export async function withOfferedPreviews(
   operator: AuthenticatedE2ERequest,
@@ -21,6 +27,14 @@ export async function withOfferedPreviews(
     transitional?: boolean;
     graduated?: boolean;
   };
+  let windowStartedAt = Date.now();
+  let writesInWindow = 0;
+  const writeOptions = {
+    onWindowReset: () => {
+      windowStartedAt = Date.now();
+      writesInWindow = 0;
+    },
+  };
   const read = async (): Promise<Preview[]> => {
     const response = await operator.get(url);
     expect(response.ok()).toBe(true);
@@ -29,9 +43,12 @@ export async function withOfferedPreviews(
     );
   };
   const set = async (id: string, enabled: boolean) => {
-    const response = await writePreviewFixture(() =>
-      operator.put(`${url}/${id}`, { data: { enabled } }),
+    if (writesInWindow === 0) windowStartedAt = Date.now();
+    const response = await writePreviewFixture(
+      () => operator.put(`${url}/${id}`, { data: { enabled } }),
+      writeOptions,
     );
+    writesInWindow += 1;
     expect(response.ok(), id).toBe(true);
   };
   const offered = await read();
@@ -65,18 +82,29 @@ export async function withOfferedPreviews(
       }
     }
     expect.soft(failures, 'Could not restore Station previews').toEqual([]);
-    const restored = await writePreviewFixture(() =>
-      operator.patch(preferencesUrl, {
-        data: {
-          developerToolsEnabled: original.values.developerToolsEnabled ?? null,
-        },
-      }),
+    const restored = await writePreviewFixture(
+      () =>
+        operator.patch(preferencesUrl, {
+          data: {
+            developerToolsEnabled:
+              original.values.developerToolsEnabled ?? null,
+          },
+        }),
+      writeOptions,
     );
+    writesInWindow += 1;
     expect(restored.ok()).toBe(true);
     expect((await restored.json()).data.values.developerToolsEnabled).toBe(
       original.values.developerToolsEnabled,
     );
     expect(await read()).toEqual(offered);
+    if (writesInWindow >= HIGH_WRITE_COOLDOWN_THRESHOLD) {
+      const remainingMs =
+        MUTATION_BUDGET_WINDOW_MS - (Date.now() - windowStartedAt);
+      if (remainingMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, remainingMs));
+      }
+    }
   }
 }
 

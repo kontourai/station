@@ -1,0 +1,7 @@
+{
+  "revision": "d00acdaac2ec06a191c5e0f041531d250d70d540",
+
+  "notes": [
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"Verified against added encoded/line-continuation catch tests in scripts/__tests__/agent-runtime-import-boundary-gate.test.ts: boundary contract is unchanged; prose remains accurate.","inputs":["scripts/__tests__/agent-runtime-import-boundary-gate.test.ts"]}
+  ]
+}

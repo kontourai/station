@@ -802,7 +802,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
         enabled: true,
         status: 'ready',
         capabilities: ['llm'],
-        config: { modelOptions: [{ id: 'shared', name: 'Shared model' }] },
+        config: { modelOptions: [{ id: 'shared', name: 'Other account' }] },
       },
     ];
     const stationSessions = [
@@ -839,12 +839,14 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
       expect.objectContaining({
         id: 'shared',
         providerId: 'codex-work',
+        name: 'Shared',
         available: false,
         unavailableReason: 'Disabled',
       }),
       expect.objectContaining({
         id: 'shared',
         providerId: 'bedrock-prod',
+        name: 'Other account',
         providerType: 'bedrock',
       }),
     ]);
