@@ -1,0 +1,7 @@
+{
+  "revision": "b3f9d85a46ee4c0a55c91355b35d388848c9261a",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the cold-start suite against StationRuntime.initialize and ran all 46 cases. The fixture registers homes before schema setup and cleans up after shutdown. Restored disclosure, durable readiness before station_started, both shutdown cases and policy or virtual publication failures retain their assertions. Consent and activation are unchanged. The suite does not establish live telemetry delivery.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]}
+  ]
+}
