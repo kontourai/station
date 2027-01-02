@@ -2,6 +2,7 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
+import { jobLabel } from '../../components/scheduler/jobName';
 import {
   browserTimeZone,
   scheduleForJob,
@@ -267,8 +268,16 @@ export function duplicateAutomationPrefill(job: SchedulerJob) {
   };
 }
 
-/** The same name, as people compare names: case and spacing aside. */
-const sameName = (label: string) => label.trim().toLowerCase();
+function groupByLabel<T>(items: Iterable<T>, label: (item: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = label(item);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
 
 /** How much of the creation moment a label carries. */
 type CreatedPrecision = 'day' | 'time' | 'seconds';
@@ -287,41 +296,48 @@ const CREATED_PRECISIONS: readonly CreatedPrecision[] = [
  * earlier year adds the year. Never relative, so a row reads the same
  * tomorrow. Absent when the Station recorded no usable creation time.
  */
-export function automationCreatedOn(
-  job: SchedulerJob,
+export function automationCreationLabels(
   jobs: readonly SchedulerJob[],
-  label: (job: SchedulerJob) => string,
   now = Date.now(),
-): string | null {
-  const name = sameName(label(job));
-  const group = jobs.filter((other) => sameName(label(other)) === name);
-  if (group.length < 2) return null;
-  const times = new Map<SchedulerJob, number>();
-  for (const member of group) {
-    const at = Date.parse(
-      typeof member.createdAt === 'string' ? member.createdAt : '',
-    );
-    if (Number.isFinite(at)) times.set(member, at);
+): ReadonlyMap<SchedulerJob, string> {
+  const labels = new Map<SchedulerJob, string>();
+  const groups = groupByLabel(jobs, (job) =>
+    jobLabel(job).trim().toLowerCase(),
+  );
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const pending = new Map<SchedulerJob, number>();
+    for (const job of group) {
+      const at = Date.parse(
+        typeof job.createdAt === 'string' ? job.createdAt : '',
+      );
+      if (Number.isFinite(at)) pending.set(job, at);
+    }
+
+    // Only rows that still read alike need the next precision.
+    for (const precision of CREATED_PRECISIONS) {
+      if (!pending.size) break;
+      const matches = groupByLabel(pending, ([, at]) =>
+        createdText(at, precision, now),
+      );
+      for (const [text, rows] of matches) {
+        if (rows.length === 1) {
+          const [job] = rows[0];
+          labels.set(job, text);
+          pending.delete(job);
+        } else if (precision === 'seconds') {
+          rows.sort(
+            ([left, leftAt], [right, rightAt]) =>
+              leftAt - rightAt || left.name.localeCompare(right.name),
+          );
+          rows.forEach(([job], index) =>
+            labels.set(job, `${text} #${index + 1}`),
+          );
+        }
+      }
+    }
   }
-  const created = times.get(job);
-  if (created === undefined) return null;
-  const labels = (precision: CreatedPrecision) =>
-    [...times.values()].map((at) => createdText(at, precision, now));
-  for (const precision of CREATED_PRECISIONS) {
-    const mine = createdText(created, precision, now);
-    if (labels(precision).filter((other) => other === mine).length === 1)
-      return mine;
-  }
-  // The same second: told apart by who was made first, then by name.
-  const last = createdText(created, 'seconds', now);
-  const sharing = [...times.entries()]
-    .filter(([, at]) => createdText(at, 'seconds', now) === last)
-    .sort(
-      ([left, leftAt], [right, rightAt]) =>
-        leftAt - rightAt || left.name.localeCompare(right.name),
-    )
-    .map(([member]) => member);
-  return `${last} #${sharing.indexOf(job) + 1}`;
+  return labels;
 }
 
 /**
