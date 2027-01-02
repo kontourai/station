@@ -1,0 +1,9 @@
+{
+  "revision": "5441214680db17040e817cdf16a53d5beab272c1",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Verified that the confirmation identifies the project and the current count of copies in each language. The original chats stay in their tools. Retention reasons and progress are localized without changing the rules, request, confirmation or retry handling.","inputs":["src-ui/src/views/project-settings/CopiedChatsRow.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the confirmation identifies the project and the current count of copies in each language. The original chats stay in their tools. Retention reasons and progress are localized without changing the rules, request, confirmation or retry handling.","inputs":["src-ui/src/views/project-settings/CopiedChatsRow.tsx"]}
+  ]
+}
