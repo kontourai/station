@@ -108,9 +108,24 @@ export function hiddenLinesMarker(hidden: number): string {
  * Does not sanitise: pass `displayText` output.
  */
 export function truncateDisplay(value: string, max: number): string {
-  const codePoints = Array.from(value);
-  if (codePoints.length <= max) return value;
-  return `${codePoints.slice(0, Math.max(0, max - 1)).join('')}…`;
+  if (value.length <= max || lengthWithin(value, max) <= max) return value;
+  return `${displayPrefix(value, max - 1)}…`;
+}
+
+// A code point occupies at most two UTF-16 units. If the text cannot fit,
+// callers only need to know that it exceeds the limit.
+function lengthWithin(value: string, max: number): number {
+  return value.length > 2 * max ? Infinity : displayLength(value);
+}
+
+// Copy whole code points so a short result cannot retain the source buffer.
+function displayPrefix(value: string, max: number): string {
+  const points: string[] = [];
+  for (const point of value) {
+    if (points.length + 1 <= max) points.push(point);
+    else break;
+  }
+  return points.join('');
 }
 
 /** The length of a value in code points, the unit `truncateDisplay` cuts in. */
@@ -163,7 +178,7 @@ export function boundedJoinedLines(
   const total = Math.max(options.totalLines ?? lines.length, lines.length);
   const truncated = options.truncated === true;
   const joined = lines.join(DISPLAY_LINE_SEPARATOR);
-  const length = displayLength(joined);
+  const length = lengthWithin(joined, Math.max(1, max));
   if (!truncated && total === lines.length && length <= max) return joined;
   const reserve =
     total > 1 ? displayLength(` ${hiddenLinesMarker(total - 1)}`) : 0;
@@ -176,7 +191,7 @@ export function boundedJoinedLines(
   } else {
     visible = budget - 1;
     // Trailing spaces before the "…" would only push it away from the text.
-    shown = `${Array.from(joined).slice(0, visible).join('').trimEnd()}…`;
+    shown = `${displayPrefix(joined, visible).trimEnd()}…`;
   }
   const marker = hiddenLinesMarker(total - linesStartedWithin(lines, visible));
   return marker ? `${shown} ${marker}` : shown;
@@ -203,12 +218,14 @@ export function boundedDisplayText(value: string, max: number): string {
   // Text that already says how many lines it hides (a Codex approval title,
   // stored as a notification title) keeps saying so when it is cut again.
   const marker = TRAILING_LINES_MARKER.exec(joined);
-  if (!marker || displayLength(joined) <= max) {
+  if (!marker || lengthWithin(joined, max) <= max) {
     return boundedJoinedLines(lines, max);
   }
   const head = joined.slice(0, marker.index);
-  const room = Math.max(1, max - displayLength(marker[0]));
-  return `${boundedJoinedLines([head], room, { truncated: true })}${marker[0]}`;
+  const room = Math.max(1, max - marker[0].length);
+  const title = boundedJoinedLines([head], room, { truncated: true });
+  // Join the ASCII marker into the result without retaining its source buffer.
+  return [title, marker[0]].join('');
 }
 
 /** A " (+N lines)" marker (`hiddenLinesMarker`) ending a value. */
@@ -223,7 +240,7 @@ function linesStartedWithin(lines: readonly string[], visible: number): number {
   for (const line of lines) {
     if (offset >= visible) break;
     started += 1;
-    offset += displayLength(line) + separator;
+    offset += lengthWithin(line, visible - offset) + separator;
   }
   return started;
 }
