@@ -140,7 +140,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@kontourai/console-core": "^0.4.0",
+    "@kontourai/console-core": "^0.5.0",
     "@kontourai/flow": "6.0.1",
     "@kontourai/flow-agents": "11.5.1",
     "@kontourai/station-contracts": "^0.15.0",
@@ -157,7 +157,7 @@
   "devDependencies": {
     "@tanstack/react-query": "^5.108.9",
     "@types/react": "^19.3.4",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "typescript-api": "npm:typescript@5.9.3",
     "vitest": "4.1.12"
   },

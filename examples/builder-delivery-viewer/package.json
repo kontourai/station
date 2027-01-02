@@ -17,7 +17,7 @@
   "dependencies": {
     "@kontourai/flow-agents": "11.5.1",
     "@kontourai/surface": "^6.3.0",
-    "ajv": "^8.12.0"
+    "ajv": "^8.21.0"
   },
   "peerDependencies": {
     "@kontourai/station-sdk": "*",
@@ -28,6 +28,6 @@
     "@tanstack/react-query": "^5.108.9",
     "@types/react": "^19.3.4",
     "react": "^19.3.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
