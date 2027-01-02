@@ -4,7 +4,6 @@ import {
   DEVICE_ACCESS_LEVELS,
   describeDeviceAccountBinding,
   describeDeviceActivity,
-  describeDeviceScope,
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
@@ -28,6 +27,7 @@ import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_DESCRIPTIONS,
   PAIRING_SCOPE_PRESETS,
+  PAIRING_SCOPE_TERMINAL_OPERATE,
   PAIRING_SCOPES,
   type PairingScope,
   parsePairingScope,
@@ -60,7 +60,11 @@ import {
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
-import { LockGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowDownGlyph,
+  ArrowRightGlyph,
+  LockGlyph,
+} from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
@@ -84,7 +88,7 @@ import { NearbyDiscovery } from './NearbyDiscovery';
 import { OldSignInRetirement } from './OldSignInRetirement';
 import { PendingAccessRequests } from './PendingAccessRequests';
 import { stationSectionPath } from './station-sections';
-import { devicesWithAccess } from './useStationData';
+import { deviceScopeLabel, unrevokedDevices } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
 
 /** The four choices the editor offers; the labels and meanings are the Station's. */
@@ -192,7 +196,7 @@ function isParticipation(device: PairedDevice, scope: string): boolean {
 function accessLabel(device: PairedDevice, scope: string): string {
   return isParticipation(device, scope)
     ? DEVICE_ACCESS_LEVELS['collaborator-management'].label
-    : describeDeviceScope(scope);
+    : deviceScopeLabel(scope);
 }
 
 const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
@@ -380,6 +384,56 @@ function changeFailure(
   return `This Station refused the change (HTTP ${status}). “${deviceName}” keeps its current access.`;
 }
 
+/** Read back the Station's permissions without opening a change form. */
+function DevicePermissions({
+  device,
+  effective,
+  person,
+  id,
+}: {
+  device: PairedDevice;
+  effective?: string;
+  person?: StationPerson;
+  id: string;
+}) {
+  const saved = effective === undefined || !!device.suspended;
+  const scope = saved ? device.scope : effective;
+  const tokens = scope === '' ? [] : parsePairingScope(scope);
+  const boundToPerson = !!person || !!device.principalBinding;
+  return (
+    <section
+      id={id}
+      aria-label={`Permissions for ${device.name}`}
+      className="station-device-permissions"
+    >
+      {device.suspended ? (
+        <p>Suspended by {device.suspended.organization}’s policy.</p>
+      ) : null}
+      {tokens ? (
+        <>
+          <strong>{saved ? 'Saved permissions' : 'Current permissions'}</strong>
+          <p>
+            {tokens.length === 0
+              ? 'No permissions'
+              : new Intl.ListFormat('en').format(
+                  tokens.map(
+                    (token) => PAIRING_SCOPE_DESCRIPTIONS[token].label,
+                  ),
+                )}
+          </p>
+          {boundToPerson && tokens.includes(PAIRING_SCOPE_TERMINAL_OPERATE) && (
+            <p>
+              Terminal permission is saved. This person can’t open a terminal.
+            </p>
+          )}
+        </>
+      ) : (
+        <p>Permission details unavailable.</p>
+      )}
+    </section>
+  );
+}
+
 /**
  * One device: a table row (or a card on a phone) with its name, person, last
  * use and access, and the access editor under it while it is open.
@@ -392,6 +446,8 @@ function DeviceEntry({
   mobile,
   columns,
   thisDevice,
+  expanded,
+  onTogglePermissions,
   editing,
   nameDraft,
   onDraft,
@@ -414,6 +470,8 @@ function DeviceEntry({
   mobile: boolean;
   columns: number;
   thisDevice: boolean;
+  expanded: boolean;
+  onTogglePermissions: () => void;
   editing: AccessDraft | null;
   nameDraft: string | null;
   onDraft: (value: string) => void;
@@ -438,9 +496,13 @@ function DeviceEntry({
     person?.devices.find((tied) => tied.id === device.id)?.effectiveScope;
   // Held below what it was granted: what it may use is a strict part of it.
   const grantedTokens = parsePairingScope(device.scope) ?? [];
-  const effectiveTokens = parsePairingScope(effective ?? '') ?? [];
+  const effectiveTokens =
+    effective === '' ? [] : parsePairingScope(effective ?? '');
   const capped =
+    !device.suspended &&
+    !waitingForOwner(device) &&
     effective !== undefined &&
+    effectiveTokens !== null &&
     effectiveTokens.length < grantedTokens.length &&
     effectiveTokens.every((token) => grantedTokens.includes(token));
   const capNote = capped
@@ -459,7 +521,7 @@ function DeviceEntry({
   const trigger = useRef<HTMLButtonElement>(null);
   const renameTrigger = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<'rename' | 'access' | null>(null);
-  const nameCell = (
+  const nameContent = (
     <DeviceName
       device={device}
       connectedLabel={connectedLabel(device, now)}
@@ -472,6 +534,34 @@ function DeviceEntry({
       onRename={onRename}
     />
   );
+  const detailsId = useId();
+  const canInspect = !waitingForOwner(device) && !renaming && !editing;
+  const nameCell = canInspect ? (
+    <div className="station-device-summary">
+      <Button
+        variant="ghost"
+        className="station-device-summary__toggle"
+        aria-label={`Permissions for ${device.name}`}
+        aria-expanded={expanded}
+        aria-controls={expanded ? detailsId : undefined}
+        onClick={onTogglePermissions}
+      >
+        {expanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+      </Button>
+      {nameContent}
+    </div>
+  ) : (
+    nameContent
+  );
+  const details =
+    canInspect && expanded ? (
+      <DevicePermissions
+        id={detailsId}
+        device={device}
+        person={person}
+        effective={effective}
+      />
+    ) : null;
   const shareLoad = device.sharesMachineLoad !== undefined && (
     <Toggle
       size="sm"
@@ -485,7 +575,16 @@ function DeviceEntry({
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
       {waitingForOwner(device) ??
-        accessLabel(device, effective ?? device.scope)}
+        (device.suspended
+          ? 'Suspended by policy'
+          : accessLabel(device, effective ?? device.scope))}
+      {device.ownerConfirmation && !needsOwnerAnswer(device) && (
+        <div className="station-devices__note">
+          {device.ownerConfirmation === 'self-binding-review'
+            ? 'This device still acts as the signed-in person. The Station owner can review the sign-in on Station’s computer.'
+            : 'If this device belongs to the Station owner, they can confirm it on Station’s computer.'}
+        </div>
+      )}
       {!mobile && shareLoad && (
         <div className="station-devices__share">
           <span aria-hidden="true">Share machine load</span>
@@ -598,6 +697,7 @@ function DeviceEntry({
         {capNote && !editing ? (
           <p className="station-devices__note">{capNote}</p>
         ) : null}
+        {details}
         {problemNote}
         {actions}
         {editor}
@@ -605,7 +705,7 @@ function DeviceEntry({
     );
   return (
     <>
-      <tr>
+      <tr className="station-device-row">
         <td>{nameCell}</td>
         {showPerson ? <td>{personCell}</td> : null}
         <td className="station-devices__last-used">{lastUsed}</td>
@@ -617,6 +717,11 @@ function DeviceEntry({
         </td>
         <td>{actions}</td>
       </tr>
+      {details && (
+        <tr>
+          <td colSpan={columns}>{details}</td>
+        </tr>
+      )}
       {editor ? (
         <tr className="station-devices__editor-row">
           <td colSpan={columns}>{editor}</td>
@@ -693,12 +798,10 @@ function DeviceInventory({
   }, []);
   const cards = isMobile || narrow;
   const query = usePairedDeviceInventoryQuery(scope);
-  const devices = query.data
-    ? devicesWithAccess(query.data.devices)
-    : undefined;
+  const devices = query.data ? unrevokedDevices(query.data.devices) : undefined;
   const client = useQueryClient();
   const [failedAnswer, setFailedAnswer] = useState<FailedOwnerAnswer>();
-  const people = useStationPeopleQuery();
+  const people = useStationPeopleQuery(scope.apiBase, { requestScope: scope });
   // Only for the number at a removed device; the list never waits for it.
   const { data: jobs } = useSchedulerJobs(undefined, undefined, {
     apiBase: scope.apiBase,
@@ -748,7 +851,7 @@ function DeviceInventory({
   const now = Date.now();
   // The Person column exists only when the Station let this device read
   // People: without it there is nobody to name, and a guess would be a claim.
-  const showPerson = people.data !== undefined;
+  const showPerson = !people.isError && people.data !== undefined;
 
   const setProblem = (id: string, message: string | null) =>
     setProblems((current) => {
@@ -902,6 +1005,29 @@ function DeviceInventory({
   // A device whose question stands above the list has no access to list yet.
   const listed =
     devices?.filter((device) => !shownAsQuestionOnly(device)) ?? [];
+  // Rows remount as cards at narrow widths. Keep only the open IDs here,
+  // and forget them if this sign-in can no longer inspect those devices.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  if (expanded.size) {
+    const retained = new Set<string>();
+    if (!loading && !query.isError) {
+      for (const device of listed) {
+        if (expanded.has(device.id) && !waitingForOwner(device))
+          retained.add(device.id);
+      }
+    }
+    if (retained.size !== expanded.size) setExpanded(retained);
+  }
+  function togglePermissions(id: string) {
+    setExpanded((before) => {
+      const next = new Set(before);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
   let body: React.ReactNode;
   if (loading) body = <SkeletonList count={3} label="Loading devices" />;
   else if (isAccountIdentityConflict(query.error))
@@ -962,12 +1088,14 @@ function DeviceInventory({
       <DeviceEntry
         key={device.id}
         device={device}
-        person={holderOf(device, people.data)}
+        person={showPerson ? holderOf(device, people.data) : undefined}
         showPerson={showPerson}
         now={now}
         mobile={cards}
         columns={columns}
         thisDevice={device.id === thisDeviceId}
+        expanded={expanded.has(device.id)}
+        onTogglePermissions={() => togglePermissions(device.id)}
         editing={editing?.id === device.id ? editing : null}
         onChoose={setEditing}
         nameDraft={renaming?.id === device.id ? renaming.name : null}
@@ -1079,21 +1207,6 @@ function DeviceInventory({
                 )
               }
             />
-          ))}
-      {!loading &&
-        !query.isError &&
-        devices
-          ?.filter(
-            (device) =>
-              device.ownerConfirmation !== undefined &&
-              device.revokedAt === null &&
-              !needsOwnerAnswer(device),
-          )
-          .map((device) => (
-            // Nobody may answer from here: say where it can be done.
-            <p key={`waiting-${device.id}`} className="station-devices__note">
-              {`“${device.name}” isn’t confirmed yet. If it’s the Station owner’s, they can confirm it on Station’s computer.`}
-            </p>
           ))}
       {!loading && !query.isError && devices && (
         <LoginOwnerSection

@@ -27,6 +27,26 @@ import { QRDisplay } from '../react/QRDisplay';
 import { QR_COLOR, QR_MARGIN } from '../react/qr-render-options';
 
 describe('QRDisplay renders through the shared qr-render-options constants', () => {
+  test('uses screen pixels for the bitmap but keeps the requested layout size', async () => {
+    vi.stubGlobal('devicePixelRatio', 2);
+    try {
+      toCanvas.mockImplementationOnce(async (canvas, _url, options) => {
+        canvas.width = canvas.height = options.width;
+        canvas.style.width = canvas.style.height = `${options.width}px`;
+      });
+      const { container } = render(
+        <QRDisplay url="pairing-offer" size={208} />,
+      );
+      const canvas = container.querySelector('canvas')!;
+      await waitFor(() => expect(canvas.style.width).toBe('208px'));
+      expect(canvas.style.height).toBe('208px');
+      expect(canvas.width).toBe(416);
+      expect(canvas.height).toBe(416);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('passes QR_MARGIN/QR_COLOR from qr-render-options, and no errorCorrectionLevel', async () => {
     toCanvas.mockClear();
     render(<QRDisplay url="http://192.168.1.42:3141" size={160} />);

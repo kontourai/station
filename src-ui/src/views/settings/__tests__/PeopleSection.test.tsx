@@ -216,7 +216,7 @@ function crowd(): StationPerson[] {
 const NEW_FOR_ADA = 'New token for ada@example.com';
 
 describe('People section', () => {
-  test('promoting PUTs the group at once and shows it', async () => {
+  test('group help explains what Admin can restore before a promotion', async () => {
     let current = ada();
     const list = peopleRoute(() => [current]);
     handler = (call) => {
@@ -226,16 +226,30 @@ describe('People section', () => {
       }
       return list(call);
     };
-    mount(<PeopleSection />);
+    const { client } = mount(<PeopleSection />);
+    const otherList = [PEOPLE_KEY, API, 'another-account'];
+    const otherPerson = ada({ displayName: 'Different account' });
+    client.setQueryData(otherList, [otherPerson]);
     expect(mountedDecisionSurfaces()).toContain('people-roles');
 
     const select = (await screen.findByLabelText(
       'Group for ada@example.com',
     )) as HTMLSelectElement;
+    const help = screen.getByText('What each group allows');
+    const beforeHelp = calls.length;
+    fireEvent.click(help);
+    const explanation = screen.getByText(
+      'Switching to Admin can restore saved permissions, including full device access. Station ownership and Project roles stay the same.',
+    );
+    expect(explanation.closest('details')?.open).toBe(true);
+    fireEvent.click(help);
+    expect(explanation.closest('details')?.open).toBe(false);
+    expect(calls).toHaveLength(beforeHelp);
     expect(select.value).toBe('member');
     fireEvent.change(select, { target: { value: 'admin' } });
 
     await waitFor(() => expect(select.value).toBe('admin'));
+    expect(client.getQueryData(otherList)).toEqual([otherPerson]);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(writes()).toEqual([
       { method: 'PUT', path: `${ADA_PATH}/group`, body: { group: 'admin' } },
@@ -370,8 +384,40 @@ describe('People section', () => {
       name: 'Devices for ada@example.com',
     });
     const [capped, plain] = within(devices).getAllByRole('listitem');
+    expect(capped?.textContent).toContain('Read, Operate, Terminal');
+    expect(capped?.textContent).not.toContain('Full device access');
     expect(capped?.textContent).toContain('Limited by Member group');
     expect(plain?.textContent).not.toContain('Limited');
+  });
+
+  test('a device with no effective permissions differs from a grant this app cannot read', async () => {
+    handler = peopleRoute(() => [
+      ada({
+        devices: [
+          {
+            id: 'empty',
+            name: 'Limited phone',
+            scope: 'access:devices',
+            effectiveScope: '',
+          },
+          {
+            id: 'unknown',
+            name: 'Newer phone',
+            scope: STANDARD,
+            effectiveScope: 'future:grant',
+          },
+        ],
+      }),
+    ]);
+    mount(<PeopleSection />);
+    const devices = await screen.findByRole('list', {
+      name: 'Devices for ada@example.com',
+    });
+    const [empty, unknown] = within(devices).getAllByRole('listitem');
+    expect(empty?.textContent).toContain('No access its group allows');
+    expect(empty?.textContent).toContain('Limited by Member group');
+    expect(unknown?.textContent).toContain('Access details unavailable');
+    expect(unknown?.textContent).not.toContain('Limited by');
   });
 
   test('a new token’s secret is shown once, focus follows, and it is gone after Done', async () => {
@@ -485,6 +531,10 @@ describe('People section', () => {
         expect(settledInError(client, PEOPLE_KEY)).toBe(true),
       );
       expect(screen.getByDisplayValue('stp_keep_me')).toBeTruthy();
+      if (label === 'refused') {
+        expect(screen.queryByText('What each group allows')).toBeNull();
+        expect(screen.queryByLabelText(/^Group for/)).toBeNull();
+      }
       if (label === 'failing') {
         // A failure that is not a refusal keeps the cached list, marked as
         // not refreshed, with the secret still inside its owner's card.

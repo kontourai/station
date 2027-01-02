@@ -1117,8 +1117,10 @@ choose **Refresh Project** to see the new controls.
 
 Opening a member link takes precedence over an older invitation saved
 in the tab. When leaving a Task with an unsent reply, choose **Cancel**
-to keep writing or discard the draft to leave. Losing access closes
-the view immediately, even with a draft open.
+to keep writing or discard the draft to leave. If you can still read the
+Task but lose permission to reply, you can copy your draft. It returns to
+the reply box when the room confirms you can reply again. Losing access
+to the Task closes the view immediately, even with a draft open.
 
 A new browser starts with read access. If the Task says **Read-only**,
 check the role beside it.

@@ -42,12 +42,7 @@ import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { plural } from '../../utils/plural';
 import { ConfirmWithPasskey } from '../station/ConfirmWithPasskey';
-import {
-  OwnerNeeded,
-  PersonalTokens,
-  SecretOnce,
-  sameScope,
-} from './PersonalTokens';
+import { OwnerNeeded, PersonalTokens, SecretOnce } from './PersonalTokens';
 import './PeopleSection.css';
 import { ArrowRightGlyph } from '../../components/icons/Glyph';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -108,10 +103,14 @@ type SettleTokens = (
   done: PasskeyStep['done'],
 ) => Promise<void>;
 
-function limitedDevices(person: StationPerson): number {
-  return person.devices.filter(
-    (device) => !sameScope(device.scope, device.effectiveScope),
-  ).length;
+function limitedByGroup(device: StationPersonDevice): boolean {
+  const granted = requestedScopeTokens(device.scope);
+  const effective = requestedScopeTokens(device.effectiveScope);
+  return (
+    (device.effectiveScope === '' || effective.length > 0) &&
+    effective.length < granted.length &&
+    effective.every((token) => granted.includes(token))
+  );
 }
 
 /** `needle` arrives trimmed and lower-cased. */
@@ -273,22 +272,29 @@ export function PeopleSection({
   return (
     <PeopleFrame>
       <div tabIndex={-1} className="people">
-        <div className="people__intro">
-          <details className="people__groups-help">
-            <summary>
-              <ArrowRightGlyph className="people__groups-help-chevron" />
-              What each group allows
-            </summary>
-            <dl>
-              {STATION_GROUPS.map((group) => (
-                <div key={group}>
-                  <dt>{STATION_GROUP_LABELS[group].label}</dt>
-                  <dd>{STATION_GROUP_LABELS[group].summary}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
-        </div>
+        {list !== undefined && (
+          <div className="people__intro">
+            <details className="people__groups-help">
+              <summary>
+                <ArrowRightGlyph className="people__groups-help-chevron" />
+                What each group allows
+              </summary>
+              <dl>
+                {STATION_GROUPS.map((group) => (
+                  <div key={group}>
+                    <dt>{STATION_GROUP_LABELS[group].label}</dt>
+                    <dd>{STATION_GROUP_LABELS[group].summary}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>
+                Switching to Admin can restore saved permissions, including full
+                device access. Station ownership and Project roles stay the
+                same.
+              </p>
+            </details>
+          </div>
+        )}
         {held && !heldInList && (
           <SecretOnce
             minted={held.minted}
@@ -395,7 +401,7 @@ function DeviceRow({
   device: StationPersonDevice;
   group: StationGroup;
 }) {
-  const limited = !sameScope(device.scope, device.effectiveScope);
+  const limited = limitedByGroup(device);
   const effective = requestedScopeTokens(device.effectiveScope);
   return (
     <li className="people__row">
@@ -404,7 +410,9 @@ function DeviceRow({
         <span className="people__meta">
           {effective.length > 0
             ? capitalize(describeDeviceGrant(effective))
-            : 'No access its group allows'}
+            : device.effectiveScope === ''
+              ? 'No access its group allows'
+              : 'Access details unavailable'}
         </span>
       </div>
       {limited && (
@@ -461,7 +469,7 @@ function PersonCard({
   const id = useId();
   const groupLabel = STATION_GROUP_LABELS[person.group].label;
   const pinned = editing || minted !== null;
-  const limited = limitedDevices(person);
+  const limited = person.devices.filter(limitedByGroup).length;
   const toConfirm = waitingTokens(person).length;
 
   async function applyGroup(group: StationGroup) {
@@ -472,9 +480,9 @@ function PersonCard({
         principalId: person.principalId,
         group,
       });
-      // Show the server's answer now; the invalidation refetch confirms it.
-      client.setQueriesData<StationPerson[]>(
-        { queryKey: STATION_PEOPLE_QUERY_KEY },
+      // Only update this list. Another sign-in may have the same principal ID.
+      client.setQueryData<StationPerson[]>(
+        [...STATION_PEOPLE_QUERY_KEY, 'default'],
         (current) =>
           current?.map((entry) =>
             entry.principalId === change.person.principalId

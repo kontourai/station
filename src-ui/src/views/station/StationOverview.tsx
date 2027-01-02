@@ -1,7 +1,4 @@
-import {
-  describeDeviceActivity,
-  describeDeviceScope,
-} from '@kontourai/station-connect';
+import { describeDeviceActivity } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
@@ -28,7 +25,11 @@ import {
   STATION_SECTIONS,
   stationSectionPath,
 } from './station-sections';
-import { useDevicesWithAccess, useStationCounts } from './useStationData';
+import {
+  deviceScopeLabel,
+  useDevicesWithAccess,
+  useStationCounts,
+} from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
 
 /** The few devices the overview lists before pointing at the full table. */
@@ -46,7 +47,7 @@ function DeviceSummaryRow({
     <PageRow
       label={device.name}
       tag={thisDevice ? <Tag>This device</Tag> : undefined}
-      description={`${activity.lastUsedLabel} · ${describeDeviceScope(device.effectiveScope ?? device.scope)}`}
+      description={`${activity.lastUsedLabel} · ${deviceScopeLabel(device.effectiveScope ?? device.scope)}`}
       to={stationSectionPath('devices')}
     />
   );
@@ -59,6 +60,10 @@ function sectionDescription(
 ): string | undefined {
   switch (section) {
     case 'devices':
+      if (counts.hasWaitingDevices && counts.devices === 0)
+        return 'Waiting for the Station owner’s answer';
+      if (counts.hasSuspendedDevices && counts.devices === 0)
+        return 'Device access is suspended by policy.';
       return counts.devices === null
         ? 'Choose Connect a device to add a phone or computer.'
         : `${counts.devices} with access`;
@@ -203,7 +208,11 @@ export function StationOverview({
                 ) : (
                   <PageRow
                     label="Devices with access"
-                    description="Choose Connect a device to add a phone or computer."
+                    description={
+                      counts.hasWaitingDevices || counts.hasSuspendedDevices
+                        ? sectionDescription(counts, 'devices')
+                        : 'Choose Connect a device to add a phone or computer.'
+                    }
                     to={stationSectionPath('devices')}
                   />
                 )}
