@@ -502,7 +502,11 @@
 
     "packages/contracts/src/work-review.ts",
 
-    "src-server/services/projects/work-review-draft.ts"
+    "src-server/services/projects/work-review-draft.ts",
+
+    "packages/contracts/src/review-requirements.ts",
+
+    "packages/contracts/src/task-plan.ts"
   ],
 
   "checks": [

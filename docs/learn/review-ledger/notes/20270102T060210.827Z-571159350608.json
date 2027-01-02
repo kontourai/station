@@ -1,0 +1,521 @@
+{
+  "revision": "1f76a42320a7917830a69c76a1aba43d858d93d7",
+
+  "notes": [
+    {"path":"README.md","note":"Matched Overview and Inspect evidence to the kept answer action. The requirement row describes reviewer observations for selected lines at one commit.","inputs":["README.md","src-ui/src/views/task-workspace/TaskRoomVerification.tsx","src-ui/src/views/task-workspace/InspectAnswerEvidence.tsx","docs/user/task-acceptance.md"]},
+
+    {"path":"docs/README.md","note":"Both new guides resolve from the work with Agents list and have public page and Corpus entries.","inputs":["docs/README.md","docs/pages/public-docs.json","docs/user/away.md","docs/user/task-acceptance.md"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Traced selection through saved plan lines, the independent reviewer and the ordered response parser. Task observations stay outside general receipt lists, aggregate counts and gate verdicts.","inputs":["docs/architecture/modules/verification-and-evidence.md","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx","src-server/services/orchestration/project-task-room-runtime.ts","src-server/services/evidence/review-evidence-module.ts","src-server/services/evidence/__tests__/review-evidence-module.test.ts","src-server/services/evidence/task-code-review-module.ts","src-server/routes/evidence/task-code-reviews.ts","packages/contracts/src/review-evidence.ts","src-server/services/evidence/task-acceptance.ts","packages/contracts/src/review-requirements.ts","src-server/services/evidence/review-prompt.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the context opt-out on both composers, the private room read, reply key, confirmed delivery cursor and retry. An older reader rejected the added private fields without writing. Checked refusal above 8 MiB and reloading the previous records.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx","src-ui/src/workspace-panes/TaskRoomComposer.css","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/project-task-room-runtime.ts","src-server/services/projects/task-room-work-module.ts","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-server/services/projects/task-room-conversation-module.ts","src-server/services/projects/task-room-request-store.ts","src-server/services/projects/conversation-for-agent.ts","src-ui/src/workspace-panes/TaskContextButton.tsx","src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Matched the 40-turn scripted fixture, correction, omission accounting and unchanged source check. Matched the handoff and latest-plan alternatives to Details. The counts are observations for a scripted exchange, with no model recall claim.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md","src-server/runtime/context-efficiency-runtime.ts","src-server/services/orchestration/project-supervision.ts","src-server/routes/orchestration/__tests__/conversation-continuation-matrix.qualification.test.ts","docs/user/away.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the Project Start selector and font wait against the fixture, the 1px height and 2.5% aggregate width limits and the seven Arial cases. A skip provides no platform evidence.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs","tests/home-font-swap.spec.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Traced the same local font defaults from the startup stylesheet and the app entry through the kit tokens and inline preferences. Compared 245 prepaint and runtime settings combinations and checked label and form control ownership.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/tokens.css","src-ui/src/fonts.css","src-ui/src/components/startup-screen.css","src-ui/src/lib/font-preferences.ts","src-ui/src/styles/control-recipes.css","src-ui/src/components/ChoiceMenu.tsx","src-ui/src/__tests__/type-roles.browser.test.tsx","src-ui/src/__tests__/choice-menu-form.browser.test.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared panel inset, heading alignment and control sizes against the detail styles and Task callers. Field labels share the interface face and medium body role.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/tokens.css","src-ui/src/styles/control-recipes.css","src-ui/src/components/detail-layout.css"]},
+
+    {"path":"docs/reference/api.md","note":"Matched private history opt-out and replay to the reply route. Checked handoff actions, generations and bounds, reviewer revision and ordered line checks, and the omission of Task checks from Project evidence.","inputs":["docs/reference/api.md","packages/contracts/src/review-evidence.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/evidence/review-evidence-module.ts","src-server/services/projects/task-room-work-module.ts","src-server/routes/evidence/task-code-reviews.ts","src-server/services/evidence/task-code-review-module.ts","src-server/services/orchestration/project-task-room-runtime.ts","packages/contracts/src/task-review.ts","src-server/runtime/context-efficiency-runtime.ts","src-server/services/evidence/task-acceptance.ts","src-server/services/projects/task-room-request-store.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional handoff view and intent, the shared checklist parser and the observation union. Commands belong on observed and failed results, with detail alone for unverified ones.","inputs":["docs/reference/contracts.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","packages/contracts/src/task-review.ts","packages/contracts/src/project-supervision.ts","packages/contracts/src/review-requirements.ts","packages/contracts/src/task-plan.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task context button and preview that read the saved plan from another page. The shared room test still covers that read and does not establish live provider behavior.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/orchestration/project-task-room-runtime.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","tests/project-task-room-collaboration.spec.ts","src-ui/src/workspace-panes/TaskContextButton.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The new request document button opens Task context. Follow-ups switch to message only directly. Traced the saved plan, brief change guard, quoted private history and files by name.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useStartSelection.ts","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskContextButton.tsx","src-server/services/projects/conversation-for-agent.ts"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the page, saved requirement, revision and optional comparison through the Task references draft builder. Neither draft action sends a message or establishes a verified result.","inputs":["docs/user/html-replies.md","src-ui/src/components/task-references/TaskReferenceMenu.tsx","src-ui/src/components/task-references/TaskReferences.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked model shortcuts under the existing Project preview, current Station and account scope, and hidden model refusal. The route check reports a device result. Handoff and requirement checks use their existing previews. The saved shortcut matches the model identity independently of the displayed alias.","inputs":["docs/user/settings.md","src-ui/src/views/settings/StationRoutesSection.tsx","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx","docs/user/html-replies.md","src-ui/src/components/task-references/TaskReferenceMenu.tsx","src-ui/src/components/task-references/TaskReferences.tsx","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskRoomVerification.tsx","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat-start/WorkModelDefaults.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","docs/user/away.md","docs/user/task-acceptance.md"]},
+
+    {"path":"docs/user/away.md","note":"Checked the two preview controls, owner and lead requirements, plan pinning, hour and follow-up limits, stale state, report actions and stopping future placement against the route and controls. Confirmed a changed lead session retires queued delivery and a differently owned lead prevents starting.","inputs":["docs/user/away.md","packages/contracts/src/project-supervision.ts","src-server/runtime/context-efficiency-runtime.ts","src-server/services/orchestration/project-supervision.ts","src-server/services/orchestration/task-away.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskAway.tsx","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx","src-ui/src/views/task-workspace/useTaskSupervision.ts"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the clean checkout, independent reviewer, 64 saved lines, eight selected lines and ordered results. Verified the distinction between reported behavior, an incomplete check and approval. Verified a second submission uses the edited plan revision and new checkout commit after reload.","inputs":["docs/user/task-acceptance.md","packages/contracts/src/task-review.ts","src-server/services/evidence/task-code-review-module.ts","src-ui/src/views/task-workspace/TaskAcceptance.tsx","src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx","src-ui/src/views/task-workspace/TaskRoomVerification.tsx","packages/contracts/src/task-plan.ts","packages/contracts/src/review-requirements.ts","packages/contracts/src/review-evidence.ts","src-server/routes/evidence/task-code-reviews.ts","src-server/services/evidence/task-acceptance.ts","src-server/services/evidence/review-evidence-module.ts","src-server/services/evidence/review-prompt.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Inspected the historical supervision fixture. Pause and Stop remain available for ordinary supervision. The screenshot predates the separate pinned handoff and is evidence of an unconfirmed wake only.","inputs":["src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]},
+
+    {"path":"docs/user/away.md","note":"Inspected the historical supervision fixture. Pause and Stop remain available for ordinary supervision. The screenshot predates the separate pinned handoff and is evidence of an unconfirmed wake only.","inputs":["src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The route changes supply plan reads and private Task history with a sharing recheck. They leave sign-in, step-up, connection, host, notification, storage and unrelated API handlers and their captured workflows alone.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The bounded reader requires a current history grant on the requested Task incarnation and omits members and non-message events. Existing room append, membership, projection and saved document flows are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/away.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Plan editor and its persistence still serve the shared-document walkthrough. The changes position supervision and evidence in Details, align headings and offer Task context in chat. The saved-plan capture remains dated.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only field labels change in the control recipe. Body size and medium weight now use the shared interface font. Button hit areas, Updates actions, history and notes navigation are unchanged.","inputs":["src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/README.md","note":"Only the Task handoff and requirement guides join Use Station. Existing page admission and documentation generation still use the same manifest format.","inputs":["docs/pages/public-docs.json"]},
+
+    {"path":"docs/pages/README.md","note":"Only the Task handoff and requirement guides join Use Station. Existing page admission and documentation generation still use the same manifest format.","inputs":["docs/pages/public-docs.json"]},
+
+    {"path":"docs/guides/documentation.md","note":"Only the Task handoff and requirement guides join Use Station. Existing page admission and documentation generation still use the same manifest format.","inputs":["corpus.json"]},
+
+    {"path":"docs/pages/README.md","note":"Only the Task handoff and requirement guides join Use Station. Existing page admission and documentation generation still use the same manifest format.","inputs":["corpus.json"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Private Task starts and replies can now include bounded quoted messages. The room continuation retains its provider key and publishes the original user text. Ordinary chat, feedback, transport, authentication and delegated routes retain their prior behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/review-evidence-module.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/services/evidence/task-code-review-module.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/routes/evidence/task-code-reviews.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/routes/evidence/task-code-reviews.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/routes/evidence/task-code-reviews.ts"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-server/routes/evidence/task-code-reviews.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["docs/architecture/modules/verification-and-evidence.md"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the new Task-bound check against existing review consumers. The result is a report for the selected lines, excluded from general review receipt reads and aggregates. General finding and gate contracts are unchanged.","inputs":["packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The worker locates a recent window with a cursor. Reads still pass through the original scoped history authorization, page bounds and receipt validation. No schema migration, append or history grant change.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-server/services/projects/task-room-conversation-module.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The private reply journal now pins prepared context and reuses the provider identity. Message only leaves out Task text and room history. The saved Plan stays in its editor, and sharing does not acquire any new authority.","inputs":["src-server/services/projects/task-room-conversation-module.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Work defaults require a current Station, Project, Agent and existing preview. A saved shortcut is applied by explicit choice. No automatic model routing, send, access or change to the draft on preview disablement.","inputs":["src-ui/src/components/chat-start/StartPickerMenus.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Work defaults require a current Station, Project, Agent and existing preview. A saved shortcut is applied by explicit choice. No automatic model routing, send, access or change to the draft on preview disablement.","inputs":["src-ui/src/components/chat-start/StartPickerMenus.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Work defaults require a current Station, Project, Agent and existing preview. A saved shortcut is applied by explicit choice. No automatic model routing, send, access or change to the draft on preview disablement.","inputs":["src-ui/src/hooks/useStartSelection.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Work defaults require a current Station, Project, Agent and existing preview. A saved shortcut is applied by explicit choice. No automatic model routing, send, access or change to the draft on preview disablement.","inputs":["src-ui/src/hooks/useStartSelection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Work defaults require a current Station, Project, Agent and existing preview. A saved shortcut is applied by explicit choice. No automatic model routing, send, access or change to the draft on preview disablement.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/user/appearance.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/lib/font-preferences.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["src-ui/src/lib/font-preferences.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The default interface and code stacks move to the shared font entry, with Station aliases retained. Checked inline preference priority and default reset. Density, text scaling, motion, breakpoints and terminal fonts keep their existing owners.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed Task chat, handoff, requirement and model additions against the existing previews and authorities. No change to preview defaults, shared publication rights, terminal routes, SDK transport or contributor contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/station-routes.md","note":"The manual device check reuses connection health and shows route and time only for an identified active route. A local connection does not establish off-network reachability, change pairing or keep the host awake.","inputs":["src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"The manual device check reuses connection health and shows route and time only for an identified active route. A local connection does not establish off-network reachability, change pairing or keep the host awake.","inputs":["src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The manual device check reuses connection health and shows route and time only for an identified active route. A local connection does not establish off-network reachability, change pairing or keep the host awake.","inputs":["src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"The manual device check reuses connection health and shows route and time only for an identified active route. A local connection does not establish off-network reachability, change pairing or keep the host awake.","inputs":["src-ui/src/views/settings/StationRoutesSection.css"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Home font swap remains extended. The additional Project case requires real Arial as well. Platform skips do not count. Task browser tests are assigned to the existing resource group without changing gate policy.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The handoff inventory distinguishes touch and desktop keyboard coverage. The labelled overflow trigger remains small by default. No change to portal, focus return, dismissal or the shared target floor.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The handoff inventory distinguishes touch and desktop keyboard coverage. The labelled overflow trigger remains small by default. No change to portal, focus return, dismissal or the shared target floor.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The handoff inventory distinguishes touch and desktop keyboard coverage. The labelled overflow trigger remains small by default. No change to portal, focus return, dismissal or the shared target floor.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The handoff inventory distinguishes touch and desktop keyboard coverage. The labelled overflow trigger remains small by default. No change to portal, focus return, dismissal or the shared target floor.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The handoff inventory distinguishes touch and desktop keyboard coverage. The labelled overflow trigger remains small by default. No change to portal, focus return, dismissal or the shared target floor.","inputs":["src-ui/src/components/ActionOverflowMenu.tsx"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The saved Task preview opens through the document icon. The two-page collaboration exercise still depends on the saved Plan and the original Task identity. It provides no live provider or device proof.","inputs":["tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The saved Task preview opens through the document icon. The two-page collaboration exercise still depends on the saved Plan and the original Task identity. It provides no live provider or device proof.","inputs":["tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked active handoff paging, saved plan revision and placement against the supervision decision. The same store still records the hold reason when deciding on a wake, including the one-follow-up limit. No second work store or new routing default.","inputs":["src-server/services/orchestration/project-supervision.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked active handoff paging, saved plan revision and placement against the supervision decision. The same store still records the hold reason when deciding on a wake, including the one-follow-up limit. No second work store or new routing default.","inputs":["src-server/services/orchestration/project-supervision.ts"]},
+
+    {"path":"docs/user/away.md","note":"Checked active handoff paging, saved plan revision and placement against the supervision decision. The same store still records the hold reason when deciding on a wake, including the one-follow-up limit. No second work store or new routing default.","inputs":["src-server/services/orchestration/project-supervision.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified the generated evidence topic against the Details panel and selected-line reviewer report. The shipped topic link and read contract remain intact. The bundle check validated all 151 topics.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

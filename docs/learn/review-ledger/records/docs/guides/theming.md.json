@@ -134,7 +134,21 @@
 
     "src-ui/src/lib/reduced-motion.ts",
 
-    "src-ui/src/lib/expressive-motion.ts"
+    "src-ui/src/lib/expressive-motion.ts",
+
+    "src-ui/src/fonts.css",
+
+    "src-ui/src/components/startup-screen.css",
+
+    "src-ui/src/lib/font-preferences.ts",
+
+    "src-ui/src/styles/control-recipes.css",
+
+    "src-ui/src/components/ChoiceMenu.tsx",
+
+    "src-ui/src/__tests__/type-roles.browser.test.tsx",
+
+    "src-ui/src/__tests__/choice-menu-form.browser.test.tsx"
   ],
 
   "checks": [
