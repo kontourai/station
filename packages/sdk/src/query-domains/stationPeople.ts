@@ -349,7 +349,8 @@ export function useStationPeopleQuery(
       staleTime: 15_000,
       retry: noRetryOnRefusal,
       ...options,
-      keepPreviousData: requestScope ? false : options.keepPreviousData,
+      // Never show one Station's people while another's are loading.
+      keepPreviousData: false,
     },
   );
 }
