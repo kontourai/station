@@ -206,6 +206,10 @@ test.each([320, 390, 1440])(
         await page.getByRole('button', { name: 'No double bookings' }).click();
         await page.getByRole('button', { name: /^Output,/ }).click();
         await page.getByRole('button', { name: /^Calendar ·/ }).click();
+        await page
+          .getByRole('button', { name: /^Output, Calendar ·/, expanded: false })
+          .and(page.locator(':focus'))
+          .waitFor();
         await expectFullText(page.getByText(/^Calendar ·/));
         await capture('verify');
         await page.keyboard.press('Escape');

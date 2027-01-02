@@ -247,7 +247,7 @@ export function TaskCodeReviewPanel({
     try {
       const result = await mutation.mutateAsync(request);
       // A later response must not close a form the person reopened.
-      if (form?.isConnected && result.state === 'completed') {
+      if (form?.isConnected && result?.state === 'completed') {
         if (
           restoreFocus &&
           (document.activeElement === document.body ||

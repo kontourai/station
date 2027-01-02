@@ -174,19 +174,21 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     const head = page.locator('.task-code-review__details code');
     expect(await head.textContent()).toBe(await f.git('rev-parse', 'HEAD'));
     const base = page.getByRole('textbox', { name: 'Base commit' });
-    for (const revision of [head, base]) {
-      expect(
-        await revision.evaluate((el) => getComputedStyle(el).fontFamily),
-      ).toMatch(/^"JetBrains Mono"/);
-    }
     expect(await base.inputValue()).toMatch(/^[a-f0-9]{40}$/);
-    expect(
-      await base.evaluate(
-        (el) =>
-          el.scrollWidth <= el.clientWidth &&
-          el.scrollHeight <= el.clientHeight,
-      ),
-    ).toBe(true);
+    const revisions = await page.evaluate(`(() => {
+      const details = document.querySelector('.task-code-review__details');
+      const base = details.querySelector('textarea');
+      return {
+        head: getComputedStyle(details.querySelector('code')).fontFamily,
+        base: getComputedStyle(base).fontFamily,
+        fits: base.scrollWidth <= base.clientWidth && base.scrollHeight <= base.clientHeight,
+      };
+    })()`);
+    expect(revisions).toEqual({
+      head: expect.stringMatching(/^"JetBrains Mono"/),
+      base: expect.stringMatching(/^"JetBrains Mono"/),
+      fits: true,
+    });
     await checkout.tap();
     const charges = page.getByText(/Charges may apply/);
     const general = page.getByRole('button', { name: 'General code review' });
@@ -248,21 +250,22 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
         true,
       );
     await checkLayouts('acceptance-keyboard-success', async () => {
-      const focus = await choose.evaluate((el) => {
-        const style = getComputedStyle(el);
+      expect(await choose.and(page.locator(':focus-visible')).isVisible()).toBe(
+        true,
+      );
+      const focus = await page.evaluate<{
+        outline: string;
+        width: number;
+        color: string;
+      }>(`(() => {
+        const style = getComputedStyle(document.activeElement);
         return {
-          active: document.activeElement === el,
-          keyboard: el.matches(':focus-visible'),
           outline: style.outlineStyle,
           width: Number.parseFloat(style.outlineWidth),
           color: style.outlineColor,
         };
-      });
-      expect(focus).toMatchObject({
-        active: true,
-        keyboard: true,
-        outline: 'solid',
-      });
+      })()`);
+      expect(focus.outline).toBe('solid');
       expect(focus.width).toBeGreaterThan(0);
       expect(focus.color).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/);
     });
@@ -302,31 +305,27 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
       const reviewer = page.getByRole('button', {
         name: 'Independent reviewer, Reviewer',
       });
-      expect(
-        await reviewer.locator('.choice-menu__value').evaluate((el) => {
-          const text = document.createRange();
-          text.selectNodeContents(el);
-          return text.getClientRects().length;
-        }),
-      ).toBe(1);
-      const actionType = await page
-        .locator('.task-code-review__controls')
-        .evaluate((row) => {
-          const type = (element: Element) => {
-            const style = getComputedStyle(element);
-            return [
-              style.fontFamily,
-              style.fontSize,
-              style.fontWeight,
-              style.lineHeight,
-            ];
-          };
-          return {
-            picker: type(row.querySelector('.choice-menu__value')!),
-            request: type(row.querySelector('.action-row button')!),
-          };
-        });
-      expect(actionType.picker).toEqual(actionType.request);
+      const controls = await page.evaluate<{
+        lines: number;
+        picker: string[];
+        request: string[];
+      }>(`(() => {
+        const row = document.querySelector('.task-code-review__controls');
+        const label = row.querySelector('.choice-menu__value');
+        const text = document.createRange();
+        text.selectNodeContents(label);
+        const type = element => {
+          const style = getComputedStyle(element);
+          return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
+        };
+        return {
+          lines: text.getClientRects().length,
+          picker: type(label),
+          request: type(row.querySelector('.action-row button')),
+        };
+      })()`);
+      expect(controls.lines).toBe(1);
+      expect(controls.picker).toEqual(controls.request);
       const picker = (await reviewer.boundingBox())!;
       const request = (await run.boundingBox())!;
       expect(picker.height).toBeGreaterThanOrEqual(44);

@@ -150,7 +150,7 @@ describe('cold-launch presentation in the browser', () => {
     reduced = false,
     viewport = { width: 1280, height: 720 },
     largeText = false,
-    withAppStyles = largeText,
+    withAppStyles = false,
     dark = false,
     stationReduced = false,
     missingDisplayFont = false,
@@ -257,7 +257,7 @@ describe('cold-launch presentation in the browser', () => {
   test.each([false, true])(
     'the startup message keeps its type when the app styles arrive, large text=%s',
     async (largeText) => {
-      const page = await open({ largeText, withAppStyles: false });
+      const page = await open({ largeText });
       try {
         const message = page.locator('.station-startup__message');
         const type = () =>
@@ -389,6 +389,7 @@ describe('cold-launch presentation in the browser', () => {
         query: `?message=${encodeURIComponent(message)}`,
         viewport: { width, height },
         largeText: true,
+        withAppStyles: true,
       });
       try {
         const canvas = page.locator('.station-startup__canvas');

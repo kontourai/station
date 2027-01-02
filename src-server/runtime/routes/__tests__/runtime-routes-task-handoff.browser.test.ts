@@ -79,10 +79,12 @@ test('Task Details hands off a dispatch and explains why a link alone cannot sta
   );
   try {
     page.setDefaultTimeout(6000);
-    const style = await page.addStyleTag({
+    await page.addStyleTag({
       content: resolveCssImports(resolve('src-ui/src/index.css')),
     });
-    await style.evaluate((el) => document.head.prepend(el));
+    await page.evaluate(
+      "document.head.prepend([...document.querySelectorAll('style')].at(-1))",
+    );
     await loadStationFonts(page);
     const panel = page.getByRole('region', { name: 'Finish while I’m away' });
     const limits = panel.getByRole('button', { name: 'Set limits' });
@@ -120,32 +122,32 @@ test('Task Details hands off a dispatch and explains why a link alone cannot sta
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
         for (const theme of ['light', 'dark']) {
-          await page.evaluate((value) => {
-            document.documentElement.dataset.theme = value;
-          }, theme);
-          await page.evaluate('document.fonts.ready.then(()=>true)');
-          const layout = await panel.evaluate((el) => {
-            const heading = el.querySelector('h4')!;
-            const goal = el.querySelector('.task-away__plan > strong')!;
-            const notice = el.querySelector(':scope > p')!;
-            const button = el.querySelector('button')!;
+          await page.evaluate(
+            `document.documentElement.dataset.theme = '${theme}'`,
+          );
+          const layout = await page.evaluate(`(async () => {
+            await document.fonts.ready;
+            const el = document.querySelector('.task-away');
+            const heading = el.querySelector('h4');
+            const goal = el.querySelector('.task-away__plan > strong');
+            const notice = el.querySelector(':scope > p');
+            const button = el.querySelector('button');
             const edge = heading.getBoundingClientRect().left;
             const family = getComputedStyle(document.body).fontFamily;
             const bodySize = getComputedStyle(el).fontSize;
             return {
               fits: el.scrollWidth <= el.clientWidth,
-              aligned: [goal, notice, button].every(
-                (node) =>
-                  Math.abs(node.getBoundingClientRect().left - edge) < 1,
+              aligned: [goal, notice, button].every(node =>
+                Math.abs(node.getBoundingClientRect().left - edge) < 1
               ),
-              sharedFont: [heading, goal, notice, button].every(
-                (node) => getComputedStyle(node).fontFamily === family,
+              sharedFont: [heading, goal, notice, button].every(node =>
+                getComputedStyle(node).fontFamily === family
               ),
-              bodySize: [goal, notice].every(
-                (node) => getComputedStyle(node).fontSize === bodySize,
+              bodySize: [goal, notice].every(node =>
+                getComputedStyle(node).fontSize === bodySize
               ),
             };
-          });
+          })()`);
           expect(layout).toEqual({
             fits: true,
             aligned: true,

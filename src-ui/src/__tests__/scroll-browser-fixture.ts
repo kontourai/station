@@ -148,21 +148,14 @@ export async function serveStationFonts(page: Page) {
 
 /** Call after installing the CSS. Waiting for fonts.ready alone accepts fallback text. */
 export async function loadStationFonts(page: Page) {
-  await page.evaluate(async () => {
-    for (const [family, size] of [
-      ['DM Sans', '400 13px'],
-      ['JetBrains Mono', '400 13px'],
-    ] as const) {
-      const faces = await document.fonts.load(`${size} "${family}"`, 'Task');
-      if (
-        !faces.some(
-          (face) =>
-            face.status === 'loaded' &&
-            face.family.replaceAll('"', '') === family,
-        )
-      )
-        throw new Error(`Missing Station font: ${family}`);
+  // Server tests share this fixture. Only the page has a DOM.
+  await page.evaluate(`(async () => {
+    for (const family of ['DM Sans', 'JetBrains Mono']) {
+      const faces = await document.fonts.load('400 13px "' + family + '"', 'Task');
+      if (!faces.some(face =>
+        face.status === 'loaded' && face.family.replaceAll('"', '') === family
+      )) throw new Error('Missing Station font: ' + family);
     }
     await document.fonts.ready;
-  });
+  })()`);
 }
