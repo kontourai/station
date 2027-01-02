@@ -34,10 +34,11 @@ Two jobs are exceptions, because a provider bills their minutes at several times
 the Linux rate. The Windows check runs on the provider only in the merge queue.
 The iOS build of a commit that already landed on `main` runs on GitHub.
 
-PR checks normally share three static-check slots and five test-shard slots,
-sized for GitHub's pool. Trains (`train/…` branches) share two and eight of
-their own. With `depot` or `blacksmith` each PR run gets its own,
-so PRs do not wait for each other and use more paid minutes at once.
+On GitHub's runners, ordinary PRs and trains (`train/…` branches) share ten
+test-shard slots. Ordinary PRs share three static-check slots and trains
+share two separate ones. With `depot` or `blacksmith` each PR run gets its
+own slots. Each PR runs at most four test shards concurrently on any provider.
+The release bot shares one slot across its shards and static checks.
 
 To go back to GitHub's runners, which are free for this public repository:
 

@@ -1411,8 +1411,8 @@ With `when-armed`, an unarmed push without `full-checks` is zero-compute:
 skip. Only lightweight PR admission, PR title policy, and Secret Scan run; the
 `fast-checks` aggregate records the deferral without checkout or Node setup,
 and `Source verification policy` stays pending. Arming runs the slim Linux PR
-inner loop: `fast-checks-plan`, affected-test shards (capped at six shards on
-slim PRs, with Chromium restored only on slices whose tests use Playwright),
+inner loop with `fast-checks-plan`, affected-test shards (up to four running
+at once, with Chromium restored only on slices whose tests use Playwright),
 and `fast-checks-statics` (lint, typechecks, Veritas readiness, `git diff
 --check`, and workspace smoke, with no Chromium). Slow outer-loop checks —
 `fast-checks-journeys`, `Repository source scans`, `UI entry bundle delta`, and
@@ -4854,9 +4854,10 @@ runners for two to three minutes of tests each behind ~two minutes of setup. Wit
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
 runner. On full runs the aggregate independently validates that the exact-head
 plan is empty and requires successful plan and statics jobs. It never
-fabricates an execution receipt. Without that compatibility opt-in, empty plans retain the old shard path. The planner knows
-file count, not test duration; the repository keeps no per-file durations.
-This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
+fabricates an execution receipt. Without that compatibility opt-in, empty plans retain the old shard path.
+File counts determine the number of slices. Measured process-heavy durations
+guide placement within those slices. The file-count threshold was first
+justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
 saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 70–100 files took 4.4–9 minutes, inside the merge-group statics job's
@@ -4899,14 +4900,19 @@ the verdict. The existing twenty-minute budget still applies to the shard.
 
 A run can execute up to four shards concurrently on `pull_request_target`
 (`max-parallel: 4`) and up to ten on `merge_group`, `push`, and
-`workflow_dispatch` (`max-parallel: 10`). Ordinary slim PR runs also cap
-affected-test sharding at six slices (`STATION_FAST_CHECKS_MAX_SHARDS=6`),
-while `full-checks`, `merge_group`, `push`, and `workflow_dispatch` keep the
-adaptive cap of up to sixteen slices. `fast-checks-shard.mjs slice` also
+`workflow_dispatch` (`max-parallel: 10`). All use the same adaptive plan of
+up to sixteen slices. On [#6913](https://github.com/kontourai/station/actions/runs/53306483314/job/165090732589),
+the former six-slice PR cap put 596 files, including 45 process-heavy files,
+on a shard that exhausted its test budget. The same 3,578-file selection
+now yields nine slices of at most 398 files and 30 process-heavy files.
+Extra slices wait for a runner and each incurs its own setup cost.
+An older base workflow that sets `STATION_FAST_CHECKS_MAX_SHARDS` still
+imposes that ceiling. `fast-checks-shard.mjs slice` also
 emits `requires-chromium=true|false` by checking whether any file in that
 slice (or its relative test helpers) needs Playwright/Chromium; shard legs
 with `requires-chromium=false` skip Chromium cache restore and installation.
-With enough runners, ten legs fit in one wave and sixteen in two. The
+With enough runners, sixteen slices take at least four waves on a PR and
+two on a merge group. The
 [shared slots](releasing.md) can delay PRs. Coordinate manual starts with
 the CI owner. Run one full-width train at a time and queue nothing behind
 it. When a merge queue run is imminent or active, defer pushes and PR arming

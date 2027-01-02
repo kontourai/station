@@ -323,9 +323,8 @@ jobs:
           # retain its fixed four-way split; older planners ignore this opt-in.
           STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true'
           STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS: 'true'
-          # Bound PR inner-loop fanout on the shared free pool; merge groups,
-          # main pushes, dispatch and full-checks keep the full 16-shard cap.
-          STATION_FAST_CHECKS_MAX_SHARDS: ${{ github.event_name == 'pull_request_target' && needs.pr-admission.outputs.full-checks != 'true' && '6' || '' }}
+          # Bound PR concurrency with max-parallel below. Capping the plan
+          # at six defeated both density limits on large changes (#6913).
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           # Parity with the lane step's env (review F1). #5884: 2, as in
           # fast-checks-statics (see the comment on its "Run fast CI lane" step).
@@ -377,8 +376,8 @@ jobs:
       # On a paid provider (STATION_CI_RUNNERS) each run has its own group and
       # waits for no other pull request. The slots below are for GitHub's pool.
       # Each PR, including a train, rotates through five names by PR number.
-      # Legs 6-10 and 16 use a second set. Thus 1-10 can run together,
-      # 11-16 reuse 1-6, and two trains share ten places in GitHub's pool.
+      # Legs 6-10 and 16 use a second set. Legs 11-16 reuse slots 1-6.
+      # Trains share ten slots, with at most four active shards per PR.
       # The release bot keeps one place. Merge groups keep separate capacity.
       group: >-
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&

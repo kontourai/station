@@ -150,10 +150,10 @@ source drift. See [documentation maintenance](../docs/guides/documentation-revie
 None of these mechanisms proves the semantics
 of a prose claim or covers source dependencies absent from the ledger.
 
-Hosted `fast-checks` aggregates an affected-test plan, zero to six planned
-shards on slim PR runs (up to sixteen on `full-checks`, `merge_group`, `push`,
-and `workflow_dispatch`), and `fast-checks-statics`. When the outer-loop bundle
-delta job runs (`full-checks`, `merge_group`, or `push: main`), it also rejects
+Hosted `fast-checks` aggregates an affected-test plan, zero to sixteen planned
+shards and `fast-checks-statics`. Each PR runs at most four shards at a time.
+When the outer-loop bundle delta job runs (`full-checks`, `merge_group`,
+or `push: main`), it also rejects
 confirmed cold Home growth without owner approval, using the existing UI
 builds. The statics job runs `ci:fast` with the explicit statics
 scope and includes its Veritas readiness call. The required documentation

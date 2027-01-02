@@ -1,0 +1,89 @@
+{
+  "revision": "24621683f847609eef0c37bea3d7291e08ea7af5",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Replayed the #6913 selection through the planner twice. All 3,578 files retained their group in nine deterministic slices, up to 398 files and 30 process-heavy files each. Checked the older explicit cap and fixed split. Hosted time on this partition remains unmeasured.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Verified that affected tests use up to sixteen jobs, four at once on PRs and ten elsewhere. Chromium selection and separate static checks remain unchanged.","inputs":["docs/guides/development.md",".github/workflows/ci.yml","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":".veritas/README.md","note":"Traced plan, aggregate and statics. The PR matrix can now reach sixteen shards with four running at once. Veritas evidence and authority requirements are unchanged.","inputs":[".veritas/README.md",".github/workflows/ci.yml","scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Compared provider and train routing with the workflow concurrency groups and job graph tests. Ordinary PRs and trains share ten GitHub shard slots. Checked separate statics slots, paid groups and release bot serialization. No provider changed.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml"]},
+
+    {"path":".veritas/README.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the planner environment and matrix against the cited CI contracts. Removing the slim six-slice ceiling restores the existing density rules while retaining the four-way PR concurrency limit, admission, runner routing, statics and receipt requirements. No change to product or release checks.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":".veritas/README.md","note":"Confirmed that only unit tests imported the removed PR constant. The adaptive limits, explicit cap validation, slice partition and receipt checks remain intact. Replayed all five groups of the 3,578-file plan from #6913.","inputs":["scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Confirmed that only unit tests imported the removed PR constant. The adaptive limits, explicit cap validation, slice partition and receipt checks remain intact. Replayed all five groups of the 3,578-file plan from #6913.","inputs":["scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Confirmed that only unit tests imported the removed PR constant. The adaptive limits, explicit cap validation, slice partition and receipt checks remain intact. Replayed all five groups of the 3,578-file plan from #6913.","inputs":["scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Confirmed that only unit tests imported the removed PR constant. The adaptive limits, explicit cap validation, slice partition and receipt checks remain intact. Replayed all five groups of the 3,578-file plan from #6913.","inputs":["scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Confirmed that only unit tests imported the removed PR constant. The adaptive limits, explicit cap validation, slice partition and receipt checks remain intact. Replayed all five groups of the 3,578-file plan from #6913.","inputs":["scripts/lib/fast-checks-shards.mjs"]},
+
+    {"path":".veritas/README.md","note":"Ran the actual planner with workflow settings through the simulated slim PR matrix. Restoring the prior workflow made the nine- and seven-slice cases fail at six. The small-plan control passed. No change to browser provisioning or verdict policy.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Ran the actual planner with workflow settings through the simulated slim PR matrix. Restoring the prior workflow made the nine- and seven-slice cases fail at six. The small-plan control passed. No change to browser provisioning or verdict policy.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Ran the actual planner with workflow settings through the simulated slim PR matrix. Restoring the prior workflow made the nine- and seven-slice cases fail at six. The small-plan control passed. No change to browser provisioning or verdict policy.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Ran the actual planner with workflow settings through the simulated slim PR matrix. Restoring the prior workflow made the nine- and seven-slice cases fail at six. The small-plan control passed. No change to browser provisioning or verdict policy.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Ran the actual planner with workflow settings through the simulated slim PR matrix. Restoring the prior workflow made the nine- and seven-slice cases fail at six. The small-plan control passed. No change to browser provisioning or verdict policy.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the hosted CI summary against the workflow. Sixteen planned slices and four concurrent PR shards leave local verification, architecture, runtime and package guidance unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Reviewed the hosted CI summary against the workflow. Sixteen planned slices and four concurrent PR shards leave local verification, architecture, runtime and package guidance unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Reviewed the hosted CI summary against the workflow. Sixteen planned slices and four concurrent PR shards leave local verification, architecture, runtime and package guidance unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the hosted CI summary against the workflow. Sixteen planned slices and four concurrent PR shards leave local verification, architecture, runtime and package guidance unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Reviewed the hosted CI summary against the workflow. Sixteen planned slices and four concurrent PR shards leave local verification, architecture, runtime and package guidance unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the hosted CI summary against the workflow. Sixteen planned slices and four concurrent PR shards leave local verification, architecture, runtime and package guidance unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Verified the PR sizing, measured placement, budget and slot descriptions against the CLI, workflow and the #6913 selection. No change to local test commands, release obligations or fixture rules.","inputs":["docs/guides/testing.md"]}
+  ]
+}
