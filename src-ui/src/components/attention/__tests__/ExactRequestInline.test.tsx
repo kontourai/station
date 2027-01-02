@@ -253,7 +253,11 @@ test('a session grant from the "Allow for this session" menu answers the exact r
   });
 });
 
-test('an allow that cannot load the full request says where to answer it, and Deny still works', async () => {
+test('an incomplete request holds Allow, points to chat on failure and still accepts Deny', async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
   const fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'POST')
       return ok(null, {
@@ -264,23 +268,34 @@ test('an allow that cannot load the full request says where to answer it, and De
           commandType: 'respondToRequest',
         },
       });
-    return String(url).endsWith('/content-binding')
-      ? new Response(JSON.stringify({ success: false, error: 'Unavailable' }), {
-          status: 503,
-          headers: { 'Content-Type': 'application/json' },
-        })
-      : ok({ ...open, approvalContentDigest: `sha256-${'a'.repeat(64)}` });
+    if (!String(url).endsWith('/content-binding'))
+      return ok({ ...open, approvalContentDigest: `sha256-${'a'.repeat(64)}` });
+    await pending;
+    return new Response(
+      JSON.stringify({ success: false, error: 'Unavailable' }),
+      {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      },
+    );
   });
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
 
+  const allow = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Approve once' });
+  expect(
+    await screen.findByText('Allow requires the full request.'),
+  ).toBeTruthy();
+  expect(allow().disabled).toBe(true);
+  finish();
   expect(
     await screen.findByText('Open the chat to load the full request.'),
   ).toBeTruthy();
+  expect(allow().disabled).toBe(true);
   expect(
-    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+    screen.getByRole('link', { name: 'Open chat' }).getAttribute('href'),
+  ).toBe('/?chat=a');
   fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
   expect(await screen.findByText(/Denied/)).toBeTruthy();
 });
