@@ -6,6 +6,7 @@ import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ProjectMembershipStore } from '../project-membership-store.js';
+import { ProjectSharedTaskStore } from '../project-shared-task-store.js';
 
 const owner = humanPrincipal('deployment', 'owner-subject', 'Owner');
 const member = humanPrincipal('deployment', 'member-subject', 'Member');
@@ -99,6 +100,44 @@ describe('Project membership and invitation authority', () => {
     expect(
       JSON.stringify(db.prepare('SELECT * FROM project_invitations').all()),
     ).not.toContain(offered.token);
+  });
+
+  test('keeps the repository fixed for past members, live invitations and shared Tasks', () => {
+    const { store, db, expire } = harness();
+    const held = () => store.heldByOthers(scope.localProjectId, owner.id);
+    // The owner alone, with sharing switched on.
+    expect(held()).toBeUndefined();
+    const offered = store.invite(scope, owner, invitation());
+    expect(held()).toBe('people');
+    expect(store.heldByOthers('local-two', owner.id)).toBeUndefined();
+    store.accept(offered.token, member, ['member@example.test']);
+    const { revision } = store.require(scope, member, 'view');
+    store.changeMember(scope, owner, member.id, revision, {
+      role: 'viewer',
+      status: 'revoked',
+    });
+    // Whoever was in it knows the repository it had.
+    expect(held()).toBe('people');
+
+    const other = {
+      ...scope,
+      localProjectId: 'local-two',
+      localProjectSlug: 'two',
+    };
+    store.enable(other, owner);
+    const second = () => store.heldByOthers('local-two', owner.id);
+    store.invite(other, owner, invitation());
+    expect(second()).toBe('people');
+    // An invitation nobody can accept any more.
+    expire();
+    expect(second()).toBeUndefined();
+    new ProjectSharedTaskStore(db).share({
+      scope: other,
+      taskId: 'task',
+      taskCreatedAt: '2026-09-12T12:00:00.000Z',
+      sharedBy: owner.id,
+    });
+    expect(second()).toBe('tasks');
   });
 
   test('current inviter authority, expiration and cancellation are checked again at acceptance', () => {

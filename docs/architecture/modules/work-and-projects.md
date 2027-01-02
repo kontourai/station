@@ -31,13 +31,24 @@ faults, input capture and real checkout resolution through the filesystem owner.
 A portable Project ID names the same Project across local installations; it does not carry a checkout path or permission to run work. The [identity service](../../../src-server/services/projects/project-identity-service.ts) connects that portable record to one local Project under its storage revision.
 
 **Interface.** `ProjectIdentityService` exposes explicit read,
-preparation, attachment, and guarded execution-root replacement operations over the runtime's existing Project,
+preparation, attachment, repository correction and guarded execution-root
+replacement operations over the runtime's existing Project,
 manifest and storage owners. `ProjectPortableIdentity` is the closed public
 identity/reference snapshot; `ProjectIdentityAssociation` names its portable ID
 and the receiver's distinct local ID and slug. Existing Project IDs and history
 are preserved. Changing `executionRoot` compares both the expected portable
 identity and receiver-local Project ID under the current Project revision;
 an exact replay writes nothing, and clearing removes only that selection.
+
+**Repository correction.** The operator can replace the single Git resource
+with another canonical remote read from the existing Project folder. The
+[confined Git reader](../../../src-server/services/projects/git-read-repository.ts)
+checks the checkout again on save. The route supplies the binding, membership,
+shared Task and channel checks. The service repeats those checks and the
+authority check under the Project revision before publishing the manifest.
+The resource ID and an explicit execution root's repository ID move together.
+The folder, relative directory and Git configuration stay in place. See the
+[API reference](../../reference/api.md) for eligibility and conflicts.
 
 **Behavior.** Reads do not backfill. Explicit preparation uses the current
 Project-revision admission and creates only a missing sidecar. Attaching a

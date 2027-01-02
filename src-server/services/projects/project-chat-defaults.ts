@@ -49,7 +49,7 @@ import {
   readProjectRepository,
   repositoryHasHeadCommit,
 } from './git-read-repository.js';
-import { usesJj } from './version-control.js';
+import { jjWorkspace } from './version-control.js';
 
 const logger = createLogger({ name: 'project-chat-defaults' });
 
@@ -81,6 +81,14 @@ async function checkWorktreeBase(
 ): Promise<WorktreeBase> {
   const root = await realpath(folder);
   signal.throwIfAborted();
+  // A workspace may have no .git, or have been initialized since a cached
+  // Git answer. In either case a Git worktree would lose its jj identity.
+  const jj = await jjWorkspace(root);
+  signal.throwIfAborted();
+  if (jj) {
+    worktreeBaseAnswers.delete(root);
+    return 'jj';
+  }
   const cached = worktreeBaseAnswers.get(root);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   worktreeBaseAnswers.delete(root);
@@ -97,17 +105,12 @@ async function checkWorktreeBase(
       signal: readDeadline,
       timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS,
     },
-    async (repo) =>
-      (await usesJj(repo.top))
-        ? ('jj' as const)
-        : repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
+    (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
   )
     .then<WorktreeBase>((result) => {
       if (readDeadline.aborted) return 'unchecked';
       let value: WorktreeBase = 'unchecked';
-      if (result.ok)
-        value =
-          result.value === 'jj' ? 'jj' : result.value ? 'commit' : 'no-commits';
+      if (result.ok) value = result.value ? 'commit' : 'no-commits';
       else if (result.state === 'not-a-repository') value = 'not-git';
       worktreeBaseAnswers.set(root, {
         value,
@@ -125,7 +128,7 @@ async function checkWorktreeBase(
 }
 
 export async function readProjectChatWorktreeBase(
-  project: ProjectConfig,
+  project: Pick<ProjectConfig, 'workingDirectory'>,
 ): Promise<WorktreeBase> {
   const folder = expandTilde(project.workingDirectory?.trim() ?? '');
   if (!folder) return 'unchecked';

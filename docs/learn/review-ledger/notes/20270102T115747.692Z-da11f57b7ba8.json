@@ -1,0 +1,7 @@
+{
+  "revision": "1c11171c7d27fc464e2b241dcb5993142468bd54",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Rechecked the formatted checkout fixture. The only edit since review wraps the real remote reader argument. The same owner and narrowed device requests still exercise GET and both POST bodies, and verify the stored identity.","inputs":["src-server/services/projects/__tests__/project-identity-service.test.ts"]}
+  ]
+}

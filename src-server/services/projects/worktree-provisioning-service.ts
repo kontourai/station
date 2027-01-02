@@ -57,7 +57,7 @@ import {
   requireLiveRepository,
 } from './git-read-repository.js';
 import { copiesFolderOf, makeCopiesFolder } from './project-places.js';
-import { usesJj } from './version-control.js';
+import { jjWorkspace } from './version-control.js';
 import type { NamedFiles } from './worktree-ignored-work.js';
 import {
   parseWorktreeList,
@@ -600,6 +600,20 @@ export class WorktreePreparationError extends Error {
     super(detail ?? TASK_WORKTREE_REFUSALS[refusal.code]);
     this.taskMessage = TASK_WORKTREE_REFUSALS[refusal.code];
   }
+}
+
+async function checkJjWorktree(
+  folder: string,
+  excludeUncommittedSource?: boolean,
+) {
+  const jj = await jjWorkspace(folder);
+  // The second-writer exception needs an actual colocated Git checkout.
+  // It must never create a branch in a parent of a standalone jj workspace.
+  if (jj && !(excludeUncommittedSource && jj.colocated))
+    throw new WorktreePreparationError(
+      { code: 'task-worktree-uses-jj' },
+      'This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
+    );
 }
 
 class TaskPreviousWorktreeError extends WorktreePreparationError {
@@ -1365,6 +1379,7 @@ export class WorktreeProvisioningService {
       branchPrefix:
         request.isolation.policy?.branchPrefix ?? DEFAULT_TASK_BRANCH_PREFIX,
     });
+    await checkJjWorktree(request.repoPath);
     const found = await this.registeredOwnerWorktree(
       request.repoPath,
       ownerKey,
@@ -3100,6 +3115,7 @@ export class WorktreeProvisioningService {
     try {
       request.signal?.throwIfAborted();
       const policy = validateWorktreePolicy(request.isolation.policy);
+      await checkJjWorktree(request.repoPath, request.excludeUncommittedSource);
       const registered = request.adoptUnstartedWorktree
         ? await this.registeredOwnerWorktree(
             request.repoPath,
@@ -3701,11 +3717,7 @@ export class WorktreeProvisioningService {
       // in a jj repository uncommitted, and committing it is not the way out.
       // A copy Station makes to keep two writers apart is still made: its
       // branch reaches jj through git, and refusing would stop the writer.
-      if (!request.excludeUncommittedSource && (await usesJj(repoRoot)))
-        throw new WorktreePreparationError(
-          { code: 'task-worktree-uses-jj' },
-          'This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.',
-        );
+      await checkJjWorktree(repoRoot, request.excludeUncommittedSource);
 
       const status = await this.git.run([...repo, 'status', '--porcelain'], {
         env,

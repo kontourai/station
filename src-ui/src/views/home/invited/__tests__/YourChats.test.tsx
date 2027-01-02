@@ -13,6 +13,7 @@ import type { WorkFacts } from '../../work-facts';
 import { YourChats } from '../YourChats';
 
 const seam = vi.hoisted(() => ({
+  now: Date.now(),
   lanes: {} as Record<string, unknown>,
   facts: new Map() as Map<string, unknown>,
   continueWork: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('../../useHomeWorkLanes', () => ({
     idle: [],
     recentlyFinished: [],
     settled: [],
-    now: Date.now(),
+    now: seam.now,
     ...seam.lanes,
   }),
 }));
@@ -76,7 +77,7 @@ const chat = (
     projectSlug: 'web',
     agentLabel: 'Codex',
     modelLabel: '',
-    updatedAt: Date.now() - minutes * 60_000,
+    updatedAt: seam.now - minutes * 60_000,
     lifecycleLabel: 'Recent',
     orchestrationThreadId: id,
     ...extra,

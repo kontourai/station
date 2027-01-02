@@ -607,6 +607,20 @@ describe('git writes', () => {
     },
   );
 
+  test('both diff readers preserve a standalone jj refusal', async () => {
+    const location = { projectSlug: 'acme', workingDir: API_REPO.root };
+    stubFetch(() =>
+      json(409, { success: false, code: 'uses-jj', error: 'No Git diff' }),
+    );
+    for (const read of [fetchCodingChanges, fetchCodingDiff]) {
+      await expect(read(location, ORIGIN)).rejects.toMatchObject({
+        name: 'StationHttpError',
+        status: 409,
+        code: 'uses-jj',
+      });
+    }
+  });
+
   test('only a reader that can name missing files accepts a partial patch', async () => {
     const location = { projectSlug: 'acme', workingDir: API_REPO.root };
     const fetchMock = stubFetch(() =>

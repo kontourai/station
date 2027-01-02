@@ -23,6 +23,7 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import {
   FileStorageConflictError,
   FileStorageNotFoundError,
+  FileStorageUnavailableError,
   type ProjectFileTransactionFaults,
   ProjectIdentityNotPreparedError,
 } from '../../../domain/project-file-transactions.js';
@@ -31,6 +32,10 @@ import {
   parseProjectPortableIdentity,
 } from '../../../domain/project-identity-record.js';
 import { createProjectIdentityRoutes } from '../../../routes/projects/project-identity-routes.js';
+import {
+  bindRuntimeLocalOperator,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import { execGit } from '../../../utils/git-exec.js';
 import {
   type CheckoutRemoteReader,
@@ -112,6 +117,200 @@ function harness(
 }
 
 describe('portable Project attachment', () => {
+  test('a narrowed device can read identity but cannot discover or change repositories', async () => {
+    const folder = directory();
+    const git = (...args: string[]) => execGit(args, { cwd: folder });
+    await git('init', '-q');
+    await git('remote', 'add', 'origin', 'https://git.example/acme/repo.git');
+    await git('remote', 'add', 'upstream', 'https://git.example/acme/site.git');
+    const { home, projects, service } = harness({
+      reader: readCheckoutRemotes,
+    });
+    const local = await projects.createProject({
+      name: 'Local',
+      slug: 'local',
+      workingDirectory: folder,
+    });
+    const before = await service.read('local');
+    const app = createProjectIdentityRoutes(
+      service,
+      {
+        acquisitions: { get: () => null, projectSource: vi.fn() },
+        bindings: new ProjectBindingsStore(home),
+        current: () => true,
+      },
+      () => true,
+      () => false,
+    );
+    const request = (standing: 'owner-device' | 'narrowed', body?: object) => {
+      const req = new Request(
+        'https://station.test/local/identity' +
+          (body ? '/repositories' : '?repositoryChoices=1'),
+        body && {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+      setRuntimeAuthenticatedRequestPrincipal(req, {
+        kind: 'credential',
+        credential: 'paired',
+        authority: 'device-credential',
+        deviceId: 'paired',
+        deviceKind: 'device',
+        source: 'bearer',
+        standing,
+      });
+      bindRuntimeLocalOperator(req);
+      return app.request(req);
+    };
+    const replaceWith = 'git.example/acme/site';
+    expect(await (await request('owner-device')).json()).toEqual({
+      success: true,
+      data: { ...before, repositoryChoices: [replaceWith] },
+    });
+    expect(await (await request('narrowed')).json()).toEqual({
+      success: true,
+      data: before,
+    });
+    const expected = {
+      expectedLocalProjectId: local.id,
+      expectedIdentity: before.identity,
+    };
+    for (const action of [
+      { replaceWith },
+      { acquisitionId: randomUUID(), useForCode: true },
+    ]) {
+      const response = await request('narrowed', { ...expected, ...action });
+      expect(response.status).toBe(403);
+    }
+    expect(await service.read('local')).toEqual(before);
+  });
+
+  test('a refused checkout is unavailable instead of an empty list of alternatives', async () => {
+    const folder = directory();
+    const git = (...args: string[]) => execGit(args, { cwd: folder });
+    await git('init', '-q');
+    await git('remote', 'add', 'origin', 'https://git.example/acme/repo.git');
+    const { service, projects } = harness({ reader: readCheckoutRemotes });
+    const local = await projects.createProject({
+      name: 'Local',
+      slug: 'local',
+      workingDirectory: folder,
+    });
+    const held = () => false;
+    const before = await service.read('local');
+    const choices = async () =>
+      (await service.repositoryChoices('local', held)).repositoryChoices;
+    expect(await choices()).toEqual([]);
+    await git('remote', 'add', 'upstream', 'https://git.example/acme/site');
+    await git('config', '--local', 'core.excludesfile', 'untrusted-patterns');
+    await expect(choices()).rejects.toThrow(FileStorageUnavailableError);
+    await expect(
+      service.correctRepository(
+        'local',
+        {
+          expectedIdentity: before.identity,
+          expectedLocalProjectId: local.id,
+          replaceWith: 'git.example/acme/site',
+        },
+        held,
+        () => {},
+      ),
+    ).rejects.toThrow(FileStorageUnavailableError);
+    expect(await service.read('local')).toEqual(before);
+    await git('config', '--local', '--unset', 'core.excludesfile');
+    expect(await choices()).toEqual(['git.example/acme/site']);
+  });
+
+  test('corrects only to a current remote and rechecks sharing at publication', async () => {
+    const folder = directory();
+    const git = (...args: string[]) => execGit(args, { cwd: folder });
+    await git('init', '-q');
+    await git('remote', 'add', 'origin', 'https://git.example/acme/repo.git');
+    await git('remote', 'add', 'local', '../mirror');
+    await git(
+      'remote',
+      'add',
+      'private',
+      'https://person:example@git.example/acme/private',
+    );
+    await git('remote', 'add', 'upstream', 'git@git.example:acme/site.git');
+    let shareOnLock = false;
+    let shared = false;
+    const held = () => shared;
+    const { service, projects } = harness({
+      reader: readCheckoutRemotes,
+      faults: {
+        afterLockAcquired: () => {
+          if (shareOnLock) shared = true;
+        },
+      },
+    });
+    const local = await projects.createProject({
+      name: 'Local',
+      slug: 'local',
+      workingDirectory: folder,
+    });
+    const expected = await service.updateExecutionRoot('local', {
+      expectedIdentity: (await service.read('local')).identity,
+      expectedLocalProjectId: local.id,
+      executionRoot: { repoId: 'git.example/acme/repo', path: 'apps/web' },
+    });
+    const replaceWith = 'git.example/acme/site';
+    expect(
+      (await service.repositoryChoices('local', held)).repositoryChoices,
+    ).toEqual([replaceWith]);
+    const intent = {
+      expectedIdentity: expected.identity,
+      expectedLocalProjectId: local.id,
+      replaceWith,
+    };
+    const change = (override: Partial<typeof intent> = {}) =>
+      service.correctRepository(
+        'local',
+        { ...intent, ...override },
+        held,
+        () => {},
+      );
+    await expect(change({ replaceWith: '../mirror' })).rejects.toThrow(
+      FileStorageConflictError,
+    );
+    await expect(change({ expectedLocalProjectId: 'another' })).rejects.toThrow(
+      FileStorageConflictError,
+    );
+    await git('remote', 'remove', 'upstream');
+    await expect(change()).rejects.toThrow(FileStorageConflictError);
+    await git('remote', 'add', 'upstream', 'https://git.example/acme/site');
+    shareOnLock = true;
+    await expect(change()).rejects.toThrow(FileStorageConflictError);
+    expect(shared).toBe(true);
+    expect(await service.read('local')).toEqual(expected);
+    shareOnLock = false;
+    shared = false;
+    const saved = await change();
+    expect(saved).toEqual({
+      ...expected,
+      identity: {
+        ...expected.identity,
+        repos: [
+          {
+            ...expected.identity.repos[0],
+            id: replaceWith,
+            canonicalRemote: replaceWith,
+          },
+        ],
+        executionRoot: { repoId: replaceWith, path: 'apps/web' },
+        updatedAt: expect.any(String),
+      },
+    });
+    expect(await service.read('local')).toEqual(saved);
+    expect((await git('remote', 'get-url', 'origin')).stdout.trim()).toBe(
+      'https://git.example/acme/repo.git',
+    );
+    await expect(change()).rejects.toThrow(FileStorageConflictError);
+  });
+
   test('sets and clears an execution root without requiring a current binding', async () => {
     const { service, manifests } = harness();
     const attached = await service.attach({

@@ -15410,6 +15410,11 @@ export function configureRuntimeRoutes(
           if (!person) throw new Error('The person asking is unknown');
           return projectDeletion.describe(id, person.id);
         },
+        projectRepositoryHeld: (id, request) => {
+          const person = roomRequestPrincipals.get(request);
+          if (!person) throw new Error('The person asking is unknown');
+          return projectDeletion.repositoryTie(id, person.id) !== undefined;
+        },
         countSchedulesIn: async ({ id, slug }) =>
           ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
             (job) => job.projectId !== id && workspaceOfSchedule(job) === slug,

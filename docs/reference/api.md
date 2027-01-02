@@ -937,6 +937,14 @@ else, an Agent included, is refused.
 repositories in it, or inside one, on a computer without Git. It never names
 the folder above. Git is installed as `POST /acp/installation` with the id `git`.
 
+For an existing Project in a standalone Jujutsu workspace, the list includes
+the workspace with `versionControl: 'jj'` and an empty branch. Station does
+not offer a Git install for it. Git status reports `isRepo: false`, and Git
+diff returns `409 uses-jj`. Neither describes a Git checkout above the
+workspace. A closer Git repository inside the workspace still has its own
+status and diff. When Git and jj share a checkout, Git reads remain available.
+Use jj for checkout, commit and push in either kind of jj workspace.
+
 ## GitHub's own tool, fetched by Station
 
 `/api/github-tool` answers and fetches GitHub's `gh` for a computer without it.
@@ -1152,10 +1160,11 @@ between its two files, gets it at the next start.
 `POST /api/projects/:slug/identity/prepare` does the same on request; the app
 sends it once by itself when someone opens the channels of a Project without one.
 
-An identity is written once and for good, so Station doesn't guess it. At a
-start it logs why and leaves the Project as it is. `prepare`, and turning on
-sharing, answer 409 with code `project_setup_unfinished`, write nothing, and
-name what is in the way in `details.obstacle`:
+Station assigns the portable Project ID once. If it cannot establish the
+initial repository at startup, it logs why and leaves the Project as it is.
+In that case, `prepare` and requests to enable sharing return 409 with code
+`project_setup_unfinished`. They write nothing and report the reason in
+`details.obstacle`.
 
 | `obstacle` | What it means | What a person can do |
 | --- | --- | --- |
@@ -1326,13 +1335,35 @@ are preserved; `useForCode: true` explicitly selects the acquired subdirectory
 as the execution root. It does not edit `ProjectConfig.workingDirectory` or
 knowledge settings. An empty resource list requires `useForCode: true`; otherwise
 the operation refuses to introduce an implicit code-work fallback. Changed
-identity/binding yields409. Authority is checked at
+identity or binding returns 409. Authority is checked at
 binding write, immediately before manifest rename and at response release.
 Binding publication precedes manifest publication: an uncertain result may have
 recorded a private binding without declaring the resource yet. Retrying the
 same acquisition and expected identity recovers that intent; a different
 binding requires explicit repair. No setup command or remote credential grant
 is performed.
+
+To correct the recorded repository, open **Checkout and access details** in
+Project settings. For the current operator,
+`GET /api/projects/:slug/identity?repositoryChoices=1` adds
+`repositoryChoices` to the identity view. These are other canonical Git
+addresses from the Project folder's configured remotes. An empty list offers
+no change. Older Stations and ordinary identity readers omit the field.
+If Station cannot verify the checkout, discovery and correction return 503.
+**Check again** reads the current choices without submitting a change.
+
+The operator can send `{expectedIdentity, expectedLocalProjectId, replaceWith}`
+to `POST /api/projects/:slug/identity/repositories`. Use one listed address for
+`replaceWith`. Station checks the folder again and refuses a stale choice,
+Project or identity with 409. Refresh before choosing again. A correction
+keeps the Project ID, folder and starting subdirectory. It changes no files in
+the checkout and does not change Git's fetch or push settings.
+
+This applies to a single Git repository without an explicit checkout binding,
+acquisition record, aliases, default branch or repository-based knowledge
+source. Another account's current or past membership, a pending invitation
+that can still be accepted, a shared Task, another person's channel activity
+or a known Station copy also prevents correction.
 
 Operator-only `GET /api/projects/repository-acquisitions?sourceUrl=...&sourceRef=...&subdirectory=...`
 searches at most 1000 retained operation directories and returns up to 20 ready

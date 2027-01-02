@@ -10,7 +10,7 @@ import {
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { isProjectIdentityNotPrepared } from '@kontourai/station-sdk/project-identity';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ForgeMark, forgeForHost } from '../../components/icons/ForgeMark';
 import { CheckGlyph, ExternalLinkGlyph } from '../../components/icons/Glyph';
@@ -22,6 +22,7 @@ import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { errorText } from '../../utils/errorText';
 import { ProjectRepositoryAccess } from './ProjectRepositoryAccess';
+import { ProjectRepositoryCorrection } from './ProjectRepositoryCorrection';
 
 const CHECKOUT_PROBLEMS: Record<
   Exclude<ResourceResolutionResult['state'], 'bound'>,
@@ -191,6 +192,26 @@ export function ProjectRepositorySources({
                   ? (manifest.executionRoot?.path ?? '.')
                   : undefined
               }
+              correction={
+                !compact &&
+                manifest.repos.length === 1 &&
+                repo.kind === 'git' &&
+                view?.posture === 'backing' && (
+                  <ProjectRepositoryCorrection
+                    key={JSON.stringify([
+                      authority.apiBase,
+                      authority.authorityKey,
+                      projectId,
+                      manifest.id,
+                      manifest.updatedAt,
+                    ])}
+                    slug={slug}
+                    projectId={projectId}
+                    authority={authority}
+                    identity={manifest}
+                  />
+                )
+              }
               onRepair={onRepair}
               compact={compact}
             />
@@ -210,6 +231,7 @@ type CardProps = {
   startingDirectory: string | undefined;
   onRepair?: () => void;
   compact: boolean;
+  correction: ReactNode;
 };
 
 function RepositorySourceCard({
@@ -221,6 +243,7 @@ function RepositorySourceCard({
   startingDirectory,
   onRepair,
   compact,
+  correction,
 }: CardProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const remote = repo.kind === 'git' ? repo.canonicalRemote : undefined;
@@ -302,6 +325,7 @@ function RepositorySourceCard({
               )}
             </dl>
           </section>
+          {detailsOpen && correction}
           {detailsOpen && (
             <ProjectRepositoryAccess
               authority={authority}

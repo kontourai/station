@@ -235,7 +235,7 @@ describe('BranchToolbar', () => {
   });
 
   describe('in a repository that uses jj', () => {
-    const inJj = (changes: string[]) => {
+    const inJj = (changes: string[], status?: GitStatusResult) => {
       state.repos = {
         data: {
           ...SINGLE_REPO,
@@ -249,7 +249,7 @@ describe('BranchToolbar', () => {
         error: null,
       };
       state.statusByRoot = {
-        '/repo': {
+        '/repo': status ?? {
           ...makeStatus('HEAD'),
           versionControl: 'jj',
           changes,
@@ -259,7 +259,7 @@ describe('BranchToolbar', () => {
       render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     };
     const advice =
-      'This repository uses jj. Commit and push with jj, or ask an agent.';
+      'Use jj in Terminal to commit, switch or push, or ask an agent.';
 
     test('"jj" stands where the branch stands, and nothing offers git’s commit, push or branches', () => {
       inJj([' M a.ts']);
@@ -268,6 +268,22 @@ describe('BranchToolbar', () => {
       expect(screen.getByText(advice)).toBeTruthy();
       expect(screen.queryAllByRole('button')).toEqual([]);
       expect(screen.queryAllByRole('textbox')).toEqual([]);
+    });
+
+    test('discovery of jj hides Git actions even with an older Git status', () => {
+      inJj([], makeStatus('main'));
+      expect(screen.getByText('jj')).toBeTruthy();
+      expect(screen.getByText(advice)).toBeTruthy();
+      expect(hookArgs.branches).toEqual([null]);
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
+    test('a standalone workspace needs no Git status to explain its actions', () => {
+      inJj([], { isRepo: false });
+      expect(screen.getByText(advice)).toBeTruthy();
+      expect(screen.queryAllByRole('button')).toEqual([]);
+      expect(screen.queryByRole('textbox')).toBeNull();
     });
 
     test('says nothing about committing when there is nothing to commit', () => {

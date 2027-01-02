@@ -258,8 +258,13 @@ records the admission and its residual risks.
   adopts the running shells. That first shell is opened through
   `POST /api/projects/:slug/terminal-sessions` with `adopt`, which answers
   with the binding's running shell when it has one; opens are serialized, so
-  two clients opening an empty binding at once get one shell. A shell's
-  default name is the `ordinal` the server stored when it opened ("Shell N",
+  two clients opening an empty binding at once get one shell. If the response
+  fails, **Check again** reads the session list before the user decides whether
+  to start a shell. Only the SDK's older-host response opens through the socket.
+  Pending tabs and local labels follow their Station, Project ID and binding.
+  The first matching view imports earlier slug-based browser records once.
+  A shell's default name is the `ordinal` the server stored when it opened
+  ("Shell N",
   never reused while any record of the binding remains), so views agree on it
   and neither closing one nor evicting the oldest ended ones renames another. The Coding layout's lower panel yields to a
   dock region showing `coding:terminal`, and opening it there moves the

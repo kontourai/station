@@ -109,7 +109,13 @@ export function workspacePaneHostReferenceDocuments(
       )
         continue;
       const document = parseWorkspacePaneHostDocument(JSON.parse(raw));
-      if (document) documents.push(document);
+      // Hydration rejects a valid document filed under another host's key.
+      // It cannot keep an orphaned preview alive either.
+      if (
+        document &&
+        key === workspacePaneHostStorageKey(document.scope, document.id)
+      )
+        documents.push(document);
     } catch {
       // Corrupt unrelated host persistence is not reference authority.
     }

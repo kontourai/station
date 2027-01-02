@@ -53,6 +53,7 @@ import {
 import type { TrackChanges } from '../../services/projects/track-changes/track-changes.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
 import {
+  jjWorkspace,
   usesJj,
   versionControlFact,
 } from '../../services/projects/version-control.js';
@@ -325,27 +326,49 @@ async function scanWorkspaceRepos(
           () => '',
         ),
     );
-  const describeRepo = async (root: string, branch: string) => ({
+  const describeRepo = async (
+    root: string,
+    branch: string,
+    known?: { versionControl: 'jj' },
+  ) => ({
     root,
     name: basename(root),
     relativePath: relative(workspace, root).split(sep).join('/') || '.',
     branch,
-    ...(await versionControlFact(root)),
+    ...(known ?? (await versionControlFact(root))),
   });
 
   const roots = await discoverRepos(workspace);
   const workspaceHasMarker = roots.includes(workspace);
+  // A standalone jj workspace may sit under an unrelated Git checkout.
+  // Keep any nested Git repositories selectable, but never name an
+  // unadmitted parent of the Project or of a registered copy.
+  const jj =
+    projectScoped && !workspaceHasMarker
+      ? await jjWorkspace(workspace)
+      : undefined;
+  const standalone =
+    jj && !jj.colocated
+      ? await describeRepo(
+          isWithin(jj.root, projectRoot) ? jj.root : workspace,
+          '',
+          { versionControl: 'jj' },
+        )
+      : undefined;
   // Only an admitted Project read can name the enclosing repository. The
   // same confined reader supplies both its identity and its branch.
   const enclosingRead =
-    projectScoped && !workspaceHasMarker ? await readBranch(workspace) : null;
+    projectScoped && !workspaceHasMarker && !standalone
+      ? await readBranch(workspace)
+      : null;
   const enclosing =
     enclosingRead?.ok && isCanonicalPathWithin(enclosingRead.top, workspace)
       ? await describeRepo(enclosingRead.top, enclosingRead.value)
       : undefined;
 
+  const first = standalone ?? enclosing;
   const repos = await mapWithConcurrency(
-    roots.slice(0, DISCOVER_MAX_ROOTS - (enclosing ? 1 : 0)),
+    roots.slice(0, DISCOVER_MAX_ROOTS - (first ? 1 : 0)),
     ENRICH_CONCURRENCY,
     async (root) => {
       const read = await readBranch(root);
@@ -353,7 +376,7 @@ async function scanWorkspaceRepos(
       return describeRepo(root, read.ok ? read.value : '');
     },
   );
-  if (enclosing) repos.unshift(enclosing);
+  if (first) repos.unshift(first);
   // The New Project form shows what it found in the folder it is about to
   // make a Project: the branch and how many files differ from the last
   // commit. Only the form asks (its folder is the repository root, and there
@@ -368,6 +391,7 @@ async function scanWorkspaceRepos(
   // then its marker further up is enough to offer Git, and stays unnamed.
   const gitMissing =
     projectScoped &&
+    !standalone &&
     (repos.length > 0 || isInsideMarkedFolder(workspace)) &&
     repos.every(({ branch }) => branch === '') &&
     !(await gitIsReady());
@@ -865,6 +889,8 @@ export function createCodingRoutes(
         403,
       );
     if (!existsSync(join(location.target, '.git'))) {
+      if (await usesJj(location.target))
+        return refusalResponse(c, { code: 'uses-jj' });
       return c.json(
         {
           success: false,
@@ -1299,6 +1325,17 @@ export function createCodingRoutes(
         c.req.query('path'),
       );
       if (location instanceof Response) return location;
+      const jj = await jjWorkspace(location.target);
+      if (jj && !jj.colocated)
+        return c.json(
+          {
+            success: false,
+            code: 'uses-jj',
+            error:
+              'This workspace uses jj. Run jj status or jj diff in Terminal to review changes.',
+          },
+          409,
+        );
       // A multi-repo workspace root isn't itself a repo; return an empty diff
       // instead of letting `git diff` fail with "not a git repository".
       return await gitRead(
@@ -1505,6 +1542,8 @@ export function createCodingRoutes(
       const { projectSlug, path, branch, create } = getBody(c);
       const location = await writeLocation(c, projectSlug, path);
       if (location instanceof Response) return location;
+      if (await jjWorkspace(location.target))
+        return refusalResponse(c, { code: 'uses-jj' });
       // #2363: a branch name only. `.` would discard every change, and `-f`
       // or `--orphan=…` would be read as options.
       if (!(await isBranchName(location.target, branch))) {
@@ -1593,11 +1632,6 @@ export function createCodingRoutes(
           env: repository.env,
         };
         const { repoArgs } = repository;
-        if (await usesJj(repository.top))
-          return c.json(
-            { success: false, error: USES_JJ_MESSAGE, code: 'uses-jj' },
-            409,
-          );
         const holder =
           !create &&
           (
@@ -1618,6 +1652,8 @@ export function createCodingRoutes(
             },
             409,
           );
+        if (await jjWorkspace(location.target))
+          return refusalResponse(c, { code: 'uses-jj' });
         await execGit(
           [
             ...repoArgs,

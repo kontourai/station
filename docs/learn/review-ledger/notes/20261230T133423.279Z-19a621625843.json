@@ -1,0 +1,15 @@
+{
+  "revision": "9fd9c8066d999e2b483d2656b0c98c29352b1051",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the 409 uses-jj response from the standalone workspace route through both SDK fetchers, the shared query and Changes. The pane gives Terminal instructions and the toolbar withholds Git actions if discovery or status identifies jj. Colocated Git reads stay available.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference explains a typed refusal for standalone Jujutsu workspaces. The integration guide and package instructions still link to the same reference. No change to deployment, exports or package setup.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference explains a typed refusal for standalone Jujutsu workspaces. The integration guide and package instructions still link to the same reference. No change to deployment, exports or package setup.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only HTTP 409 with uses-jj preserves the typed workspace refusal. The existing partial patch and unrelated error paths are unchanged. The query still shares its read with the changes list.","inputs":["packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked both public SDK entry points with the same standalone workspace response. The fixture verifies status and code without depending on error text.","inputs":["packages/sdk/src/__tests__/git-repos-domain.public.test.tsx"]}
+  ]
+}

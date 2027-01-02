@@ -337,6 +337,19 @@ export function DiffPanel({
     { projectSlug, workingDir },
     apiBase,
   );
+  if (
+    queryError instanceof StationHttpError &&
+    queryError.status === 409 &&
+    queryError.code === 'uses-jj'
+  )
+    return (
+      <div className="diff-panel__body">
+        <p className="diff-panel__note" role="status">
+          To review changes, run <code>jj status</code> or <code>jj diff</code>{' '}
+          in Terminal.
+        </p>
+      </div>
+    );
   // Reading again would meet the same limit, so this offers no Retry.
   const undrawable =
     queryError instanceof StationHttpError &&

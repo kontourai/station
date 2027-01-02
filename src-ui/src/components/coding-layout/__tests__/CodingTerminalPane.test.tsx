@@ -22,8 +22,9 @@ import {
   consumeProjectShellRequest,
   requestProjectShell,
 } from '../terminalShellRequest';
+import type { TerminalTab } from '../types';
 
-const { closeProjectTerminal, connections, server, adopt, scripts } =
+const { closeProjectTerminal, connections, server, adopt, scripts, workspace } =
   vi.hoisted(() => ({
     closeProjectTerminal: vi.fn(),
     /** The Project's package scripts, and the runner's run and restart. */
@@ -36,7 +37,8 @@ const { closeProjectTerminal, connections, server, adopt, scripts } =
      * `POST …/terminal-sessions` with `adopt`: the binding's running shell, or
      * a new one. `supported: false` is a host that predates it.
      */
-    adopt: { supported: true, calls: 0 },
+    adopt: { supported: true, calls: 0, answer: vi.fn() },
+    workspace: { station: 'home', id: undefined as string | null | undefined },
     /** What `useACPConnections` answers: the agent kinds, or not yet. */
     connections: { data: [] as unknown[], isPending: false },
     /**
@@ -66,6 +68,8 @@ const running = (terminalId: string, extra: object = {}) => ({
 vi.mock('@kontourai/station-sdk', () => ({
   openOrAdoptProjectShell: async (_apiBase: string, slug: string) => {
     adopt.calls += 1;
+    const override = adopt.answer();
+    if (override) return override;
     if (!adopt.supported) return null;
     const projectId = `${slug}-id`;
     const shells = server.records.filter(
@@ -125,7 +129,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   },
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useApiBase: () => ({
+    apiBase: 'http://station.test',
+    connectionId: workspace.station,
+  }),
 }));
 vi.mock('../../../hooks/useACPConnections', () => ({
   useACPConnections: () => connections,
@@ -202,7 +209,13 @@ vi.mock('../TerminalPanel', async () => {
   };
 });
 vi.mock('../../../contexts/ProjectsContext', () => ({
-  useProject: (slug: string) => ({ project: { id: `${slug}-id`, name: slug } }),
+  useProject: (slug: string) => ({
+    project:
+      workspace.id === null
+        ? undefined
+        : { id: workspace.id ?? `${slug}-id`, name: slug },
+    isLoading: false,
+  }),
 }));
 /** The open chat's Project, which the panel beside it works for. */
 vi.mock('../../../workspace-panes/useDockProject', () => ({
@@ -236,6 +249,9 @@ beforeEach(() => {
   scripts.restart.mockReset();
   adopt.supported = true;
   adopt.calls = 0;
+  adopt.answer.mockReset();
+  workspace.station = 'home';
+  workspace.id = undefined;
   server.list
     .mockReset()
     .mockImplementation(async (target: { projectId: string }) =>
@@ -260,15 +276,22 @@ beforeEach(() => {
     });
 });
 
-function renderPane(tabs: unknown[]) {
+const scopedTabsKey = (name: string) =>
+  `coding-terminal-tabs:v2:${JSON.stringify(['http://station.test', 'home', `${name}-id`, name, 'project'])}`;
+
+function renderPane(tabs: TerminalTab[]) {
   sessionStorage.setItem(
     'coding-terminal-tabs:v2:project-a',
     JSON.stringify(tabs),
   );
   sessionStorage.setItem(
     'coding-terminal-active-tab:v2:project-a',
-    (tabs[0] as any)?.id ?? '',
+    tabs[0]?.id ?? '',
   );
+  return mountPane();
+}
+
+function mountPane() {
   return renderInPage(
     <CodingTerminalPane
       presentation="pane"
@@ -488,15 +511,16 @@ test('closing the last terminal is remembered: a remount opens no shell, and ope
       workingDir="/workspace"
     />,
   );
-  await act(async () => undefined);
+  const create = await screen.findByRole('button', { name: 'New terminal' });
   expect(screen.queryByRole('tab')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'New terminal' }));
+  expect(adopt.calls).toBe(0);
+  fireEvent.click(create);
   // The binding's second shell, though the first has ended.
   expect(screen.getByRole('tab', { name: 'Shell 2' })).toBeTruthy();
   second.unmount();
   // Opened again by hand: a later remount with nothing running opens one as
   // before.
-  sessionStorage.setItem('coding-terminal-tabs:v2:project-a', '[]');
+  sessionStorage.setItem(scopedTabsKey('project-a'), '[]');
   server.records = [];
   renderInPage(
     <CodingTerminalPane
@@ -523,12 +547,8 @@ test('closing the last terminal is remembered per Project: another Project’s e
   inA.unmount();
   // Project B keeps its own tab list: its panel was never emptied by the
   // reader, so it opens a shell.
-  expect(sessionStorage.getItem('coding-terminal-tabs:v2:project-a')).toBe(
-    '[]',
-  );
-  expect(
-    sessionStorage.getItem('coding-terminal-tabs:v2:project-b'),
-  ).toBeNull();
+  expect(sessionStorage.getItem(scopedTabsKey('project-a'))).toBe('[]');
+  expect(sessionStorage.getItem(scopedTabsKey('project-b'))).toBeNull();
   const inB = renderInPage(
     <CodingTerminalPane
       presentation="pane"
@@ -582,7 +602,7 @@ test('saved pre-socket tabs migrate once: labels kept, history named for import,
   expect(sessionStorage.getItem('coding-terminal-tabs')).toBeNull();
   expect(sessionStorage.getItem('coding-terminal-active-tab')).toBeNull();
   const migrated = JSON.parse(
-    sessionStorage.getItem('coding-terminal-tabs:v2:project-a')!,
+    sessionStorage.getItem(scopedTabsKey('project-a'))!,
   );
   expect(migrated).toEqual([
     {
@@ -638,6 +658,52 @@ test("the server list is the tab source: another device's session appears and a 
     expect(screen.queryByRole('tab', { name: 'Retired shell' })).toBeNull(),
   );
 });
+
+test.each([
+  {
+    tabs: {},
+    presentation: { [SHELL_ONE]: { label: 'Build' }, retired: { label: {} } },
+    label: 'Build',
+  },
+  { tabs: [], presentation: null, label: 'Shell 1' },
+  {
+    tabs: [
+      { id: 'broken', type: 'shell', label: 'Stale', terminalId: null },
+      { id: 'detached', type: 'agent', label: 'Agent', mode: 'chat' },
+    ],
+    presentation: {},
+    label: 'Shell 1',
+  },
+  { tabs: [], presentation: { [SHELL_ONE]: { label: {} } }, label: 'Shell 1' },
+  {
+    tabs: [
+      null,
+      { id: 'kept', type: 'shell', label: 'Logs', terminalId: SHELL_ONE },
+    ],
+    presentation: {},
+    label: 'Logs',
+  },
+])(
+  'restores $label without opening an extra shell after storage damage (case %#)',
+  async ({ tabs, presentation, label }) => {
+    server.records = [running(SHELL_ONE)];
+    sessionStorage.setItem(
+      'coding-terminal-tabs:v2:project-a',
+      JSON.stringify(tabs),
+    );
+    sessionStorage.setItem(
+      'coding-terminal-tab-presentation:v1:project-a',
+      JSON.stringify(presentation),
+    );
+    mountPane();
+
+    await screen.findByRole('tab', { name: label });
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
+    expect(server.attach).toHaveBeenCalledWith(SHELL_ONE);
+    expect(server.open).not.toHaveBeenCalled();
+    expect(adopt.calls).toBe(0);
+  },
+);
 
 test('a second browser with empty storage adopts the running shell and opens none', async () => {
   let answer: (records: unknown[]) => void = () => undefined;
@@ -763,6 +829,81 @@ test('shell names are the stored numbers, so evicting the oldest ended shells re
   );
   fireEvent.click(screen.getByTitle('New terminal'));
   expect(screen.getByRole('tab', { name: 'Shell 5' })).toBeTruthy();
+});
+
+test('an unavailable Project never starts a pending shell', async () => {
+  workspace.id = null;
+  renderPane([{ id: 'pending', type: 'shell', label: 'Pending' }]);
+  expect(await screen.findByText('Project unavailable')).toBeTruthy();
+  expect(server.list).not.toHaveBeenCalled();
+  expect(server.open).not.toHaveBeenCalled();
+  expect(adopt.calls).toBe(0);
+});
+
+test('after a lost open response, check the list before opening another shell', async () => {
+  adopt.answer.mockRejectedValueOnce(new Error('Station is unavailable'));
+  renderPane([]);
+  const again = await screen.findByRole('button', { name: 'Check again' });
+  expect(server.open).not.toHaveBeenCalled();
+  server.records = [running(SHELL_ONE)];
+  fireEvent.click(again);
+  await waitFor(() => expect(server.attach).toHaveBeenCalledWith(SHELL_ONE));
+  expect(server.open).not.toHaveBeenCalled();
+  expect(adopt.calls).toBe(1);
+});
+
+test.each(['Project', 'Station', 'replacement'] as const)(
+  'a pending shell stays behind when the %s changes',
+  async (change) => {
+    server.open.mockImplementation(() => new Promise(() => undefined));
+    const view = renderPane([
+      { id: 'pending', type: 'shell', label: 'First only' },
+    ]);
+    await waitFor(() => expect(server.open).toHaveBeenCalledTimes(1));
+    const slug = change === 'Project' ? 'project-b' : 'project-a';
+    if (change === 'Station') workspace.station = 'other';
+    if (change === 'replacement') workspace.id = 'replacement-id';
+    server.records = [
+      running(SHELL_ONE, {
+        projectId: workspace.id ?? `${slug}-id`,
+        ordinal: 7,
+      }),
+    ];
+    view.rerender(
+      <CodingTerminalPane
+        presentation="pane"
+        projectSlug={slug}
+        workingDir="/workspace"
+      />,
+    );
+    await screen.findByRole('tab', { name: 'Shell 7' });
+    expect(screen.queryByRole('tab', { name: 'First only' })).toBeNull();
+    expect(server.open).toHaveBeenCalledTimes(1);
+    expect(server.attach).toHaveBeenCalledWith(SHELL_ONE);
+  },
+);
+
+test('a late older-host response cannot open a shell after switching Projects', async () => {
+  let finish!: (value: null) => void;
+  adopt.answer.mockReturnValueOnce(
+    new Promise<null>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const view = renderPane([]);
+  await waitFor(() => expect(adopt.calls).toBe(1));
+  server.records = [running(SHELL_ONE, { projectId: 'project-b-id' })];
+  view.rerender(
+    <CodingTerminalPane
+      presentation="pane"
+      projectSlug="project-b"
+      workingDir="/workspace-b"
+    />,
+  );
+  await screen.findByRole('tab', { name: 'Shell 1' });
+  await act(async () => finish(null));
+  expect(screen.getAllByRole('tab')).toHaveLength(1);
+  expect(server.open).not.toHaveBeenCalled();
 });
 
 test('a host without the open-or-adopt answer opens the empty binding through the socket', async () => {

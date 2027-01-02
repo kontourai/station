@@ -13,7 +13,7 @@ import {
 } from '../../domain/project-file-transactions.js';
 import { ProjectIdentityValidationError } from '../../domain/project-identity-record.js';
 import { InvalidPathSegmentError } from '../../knowledge-index/path-safety.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   type ProjectIdentityService,
   ProjectSetupUnfinishedError,
@@ -33,6 +33,18 @@ const attachSchema = z
     identity: z.unknown(),
   })
   .strict();
+const repositoryRequest = z.object({
+  expectedIdentity: z.record(z.string(), z.unknown()),
+  expectedLocalProjectId: z.string().min(1),
+});
+const repositoryMutationSchema = z.union([
+  repositoryRequest
+    .extend({ acquisitionId: z.string().uuid(), useForCode: z.boolean() })
+    .strict(),
+  repositoryRequest
+    .extend({ replaceWith: z.string().min(1).max(4096) })
+    .strict(),
+]);
 const executionRootMutationSchema = z
   .object({
     expectedIdentity: z.record(z.string(), z.unknown()),
@@ -52,6 +64,11 @@ export function createProjectIdentityRoutes(
     'assertCurrent'
   > & { current: (request: Request) => boolean },
   mutationCurrent?: (request: Request, choosingDirectory: boolean) => boolean,
+  repositoryHeld?: (
+    request: Request,
+    localId: string,
+    portableId: string,
+  ) => boolean,
 ) {
   const app = new Hono();
   async function run(
@@ -100,7 +117,7 @@ export function createProjectIdentityRoutes(
           {
             success: false,
             error:
-              'Project state changed or conflicts with this attachment. Inspect the current Project before retrying.',
+              'Project state changed or conflicts with this request. Inspect the current Project before retrying.',
             code: error.code,
           },
           409,
@@ -156,20 +173,18 @@ export function createProjectIdentityRoutes(
       );
     }
   }
+  const canCorrect = (request: Request) =>
+    !!repositoryHeld &&
+    !!repositoryAttachment &&
+    isOperatorActingInPerson(request) &&
+    !request.signal.aborted &&
+    repositoryAttachment.current(request) &&
+    mutationCurrent?.(request, false) === true;
   app.post(
     '/:slug/identity/repositories',
-    validate(
-      z
-        .object({
-          expectedIdentity: z.record(z.string(), z.unknown()),
-          expectedLocalProjectId: z.string().min(1),
-          acquisitionId: z.string().uuid(),
-          useForCode: z.boolean(),
-        })
-        .strict(),
-    ),
+    validate(repositoryMutationSchema),
     async (c) => {
-      if (!isOperatorInPersonNotAgent(c.req.raw))
+      if (!isOperatorActingInPerson(c.req.raw))
         return c.json(
           {
             success: false,
@@ -186,10 +201,13 @@ export function createProjectIdentityRoutes(
           },
           501,
         );
+      const input: z.infer<typeof repositoryMutationSchema> = getBody(c);
       const current = () =>
-        isOperatorInPersonNotAgent(c.req.raw) &&
-        repositoryAttachment?.current(c.req.raw) === true &&
-        !c.req.raw.signal.aborted;
+        'replaceWith' in input
+          ? canCorrect(c.req.raw)
+          : isOperatorActingInPerson(c.req.raw) &&
+            repositoryAttachment?.current(c.req.raw) === true &&
+            !c.req.raw.signal.aborted;
       if (!current())
         return c.json(
           {
@@ -199,15 +217,23 @@ export function createProjectIdentityRoutes(
           },
           403,
         );
+      const assertCurrent = () => {
+        if (!current())
+          throw new FileStorageConflictError('Repository authority ended.');
+      };
       const response = await run(c, (owner) =>
-        owner.attachRepository(param(c, 'slug'), getBody(c), {
-          acquisitions: repositoryAttachment!.acquisitions,
-          bindings: repositoryAttachment!.bindings,
-          assertCurrent: () => {
-            if (!current())
-              throw new Error('Repository attachment authority ended.');
-          },
-        }),
+        'replaceWith' in input
+          ? owner.correctRepository(
+              param(c, 'slug'),
+              input,
+              repositoryHeld!.bind(null, c.req.raw),
+              assertCurrent,
+            )
+          : owner.attachRepository(param(c, 'slug'), input, {
+              acquisitions: repositoryAttachment.acquisitions,
+              bindings: repositoryAttachment.bindings,
+              assertCurrent,
+            }),
       );
       if (!current())
         return c.json(
@@ -217,9 +243,15 @@ export function createProjectIdentityRoutes(
       return guardProjectResponse(response, async () => current());
     },
   );
-  app.get('/:slug/identity', (c) =>
-    run(c, (owner) => owner.read(param(c, 'slug'))),
-  );
+  app.get('/:slug/identity', async (c) => {
+    const slug = param(c, 'slug');
+    if (c.req.query('repositoryChoices') !== '1' || !canCorrect(c.req.raw))
+      return run(c, (owner) => owner.read(slug));
+    const response = await run(c, (owner) =>
+      owner.repositoryChoices(slug, repositoryHeld!.bind(null, c.req.raw)),
+    );
+    return guardProjectResponse(response, async () => canCorrect(c.req.raw));
+  });
   app.post('/:slug/identity/prepare', (c) =>
     run(c, (owner) => owner.prepare(param(c, 'slug'))),
   );

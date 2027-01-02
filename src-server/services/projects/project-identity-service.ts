@@ -1,6 +1,8 @@
 import { statSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import {
   isLocalCloneSource,
@@ -13,6 +15,7 @@ import {
   selectPrimaryResource,
 } from '@kontourai/station-contracts/project-identity';
 import type { ProjectSetupObstacle } from '@kontourai/station-contracts/project-setup';
+import { NO_GLOBAL_GIT_CONFIG_ENV } from '@kontourai/station-shared/git-no-global-config';
 import {
   FileStorageAlreadyExistsError,
   FileStorageConflictError,
@@ -30,7 +33,11 @@ import {
 } from '../../domain/storage-adapter.js';
 import { expandTilde } from '../../utils/paths.js';
 import type { CheckoutRemoteReader } from './checkout-remote-reader.js';
-import type { ProjectBindingsStore } from './project-binding-store.js';
+import { readProjectRepository } from './git-read-repository.js';
+import {
+  canonicalizeCheckoutRemotes,
+  type ProjectBindingsStore,
+} from './project-binding-store.js';
 import { compareProjectGitRemotes } from './project-git-remote-comparison.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
 import { type ProjectService } from './project-service.js';
@@ -48,6 +55,27 @@ export class ProjectSetupUnfinishedError extends Error {
     super(reason);
     this.name = 'ProjectSetupUnfinishedError';
   }
+}
+
+type RepositoryHeld = (localProjectId: string, portableId: string) => boolean;
+
+function correctableRepository(
+  project: ProjectConfig,
+  identity: ProjectPortableIdentity,
+  held: RepositoryHeld,
+) {
+  const [repo] = identity.repos;
+  if (
+    identity.repos.length !== 1 ||
+    repo.kind !== 'git' ||
+    repo.aliases?.length ||
+    repo.defaultBranch ||
+    project.repositorySource ||
+    project.knowledgeNamespaces?.some(({ repoRoot }) => repoRoot) ||
+    held(project.id, identity.id)
+  )
+    return undefined;
+  return repo;
 }
 
 /** Explicit local attachment. This service grants no remote or member authority. */
@@ -141,6 +169,119 @@ export class ProjectIdentityService {
         throw readError;
       }
     }
+  }
+
+  // Only the current folder's own judged Git snapshot. A caller never supplies
+  // a path, raw remote URL, program or credentials.
+  private async alternatives(
+    project: ProjectConfig,
+    current: string,
+  ): Promise<string[]> {
+    const folder =
+      project.workingDirectory && expandTilde(project.workingDirectory);
+    if (!folder || !isAbsolute(folder)) return [];
+    const root = await realpath(folder);
+    const env = { ...NO_GLOBAL_GIT_CONFIG_ENV };
+    const result = await readProjectRepository(
+      root,
+      root,
+      { index: false, env },
+      ({ top, repoArgs }) => this.readRemotes(top, { gitArgs: repoArgs, env }),
+    );
+    if (!result.ok && result.state === 'not-a-repository') return [];
+    if (!result.ok || !result.value.ok)
+      throw new FileStorageUnavailableError(
+        'The checkout repository could not be verified.',
+      );
+    const aliases = this.hostAliases();
+    const choices = new Set<string>();
+    for (const { url } of result.value.remotes) {
+      // Ignore local paths, credentials and ambiguous remote helpers.
+      if (
+        !/^(?:(?:https?|git):\/\/[^@/]+\/|ssh:\/\/(?:git@)?[^@/]+\/|git@[^@/:]+:)/i.test(
+          url,
+        ) ||
+        /[?#\s\\]/.test(url)
+      )
+        continue;
+      const [address] = canonicalizeCheckoutRemotes([url], aliases);
+      if (
+        address &&
+        address.length <= 4096 &&
+        address !== current &&
+        normalizeGitOrigin(address) === address &&
+        compareProjectGitRemotes([url], aliases, [address]).outcome ===
+          'matched'
+      )
+        choices.add(address);
+    }
+    return [...choices];
+  }
+
+  async repositoryChoices(slug: string, held: RepositoryHeld) {
+    return this.withProject(slug, async (project) => {
+      const view = this.view(project);
+      const repo = correctableRepository(project, view.identity, held);
+      return {
+        ...view,
+        repositoryChoices: repo
+          ? await this.alternatives(project, repo.id)
+          : [],
+      };
+    });
+  }
+
+  async correctRepository(
+    slug: string,
+    input: {
+      expectedIdentity: unknown;
+      expectedLocalProjectId: string;
+      replaceWith: string;
+    },
+    held: RepositoryHeld,
+    assertCurrent: () => void,
+  ): Promise<ProjectIdentityView> {
+    assertCurrent();
+    const expected = parseProjectPortableIdentity(input.expectedIdentity);
+    const revision = this.storage.projectRevision(slug);
+    const project = revision.value;
+    const record = this.manifests.readRecord(slug);
+    if (!revision.replaceManifest)
+      throw new FileStorageUnavailableError(
+        'Atomic Project update unavailable.',
+      );
+    if (
+      !record ||
+      project.id !== input.expectedLocalProjectId ||
+      !isDeepStrictEqual(parseProjectPortableIdentity(record), expected)
+    )
+      throw new FileStorageConflictError(
+        'The Project changed before correction.',
+      );
+    const check = () => {
+      assertCurrent();
+      const repo = correctableRepository(project, expected, held);
+      if (!repo)
+        throw new FileStorageConflictError('The Project repository is in use.');
+      return repo;
+    };
+    const repo = check();
+    const id = input.replaceWith;
+    if (!(await this.alternatives(project, repo.id)).includes(id))
+      throw new FileStorageConflictError(
+        'The selected remote is no longer available.',
+      );
+    const next = parseProjectPortableIdentity({
+      ...expected,
+      repos: [{ ...repo, id, canonicalRemote: id }],
+      ...(expected.executionRoot && {
+        executionRoot: { ...expected.executionRoot, repoId: id },
+      }),
+      updatedAt: this.now().toISOString(),
+    });
+    // Recheck ownership and dependencies under the manifest publication lock.
+    await revision.replaceManifest(record, next, check);
+    return identityView(project, next);
   }
 
   async attachRepository(

@@ -2,16 +2,19 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
+import { execFileChildWorkload } from '@kontourai/station-shared/child-workload';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
+import { readProjectChatWorktreeBase } from '../../../services/projects/project-chat-defaults.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import { createCodingRoutes } from '../coding.js';
 import { withShownFiles } from './fixtures/shown-commit.js';
@@ -226,6 +229,143 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     expect(git(repo, 'rev-parse', 'HEAD')).toBe(before);
     expect(git(repo, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD');
     expect(git(repo, 'branch', '--list', 'new')).toBe('');
+  });
+
+  test('a standalone jj workspace never reads or switches an enclosing Git branch', async () => {
+    const jj = join(repo, 'separate');
+    const src = join(jj, 'src');
+    mkdirSync(join(jj, '.jj'), { recursive: true });
+    mkdirSync(src);
+    const at = { projectSlug: 'acme', path: src };
+    const query = new URLSearchParams(at);
+    const list = await app.request(`/repos?${query}`);
+    expect(await list.json()).toMatchObject({
+      success: true,
+      data: {
+        repos: [{ root: realpathSync(jj), versionControl: 'jj', branch: '' }],
+      },
+    });
+    const status = await app.request(`/git/status?${query}`);
+    expect(await status.json()).toEqual({
+      success: true,
+      data: { isRepo: false },
+    });
+    const diff = await app.request(`/git/diff?${query}`);
+    expect(diff.status).toBe(409);
+    expect(await diff.json()).toMatchObject({ code: 'uses-jj' });
+    const nested = join(jj, 'library');
+    mkdirSync(nested);
+    git(nested, 'init', '-b', 'main');
+    const mixed = await app.request(
+      `/repos?projectSlug=acme&path=${encodeURIComponent(jj)}`,
+    );
+    expect(await mixed.json()).toMatchObject({
+      data: {
+        repos: [
+          { root: realpathSync(jj), versionControl: 'jj' },
+          { root: realpathSync(nested), relativePath: 'library' },
+        ],
+      },
+    });
+    const before = git(repo, 'show-ref');
+    for (const [route, body] of [
+      ['/git/checkout', { ...at, branch: 'wrong', create: true }],
+      ['/git/commit', { ...at, message: 'wrong' }],
+      ['/git/push', at],
+    ] as const)
+      expect(await post(route, body)).toMatchObject({
+        status: 409,
+        json: { code: 'uses-jj' },
+      });
+    expect(git(repo, 'show-ref')).toBe(before);
+    expect(git(repo, 'branch', '--show-current')).toBe('main');
+  });
+
+  test('an installed jj creates a standalone workspace that Station leaves unchanged', async ({
+    skip,
+  }) => {
+    const home = makeTempDir('station-jj-home-');
+    const cwd = join(home, 'workspace');
+    mkdirSync(cwd);
+    const jj = (...args: string[]) =>
+      execFileChildWorkload('jj', args, {
+        cwd,
+        timeout: 5000,
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          SystemRoot: process.env.SystemRoot,
+          HOME: home,
+          USERPROFILE: home,
+          LOCALAPPDATA: home,
+          APPDATA: home,
+          TMP: home,
+          TEMP: home,
+          TMPDIR: home,
+          XDG_CONFIG_HOME: home,
+          GIT_CONFIG_NOSYSTEM: '1',
+        },
+      });
+    try {
+      await jj('--version');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+        return skip(
+          'jj is not installed. Native workspace checks did not run.',
+        );
+      throw error;
+    }
+    await jj('git', 'init', '--no-colocate');
+    const operation = async () =>
+      (
+        await jj(
+          '--ignore-working-copy',
+          'op',
+          'log',
+          '--no-graph',
+          '-n',
+          '1',
+          '-T',
+          'id',
+        )
+      ).stdout.trim();
+    const before = await operation();
+    expect(before).toMatch(/^[0-9a-f]+$/);
+    const fixture = repo;
+    try {
+      repo = cwd;
+      expect(await readProjectChatWorktreeBase({ workingDirectory: cwd })).toBe(
+        'jj',
+      );
+      const list = await app.request('/repos?projectSlug=acme');
+      expect(await list.json()).toEqual({
+        success: true,
+        data: {
+          workspace: realpathSync(cwd),
+          workspaceIsRepo: false,
+          repos: [
+            {
+              root: realpathSync(cwd),
+              relativePath: '.',
+              name: 'workspace',
+              branch: '',
+              versionControl: 'jj',
+            },
+          ],
+        },
+      });
+      expect(
+        await post('/git/checkout', {
+          projectSlug: 'acme',
+          path: cwd,
+          branch: 'wrong',
+          create: true,
+        }),
+      ).toMatchObject({ status: 409, json: { code: 'uses-jj' } });
+      expect(await operation()).toBe(before);
+    } finally {
+      repo = fixture;
+    }
   });
 
   test('a git repository inside a jj one stays git’s own', async () => {

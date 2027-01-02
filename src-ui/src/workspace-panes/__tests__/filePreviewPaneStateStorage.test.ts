@@ -14,6 +14,7 @@ import {
   registerLiveWorkspacePaneHostDocument,
   removeWorkspacePaneHost,
   unregisterLiveWorkspacePaneHostDocument,
+  workspacePaneHostStorageKey,
 } from '../workspacePaneHostStorage';
 
 function storage() {
@@ -30,7 +31,7 @@ function storage() {
   };
 }
 
-function preview(index: number, projectSlug = 'demo') {
+function preview(index: number, projectSlug = 'demo', projectId = projectSlug) {
   const state = {
     version: '1.0' as const,
     projectSlug,
@@ -41,7 +42,7 @@ function preview(index: number, projectSlug = 'demo') {
     state,
     instance: createFilePreviewPaneInstance(
       state,
-      projectSlug,
+      projectId,
       index.toString(16).padStart(32, '0'),
     )!,
   };
@@ -197,8 +198,8 @@ describe('File Preview pane state storage', () => {
 
   test('preserves references owned by persisted and live hosts in other layouts and projects', () => {
     const target = storage();
-    const persisted = preview(1, 'other-project');
-    const live = preview(2, 'demo');
+    const persisted = preview(1, 'other-project', 'other-uuid');
+    const live = preview(2, 'demo', 'demo-uuid');
     for (let index = 1; index <= 24; index += 1) {
       const entry =
         index === 1 ? persisted : index === 2 ? live : preview(index);
@@ -210,8 +211,14 @@ describe('File Preview pane state storage', () => {
     expect(
       persistWorkspacePaneHost(
         target,
-        hostDocument('persisted-host', 'other-project', 'review', [
-          persisted.instance,
+        hostDocument('persisted-host', 'other-uuid', 'review', [
+          {
+            ...persisted.instance,
+            boundContext: {
+              ...persisted.instance.boundContext,
+              layoutId: 'review',
+            },
+          },
         ]),
       ),
     ).toBe(true);
@@ -220,7 +227,7 @@ describe('File Preview pane state storage', () => {
       registerLiveWorkspacePaneHostDocument(
         target,
         liveOwner,
-        hostDocument('live-host', 'demo', 'coding', [live.instance]),
+        hostDocument('live-host', 'demo-uuid', 'coding', [live.instance]),
       ),
     ).toBe(true);
 
@@ -235,6 +242,53 @@ describe('File Preview pane state storage', () => {
       live.state,
     );
     unregisterLiveWorkspacePaneHostDocument(target, liveOwner);
+  });
+
+  test('a host for a different Project cannot keep an orphan by matching its slug', () => {
+    const target = storage();
+    const entry = preview(1, 'demo', 'demo');
+    const key = entry.instance.stateKey;
+    expect(writeFilePreviewPaneState(target, key, entry.state)).toBe(true);
+    const unrelated = hostDocument('unrelated', 'other-uuid', 'review', [
+      entry.instance,
+    ]);
+    expect(persistWorkspacePaneHost(target, unrelated)).toBe(true);
+    expect(removeUnreferencedFilePreviewPaneState(target, key)).toBe(true);
+  });
+
+  test('a stale host filed under another Project cannot retain the preview', () => {
+    const target = storage();
+    const entry = preview(1, 'demo', 'project-uuid');
+    const key = entry.instance.stateKey;
+    expect(writeFilePreviewPaneState(target, key, entry.state)).toBe(true);
+    const stale = hostDocument('review', 'project-uuid', 'coding', [
+      entry.instance,
+    ]);
+    target.setItem(
+      workspacePaneHostStorageKey(
+        { ...stale.scope, projectId: 'another' },
+        stale.id,
+      ),
+      JSON.stringify(stale),
+    );
+    expect(removeUnreferencedFilePreviewPaneState(target, key)).toBe(true);
+    expect(readFilePreviewPaneState(target, key)).toBeNull();
+  });
+
+  test('an ambient dock keeps its preview until its own reference is gone', () => {
+    const target = storage();
+    const entry = preview(1, 'demo', 'project-uuid');
+    const key = entry.instance.stateKey;
+    expect(writeFilePreviewPaneState(target, key, entry.state)).toBe(true);
+    const dock = {
+      ...hostDocument('chat-dock', 'project-uuid', 'coding', [entry.instance]),
+      scope: { kind: 'ambient' as const },
+    };
+    expect(persistWorkspacePaneHost(target, dock)).toBe(true);
+    expect(removeUnreferencedFilePreviewPaneState(target, key)).toBe(false);
+    expect(readFilePreviewPaneState(target, key)).toEqual(entry.state);
+    expect(removeWorkspacePaneHost(target, dock.scope, dock.id)).toBe(true);
+    expect(removeUnreferencedFilePreviewPaneState(target, key)).toBe(true);
   });
 
   test('explicit removal preserves state still referenced by another persisted layout', () => {

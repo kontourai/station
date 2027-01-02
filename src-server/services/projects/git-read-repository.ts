@@ -106,6 +106,7 @@ import {
   judgeRepositoryConfigEntries,
   type RepositoryConfigEntry,
 } from './git-repository-config.js';
+import { jjWorkspace } from './version-control.js';
 
 export type ProjectRepositoryForRead =
   | {
@@ -290,6 +291,11 @@ export async function resolveProjectRepositoryForRead(
     return found.unparseable ? refused(UNPARSEABLE) : NOT_A_REPOSITORY;
   }
   const { top } = found;
+  // Git can walk right past a standalone jj workspace into an unrelated
+  // checkout. Never admit that checkout for the workspace's reads or writes.
+  // A colocated .jj at the Git root still allows the existing confined reads.
+  if (folder !== top && within(folder, top) && (await jjWorkspace(folder, top)))
+    return NOT_A_REPOSITORY;
   if (within(top, projectRoot)) {
     // A git directory elsewhere in the Project can claim `top` through
     // `core.worktree`; the folder must be part of the work tree it names.

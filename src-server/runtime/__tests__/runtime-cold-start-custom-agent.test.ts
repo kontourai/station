@@ -33,13 +33,7 @@
  * `ConfigLoader` itself stays real.
  */
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
 import type { ProviderSessionStartInput } from '@kontourai/station-contracts/provider';
@@ -53,7 +47,6 @@ import {
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
-import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { createStationHomeBackup } from '@kontourai/station-shared/station-home-archive';
 import {
   acquireStationHomeMaintenanceLease,
@@ -119,12 +112,6 @@ const hostedRegistryFileEnv = 'STATION_HOSTED_TENANT_REGISTRY_FILE';
 const originalHostedRegistryFile = process.env[hostedRegistryFileEnv];
 const hostedSkipReason =
   'Station refuses hosted startup on Windows because it has no ACL-based persistence boundary.';
-
-async function createSchemaHome(prefix: string): Promise<string> {
-  const home = mkdtempSync(join(tmpdir(), prefix));
-  await ensureStationHomeSchema(home);
-  return home;
-}
 
 /**
  * Save `codexBoundTools` as the operator would, before a runtime starts, so
@@ -566,6 +553,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   // that hook has shut the runtime down (after-hooks run in reverse order).
   const makeTempDir = trackTempDirs();
 
+  async function createSchemaHome(prefix: string): Promise<string> {
+    const directory = makeTempDir(prefix);
+    await ensureStationHomeSchema(directory);
+    return directory;
+  }
+
   afterEach(async () => {
     releaseKitDiscovery?.();
     releaseKitDiscovery = undefined;
@@ -598,17 +591,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       if (originalHostedRegistryFile === undefined)
         delete process.env[hostedRegistryFileEnv];
       else process.env[hostedRegistryFileEnv] = originalHostedRegistryFile;
-      // Last, because it is the only statement here that can throw and so
-      // the only one that could skip the rest. `rmSync(force: true)`
-      // suppresses ENOENT, not EBUSY/EPERM/ENOTEMPTY, and the realistic
-      // trigger is #1814's own condition: a search reader still winding
-      // down is a live writer under the directory being removed. Every
-      // reset above is non-throwing, so the order costs nothing. Belt and
-      // braces — `awaitRouteConfiguration`'s call-count delta already turns
-      // a skipped re-arm into a loud failure rather than a vacuous pass.
-      if (home) {
-        rmDirSyncRetrying(home);
-      }
     }
   });
 
@@ -1166,7 +1148,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   });
 
   it('rejects an incompatible home before EventStore can create SQLite state', () => {
-    home = mkdtempSync(join(tmpdir(), 'station-coldstart-incompatible-'));
+    home = makeTempDir('station-coldstart-incompatible-');
     mkdirSync(join(home, 'config'), { recursive: true });
     writeFileSync(join(home, 'config', 'app.json'), '{}');
 
@@ -3491,19 +3473,15 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   it('holds home runtime ownership from construction until clean shutdown', async () => {
     home = await createSchemaHome('station-home-runtime-lease-');
     runtime = new StationRuntime({ projectHomeDir: home, port: TEST_PORT });
-    const backupDir = `${home}-backup`;
-    try {
-      expect(() =>
-        createStationHomeBackup({ homeDir: home, outputDir: backupDir }),
-      ).toThrow(/must be inactive before backup/);
-      await runtime.shutdown();
-      runtime = undefined;
-      expect(
-        createStationHomeBackup({ homeDir: home, outputDir: backupDir })
-          .backupDir,
-      ).toBe(backupDir);
-    } finally {
-      rmDirSyncRetrying(backupDir);
-    }
+    const backupDir = join(makeTempDir('station-lease-'), 'backup');
+    expect(() =>
+      createStationHomeBackup({ homeDir: home, outputDir: backupDir }),
+    ).toThrow(/must be inactive before backup/);
+    await runtime.shutdown();
+    runtime = undefined;
+    expect(
+      createStationHomeBackup({ homeDir: home, outputDir: backupDir })
+        .backupDir,
+    ).toBe(backupDir);
   });
 });

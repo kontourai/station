@@ -231,11 +231,14 @@ staged or not. A new file that may hold a secret starts unticked. A file you
 untick stays unticked until you reload the page. If the folder changed after the
 list was shown, nothing is committed and the new list appears.
 
-In a repository that uses [jj](https://github.com/jj-vcs/jj), Station shows **jj**
-where it otherwise names the branch, and **Changes** still lists what you changed.
-Commit, switch and push with jj, or ask an agent: Station tells each agent that
-starts there to use jj. Chats work in the folder itself, because a separate copy
-would not be a jj repository.
+For [Jujutsu](https://github.com/jj-vcs/jj) workspaces, Station shows **jj**
+in the branch selector. When jj shares a checkout with Git, **Changes** shows
+the Git diff. In a standalone jj workspace, open **Terminal** and run
+`jj status` or `jj diff` to review your work. Station can recognize the
+workspace even if the jj command is unavailable.
+
+Use jj to commit, switch and push, or ask an agent. Start chats in the folder
+itself. A separate Git copy would leave out the jj workspace.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or

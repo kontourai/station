@@ -4,7 +4,13 @@ import {
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { useGitStatus } from '../../../hooks/useGitStatus';
 import { ProjectFolderCard } from '../ProjectFolderCard';
@@ -63,6 +69,32 @@ function mount(status: number, body: object, gate?: Promise<void>) {
   );
   return { client, request };
 }
+
+test('the Folder card offers Change without a folder and shows the chosen path while Git loads', () => {
+  const onChange = vi.fn();
+  const { rerender } = render(
+    <ProjectFolderCard
+      project={{ ...project, workingDirectory: '' }}
+      status={undefined}
+      onChange={onChange}
+    />,
+  );
+  expect(screen.getByText('Choose a folder')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+  expect(onChange).toHaveBeenCalledTimes(1);
+
+  rerender(
+    <ProjectFolderCard
+      project={project}
+      status={undefined}
+      statusPending
+      onChange={onChange}
+    />,
+  );
+  expect(screen.getByText(project.workingDirectory)).toBeTruthy();
+  expect(screen.queryByText('Choose a folder')).toBeNull();
+  expect(screen.queryByText('No changes')).toBeNull();
+});
 
 test('the operator Folder card shows the branch, Changes and workspace mode after a successful read', async () => {
   mount(200, {

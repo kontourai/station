@@ -365,6 +365,8 @@ async function readCodingChanges(
     };
   }
   if (!result.success) {
+    if (response.status === 409 && result.code === 'uses-jj')
+      throw envelopeError(response, result, 'Failed to load diff');
     throw new Error(apiErrorMessage(result, 'Failed to load diff'));
   }
   if (typeof result.data === 'string') {

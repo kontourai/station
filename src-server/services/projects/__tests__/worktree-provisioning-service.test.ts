@@ -712,6 +712,26 @@ describe('WorktreeProvisioningService', () => {
     });
   });
 
+  test('even a second writer cannot branch from Git above a standalone jj workspace', async () => {
+    const parent = createRepo();
+    const repoPath = join(parent, 'separate');
+    mkdirSync(join(repoPath, '.jj'), { recursive: true });
+    const service = new WorktreeProvisioningService();
+    const before = git(parent, ['show-ref']);
+    for (const second of [false, true])
+      await expect(
+        service.provision({
+          repoPath,
+          threadId: 'standalone-jj',
+          providerKind: 'codex',
+          isolation: { mode: 'worktree' },
+          ...(second ? { excludeUncommittedSource: true as const } : {}),
+        }),
+      ).rejects.toMatchObject({ refusal: { code: 'task-worktree-uses-jj' } });
+    expect(git(parent, ['show-ref'])).toBe(before);
+    expect(existsSync(join(parent, '.git', 'worktrees'))).toBe(false);
+  });
+
   test('a repository that uses jj is refused for that, clean or not, and nothing is made', async () => {
     const repoPath = createRepo();
     mkdirSync(join(repoPath, '.jj'));
@@ -730,6 +750,7 @@ describe('WorktreeProvisioningService', () => {
       execGitSync(['branch', '--list'], { cwd: repoPath, encoding: 'utf-8' });
     const before = branches();
     await expect(provision()).rejects.toThrow(reason);
+    expect(existsSync(join(repoPath, '.git', 'worktrees'))).toBe(false);
     writeFileSync(join(repoPath, 'README.md'), '# in progress\n');
     await expect(provision()).rejects.toThrow(reason);
     expect(branches()).toBe(before);
