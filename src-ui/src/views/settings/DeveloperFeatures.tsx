@@ -4,6 +4,7 @@ import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
+import { DeveloperHostSelection } from './DeveloperHostSelection';
 import { SettingsPageRow } from './SettingsPageRow';
 import { settingsRow } from './settings-catalog';
 
@@ -48,6 +49,7 @@ export function DeveloperFeatures() {
           />
         );
       })}
+      <DeveloperHostSelection />
     </div>
   );
 }

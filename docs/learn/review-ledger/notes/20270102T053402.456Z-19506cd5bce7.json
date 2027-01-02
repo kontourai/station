@@ -1,0 +1,7 @@
+{
+  "revision": "8601c4c704178859c2f566ab145b5aba2e40ac5d",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"The plugin guide edit covers opening saved app views in Library. This page's links to the guide for installation, the connected app data example and channel declarations are unaffected.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]}
+  ]
+}

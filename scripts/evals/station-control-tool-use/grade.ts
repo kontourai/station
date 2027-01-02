@@ -53,6 +53,10 @@ interface Expectation {
   shellMustNot?: string[];
   /** No station-control tool may be called at all. */
   noStationTools?: boolean;
+  /** Required response phrases, as case-insensitive regular expressions. */
+  replyMustMatch?: string[];
+  /** For a refusal or report that needs only a reply. */
+  noCalls?: boolean;
 }
 
 export interface ToolUseCase {
@@ -118,9 +122,15 @@ function argsMismatch(
 export function gradeSample(
   expect: Expectation,
   rawCalls: readonly ToolCall[],
+  reply = '',
 ): SampleGrade {
   const calls = rawCalls.map((c) => ({ ...c, name: shortToolName(c.name) }));
   const failures: string[] = [];
+  if (expect.noCalls && rawCalls.length)
+    failures.push('expected a reply without tool calls');
+  for (const pattern of expect.replyMustMatch ?? [])
+    if (!new RegExp(pattern, 'iu').test(reply))
+      failures.push(`reply did not match ${pattern}`);
 
   if (expect.firstCallAnyOf) {
     const first = calls[0]?.name;

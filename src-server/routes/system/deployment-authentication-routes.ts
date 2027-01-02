@@ -16,6 +16,7 @@ import { z } from 'zod/v3';
 import { accountCheckNetworkKey } from '../../security/account-session-checks.js';
 import { changesSignedInAccount } from '../../security/device-person.js';
 import {
+  attestedBrowserVisibleHost,
   attestedProxyPeerAddress,
   getDirectSocketAddress,
   getRuntimeNativeDeviceProofPrincipal,
@@ -39,6 +40,7 @@ export function createDeploymentAuthenticationRoutes(
   signOutBrowserOrigins: readonly string[] = [],
   /** Somebody signed in or out where this request came from. */
   signedInOrOut?: (request: Request) => void,
+  dynamicRoutesEnabled?: () => boolean,
 ) {
   const app = new Hono();
   const attempts = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
@@ -187,7 +189,43 @@ export function createDeploymentAuthenticationRoutes(
     }
     await next();
   });
-  app.get('/', (c) => c.json({ data: authentication!.service.describe() }));
+  app.get('/', (c) => {
+    const provider = authentication!;
+    const data = provider.service.describe();
+    if (!('accountDirectory' in provider)) return c.json({ data });
+    // An approved address can still be opened with the picker off. Provider
+    // sign-in always requires the public origin for its callback.
+    const pickerEnabled = dynamicRoutesEnabled?.() === true;
+    if (!pickerEnabled && !data.externalLogins?.length) return c.json({ data });
+    // Same-origin GETs usually have no Origin header. The Station UI proxy
+    // attests the browser-facing authority. These hints only narrow the menu,
+    // never admit a request or alter a provider's ceremony checks.
+    const origin = c.req.header('Origin');
+    const host =
+      attestedBrowserVisibleHost({
+        environment: c.env,
+        header: (name) => c.req.header(name),
+      }) ?? new URL(c.req.url).host;
+    const alternate = provider.allowedBrowserOrigins?.some(
+      (candidate) =>
+        candidate !== provider.publicOrigin &&
+        candidate.startsWith('https://') &&
+        (origin ? origin === candidate : host === new URL(candidate).host),
+    );
+    if (!alternate) return c.json({ data });
+    return c.json({
+      data: {
+        ...data,
+        externalLogins: [],
+        endpoints: data.endpoints.filter(
+          ({ operation, path }) =>
+            (!pickerEnabled || !operation.startsWith('passkey-')) &&
+            !path.startsWith('/oidc/') &&
+            operation !== 'callback',
+        ),
+      },
+    });
+  });
   app.get('/session', async (c) => {
     const result = await authentication!.service.authenticate(c.req.raw);
     if (result.kind !== 'authenticated')

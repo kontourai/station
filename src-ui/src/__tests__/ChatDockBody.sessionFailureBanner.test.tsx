@@ -12,7 +12,10 @@
  * also exercise live delivery and terminal stream transitions.
  */
 
-import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -426,6 +429,63 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       outcome: 'not-received',
     });
     steerOrchestrationTurnMock.mockResolvedValue({ outcome: 'steered' });
+  });
+
+  test('an agent warning from elsewhere stays out of a working chat', () => {
+    const session = buildSession({
+      provider: 'opencode',
+      agentConnectionId: engineConnectionId('work'),
+      model: 'zai/example',
+    });
+    const view = renderDock({
+      session,
+      orchestrationSession: buildOrchestrationSession({
+        provider: 'opencode',
+        lifecycleState: 'completed',
+        status: 'idle',
+      }),
+    });
+    agentsMock.current = [
+      {
+        slug: session.agentSlug,
+        name: 'OpenCode',
+        signInExpired: { engineConnectionId: 'work', reason: 'Expired' },
+      },
+    ];
+    view.rerenderSession({
+      ...session,
+      messages: [{ role: 'assistant', content: 'Done.', timestamp: 1 }],
+    });
+    expect(screen.queryByText(/sign-in has expired/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  });
+
+  test('dismissing one failure leaves the next incident visible', () => {
+    const failed = (turnId: string) =>
+      buildSession({
+        status: 'error',
+        model: 'codex/example',
+        messages: [
+          {
+            role: 'user',
+            content:
+              '[SYSTEM_EVENT] [CHAT_ERROR:engine-turn-failed] The OpenCode turn failed: usage_limit_reached',
+            turnId,
+          },
+        ],
+      });
+    const view = renderDock({
+      session: failed('one'),
+      orchestrationSession: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(
+      screen.queryByText(/Provider limit reached · codex\/example/),
+    ).toBeNull();
+    view.rerenderSession(failed('two'));
+    expect(
+      screen.getByText(/Provider limit reached · codex\/example/),
+    ).toBeTruthy();
   });
 
   /** The reported defect, exactly: nothing live, and nothing shown. */

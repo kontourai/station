@@ -32,6 +32,11 @@ const PIN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_KEY_PATTERN = /^[A-Za-z0-9_-]{87}$/;
 const CREDENTIAL_DOMAIN = 'station-host-enrolled-credential/v1';
 
+const CREDENTIAL_HASH_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** How long the credential a rotation replaced keeps working, at most. */
+export const HOST_ENROLLED_ROTATION_OVERLAP_MS = 5 * 60 * 1000;
+
 /** A `desktop-host` record unused for this long no longer authenticates. */
 export const HOST_ENROLLED_IDLE_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
 
@@ -41,6 +46,39 @@ export interface HostEnrollmentBinding {
   readonly pin: string;
   /** The client's P-256 public key: base64url of the uncompressed point. */
   readonly deviceKey: string;
+  /**
+   * The last rotation. `credentialHash` is the keyed hash of the credential
+   * it replaced, accepted until `validUntil` or the first use of the new
+   * one, whichever is first; it is dropped then. `validUntil` stays, so a
+   * retried rotation is answered as the first one was.
+   */
+  readonly previous?: {
+    readonly credentialHash?: string;
+    readonly validUntil: number;
+  };
+}
+
+function parsePrevious(
+  value: unknown,
+): HostEnrollmentBinding['previous'] | undefined | null {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+  const { credentialHash, validUntil } = value;
+  if (
+    typeof validUntil !== 'number' ||
+    !Number.isSafeInteger(validUntil) ||
+    validUntil <= 0 ||
+    (credentialHash !== undefined &&
+      (typeof credentialHash !== 'string' ||
+        !CREDENTIAL_HASH_PATTERN.test(credentialHash)))
+  ) {
+    return null;
+  }
+  return Object.freeze(
+    credentialHash === undefined
+      ? { validUntil }
+      : { credentialHash, validUntil },
+  );
 }
 
 /**
@@ -57,7 +95,9 @@ export function hostEnrolledCredentialDigest(credential: string): Buffer {
 function parseBinding(value: unknown): HostEnrollmentBinding | undefined {
   if (!isRecord(value)) return undefined;
   const { mintKind, pin, deviceKey } = value;
+  const previous = parsePrevious(value.previous);
   if (
+    previous === null ||
     typeof mintKind !== 'string' ||
     !isHostEnrolledMintKind(mintKind) ||
     typeof pin !== 'string' ||
@@ -67,7 +107,11 @@ function parseBinding(value: unknown): HostEnrollmentBinding | undefined {
   ) {
     return undefined;
   }
-  return Object.freeze({ mintKind, pin, deviceKey });
+  return Object.freeze(
+    previous === undefined
+      ? { mintKind, pin, deviceKey }
+      : { mintKind, pin, deviceKey, previous },
+  );
 }
 
 /**

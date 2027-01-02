@@ -1,0 +1,7 @@
+{
+  "revision": "8601c4c704178859c2f566ab145b5aba2e40ac5d",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the same-folder notice paragraph against FolderWriterNotice and the orchestration route: names link to the chat or Task, further entries open from the N more button, private entries read Somebody else, and the notice follows the Session list. The linked plugin guide edit covers opening saved views and does not change this page's plugin guidance.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

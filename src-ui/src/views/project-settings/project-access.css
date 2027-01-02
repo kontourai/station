@@ -34,6 +34,11 @@
   padding-left: 0;
 }
 
+.project-access__history.disclosure-toggle {
+  min-height: 44px;
+  justify-self: start;
+}
+
 .project-access__member {
   display: flex;
   justify-content: space-between;

@@ -1,0 +1,29 @@
+{
+  "revision": "747d66afbc50f6052b65eb9b4516c2cf2687f536",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked the managed host, launcher and handover against the delivery record. The device preview defaults off and qualification still blocks background operation. No signed installation or login claim.","inputs":["docs/decisions/desktop-host-lifecycle.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the private socket bridge and listener-specific ticket redemption. Limits and redemption order remain the same on the ordinary terminal path.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the managed overlay, launcher resources, explicit developer selections, receipt checks and update policy. The release configuration and managed experiment remain distinct.","inputs":["docs/guides/desktop-build.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked shell setup, private connection and background lifetime gates independently. Channel-based setup remains distinct from opt-in trust, service and server update behavior.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the owned sidecar exception and the pinned plugin fetch against both the registry and native handler. Installed asset limits and author APIs stay the same, including the links in installation and integration guides.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the API text with the pinned listener, proof nonce and request checks, cutover and credential rotation routes. Operator identity replacement has a separate authorization check.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the identity command, operator confirmation, old-host remedy and the CLI service registration path. The preview changes neither ordinary environment credential rotation nor remote pairing.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/config.md","note":"Checked home locality, the two single-use browser link purposes and refusal of grants retired at cutover. Existing configuration defaults stay unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked signed desktop approval against host-browser, owner-device and explicitly delegated rights. The new proof confers no additional device-administration standing.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked per-request authority, the 90-day idle expiry, immediate retirement of the five legacy exchanges and restoration limits. Host enrollment still trusts the current OS user.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the preference labels, update policy, disabled background mode and per-device preview rules. Idle restart is the default only after opting in to local server updates.","inputs":["docs/user/settings.md"]}
+  ]
+}

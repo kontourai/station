@@ -1,0 +1,9 @@
+{
+  "revision": "9e5156c346fc4b99c4af59d6f03c610b02433898",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the list_conversations and personal Inbox guidance against discovery and the added route case for a block of peer records. The first history query uses the requested page plus a lookahead with a floor of ten. Sparse reads can then request up to 100 internally. The caller still receives at most its 1–50 limit, an owner-filtered page and continuation from the last emitted row. The larger internal batch does not authorize reads, sharing or settlement.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked the cited CLI Session read cases and the Open and Settled inbox write recheck. The new test in the shared activity suite exercises only the personal review GET across a block of peer records. It changes neither CLI preview refusal nor pending-request behavior, dates, or write-time preview validation.","inputs":["docs/plans/feature-preview-review.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]}
+  ]
+}

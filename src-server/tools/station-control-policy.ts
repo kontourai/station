@@ -411,10 +411,7 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // The conversation routes read as the session's owner.
   list_conversations: {
     ...SELF_READ,
-    routes: [
-      get('/agents/:slug/conversations'),
-      get('/api/conversations/work-state'),
-    ],
+    routes: [get('/api/conversations')],
   },
   get_conversation_messages: {
     ...SELF_READ,
@@ -1597,7 +1594,7 @@ const OUT_OF_SCOPE_MESSAGES: Record<StationControlOutOfScopeReason, string> = {
   'agent-unavailable':
     "That Agent isn't available where this task would run: another Project owns it, or that Project's Agent list leaves it out. Pick an Agent from list_delegation_targets for that Project, or ask the person to change the Project's Agents in Station.",
   'default-tools-conversation':
-    "This chat's Station tools can settle or reopen only this chat and the tasks it delegated. Ask the person to do it in Station.",
+    "This chat's Station tools can settle or reopen only this chat and the tasks it delegated. Ask the person to select other chats in personal Inbox → Review chats (Open and Settled preview).",
   'default-tools-changed':
     'Nothing was started. Where this would run, or who may run it there, changed while Station was checking. Make the same call again; Station asks the person again if it still needs their approval.',
 };

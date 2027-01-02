@@ -314,6 +314,15 @@ struct PinnedBinding {
     host: HostBinding,
 }
 
+/// The origins under which a host-enrolled active Station's webview names
+/// the port it asks for: the origin a Station on this computer enrolled
+/// under, or the plain origin of the channel's own local Station, which
+/// keeps its endpoint when the cutover gives it a host-enrolled credential.
+/// Either way the bytes come from the pinned listener its binding names.
+fn pinned_origin_admits(origin: &str, port: u16) -> bool {
+    origin == format!("https://127.0.0.1:{port}") || origin == format!("http://127.0.0.1:{port}")
+}
+
 /// The active Station when its credential is host-enrolled, or `None` for
 /// every other credential. The webview names the origin it enrolled under;
 /// its port must be that origin's, and the binding must name this desktop
@@ -330,7 +339,7 @@ fn pinned_owner(app: &AppHandle, port: u16) -> Result<Option<PinnedBinding>, ()>
     if !super::pinned_local_service::is_host_enrolled(&reference) {
         return Ok(None);
     }
-    if origin != format!("https://127.0.0.1:{port}") {
+    if !pinned_origin_admits(&origin, port) {
         return Err(());
     }
     let credential = zeroize::Zeroizing::new(
@@ -1146,5 +1155,16 @@ mod tests {
         ] {
             assert!(admit(&request(refused)).is_none(), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_pinned_owner_is_named_only_by_its_loopback_origin_and_port() {
+        assert!(pinned_origin_admits("https://127.0.0.1:4100", 4100));
+        // The owned local Station after the cutover keeps its plain origin.
+        assert!(pinned_origin_admits("http://127.0.0.1:4100", 4100));
+        assert!(!pinned_origin_admits("https://127.0.0.1:4100", 4101));
+        assert!(!pinned_origin_admits("http://localhost:4100", 4100));
+        assert!(!pinned_origin_admits("https://example.com:4100", 4100));
+        assert!(!pinned_origin_admits("https://127.0.0.1:4100/", 4100));
     }
 }

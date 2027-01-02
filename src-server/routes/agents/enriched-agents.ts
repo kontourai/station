@@ -83,6 +83,7 @@ export interface RuntimeConnectionSummary {
   summaryNamesFailure?: boolean;
   /** The engine refused a message because its login no longer works. */
   signInRefused?: boolean;
+  routeFailures?: EnrichedAgentProjection['routeFailures'];
 }
 
 /** A connection's static engine identity; see `getEngineConnectionIdentities`. */
@@ -143,6 +144,7 @@ export function runtimeConnectionSummary(connection: {
   enabled: boolean;
   status: string;
   config: Record<string, unknown>;
+  routeFailures?: EnrichedAgentProjection['routeFailures'];
   readiness?: EnrichedAgentProjection['readiness'];
   readinessEvidence?: {
     summary?: string;
@@ -162,6 +164,9 @@ export function runtimeConnectionSummary(connection: {
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.routeFailures?.length
+      ? { routeFailures: connection.routeFailures }
+      : {}),
     ...(connection.readiness ? { readiness: connection.readiness } : {}),
     // Connection config is an untyped bag, so narrow the engine id before
     // projecting it onto registry-backed Agent rows.
@@ -716,6 +721,9 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       ? runtimeConnectionsById.get(spec.execution.agentConnectionId)
       : undefined;
     const payload = {
+      ...(connection?.enabled && connection.routeFailures?.length
+        ? { routeFailures: connection.routeFailures }
+        : {}),
       ...(connection?.enabled && connection.signInRefused
         ? {
             signInExpired: {

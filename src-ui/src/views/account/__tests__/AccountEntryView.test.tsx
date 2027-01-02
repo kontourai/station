@@ -30,7 +30,7 @@ import {
   within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
-import { StrictMode } from 'react';
+import { type ComponentProps, StrictMode } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -103,9 +103,12 @@ let signInFails: boolean;
 let signInInvalid: boolean;
 let joinFails: boolean | 'invitation';
 let previewFails: boolean;
+let previewDelay: Promise<void> | undefined;
 let previewCode: string | undefined;
+let recipientEmail: string | null;
 let offeredRole: 'viewer' | 'admin';
 let provider: unknown;
+let externalLogin: { url: string; signInReturn?: string };
 let pairingMode: 'none' | 'approve' | 'deny' | 'personal';
 let deviceReady: boolean;
 let projectFailureStatus: number | undefined;
@@ -134,9 +137,12 @@ beforeEach(() => {
   signInInvalid = false;
   joinFails = false;
   previewFails = false;
+  previewDelay = undefined;
   previewCode = undefined;
+  recipientEmail = null;
   offeredRole = 'viewer';
   provider = descriptor;
+  externalLogin = { url: 'javascript:alert(1)' };
   pairingMode = 'none';
   deviceReady = false;
   projectFailureStatus = undefined;
@@ -161,7 +167,8 @@ beforeEach(() => {
       });
       const reply = (data: unknown) => Response.json({ data });
       if (path === '/api/account-auth') return reply(provider);
-      if (path.endsWith('/invitation-preview'))
+      if (path.endsWith('/invitation-preview')) {
+        if (previewDelay) await previewDelay;
         return previewFails
           ? Response.json(
               {
@@ -177,8 +184,9 @@ beforeEach(() => {
               role: offeredRole,
               actions: PROJECT_MEMBER_ROLES[offeredRole],
               expiresAt: '2099-01-01T00:00:00.000Z',
-              recipientEmail: null,
+              recipientEmail,
             });
+      }
       if (path.endsWith('/session') && sessionChecksBusy > 0) {
         sessionChecksBusy -= 1;
         return Response.json(
@@ -214,6 +222,11 @@ beforeEach(() => {
         signedIn = true;
         return reply({});
       }
+      if (path.endsWith('/accept-invitation') && previewFails)
+        return Response.json(
+          { error: { code: 'project_access_invitation_invalid' } },
+          { status: 409 },
+        );
       if (path.endsWith('/accept-invitation'))
         return joinFails
           ? Response.json(
@@ -355,8 +368,7 @@ beforeEach(() => {
         if (!path.endsWith('/passkey/add')) signedIn = true;
         return reply({ success: true });
       }
-      if (path.endsWith('/oidc/test/begin'))
-        return reply({ url: 'javascript:alert(1)' });
+      if (path.endsWith('/oidc/test/begin')) return reply(externalLogin);
       if (path.endsWith('/sign-out')) signedIn = false;
       return reply({});
     }),
@@ -369,11 +381,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 function mount(
-  initialFlow: {
-    invitation?: string;
-    resetToken?: string;
-    authenticationError?: boolean;
-  } = { invitation },
+  initialFlow: ComponentProps<typeof AccountEntryView>['initialFlow'] = {
+    invitation,
+  },
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -604,9 +614,7 @@ describe('invitation entry through real account SDK requests', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  test('switches exact member links in one tab only after resolving an unsent reply', async () => {
-    signedIn = true;
-    deviceReady = true;
+  function serveSharedTasks() {
     const shares = ['First', 'Second'].map((title, index) => ({
       version: 'station.shared-project-task/v1',
       project: {
@@ -657,6 +665,13 @@ describe('invitation entry through real account SDK requests', () => {
       }
       return request(input, init);
     });
+    return { shares, readShares };
+  }
+
+  test('switches exact member links in one tab only after resolving an unsent reply', async () => {
+    signedIn = true;
+    deviceReady = true;
+    const { shares, readShares } = serveSharedTasks();
     const navigate = (shareId: string, discussion = '') => {
       const oldURL = window.location.href;
       window.history.replaceState(
@@ -936,7 +951,7 @@ describe('invitation entry through real account SDK requests', () => {
       ),
     ).toBe(true);
   });
-  test('offers configured identity choices without operator credentials and refuses unsafe redirects', async () => {
+  function offerExternalSignIn() {
     provider = {
       ...descriptor,
       externalLogins: [
@@ -955,6 +970,76 @@ describe('invitation entry through real account SDK requests', () => {
         },
       ],
     };
+  }
+
+  test('opening a Task through external sign-in sends no destination and returns to the same publication', async () => {
+    offerExternalSignIn();
+    const { shares, readShares } = serveSharedTasks();
+    const destination = { projectId: 'project-1', shareId: shares[1]!.shareId };
+    const signInReturn = '1abcdb9f-ed1d-43af-ade1-7ee663920bee';
+    // A same-document stand-in lets jsdom observe the real location.assign.
+    externalLogin = {
+      url: new URL('#provider', window.location.href).href,
+      signInReturn,
+    };
+    const initial = window.location.href;
+    try {
+      const view = mount({ destination });
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Continue with Example identity',
+        }),
+      );
+      await waitFor(() => expect(window.location.hash).toBe('#provider'));
+      const request = calls.find((call) =>
+        call.path.endsWith('/oidc/test/begin'),
+      );
+      expect(request?.body).toEqual({});
+      expect(request?.headers.has('x-station-invitation')).toBe(false);
+      view.unmount();
+      window.history.replaceState(
+        null,
+        '',
+        `/account?signInReturn=${signInReturn}`,
+      );
+      signedIn = true;
+      deviceReady = true;
+      mount(readAccountEntryContinuation());
+      await screen.findByRole('region', { name: 'Second shared content' });
+      expect(window.location.hash).toBe(
+        `#project=project-1&share=${destination.shareId}`,
+      );
+      await waitFor(() =>
+        expect([...readShares]).toEqual([`task-1:${destination.shareId}`]),
+      );
+    } finally {
+      window.history.replaceState(null, '', initial);
+    }
+  });
+
+  test('a lost sign-in return explains how to reopen the link and keeps available Projects', async () => {
+    const initial = window.location.href;
+    try {
+      signedIn = true;
+      deviceReady = true;
+      window.history.replaceState(
+        null,
+        '',
+        '/account?signInReturn=1abcdb9f-ed1d-43af-ade1-7ee663920bee',
+      );
+      mount(readAccountEntryContinuation());
+      await screen.findByRole('heading', { name: 'Available Projects' });
+      expect(
+        screen.getByText('Open the link you were sent again.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Example Project')).toBeTruthy();
+    } finally {
+      window.history.replaceState(null, '', initial);
+    }
+  });
+
+  test('offers configured identity choices without operator credentials and refuses unsafe redirects', async () => {
+    offerExternalSignIn();
     mount();
     await screen.findByLabelText('Email address');
     fireEvent.click(
@@ -1097,6 +1182,46 @@ describe('invitation entry through real account SDK requests', () => {
     },
   );
 
+  test.each(['missing', 'different'])(
+    'switching accounts keeps the invitation when the verified email is %s',
+    async (contact) => {
+      recipientEmail = 'invitee@example.test';
+      signedIn = true;
+      sessionAccount = {
+        ...account,
+        principal: humanPrincipal('deployment', 'other', 'Other person'),
+        contacts:
+          contact === 'missing'
+            ? []
+            : [{ ...account.contacts[0]!, value: 'other@example.test' }],
+      };
+      mount();
+      await screen.findByText(/Switch to an account verified for/);
+      expect(screen.getByText('Other person')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Accept invitation' }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+      await screen.findByRole('button', { name: 'Create an account' });
+      sessionAccount = {
+        ...account,
+        contacts: [{ ...account.contacts[0]!, value: 'Invitee@Example.test' }],
+      };
+      await enterCredentials();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      const accept = await screen.findByRole('button', {
+        name: 'Accept invitation',
+      });
+      expect(screen.queryByText('Other person')).toBeNull();
+      expect(screen.getByText('Invited person')).toBeTruthy();
+      expect(
+        calls.some((call) => call.path.endsWith('/accept-invitation')),
+      ).toBe(false);
+      fireEvent.click(accept);
+      await screen.findByRole('heading', { name: 'You joined the Project' });
+    },
+  );
+
   test('sign-in leaves acceptance explicit and never uses ambient operator credentials', async () => {
     mount();
     await enterCredentials();
@@ -1121,6 +1246,56 @@ describe('invitation entry through real account SDK requests', () => {
     expect(calls.every((call) => !call.headers.has('authorization'))).toBe(
       true,
     );
+  });
+
+  test('an invitation cancelled after preview no longer offers acceptance', async () => {
+    signedIn = true;
+    mount();
+    const accept = await screen.findByRole('button', {
+      name: 'Accept invitation',
+    });
+    previewFails = true;
+    previewCode = 'project_access_invitation_invalid';
+    let releasePreview!: () => void;
+    previewDelay = new Promise<void>((resolve) => {
+      releasePreview = resolve;
+    });
+    const reenabled = vi.fn();
+    const observer = new MutationObserver(() => {
+      if (!accept.hasAttribute('disabled')) reenabled();
+    });
+    observer.observe(accept, { attributeFilter: ['disabled'] });
+    try {
+      fireEvent.click(accept);
+      await waitFor(() =>
+        expect(
+          calls.filter(({ path }) => path.endsWith('/invitation-preview')),
+        ).toHaveLength(2),
+      );
+      expect(await screen.findByRole('button', { name: 'Joining…' })).toBe(
+        accept,
+      );
+      expect(accept).toHaveProperty('disabled', true);
+      fireEvent.click(accept);
+      releasePreview();
+      await screen.findByText('Invitation unavailable');
+      expect(reenabled).not.toHaveBeenCalled();
+    } finally {
+      observer.disconnect();
+      releasePreview();
+    }
+    expect(
+      screen.queryByRole('button', { name: 'Accept invitation' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Open shared Projects' }),
+    ).toBeTruthy();
+    expect(
+      calls.filter(({ path }) => path.endsWith('/invitation-preview')),
+    ).toHaveLength(2);
+    expect(
+      calls.filter(({ path }) => path.endsWith('/accept-invitation')),
+    ).toHaveLength(1);
   });
 
   test('requests and consumes a fresh account-bound Device after explicit invitation acceptance', async () => {
@@ -1522,6 +1697,78 @@ describe('member passkeys (#4303)', () => {
   });
   const passkeyCalls = (endpoint: string) =>
     calls.filter((call) => call.path.endsWith(endpoint));
+
+  test.each([true, false])(
+    'a verified email invite keeps existing sign-in and skips local registration (provider available %s)',
+    async (available) => {
+      recipientEmail = 'invitee@example.test';
+      provider = {
+        ...passkeyProvider,
+        externalLogins: [
+          {
+            id: 'test',
+            displayName: 'Example identity',
+            startPath: '/oidc/test/begin',
+            available,
+          },
+        ],
+        endpoints: [
+          ...passkeyProvider.endpoints,
+          {
+            path: '/oidc/test/begin',
+            methods: ['POST'],
+            operation: 'begin-login',
+          },
+        ],
+      };
+      mount();
+      const username = await screen.findByLabelText('Username');
+      if (available) {
+        const more = screen.getByText('Other sign-in methods');
+        const panel = more.closest('details')!;
+        expect(panel.open).toBe(false);
+        expect(panel.contains(username)).toBe(true);
+        fireEvent.click(more);
+        expect(panel.open).toBe(true);
+      } else {
+        expect(screen.queryByText('Other sign-in methods')).toBeNull();
+      }
+      expect(
+        screen.queryByRole('button', { name: 'Create an account' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Sign in with a passkey' }),
+      ).toBeTruthy();
+      if (available) {
+        const external = screen.getByRole('button', {
+          name: 'Continue with Example identity',
+        });
+        expect(
+          external.compareDocumentPosition(username) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        fireEvent.click(external);
+        await waitFor(() =>
+          expect(
+            calls
+              .find((call) => call.path.endsWith('/oidc/test/begin'))
+              ?.headers.get('x-station-invitation'),
+          ).toBe(invitation),
+        );
+      } else {
+        expect(
+          screen.getByText(/Ask the sender which account to use/),
+        ).toBeTruthy();
+        expect(
+          (
+            screen.getByRole('button', {
+              name: 'Example identity is unavailable',
+            }) as HTMLButtonElement
+          ).disabled,
+        ).toBe(true);
+      }
+    },
+  );
 
   test('signs in with a passkey through the declared two-step ceremony', async () => {
     webauthn.startAuthentication.mockResolvedValue(credential);

@@ -1,0 +1,7 @@
+{
+  "revision": "5b8cae3f3e0cd336dfe399c106c6aa286a6f493a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"The cited mounted owner and access evidence still covers every caller. Its conversation case now uses the discovery route that agents list chats through, keeps the same isolation between people, and adds that the per-Agent list refuses agents. Knowledge access is unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

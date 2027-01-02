@@ -1,0 +1,11 @@
+{
+  "revision": "bb455bcff6b15d006d8f8c6e34955720eff0fac7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Compared the bootstrap to the sidecar readiness, authorization and recovery descriptions. The private connection comment moved to the corresponding message. The readiness states, proof requirements and recovery behavior are unchanged.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the bootstrap to the sidecar readiness, authorization and recovery descriptions. The private connection comment moved to the corresponding message. The readiness states, proof requirements and recovery behavior are unchanged.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Compared the bootstrap to the sidecar readiness, authorization and recovery descriptions. The private connection comment moved to the corresponding message. The readiness states, proof requirements and recovery behavior are unchanged.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]}
+  ]
+}

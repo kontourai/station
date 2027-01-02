@@ -1,0 +1,25 @@
+{
+  "revision": "fa2725cbd6d11cf0ea6ad37670061437fbaa8828",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the Board, app and Project view menu paths through useSidebarPillRegions and openSurfaceInRegion. The mobile drawer closes only on a successful placement, which releases the inert page. A refusal or menu dismissal leaves navigation available. The desktop and command palette call sites supply no drawer callback.","inputs":["docs/design/placement.md","src-ui/src/components/project-sidebar/ProjectLayoutChipMenu.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx","src-ui/src/components/project-sidebar/pill-region-open.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the preview and standard row menus. Both keep the same Board identity, actions and available regions. The added mobile callback runs only after successful placement. App installation, permissions, new Project views, ordering, removal and Undo are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the preview and standard row menus. Both keep the same Board identity, actions and available regions. The added mobile callback runs only after successful placement. App installation, permissions, new Project views, ordering, removal and Undo are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the preview and standard row menus. Both keep the same Board identity, actions and available regions. The added mobile callback runs only after successful placement. App installation, permissions, new Project views, ordering, removal and Undo are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the preview and standard row menus. Both keep the same Board identity, actions and available regions. The added mobile callback runs only after successful placement. App installation, permissions, new Project views, ordering, removal and Undo are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Verified that the optional mobile navigation callback accompanies a dockable Project view. The row still derives the same Project and layout identifiers. Plain activation, view ordering and route selection remain unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Verified that the optional mobile navigation callback accompanies a dockable Project view. The row still derives the same Project and layout identifiers. Plain activation, view ordering and route selection remain unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the lazy placement menu props. Passing a successful placement callback leaves roving focus, icon selection, the context gesture and plain activation unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the lazy placement menu props. Passing a successful placement callback leaves roving focus, icon selection, the context gesture and plain activation unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed both versions of the app menu with a synthetic Board and bottom panel. The scenarios check inert state and focus at the selected destination and retention of the drawer on refusal. They exercise no installation or live account.","inputs":["src-ui/src/__tests__/ProjectSidebarBoards.test.tsx"]}
+  ]
+}

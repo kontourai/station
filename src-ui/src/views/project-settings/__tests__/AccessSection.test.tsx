@@ -38,7 +38,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({ ...host }),
+  useHostRequestAuthorityScope: () => ({ ...host, isCurrent: () => true }),
 }));
 vi.mock('../../../hooks/useUnsavedGuard', () => ({
   useUnsavedGuard: () => ({ DiscardModal: () => null }),
@@ -914,4 +914,399 @@ test('a Task invitation requires the original publication and shows only current
     'checked',
     true,
   );
+});
+
+test('pending links sort by expiry ahead of members and finished links stay in history', async () => {
+  const invitation = {
+    recipientEmail: 'later@example.com',
+    role: 'viewer',
+    actions: ['view'],
+    invitedBy: owner,
+    createdAt: '2026-09-12T12:00:00.000Z',
+    expiresAt: '2027-02-12T12:00:00.000Z',
+    status: 'pending',
+    id: 'later',
+  };
+  vi.mocked(fetch).mockImplementation(async () =>
+    reply({
+      ...view(),
+      invitations: [
+        {
+          ...invitation,
+          status: 'accepted',
+          recipientEmail: 'finished@example.com',
+          id: 'used',
+        },
+        invitation,
+        {
+          ...invitation,
+          expiresAt: '2027-01-12T12:00:00.000Z',
+          recipientEmail: 'first@example.com',
+          id: 'soon',
+        },
+      ],
+    }),
+  );
+  mount();
+  const first = await screen.findByText('first@example.com');
+  expect(
+    first.compareDocumentPosition(screen.getByText('later@example.com')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    first.compareDocumentPosition(screen.getByText('Project members')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText('finished@example.com')).toBeNull();
+  const history = screen.getByRole('button', {
+    name: /Invitation history · 1/,
+  });
+  fireEvent.click(history);
+  expect(screen.getByText('finished@example.com')).toBeTruthy();
+  expect(screen.getByText('accepted')).toBeTruthy();
+  expect(screen.getAllByText(/Expires/)).toHaveLength(2);
+  expect(
+    screen.getAllByRole('button', { name: 'Cancel invitation' }),
+  ).toHaveLength(2);
+  fireEvent.click(history);
+  expect(screen.queryByText('finished@example.com')).toBeNull();
+});
+
+function inviteViaRoutes(enabled = true) {
+  const state = {
+    environmentId: 'station-one',
+    origins: [
+      'https://lan.example',
+      'https://tail.example',
+      'http://plain.example',
+      'https://127.0.0.1',
+    ],
+    outcome: 'same-station',
+    includePolicy: true,
+    routeStatus: 200,
+    reads: 0,
+    checks: [] as string[],
+    invites: [] as Record<string, unknown>[],
+  };
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const target = new URL(String(url));
+    if (target.origin !== host.apiBase)
+      throw new Error('Unexpected cross-origin request');
+    if (target.pathname === '/api/feature-previews')
+      return reply([{ id: 'dynamic-route-publications', enabled }]);
+    if (target.pathname.endsWith('/access')) return reply(view());
+    if (target.pathname.endsWith('/shared-work')) return reply([publication()]);
+    if (
+      target.pathname === '/api/system/routes' &&
+      target.search === '?purpose=invitation'
+    ) {
+      state.reads++;
+      if (state.routeStatus !== 200)
+        return new Response(null, { status: state.routeStatus });
+      return Response.json({
+        environmentId: state.environmentId,
+        routes: [
+          { kind: 'tailscale-https', url: 'https://tail.example' },
+          { kind: 'lan', url: 'https://127.0.0.1' },
+        ],
+        invitation: state.includePolicy && {
+          defaultOrigin: host.apiBase,
+          passwordOrigins: state.origins,
+        },
+      });
+    }
+    if (target.pathname === '/api/pairing/endpoint-check') {
+      const { endpoint, purpose } = JSON.parse(String(init?.body));
+      state.checks.push(endpoint);
+      if (state.outcome === 'missing')
+        return new Response(null, { status: 404 });
+      if (state.outcome === 'wrong-endpoint')
+        return Response.json({
+          endpoint: host.apiBase,
+          purpose: 'invitation',
+          result: 'same-station',
+        });
+      if (state.outcome === 'handshake-only')
+        return Response.json({ endpoint, result: 'same-station' });
+      return Response.json({ endpoint, purpose, result: state.outcome });
+    }
+    if (target.pathname.endsWith('/invitations')) {
+      const body = JSON.parse(String(init?.body));
+      state.invites.push(body);
+      return reply({
+        invitation: {
+          id: 'one',
+          recipientEmail: null,
+          role: body.role,
+          actions: PROJECT_MEMBER_ROLES[body.role as 'viewer' | 'commenter'],
+          invitedBy: owner,
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+          expiresAt: body.expiresAt,
+        },
+        token: 'x'.repeat(43),
+      });
+    }
+    throw new Error('Unexpected request');
+  });
+  return state;
+}
+
+function findAddressPicker() {
+  return screen.findByRole('button', { name: /^Guest sign-in address,/ });
+}
+
+function chooseAddress(picker: HTMLElement, hostName: string) {
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: hostName }));
+}
+
+test.each([undefined, share])(
+  'a checked route changes only the invitation URL (%s)',
+  async (id) => {
+    const state = inviteViaRoutes();
+    mount(id);
+    if (id) fireEvent.click(await screen.findByText('Link settings'));
+    const picker = await findAddressPicker();
+    fireEvent.click(picker);
+    const choices = screen.getAllByRole('menuitemradio');
+    expect(choices.map((item) => item.textContent)).toEqual([
+      'station.example.test · Default',
+      'lan.example',
+      'tail.example',
+    ]);
+    expect(choices.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'lan.example' }));
+    expect(
+      screen.getByRole('button', {
+        name: 'Guest sign-in address, lan.example',
+        description: 'Guests must be able to reach this address. Password only',
+      }),
+    ).toBe(picker);
+    fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    const link = (await screen.findByLabelText(
+      'Invitation link',
+    )) as HTMLInputElement;
+    expect(link.value).toBe(
+      `https://lan.example/account/join#invitation=${'x'.repeat(43)}${id ? `&share=${id}` : ''}`,
+    );
+    expect(state.checks).toEqual(['https://lan.example']);
+    expect(state.invites).toHaveLength(1);
+    expect(state.invites[0]).not.toHaveProperty('route');
+    expect(state.invites[0].role).toBe(id ? 'commenter' : 'viewer');
+    if (!id) {
+      fireEvent.click(screen.getByRole('button', { name: 'Invite another' }));
+      expect(await findAddressPicker()).toHaveProperty(
+        'textContent',
+        'station.example.test · Default',
+      );
+    }
+  },
+);
+
+test.each([undefined, share])(
+  'retry restores invitation routes without sending or changing the role (%s)',
+  async (id) => {
+    const state = inviteViaRoutes();
+    if (!id) state.routeStatus = 503;
+    mount(id);
+    if (id) fireEvent.click(await screen.findByText('Link settings'));
+    const retry = () => screen.findByRole('button', { name: 'Retry' });
+    const create = await screen.findByRole('button', { name: 'Create link' });
+
+    if (id) fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
+    else {
+      const reload = await retry();
+      expect(create).toHaveProperty('disabled', false);
+      fireEvent.change(screen.getByLabelText('Project role'), {
+        target: { value: 'commenter' },
+      });
+      state.routeStatus = 200;
+      fireEvent.click(reload);
+    }
+    const picker = await findAddressPicker();
+    const alternate = 'https://tail.example';
+    chooseAddress(picker, 'tail.example');
+    if (id)
+      fireEvent.click(screen.getByText('tail.example', { selector: 'bdi' }));
+    state.routeStatus = 503;
+    fireEvent.click(create);
+    const recover = await retry();
+    expect(create).toHaveProperty('disabled', true);
+    state.routeStatus = 200;
+    fireEvent.click(recover);
+    await waitFor(() => expect(create).toHaveProperty('disabled', false));
+    expect(await findAddressPicker()).toHaveProperty(
+      'textContent',
+      'tail.example',
+    );
+    expect(state.checks).toEqual([]);
+    expect(state.invites).toEqual([]);
+    fireEvent.click(create);
+    const link = await screen.findByLabelText('Invitation link');
+    expect(link).toHaveProperty(
+      'value',
+      `${alternate}/account/join#invitation=${'x'.repeat(43)}${id ? `&share=${id}` : ''}`,
+    );
+    expect(state.checks).toEqual([alternate]);
+    expect(state.invites).toMatchObject([
+      { role: id ? 'viewer' : 'commenter' },
+    ]);
+  },
+);
+
+test.each([
+  'different-station',
+  'unreachable',
+  'missing',
+  'withdrawn',
+  'wrong-endpoint',
+  'handshake-only',
+  'other-host',
+])('a %s alternate route cannot create an invitation', async (outcome) => {
+  const state = inviteViaRoutes();
+  mount();
+  const picker = await findAddressPicker();
+  chooseAddress(picker, 'tail.example');
+  if (outcome === 'withdrawn') state.origins = [];
+  else if (outcome === 'other-host') state.environmentId = 'other';
+  else state.outcome = outcome;
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+  await screen.findByText(/Couldn’t verify this route|Choose another route/);
+  expect(state.checks).toHaveLength(
+    outcome === 'withdrawn' || outcome === 'other-host' ? 0 : 1,
+  );
+  expect(state.invites).toEqual([]);
+  expect(screen.queryByLabelText('Invitation link')).toBeNull();
+});
+
+test.each([200, 401, 403, 404])(
+  'missing route policy keeps the default without a retry or endpoint check (%i)',
+  async (status) => {
+    const state = inviteViaRoutes();
+    state.includePolicy = false;
+    state.routeStatus = status;
+    mount();
+    const create = await screen.findByRole('button', { name: 'Create link' });
+    await waitFor(() => expect(clients[0].isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Guest sign-in address,/ }),
+    ).toBeNull();
+    fireEvent.click(create);
+    expect(
+      ((await screen.findByLabelText('Invitation link')) as HTMLInputElement)
+        .value,
+    ).toMatch(/^https:\/\/station\.example\.test\/account\/join#/);
+    expect(state.checks).toEqual([]);
+    expect(state.invites).toHaveLength(1);
+  },
+);
+
+test('leaving during the route handshake cancels the invite', async () => {
+  const state = inviteViaRoutes();
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((url, init) =>
+    String(url).endsWith('/endpoint-check') ? pending : original(url, init),
+  );
+  const section = mount();
+  const picker = await findAddressPicker();
+  chooseAddress(picker, 'lan.example');
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith('/endpoint-check')),
+    ).toBe(true),
+  );
+  section.unmount();
+  await act(async () => {
+    finish(
+      Response.json({
+        endpoint: 'https://lan.example',
+        purpose: 'invitation',
+        result: 'same-station',
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(state.invites).toEqual([]);
+});
+
+test('switching to a password route preserves an email restriction and requires the default address', async () => {
+  const state = inviteViaRoutes();
+  mount();
+  const picker = await findAddressPicker();
+  fireEvent.click(
+    screen.getByRole('checkbox', { name: 'Require a verified email address' }),
+  );
+  const email = screen.getByRole('textbox', { name: 'Email address' });
+  fireEvent.change(email, { target: { value: 'guest@example.test' } });
+  chooseAddress(picker, 'lan.example');
+  expect(
+    screen.getByText('Verified email needs the default address.'),
+  ).toBeTruthy();
+  const create = screen.getByRole('button', { name: 'Create link' });
+  expect(create).toHaveProperty('disabled', true);
+  expect(state.invites).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Use default' }));
+  expect(picker).toHaveProperty(
+    'textContent',
+    'station.example.test · Default',
+  );
+  expect(document.activeElement).toBe(picker);
+  expect(email).toHaveProperty('value', 'guest@example.test');
+  expect(state.invites).toEqual([]);
+  expect(create).toHaveProperty('disabled', false);
+});
+
+test('Dynamic HTTPS routes off keeps the configured invitation address and makes no route requests', async () => {
+  const state = inviteViaRoutes(false);
+  mount();
+  const create = await screen.findByRole('button', { name: 'Create link' });
+  await waitFor(() => expect(clients[0]!.isFetching()).toBe(0));
+  expect(screen.queryByLabelText('Guest sign-in address')).toBeNull();
+  fireEvent.click(create);
+  expect(await screen.findByLabelText('Invitation link')).toHaveProperty(
+    'value',
+    `${host.apiBase}/account/join#invitation=${'x'.repeat(43)}`,
+  );
+  expect(state.reads).toBe(0);
+  expect(state.checks).toEqual([]);
+  expect(state.invites).toHaveLength(1);
+});
+
+test('turning off Dynamic HTTPS routes clears a selected address without losing the role', async () => {
+  const state = inviteViaRoutes();
+  mount();
+  const picker = await findAddressPicker();
+  chooseAddress(picker, 'lan.example');
+  fireEvent.change(screen.getByLabelText('Project role'), {
+    target: { value: 'commenter' },
+  });
+  act(() => {
+    clients[0]!.setQueryData(
+      ['feature-previews', host.apiBase, host.authorityKey],
+      [{ id: 'dynamic-route-publications', enabled: false }],
+    );
+  });
+  await waitFor(() =>
+    expect(screen.queryByLabelText('Guest sign-in address')).toBeNull(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
+  expect(await screen.findByLabelText('Invitation link')).toHaveProperty(
+    'value',
+    `${host.apiBase}/account/join#invitation=${'x'.repeat(43)}`,
+  );
+  expect(state.checks).toEqual([]);
+  expect(state.invites).toMatchObject([{ role: 'commenter' }]);
 });

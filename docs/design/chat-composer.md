@@ -1861,6 +1861,24 @@ without the directory retain the explicitly labelled loaded-window map.
 
 History replay has its own timeline and shows no rail.
 
+### Work in the same folder
+
+The [folder notice](../../src-ui/src/components/chat/FolderWriterNotice.tsx)
+is a status above the message box. Show it only for the current execution
+in a live host chat. A named button opens a Conversation or Task.
+**Somebody else** has no action. When several entries are present, lead
+with a named entry if possible and put the rest behind a count. The
+**Working in this folder** dialog lists all entries. Close it when the
+list shrinks to one or the execution changes. Returning entries leave it
+closed until the person opens it again. The notice leaves the draft and
+send controls available.
+
+After [worktree discard](../../src-ui/src/components/chat-dock/useSessionWorktreeDiscard.ts)
+succeeds, start refreshing folder views in the background. The dialog
+waits for the chat’s worktree and the scoped Project worktree queries to
+refresh. A slow diff in another view can finish later. A lost response
+still requires retrying the same decision with the same request key.
+
 ### Ephemeral notices
 
 An ephemeral notice is a system line the browser adds to a chat. It is not part
@@ -2677,12 +2695,13 @@ Project selection belongs to the New chat composer's Project chip; it does not
 change an existing conversation's binding. The future-project switcher is absent
 from every dock header, including empty and Inbox states. This reflects the October 30 product
 decision to remove a competing project hierarchy, while retaining project
-context in the conversation's session details.
+context in the chat header and session details.
 The mobile **Inbox** is embedded in Chat. Use the leading arrow to return to
 Inbox, or open it from Chat actions. **New chat** floats at the lower right of
-the Inbox list. A tap opens the start composer. The Home and Inbox rows lead
-with the conversation title. The next line shows the project mark and name first, followed by the agent or engine identity. A pencil identifies an unsent draft on this device.
-The right edge aligns the status with one time beneath it. A live clock uses
+the Inbox list. A tap opens the start composer. Inbox rows keep the title visible.
+The Project, when present, can share a line with status, time and an optional
+Agent mark. With no Project the title can move up. A pencil identifies an
+unsent draft on this device. A live clock uses
 the start of the observed activity, a scheduled check shows its due time, and
 other rows show recency. Opening Inbox does not reset these times. On Home,
 hold a row for Details. In Inbox, hold to select, then use Details for a single
@@ -2694,9 +2713,8 @@ Project changes the new-chat default without starting a chat or navigating.
 Selecting a workspace through the sidebar also sets the default project for
 new chats after navigation guards admit the route. It preserves the active
 chat and its original project. Opening an existing conversation also preserves
-this default. Project choice belongs to the start composer. All dock
-headers omit the future-chat Project control; the conversation's own project
-stands on Details' folder line.
+this default. The start composer owns Project selection. Tap the Project name or
+**No project** in an open chat to see its scope.
 
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
 
@@ -2762,18 +2780,26 @@ Discovered Codex rollouts continue through app-server `thread/fork`, returning a
 
 ## Header simplification, October 2026
 
-The desktop chat title leads, with assistant and reported engine/model context
-on a second line. Coding keeps the title in its own breadcrumb. Its bar omits the assistant,
-engine/model, future-chat Project and Git strip; Agent and engine/model controls
-stay beside the composer, while Project and file context remain in their owning
-surfaces. Imported conversations retain their origin. Phone Coding leaves the conversation
-title in the chat header and uses its breadcrumb for Inbox and pane navigation.
+The desktop and phone headers name the chat and show its Project or
+**No project**. The Project gets space before the model. A Project open behind
+the chat has no bearing on this label. New chat reports the start composer's
+current selection, including a Project chosen on a paired Station. A pending
+selection shows **Loading project…**. A failed lookup with no known binding
+shows **Project unavailable**. Imported chats keep their origin and any
+ambiguous Project attribution. Coding can keep the title in its breadcrumb.
+
+Tap or click the Project line in an open chat for **Chat scope**. The
+[shared control](../../src-ui/src/components/chat-dock/ChatScopeLine.tsx)
+shows the full Project name, Station, Agent, provider, model and access.
+Access shows the engine's reported approval setting when available. A draft
+shows the requested setting. Engine approvals grant no additional access to
+other chats. A provider comes from the model route or selected model
+connection. The engine name alone cannot identify a provider.
+
 Working chats are the first rows of the dock's
 keyboard-operable More menu; their count rides the inbox toggle, and is the
 number of distinct running conversations, including folded work chats and
-excluding Task rows. On mobile, the title is one line with assistant context beneath it. The
-Project control is available before a conversation starts. The active
-conversation header leaves Project selection to the start composer.
+excluding Task rows. The start composer owns Project selection.
 
 Earlier Project before/after illustrations on this page are historical
 comparisons. Their duplicate callout and older dock chrome are not current
@@ -2828,6 +2854,14 @@ the host, shared across their owner devices, separately from last-viewed state,
 snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closure
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
+
+**Review chats.** In the personal Open and Settled inbox, select up to ten
+open chats across Projects. Preview titles and dates, optionally choose
+short excerpts and add the quoted text to a draft. This grants no further
+access and sends nothing. A separate review checks for unfinished work,
+verified merges and removed worktrees before confirmation. Station rechecks
+each chat when saving. Undo reopens only unchanged settlements from this
+review. The current chat is excluded.
 
 **Settle when merged (preview).** With the `settle-when-done` Feature Preview and Open and Settled inbox both
 on, on a self-hosted Station, a chat of the Station operator's is settled

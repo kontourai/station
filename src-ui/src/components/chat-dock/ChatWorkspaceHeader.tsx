@@ -36,6 +36,7 @@ import {
 import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
+import { type ChatScope, ChatScopeLine } from './ChatScopeLine';
 import { ChatsBackMark } from './ChatsBackMark';
 import { ChatsMark } from './ChatsMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
@@ -67,6 +68,7 @@ interface ChatWorkspaceHeaderProps {
   /** Nothing is in it yet, so beside the list its name says nothing. */
   untitled?: boolean;
   meta?: string;
+  scope?: ChatScope;
   stationName?: string;
   showMeta?: boolean;
   flowStatus?: ReactNode;
@@ -428,7 +430,17 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       )}
     </button>
   );
-  const meta = (isMobile || props.showMeta) && props.meta;
+  const scope =
+    compactInboxOpen || childTrail || folded ? undefined : props.scope;
+  const meta = (scope || isMobile || props.showMeta) && props.meta;
+  const context =
+    !compactInboxOpen && (props.stationName || meta) ? (
+      <small>
+        {props.stationName && <StationRunLabel label={props.stationName} />}
+        {props.stationName && meta && ' · '}
+        {meta}
+      </small>
+    ) : null;
   const header = (
     <div
       ref={model.header}
@@ -480,22 +492,21 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       >
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
-        ) : model.panel ? (
-          !folded && !compactInboxOpen && props.flowStatus
-        ) : namesNothing ? null : (
+        ) : model.panel || namesNothing ? (
+          <>
+            {model.panel && !folded && !compactInboxOpen && props.flowStatus}
+            {scope && <ChatScopeLine scope={scope} />}
+          </>
+        ) : (
           <div className="chat-workspace-header__title">
             <span title={title} {...titleGesture}>
               {title}
             </span>
             {!compactInboxOpen && props.flowStatus}
-            {!compactInboxOpen && (props.stationName || meta) && (
-              <small>
-                {props.stationName && (
-                  <StationRunLabel label={props.stationName} />
-                )}
-                {props.stationName && meta && ' · '}
-                {meta}
-              </small>
+            {scope ? (
+              <ChatScopeLine scope={scope}>{context}</ChatScopeLine>
+            ) : (
+              context
             )}
           </div>
         )}

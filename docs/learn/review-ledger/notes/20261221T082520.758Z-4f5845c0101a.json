@@ -1,0 +1,11 @@
+{
+  "revision": "da2f7fce0b25bcc8c9257af580370da4edde5c65",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked both startup paths without an installed host, including after trial recovery. Each now reports the channel already chosen at launch so Developer tools can tell when a restart will change it. The L8 choice, separate channel roots, preview defaults, confirmation, download verification and background gates are unchanged.","inputs":["src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked both startup paths without an installed host, including after trial recovery. Each now reports the channel already chosen at launch so Developer tools can tell when a restart will change it. The L8 choice, separate channel roots, preview defaults, confirmation, download verification and background gates are unchanged.","inputs":["src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked both startup paths without an installed host, including after trial recovery. Each now reports the channel already chosen at launch so Developer tools can tell when a restart will change it. The L8 choice, separate channel roots, preview defaults, confirmation, download verification and background gates are unchanged.","inputs":["src-desktop/src/managed_host.rs"]}
+  ]
+}

@@ -13,4 +13,6 @@
 .chat-sign-in-notice p {
   flex: 1 1 12rem;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

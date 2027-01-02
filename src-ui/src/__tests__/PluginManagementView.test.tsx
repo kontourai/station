@@ -596,6 +596,19 @@ describe('what an installed plugin adds (#1536 G2)', () => {
     ]);
   });
 
+  test('the existing view names its Project even when adding uses the picker', () => {
+    const open = vi.fn();
+    const add = renderWithProjects([{ slug: 'demo', name: 'Demo' }], {
+      canAddView: true,
+      projectViews: [
+        { slug: 'copy', name: 'Planning', projectName: 'Demo', open },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Demo' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(add).not.toHaveBeenCalled();
+  });
+
   test('with exactly one project the destination is named, not asked for', () => {
     const addPluginLayout = renderWithProjects([
       { slug: 'demo', name: 'Demo' },

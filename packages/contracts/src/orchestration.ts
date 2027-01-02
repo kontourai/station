@@ -1618,7 +1618,19 @@ export interface WorkspaceFileCollision {
   paths: string[];
 }
 
+export type WorkspaceWriter =
+  | { kind: 'anonymous' }
+  | {
+      kind: 'chat' | 'task';
+      id: string;
+      name: string;
+      waitingFor?: 'approval' | 'answer';
+      yours?: true;
+    };
+
 export interface OrchestrationSessionSummary extends ProviderSession {
+  /** Other live writers in this execution's folder, scoped to the reader. */
+  workspaceWriters?: WorkspaceWriter[];
   workspaceFileCollisions?: WorkspaceFileCollision[];
   /** Soonest armed check-back in this conversation; approval proposals are excluded. */
   nextWakeUpAt?: string;
@@ -2563,6 +2575,35 @@ export type ConversationReadProvenance =
         continuation?: 'native' | 'replay-seed';
       };
     };
+
+/** A title in the owner's inventory does not confer transcript or write access. */
+export interface ConversationDiscoveryQuery {
+  agent?: string;
+  inboxState?: 'open' | 'settled';
+  source?: 'runtime' | 'store';
+  cursor?: string;
+  limit?: number;
+}
+
+export interface ConversationDiscoveryPage {
+  currentChat: { id: string; projectSlug: string | null } | null;
+  items: Array<{
+    id: string;
+    title: string | null;
+    agentSlug: string;
+    projectSlug: string | null;
+    updatedAt: string;
+    source: 'runtime' | 'store';
+    hasActiveTurn?: boolean;
+    canRead: boolean;
+    canSettle: boolean;
+  }>;
+  /** Coverage of the filtered, owner-visible inventory on this Station only. */
+  coverage: 'partial' | 'complete';
+  sources: Array<'runtime' | 'store'>;
+  hasMore: boolean;
+  nextCursor?: string;
+}
 
 export interface ConversationReadPage {
   conversationId: string;

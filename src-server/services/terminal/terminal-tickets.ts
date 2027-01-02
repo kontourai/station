@@ -4,11 +4,14 @@ import {
   TERMINAL_TICKET_TTL_MS,
   type TerminalTicket,
 } from '@kontourai/station-contracts/terminal-transport';
+import { pinnedHostScopeListener } from '../../security/pinned-host-scope.js';
 
 type Entry<Principal> = {
   principal: Principal;
   identity: string;
   expiresAt: number;
+  /** The opening of the pinned listener that minted it; none off it. */
+  listener: string | undefined;
 };
 
 /**
@@ -16,6 +19,12 @@ type Entry<Principal> = {
  * ticket carries that request's admission into the upgrade, so the socket is
  * authenticated before any WebSocket resource is allocated. Only a digest is
  * retained; a ticket is consumed by its first redemption, valid or expired.
+ *
+ * A ticket minted on the pinned local listener (#6019) is redeemed only on
+ * the opening of that listener that issued it: not on a plain listener,
+ * where nothing proves the host, and not after the listener restarts, even
+ * under the same key. A ticket minted on a plain listener is never redeemed
+ * on the pinned one.
  */
 export class TerminalTickets<Principal> {
   private entries = new Map<string, Entry<Principal>>();
@@ -48,7 +57,12 @@ export class TerminalTickets<Principal> {
       return undefined;
     const ticket = randomBytes(32).toString('base64url');
     const expiresAt = this.now() + this.ttlMs;
-    this.entries.set(digest(ticket), { principal, identity, expiresAt });
+    this.entries.set(digest(ticket), {
+      principal,
+      identity,
+      expiresAt,
+      listener: pinnedHostScopeListener(),
+    });
     return { ticket, expiresAt };
   }
 
@@ -59,7 +73,12 @@ export class TerminalTickets<Principal> {
     const key = digest(ticket);
     const entry = this.entries.get(key);
     this.entries.delete(key);
-    if (!entry || entry.expiresAt <= this.now()) return undefined;
+    if (
+      !entry ||
+      entry.expiresAt <= this.now() ||
+      entry.listener !== pinnedHostScopeListener()
+    )
+      return undefined;
     return { principal: entry.principal, identity: entry.identity };
   }
 

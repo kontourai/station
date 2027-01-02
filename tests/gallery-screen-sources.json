@@ -861,6 +861,46 @@
       "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
       "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
     ],
+    "chat-folder-writers-anonymous-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-anonymous-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-anonymous-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-anonymous-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
     "chat-waiting-messages-unsent-dark-desktop": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx",
@@ -1600,6 +1640,7 @@
     "child-chat-dark-1440": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1612,6 +1653,7 @@
     "child-chat-light-1440": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1624,6 +1666,7 @@
     "child-chat-dark-412": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1633,6 +1676,7 @@
     "child-chat-light-412": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1642,6 +1686,7 @@
     "child-chat-dark-390": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1654,6 +1699,7 @@
     "child-chat-light-390": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
