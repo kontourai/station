@@ -3,15 +3,14 @@ import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { type ReactNode, useState } from 'react';
 import { canBrowseHistory } from '../../connections/history-profile';
 import { useStationConnectionsOptional } from '../../connections/StationConnectionsContext';
-import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { LazyBoundary } from '../LazyBoundary';
 
 const loadDialogs = () => import('./ChatListSourceDialogs');
 
 /**
- * Chats that are not in the list but can be fetched into it, each offered
- * only where it is switched on: another tool's history (the owner's setting)
- * and another saved Station (Station Fleet).
+ * Importing from other tools requires the owner's history setting.
+ * For another Station, offer only saved profiles eligible for history.
+ * The chooser checks the selected sign-in's current access before reading.
  */
 export function useChatListSources({
   open,
@@ -34,16 +33,17 @@ export function useChatListSources({
     kind: 'import' | 'stations';
     authorityKey: string;
   }>();
-  if (!scope) return { actions: [], dialog: null };
-  const on = (id: string) =>
-    previews.data?.some((preview) => preview.id === id && preview.enabled);
+  if (!stations || !scope) return { actions: [], dialog: null };
+  const importEnabled = previews.data?.some(
+    (preview) =>
+      preview.id === EXTERNAL_SESSION_HISTORY_PREVIEW && preview.enabled,
+  );
   const { authorityKey } = scope;
   const sources = [
-    ...(on(EXTERNAL_SESSION_HISTORY_PREVIEW)
+    ...(importEnabled
       ? [{ key: 'import' as const, label: 'Import from other tools…' }]
       : []),
-    ...(on(STATION_FLEET_PREVIEW) &&
-    stations?.otherStations().some(canBrowseHistory)
+    ...(stations.otherStations().some(canBrowseHistory)
       ? [{ key: 'stations' as const, label: 'Chats on another Station…' }]
       : []),
   ];

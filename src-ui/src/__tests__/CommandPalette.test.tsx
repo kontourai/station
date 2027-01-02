@@ -1557,6 +1557,10 @@ describe('CommandPalette', () => {
     expect(option.textContent).toContain('Available in the desktop app.');
     fireEvent.click(option);
     expect(statusText()).toContain('Available in the desktop app.');
+    await typeQuery('Notifications');
+    expect(
+      screen.queryByText(/Desktop app updates: Available in the desktop app/),
+    ).toBeNull();
     expect(navigateMock).not.toHaveBeenCalled();
   });
 

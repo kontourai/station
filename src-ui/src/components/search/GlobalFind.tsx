@@ -43,7 +43,13 @@ import {
 import { Dialog } from '../Dialog';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import { StatusChip } from '../StatusChip';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+} from '../state';
 import {
   buildWorkSearchRow,
   type WorkSearchProject,
@@ -257,9 +263,8 @@ export function GlobalFind({
   const position = useRef(0);
   const listId = useId();
   const [selected, setSelected] = useState<string | null>(null);
-  const [unavailableNotice, setUnavailableNotice] = useState<string | null>(
-    null,
-  );
+  const [unavailableNotice, setUnavailableNotice] =
+    useState<AttachedNoticeMessage | null>(null);
   // Opened while the desktop launch dialog still held focus: search gets it
   // back when startup hands off.
   useLayoutEffect(() => {
@@ -571,6 +576,7 @@ export function GlobalFind({
   });
   const optionId = (id: string) => listId + encodeURIComponent(id);
   function reset() {
+    setUnavailableNotice(null);
     setSelected(null);
     position.current = 0;
     if (list.current) list.current.scrollTop = 0;
@@ -579,9 +585,11 @@ export function GlobalFind({
     if (opening) return;
     if (row.disabled) {
       setSelected(row.id);
-      setUnavailableNotice(
-        `${row.title}: ${row.unavailable ?? 'Unavailable here.'}`,
-      );
+      setUnavailableNotice((last) => ({
+        tone: 'info',
+        text: `${row.title}: ${row.unavailable ?? 'Unavailable here.'}`,
+        attempt: (last?.attempt ?? 0) + 1,
+      }));
       return;
     }
     setUnavailableNotice(null);
@@ -657,6 +665,7 @@ export function GlobalFind({
                 (index + (event.key === 'ArrowDown' ? 1 : visible.length - 1)) %
                   visible.length
               ];
+            setUnavailableNotice(null);
             setSelected(next.id);
             document
               .getElementById(optionId(next.id))
@@ -698,7 +707,7 @@ export function GlobalFind({
           ))}
         </Select>
       )}
-      {unavailableNotice && <p role="status">{unavailableNotice}</p>}
+      <AttachedNotice notice={unavailableNotice} />
       {shell.notice && <p role="status">{shell.notice}</p>}
       {notice && <p role="status">{notice}</p>}
       {(opening || (workPending && scope?.isCurrent())) && (
