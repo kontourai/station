@@ -42,6 +42,33 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+test('turning the preview on restarts when idle by default', async () => {
+  render(
+    <ManagedHostUpdate apiBase="https://test.invalid" isCurrent={() => true} />,
+  );
+  const enabled = await screen.findByRole('switch', {
+    name: /Local server updates/,
+  });
+  const policy = screen.getByRole('combobox', {
+    name: 'When an update is ready',
+  }) as HTMLSelectElement;
+  expect(enabled.getAttribute('aria-checked')).toBe('false');
+  expect(policy.value).toBe('idle');
+  expect(screen.getByText(/restart when turns finish/)).toBeTruthy();
+  fireEvent.click(enabled);
+  await waitFor(() =>
+    expect(native.invoke).toHaveBeenLastCalledWith('managed_host_update', {
+      action: 'enable',
+      sequence: 1,
+    }),
+  );
+  // Native owns the policy: the switch stays off until it reports a change.
+  expect(enabled.getAttribute('aria-checked')).toBe('false');
+  publish({ ...start, policy: 'idle', state: 'checking', sequence: 2 });
+  expect(enabled.getAttribute('aria-checked')).toBe('true');
+  expect(policy.value).toBe('idle');
+});
+
 test('only native observations advance the policy, signed download and idle restart', async () => {
   let current = true;
   const panel = render(
@@ -50,20 +77,31 @@ test('only native observations advance the policy, signed download and idle rest
       isCurrent={() => current}
     />,
   );
-  const policy = await screen.findByRole('combobox', {
+  const enabled = await screen.findByRole('switch', {
     name: /Local server updates/,
   });
+  const policy = screen.getByRole('combobox', {
+    name: 'When an update is ready',
+  }) as HTMLSelectElement;
   expect(native.invoke.mock.calls).toEqual([
     ['managed_host_update', { action: 'status' }],
   ]);
+  // Ask me can be the first policy. Choosing it while off stays local, so
+  // an idle restart is never requested on the way to Ask me.
   fireEvent.change(policy, { target: { value: 'ask' } });
+  expect(native.invoke).toHaveBeenCalledOnce();
+  expect(screen.getByText(/waits for you to restart/)).toBeTruthy();
+  fireEvent.click(enabled);
   await waitFor(() =>
     expect(native.invoke).toHaveBeenLastCalledWith('managed_host_update', {
       action: 'ask',
       sequence: 1,
     }),
   );
-  expect((policy as HTMLSelectElement).value).toBe('disabled');
+  expect(native.invoke.mock.calls.map(([, request]) => request.action)).toEqual(
+    ['status', 'ask'],
+  );
+  expect(enabled.getAttribute('aria-checked')).toBe('false');
   const offered = {
     ...start,
     policy: 'ask' as const,
@@ -101,7 +139,8 @@ test('only native observations advance the policy, signed download and idle rest
     }),
   );
   publish({ ...offered, state: 'ready', sequence: 5 });
-  fireEvent.change(policy, { target: { value: 'disabled' } });
+  expect(policy.value).toBe('ask');
+  fireEvent.click(enabled);
   await waitFor(() =>
     expect(native.invoke).toHaveBeenLastCalledWith('managed_host_update', {
       action: 'disable',
@@ -153,8 +192,11 @@ test('a failed subscription can be retried and an older server cannot opt in', a
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(
-    ((await screen.findByRole('combobox')) as HTMLSelectElement).disabled,
+    ((await screen.findByRole('switch')) as HTMLButtonElement).disabled,
   ).toBe(true);
+  expect((screen.getByRole('combobox') as HTMLSelectElement).disabled).toBe(
+    true,
+  );
   expect(screen.getByText(/Update it manually/)).toBeTruthy();
   expect(native.invoke).toHaveBeenCalledOnce();
 });

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The app-managed background Station (desktop host lifecycle L5, #6021).
+     Registered only by SMAppService from Contents/Library/LaunchAgents.
+     Every argument is fixed here, inside the signed bundle: the launcher
+     reads nothing that decides what runs from a writable file except the
+     app's own owner-only record. Mirrors the CLI launchd unit's lifetime
+     keys (KeepAlive, ProcessType, ExitTimeOut, Umask). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>io.kontourai.station.desktop-stable-service</string>
+  <key>BundleProgram</key><string>Contents/MacOS/station</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>station</string>
+    <string>--station-service-launcher</string>
+    <string>--app-id=io.kontourai.station</string>
+    <string>--channel=stable</string>
+  </array>
+  <key>AssociatedBundleIdentifiers</key>
+  <array><string>io.kontourai.station</string></array>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>ExitTimeOut</key><integer>600</integer>
+  <key>Umask</key><integer>63</integer>
+</dict>
+</plist>

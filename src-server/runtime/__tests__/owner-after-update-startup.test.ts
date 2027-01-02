@@ -1,3 +1,4 @@
+import { appRequest } from '../../__test-utils__/pinned-host-request.js';
 import {
   markPinnedHostRequest,
   runInPinnedHostScope,
@@ -39,7 +40,6 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import * as fileWrites from '@kontourai/station-shared/fs-windows-compat';
 import {
   enrollWithPinnedHost,
-  pinnedHostRequest,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
 import { Hono } from 'hono';
@@ -5982,32 +5982,63 @@ describe('owner answers through the running Station', {
     const plain = await listenOnLoopback();
     seen.login = 'owner@example.test';
     await start(home);
-    const { credential } = await enrollWithPinnedHost({
+    const desktop = await enrollWithPinnedHost({
       home,
       purpose: 'desktop',
       clientId: randomUUID(),
       deviceName: 'Station app',
     });
     const pending = askAs(mine);
+    const host = resolvePinnedHost(home);
     const approval = {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${credential}`,
-        'Content-Type': 'application/json',
-      },
+      path: pending.path,
       body: JSON.stringify({
         matchNumber: pending.matchNumber,
         bindVerifiedIdentity: false,
       }),
     };
-    const refused = await fetch(plain() + pending.path, approval);
-    expect(refused.status).toBe(401);
-    expect(pending.exchange).toThrow('request_not_confirmed');
-    const approved = await pinnedHostRequest(resolvePinnedHost(home), {
-      ...approval,
-      path: pending.path,
+    const refused = await fetch(plain() + pending.path, {
+      method: approval.method,
+      headers: {
+        Authorization: `Bearer ${desktop.credential}`,
+        'Content-Type': 'application/json',
+      },
+      body: approval.body,
     });
-    expect(approved.status, approved.body.toString()).toBe(200);
+    expect(refused.status).toBe(401);
+    expect(
+      (await appRequest(host, desktop, approval, { proof: false })).status,
+    ).toBe(403);
+    expect(pending.exchange).toThrow('request_not_confirmed');
+    const list = await appRequest(host, desktop, {
+      method: 'GET',
+      path: '/api/pairing/requests',
+    });
+    expect(list.status).toBe(200);
+    expect(list.body.requests).toContainEqual(
+      expect.objectContaining({
+        requestId: pending.requestId,
+        numberEntry: 'here',
+        deviceOwner: 'ask',
+      }),
+    );
+    const inbox = await appRequest(host, desktop, {
+      method: 'GET',
+      path: '/api/attention',
+    });
+    expect(inbox.status).toBe(200);
+    expect(inbox.body.data.items).toContainEqual(
+      expect.objectContaining({
+        source: expect.objectContaining({ requestId: pending.requestId }),
+        requesterLogin: mine,
+        deviceOwner: 'ask',
+        viewerCanApprove: true,
+        numberEntry: 'here',
+      }),
+    );
+    const approved = await appRequest(host, desktop, approval);
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
     const { device } = pending.exchange();
     expect(security().devicePairing.deviceOwner(device.id)?.kind).toBe(
       'operator',
@@ -6059,7 +6090,7 @@ describe('owner answers through the running Station', {
       ['operator', bearer(station.credential), true],
       ['browser', local('ui-bootstrap'), true],
       ['app', app, true],
-      ['desktop', local('desktop-host'), true],
+      ['unsigned desktop', local('desktop-host'), false],
       ['owner', bearer(phone.credential), true],
       ['limited', bearer(limited.credential), false],
       ['waiting', bearer(guest.credential), false],
@@ -6083,7 +6114,7 @@ describe('owner answers through the running Station', {
     ];
     for (const [surface, headers, allowed] of cases) {
       const send = (path: string, body?: object) => {
-        if (surface !== 'desktop') return request(path, headers, body);
+        if (surface !== 'unsigned desktop') return request(path, headers, body);
         const incoming = new Request(new URL(path, origin), {
           headers: {
             ...headers,

@@ -1,0 +1,715 @@
+{
+  "revision": "be8358e96a248eee3fecc4cdb0a745f1349ca890",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the distinction between desktop approval with a request proof and separate device administration. An enrolled bearer alone cannot approve pending access.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared startup readiness to the current child generation, profile and environment checks. Pinned proof and legacy proof have distinct prerequisites and no fallback. The other runtime modules keep their documented roles.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/cli/src/commands/service.ts","src-desktop/src/lib.rs","src-server/runtime/routes/runtime-routes.ts","src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The pinned browser purpose fills the existing launcher slot. Cutover removes the per-boot mint and keeps the ordinary one-use redemption path.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked enrollment, pinned consumers, decision confirmation, listener-bound tickets, rotation, restart and the irreversible retirement of per-boot grants. Live OS custody and signed release evidence remain separate.","inputs":["docs/design/local-host-trust.md","docs/decisions/desktop-host-lifecycle.md","packages/cli/src/commands/environment.ts","src-desktop/src/lib.rs","src-server/runtime/routes/runtime-routes.ts","src-server/services/connections/pinned-host-listener.ts","src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the native launcher boundary. Identified homes obtain a one-use browser link through pinned enrollment. No arbitrary URL, plain fallback or new renderer authority.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs","src-desktop/src/local_access_watch.rs","src-desktop/src/native_device_custody.rs","src-desktop/src/native_relay_redemption.rs","src-desktop/src/tray.rs","src-server/security/pairing-route-scopes.ts","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed tray identity checks, private browser and API documentation links, pending-request denial and lifetime controls. Approval stays in the app and background operation remains gated.","inputs":["docs/guides/desktop-tray.md","packages/cli/src/commands/service.ts","src-desktop/src/desktop_companion.rs","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-ui/src/core/PluginRegistry.ts","src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/decisions/process-supervisor.md","note":"Checked the managed host, launcher and handover against the delivery record. The device preview defaults off and qualification still blocks background operation. No signed installation or login claim.","inputs":["docs/decisions/desktop-host-lifecycle.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the managed host, launcher and handover against the delivery record. The device preview defaults off and qualification still blocks background operation. No signed installation or login claim.","inputs":["docs/decisions/desktop-host-lifecycle.md"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Checked the private socket bridge and listener-specific ticket redemption. Limits and redemption order remain the same on the ordinary terminal path.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Reviewed the managed overlay, launcher resources, explicit developer selections, receipt checks and update policy. The release configuration and managed experiment remain distinct.","inputs":["docs/guides/desktop-build.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked shell setup, private connection and background lifetime gates independently. Channel-based setup remains distinct from opt-in trust, service and server update behavior.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked shell setup, private connection and background lifetime gates independently. Channel-based setup remains distinct from opt-in trust, service and server update behavior.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked shell setup, private connection and background lifetime gates independently. Channel-based setup remains distinct from opt-in trust, service and server update behavior.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Checked the manual cutover lane, home seed and restart observations against the shell runner. It uses mock custody and does not change the native Project pilot, relay, platform build, inspection or physical device qualifications.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"README.md","note":"Checked the owned sidecar exception and the pinned plugin fetch against both the registry and native handler. Installed asset limits and author APIs stay the same, including the links in installation and integration guides.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the owned sidecar exception and the pinned plugin fetch against both the registry and native handler. Installed asset limits and author APIs stay the same, including the links in installation and integration guides.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the owned sidecar exception and the pinned plugin fetch against both the registry and native handler. Installed asset limits and author APIs stay the same, including the links in installation and integration guides.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the owned sidecar exception and the pinned plugin fetch against both the registry and native handler. Installed asset limits and author APIs stay the same, including the links in installation and integration guides.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Compared the API text with the pinned listener, proof nonce and request checks, cutover and credential rotation routes. Operator identity replacement has a separate authorization check.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared the API text with the pinned listener, proof nonce and request checks, cutover and credential rotation routes. Operator identity replacement has a separate authorization check.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the API text with the pinned listener, proof nonce and request checks, cutover and credential rotation routes. Operator identity replacement has a separate authorization check.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Checked the identity command, operator confirmation, old-host remedy and the CLI service registration path. The preview changes neither ordinary environment credential rotation nor remote pairing.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the identity command, operator confirmation, old-host remedy and the CLI service registration path. The preview changes neither ordinary environment credential rotation nor remote pairing.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the identity command, operator confirmation, old-host remedy and the CLI service registration path. The preview changes neither ordinary environment credential rotation nor remote pairing.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the identity command, operator confirmation, old-host remedy and the CLI service registration path. The preview changes neither ordinary environment credential rotation nor remote pairing.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the identity command, operator confirmation, old-host remedy and the CLI service registration path. The preview changes neither ordinary environment credential rotation nor remote pairing.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked home locality, the two single-use browser link purposes and refusal of grants retired at cutover. Existing configuration defaults stay unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked home locality, the two single-use browser link purposes and refusal of grants retired at cutover. Existing configuration defaults stay unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked home locality, the two single-use browser link purposes and refusal of grants retired at cutover. Existing configuration defaults stay unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked signed desktop approval against host-browser, owner-device and explicitly delegated rights. The new proof confers no additional device-administration standing.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked per-request authority, the 90-day idle expiry, immediate retirement of the five legacy exchanges and restoration limits. Host enrollment still trusts the current OS user.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the preference labels, update policy, disabled background mode and per-device preview rules. Idle restart is the default only after opting in to local server updates.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the preference labels, update policy, disabled background mode and per-device preview rules. Idle restart is the default only after opting in to local server updates.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preference labels, update policy, disabled background mode and per-device preview rules. Idle restart is the default only after opting in to local server updates.","inputs":["docs/user/settings.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The operator client recognizes a disabled preview by the response code beside the message. An older server without that route still calls for an update. The identity command, remote connection and ingress configuration stay unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/design/station-instance-reconciler.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Only the app-owned macOS registration backend uses the recorded helper and manifest. The existing CLI launchd, Linux and Windows service paths keep their own registration and ownership checks.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Developer version selection verifies the signed versioned manifest, keeps a separate root and refuses automatic updates. The normal channel pointer and signature checks remain in place.","inputs":["scripts/__tests__/desktop-host-installer.test.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/reference/api.md","note":"The operator-only environment identity command previews a pin before changing it, handles an older Station separately from a disabled preview, and has a CLI-only parity disposition. No change to existing sign-in or troubleshooting commands.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Developer version selection verifies the signed versioned manifest, keeps a separate root and refuses automatic updates. The normal channel pointer and signature checks remain in place.","inputs":["scripts/desktop-host/entry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Developer version selection verifies the signed versioned manifest, keeps a separate root and refuses automatic updates. The normal channel pointer and signature checks remain in place.","inputs":["scripts/desktop-host/installer.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The additional cutover exercise is opt-in. The default shell test set, broker pilot, device setup, ordinary connection recovery and remote verification instructions are unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The additional cutover exercise is opt-in. The default shell test set, broker pilot, device setup, ordinary connection recovery and remote verification instructions are unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The additional cutover exercise is opt-in. The default shell test set, broker pilot, device setup, ordinary connection recovery and remote verification instructions are unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed managed startup, recovery, app quit and launcher resource placement. The managed overlay carries the launch agents, while the normal build keeps its existing distribution and no background service is enabled by default.","inputs":["src-desktop/src/desktop_companion.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed managed startup, recovery, app quit and launcher resource placement. The managed overlay carries the launch agents, while the normal build keeps its existing distribution and no background service is enabled by default.","inputs":["src-desktop/src/desktop_companion.rs"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Reviewed the startup proof and owned-profile migration against initialization and custody. The Windows fixture protects its configuration directory and seeds the profile through the production writer. The startup path retains the per-boot proof only for eligible homes, with no new IPC or ownership path.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/local_access_watch.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/local_access_watch.rs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Reviewed managed startup, recovery, app quit and launcher resource placement. The managed overlay carries the launch agents, while the normal build keeps its existing distribution and no background service is enabled by default.","inputs":["src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed managed startup, recovery, app quit and launcher resource placement. The managed overlay carries the launch agents, while the normal build keeps its existing distribution and no background service is enabled by default.","inputs":["src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed managed startup, recovery, app quit and launcher resource placement. The managed overlay carries the launch agents, while the normal build keeps its existing distribution and no background service is enabled by default.","inputs":["src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-desktop/src/managed_update.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-desktop/src/managed_update.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked ordinary reference rejection with the non-enrolled fixtures. The record format, host pin requirement, private storage and reconstruction rules are unchanged.","inputs":["src-desktop/src/native_device_custody.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked ordinary reference rejection with the non-enrolled fixtures. The record format, host pin requirement, private storage and reconstruction rules are unchanged.","inputs":["src-desktop/src/native_device_custody.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked ordinary reference rejection with the non-enrolled fixtures. The record format, host pin requirement, private storage and reconstruction rules are unchanged.","inputs":["src-desktop/src/native_device_custody.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/reference/api.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"The custody record supplies its host-bound device ID and preserves the binding across bearer rotation. Ordinary relay redemption supplies no host binding and keeps its prior credential and profile contract.","inputs":["src-desktop/src/native_relay_redemption.rs"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Checked local ownership, active profile, keychain binding and post-fetch authorization. The protocol keeps the capability, label, request limit, path restrictions and ordinary supervised-server path.","inputs":["src-desktop/src/plugin_bundle_protocol.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked local ownership, active profile, keychain binding and post-fetch authorization. The protocol keeps the capability, label, request limit, path restrictions and ordinary supervised-server path.","inputs":["src-desktop/src/plugin_bundle_protocol.rs"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked local ownership, active profile, keychain binding and post-fetch authorization. The protocol keeps the capability, label, request limit, path restrictions and ordinary supervised-server path.","inputs":["src-desktop/src/plugin_bundle_protocol.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the tray request list and denial, separate one-use browser links and private client presence. These use the exact home and pin. Notification presentation, Android behavior and release ports are unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed managed startup, recovery, app quit and launcher resource placement. The managed overlay carries the launch agents, while the normal build keeps its existing distribution and no background service is enabled by default.","inputs":["src-desktop/tauri.managed.conf.json"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed request authentication, local authority routes, self-revocation and the five retired local exchanges. Browser passkey sign-in and step-up retain their flow, including the eight operator captures. Other route families and transport policies remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/connections/pinned-host-listener.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the queued listener changes, host key replacement, credential overlap and retirement against the pairing registry. No reuse across a different identity or grace period for retired local grants. Existing owner and group rules remain in force.","inputs":["src-server/services/ssh/device-pairing-service.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked nonce routing and the proof requirement for enrolled desktop approval against the existing scope table. Browser, tenant, delegated and operator checks are preserved. This does not extend general device management.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Terminal tickets now retain the issuing pinned listener opening. Mint, single-use redemption, expiration and same-origin restrictions on the ordinary listener are preserved.","inputs":["src-server/services/terminal/__tests__/terminal-tickets.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Terminal tickets now retain the issuing pinned listener opening. Mint, single-use redemption, expiration and same-origin restrictions on the ordinary listener are preserved.","inputs":["src-server/services/terminal/terminal-tickets.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Terminal tickets now retain the issuing pinned listener opening. Mint, single-use redemption, expiration and same-origin restrictions on the ordinary listener are preserved.","inputs":["src-server/services/terminal/terminal-tickets.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Terminal tickets now retain the issuing pinned listener opening. Mint, single-use redemption, expiration and same-origin restrictions on the ordinary listener are preserved.","inputs":["src-server/services/terminal/terminal-tickets.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Terminal tickets now retain the issuing pinned listener opening. Mint, single-use redemption, expiration and same-origin restrictions on the ordinary listener are preserved.","inputs":["src-server/services/terminal/terminal-tickets.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Terminal tickets now retain the issuing pinned listener opening. Mint, single-use redemption, expiration and same-origin restrictions on the ordinary listener are preserved.","inputs":["src-server/services/terminal/terminal-tickets.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Compared the regenerated shipped authentication and desktop startup topics with their canonical modules. Topic selection, metadata and interface are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the shared setup screen and onboarding entry points against the pinned connection offer. First run stays app-only while background operation is unavailable. Existing remote choices and saved profiles stay intact.","inputs":["src-ui/src/__tests__/OnboardingGate.test.tsx"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"The CSP fixture now exercises the owned plain endpoint and the pinned transport marker together. Browser and unrelated remote scripts keep the same origin restrictions.","inputs":["src-ui/src/__tests__/PluginRegistry.csp.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The CSP fixture now exercises the owned plain endpoint and the pinned transport marker together. Browser and unrelated remote scripts keep the same origin restrictions.","inputs":["src-ui/src/__tests__/PluginRegistry.csp.test.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The non-interactive local checkout label does not displace the existing stopped-service restart or troubleshooting actions and grants no access to an unverified host.","inputs":["src-ui/src/components/BundledServiceBanner.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The non-interactive local checkout label does not displace the existing stopped-service restart or troubleshooting actions and grants no access to an unverified host.","inputs":["src-ui/src/components/BundledServiceBanner.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the shared setup screen and onboarding entry points against the pinned connection offer. First run stays app-only while background operation is unavailable. Existing remote choices and saved profiles stay intact.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the shared setup screen and onboarding entry points against the pinned connection offer. First run stays app-only while background operation is unavailable. Existing remote choices and saved profiles stay intact.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the shared setup screen and onboarding entry points against the pinned connection offer. First run stays app-only while background operation is unavailable. Existing remote choices and saved profiles stay intact.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the shared setup screen and onboarding entry points against the pinned connection offer. First run stays app-only while background operation is unavailable. Existing remote choices and saved profiles stay intact.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the shared setup screen and onboarding entry points against the pinned connection offer. First run stays app-only while background operation is unavailable. Existing remote choices and saved profiles stay intact.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-ui/src/components/updates/ManagedHostUpdate.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-ui/src/components/updates/ManagedHostUpdate.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-ui/src/components/updates/ManagedHostUpdate.tsx"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-ui/src/components/updates/__tests__/ManagedHostUpdate.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the separate local checkout label key. The rules for pending local setup, remote connection choices and banner dismissal remain unchanged.","inputs":["src-ui/src/contexts/banner-store.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Reviewed selection of pinned installed assets for an enrolled desktop profile, including its owned sidecar. Unchanged behavior includes CSP, same-origin web loading, SDK evaluation order, native channel ports, examples and non-desktop plugin setup.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The authenticated transport test checks native decision error codes without a replay. It changes neither the ordinary request transport nor setup instructions.","inputs":["src-ui/src/platform/native/__tests__/authenticatedTransport.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The authenticated transport test checks native decision error codes without a replay. It changes neither the ordinary request transport nor setup instructions.","inputs":["src-ui/src/platform/native/__tests__/authenticatedTransport.test.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the startup refusal coverage for a credential whose final save failed. It directs the user to relaunch once and does not authorize a rolled back entry.","inputs":["src-ui/src/platform/native/__tests__/bundledLocalProfileBootstrap.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The owned profile now reports the final publication failure separately from a credential store refusal. Relaunch retries normal startup, preserving the existing recovery and profile selection rules.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The owned profile now reports the final publication failure separately from a credential store refusal. Relaunch retries normal startup, preserving the existing recovery and profile selection rules.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The owned profile now reports the final publication failure separately from a credential store refusal. Relaunch retries normal startup, preserving the existing recovery and profile selection rules.","inputs":["src-ui/src/platform/native/bundledLocalProfileBootstrap.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"An owned sidecar can keep its saved plain loopback origin while using pinned assets. The URL marks pinned transport and retains the per-launch capability and port. The native handler still checks the credential and home.","inputs":["src-ui/src/platform/native/pluginBundleUrl.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"An owned sidecar can keep its saved plain loopback origin while using pinned assets. The URL marks pinned transport and retains the per-launch capability and port. The native handler still checks the credential and home.","inputs":["src-ui/src/platform/native/pluginBundleUrl.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The local host update preview defaults to idle restart when enabled. Ask me, protocol holds, failed-offer suppression and the separate app and server owners are covered. No change to automatic checking on remote Stations.","inputs":["src-ui/src/views/settings/ConnectedServerUpdates.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/DeveloperFeatures.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/SystemSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked placement of device lifetime preferences and developer host selection. Developer controls remain gated. Other settings navigation, search and shared system sections retain their targets.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"The Devices page adds local retirement only to a pinned connection. The app confirms it natively. Existing member management, operator step-up and browser access remain separate.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The Devices page adds local retirement only to a pinned connection. The app confirms it natively. Existing member management, operator step-up and browser access remain separate.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"The Devices page adds local retirement only to a pinned connection. The app confirms it natively. Existing member management, operator step-up and browser access remain separate.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The Devices page adds local retirement only to a pinned connection. The app confirms it natively. Existing member management, operator step-up and browser access remain separate.","inputs":["src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/architecture.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/theming.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/backend.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"docs/reference/shared.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]},
+
+    {"path":"packages/shared/README.md","note":"The new host-device-proof subpath exports the request format. Existing package entry points, plugin imports, build tooling and UI tokens are unchanged.","inputs":["packages/shared/package.json#/exports"]}
+  ]
+}

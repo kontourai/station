@@ -15,6 +15,7 @@ import {
   type CredentialMintKind,
   type CurrentRuntimeRequestPrincipalSecurity,
   getRuntimeAuthenticatedRequestPrincipal,
+  isCurrentDesktopOperator,
   isDesktopOperatorMintKind,
   isNarrowedDevicePrincipal,
   runtimeRequestPrincipalMayAccessHttpRoute,
@@ -100,6 +101,23 @@ export interface OwnerAnswerRules {
   mayAnswerOwner(c: Context): boolean;
   /** Who the waiting-token keep routes let keep a token. */
   mayKeepWaitingTokens(c: Context): boolean;
+}
+
+// An enrolled app has no credential-only approval grant. Reuse the
+// ingress decision for the signed read, including the current grant and
+// scope. The eventual write must prove itself again.
+function desktopMayDecide(
+  request: Request,
+  security: RuntimeAttentionRouteDependencies['security'],
+): boolean {
+  return (
+    !!security.devicePairing &&
+    isCurrentDesktopOperator(request, security.devicePairing) &&
+    runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+      method: 'POST',
+      path: '/api/pairing/requests/request/confirm',
+    })
+  );
 }
 
 /**
@@ -247,6 +265,8 @@ export function runtimeAttentionRouteOptions(
         return false;
       if (principal.kind === 'internal')
         return principal.credential === 'internal-token';
+      if (principal.mintKind === 'desktop-host')
+        return desktopMayDecide(request, deps.security);
       if (deps.operatorSessionCurrent?.(request, principal.credential))
         return true;
       if (
@@ -303,7 +323,9 @@ export function runtimePairingDecisionFor(
   if (
     principal.kind !== 'internal' &&
     !operatorSession &&
-    !security.credentialMayDecidePairingRequests(credential)
+    !(principal.mintKind === 'desktop-host'
+      ? desktopMayDecide(request, security)
+      : security.credentialMayDecidePairingRequests(credential))
   )
     return { approve: false, deny: false };
   const decision = pairingDecisionAuthority(

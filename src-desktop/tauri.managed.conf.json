@@ -14,6 +14,12 @@
         "files": null
       }
     },
+    "macOS": {
+      "files": {
+        "Library/LaunchAgents/io.kontourai.station.desktop-stable-service.plist": "launch-agents/io.kontourai.station.desktop-stable-service.plist",
+        "Library/LaunchAgents/io.kontourai.station.desktop-nightly-service.plist": "launch-agents/io.kontourai.station.desktop-nightly-service.plist"
+      }
+    },
     "windows": {
       "nsis": {
         "installerHooks": null

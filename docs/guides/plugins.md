@@ -38,9 +38,11 @@ A request without a transport goes to this desktop's supervised local Station
 at `http://127.0.0.1:<port>`, as before. A request with `transport=pinned`
 comes from a Station on this computer that the app reached through the
 [pinned local listener](../design/local-host-trust.md#what-is-built): the
-active saved Station must hold a host-enrolled credential, its enrolled
-origin must be `https://127.0.0.1:<port>` with the requested port, and the
-credential's keychain binding must name this desktop runtime's own home. The
+active saved Station must hold a host-enrolled credential, its origin must
+be `https://127.0.0.1:<port>` with the requested port (or, for this
+desktop's own local Station after the local-host cutover, its unchanged
+`http://127.0.0.1:<port>`), and the credential's keychain binding must name
+this desktop runtime's own home. The
 bundle is fetched only over a TLS connection that proves the identity key in
 that binding, at the port the home publishes now. Each request is bound to
 its transport: a pinned request is never served from a plain server on the
@@ -51,7 +53,8 @@ ownership, or the pinned binding) and active authorization before
 delivering bytes. A pinned Station's bundles load like the supervised
 Station's, without the remote-bundle prompt, but get no device activity
 port or other native grant, and no plugin permission is approved
-automatically. The server's installed-artifact reader
+automatically. This desktop's own local Station keeps the device ports it
+had before the cutover. The server's installed-artifact reader
 checks the recorded content digest when present and rechecks it after reading.
 The credential never crosses into the WebView. Before scheduling work or
 accessing credentials, the registration closure requires an allowed webview

@@ -154,7 +154,13 @@ function runtime(app: Hono, home: string) {
       taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: {
-        devicePairing: { environmentId: () => 'inventory-station' },
+        devicePairing: {
+          environmentId: () => 'inventory-station',
+          // A home that has not cut over (#6019): legacy access stands and
+          // the cutover never fires during these tests.
+          legacyAccessRetired: () => false,
+          onLegacyAccessRetired: () => () => {},
+        },
       },
     },
     {

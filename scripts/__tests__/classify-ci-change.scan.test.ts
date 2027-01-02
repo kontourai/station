@@ -63,6 +63,7 @@ describe('desktop Rust relevance for the Windows PR floor', () => {
       'config/portable-server-node-runtime.json',
       'package.json',
       'packages/cli/src/commands/profile-store.ts',
+      'packages/cli/src/commands/service-smappservice.ts',
       'packages/shared/src/data-folder-wait.ts',
       'packages/shared/src/installer/private-folder.ps1',
       'patches/android-native-keyring-store/Cargo.toml',

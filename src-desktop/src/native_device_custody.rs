@@ -227,7 +227,8 @@ impl NativeDeviceCustodyMetadata {
                     && !home.is_empty()
                     && home.len() <= MAX_HOST_HOME_BYTES
                     && std::path::Path::new(home).is_absolute()
-                    && origin.scheme() == "https"
+                    && (origin.scheme() == "https"
+                        || owned_local_host_origin(&origin, &self.reference))
             }
             _ => false,
         };
@@ -503,6 +504,17 @@ pub(crate) fn host_binding_for(
     bearer: &str,
     metadata: &dyn CustodyMetadataStore,
 ) -> Result<HostBinding, DeviceCustodyError> {
+    host_device_for(owner, reference, bearer, metadata).map(|(binding, _)| binding)
+}
+
+/// [`host_binding_for`] with the device id the host issued beside that
+/// exact bearer, which a device proof names.
+pub(crate) fn host_device_for(
+    owner: &NativeDeviceCustodyOwner,
+    reference: &NativeCredentialReference,
+    bearer: &str,
+    metadata: &dyn CustodyMetadataStore,
+) -> Result<(HostBinding, String), DeviceCustodyError> {
     let account =
         metadata_account(owner, reference).map_err(|_| DeviceCustodyError::MetadataMalformed)?;
     let raw = metadata
@@ -520,9 +532,65 @@ pub(crate) fn host_binding_for(
     if record.bearer_sha256 != custody_sha256_hex(bearer) {
         return Err(DeviceCustodyError::MetadataMismatch("bearer digest"));
     }
-    record
+    let binding = record
         .host_binding()
-        .ok_or(DeviceCustodyError::MetadataMismatch("host binding"))
+        .ok_or(DeviceCustodyError::MetadataMismatch("host binding"))?;
+    Ok((binding, record.device_id))
+}
+
+/// Credential rotation (#6019): move a host-enrolled record onto the
+/// bearer `next`, keeping every other field, including pin, home and device
+/// id. `current` is the confirmed previous bearer. It is `None` only when
+/// recovery already found `next` stored as the bearer, which happens only
+/// after the host accepted it. A record that is not host-bound, or that is
+/// bound to another bearer than `current`, is refused.
+pub(crate) fn rebind_rotated_host_bearer(
+    writer: &dyn PairingCustodyWriter,
+    reference: &NativeCredentialReference,
+    current: Option<&str>,
+    next: &str,
+) -> Result<(), String> {
+    let account = metadata_account(writer.owner(), reference)?;
+    let raw = writer
+        .read_metadata(&account)?
+        .ok_or("Station custody metadata is missing")?;
+    let mut record = NativeDeviceCustodyMetadata::parse(&raw)?;
+    if &record.owner != writer.owner()
+        || &record.reference != reference
+        || record.host_binding().is_none()
+    {
+        return Err("Station custody metadata does not match this credential".into());
+    }
+    let next_digest = custody_sha256_hex(next);
+    if record.bearer_sha256 == next_digest {
+        return Ok(());
+    }
+    if current.is_some_and(|current| record.bearer_sha256 != custody_sha256_hex(current)) {
+        return Err("Station custody metadata names another credential".into());
+    }
+    record.bearer_sha256 = next_digest;
+    record.validate()?;
+    writer.write_metadata(&record)
+}
+
+/// The one plain origin a host-bound record may name (#6019): this desktop's
+/// own local Station, which keeps its strict loopback endpoint
+/// `http://127.0.0.1:<port>` when the local-host cutover gives it a
+/// host-enrolled credential. The origin only names the saved Station: a
+/// host-enrolled credential is sent only over a connection pinned to the key
+/// in the binding, never to this origin. Any other plain origin, an implicit
+/// or zero port, or a reference outside the host-enrolled namespace is
+/// refused, as every ordinary credential's host binding is.
+fn owned_local_host_origin(origin: &url::Url, reference: &NativeCredentialReference) -> bool {
+    const HOST_ENROLLED: &str = "host-enrolled:";
+    origin.scheme() == "http"
+        && origin.host_str() == Some("127.0.0.1")
+        && origin.port().is_some_and(|port| port != 0)
+        && reference.kind == "station-bearer"
+        && reference
+            .id
+            .get(..HOST_ENROLLED.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(HOST_ENROLLED))
 }
 
 fn valid_digest(value: &str) -> bool {
@@ -1057,9 +1125,20 @@ mod host_binding_tests {
 
     #[test]
     fn a_binding_needs_both_fields_its_version_and_a_tls_origin() {
-        assert!(record("http://127.0.0.1:4100")
-            .with_host_binding(&binding())
-            .is_err());
+        // A plain origin other than the owned local Station's strict
+        // loopback one is refused.
+        for origin in [
+            "http://localhost:4100",
+            "http://127.0.0.2:4100",
+            "http://[::1]:4100",
+            "http://example.com:4100",
+            "http://127.0.0.1",
+        ] {
+            assert!(
+                record(origin).with_host_binding(&binding()).is_err(),
+                "{origin}"
+            );
+        }
         let mut relative = binding();
         relative.home = "station-home".into();
         assert!(record("https://127.0.0.1:4100")
@@ -1081,6 +1160,55 @@ mod host_binding_tests {
         assert!(NativeDeviceCustodyMetadata::parse(&value.to_string()).is_err());
     }
 
+    /// #6019: the channel's own local Station keeps its plain loopback
+    /// endpoint when the cutover gives it a host-enrolled credential.
+    #[test]
+    fn only_a_host_enrolled_owned_local_station_binds_a_strict_loopback_plain_origin() {
+        let bound = record("http://127.0.0.1:4100")
+            .with_host_binding(&binding())
+            .unwrap();
+        let raw = serde_json::to_string(&bound).unwrap();
+        let parsed = NativeDeviceCustodyMetadata::parse(&raw).unwrap();
+        assert_eq!(parsed.host_binding(), Some(binding()));
+        let store = stored(&bound);
+        assert_eq!(
+            host_binding_for(
+                &NativeDeviceCustodyOwner::fixture(),
+                &reference(),
+                "bearer",
+                &store
+            ),
+            Ok(binding())
+        );
+
+        // An ordinary credential never binds a plain origin, nor any origin
+        // outside the host-enrolled namespace.
+        for id in ["paired:fixture", "relay:fixture", "host-enrolledx"] {
+            let ordinary = NativeCredentialReference {
+                kind: "station-bearer".into(),
+                id: id.into(),
+            };
+            let record = NativeDeviceCustodyMetadata::for_pairing(
+                &NativeDeviceCustodyOwner::fixture(),
+                &ordinary,
+                "bearer",
+                "http://127.0.0.1:4100",
+                &uuid::Uuid::new_v4().to_string(),
+                &uuid::Uuid::new_v4().to_string(),
+                &uuid::Uuid::new_v4().to_string(),
+                "device",
+            )
+            .unwrap();
+            assert!(record.with_host_binding(&binding()).is_err(), "{id}");
+        }
+        // Without a binding the plain record stays an ordinary one.
+        assert_eq!(record("http://127.0.0.1:4100").host_binding(), None);
+        // A plain origin edited into a bound record of another shape fails.
+        let mut value = serde_json::to_value(&bound).unwrap();
+        value["exactOrigin"] = "http://localhost:4100".into();
+        assert!(NativeDeviceCustodyMetadata::parse(&value.to_string()).is_err());
+    }
+
     #[test]
     fn a_binding_is_returned_only_for_its_exact_bearer_owner_and_reference() {
         let bound = record("https://127.0.0.1:4100")
@@ -1088,6 +1216,15 @@ mod host_binding_tests {
             .unwrap();
         let store = stored(&bound);
         let owner = NativeDeviceCustodyOwner::fixture();
+        // The device id a proof names comes from the same verified record.
+        assert_eq!(
+            host_device_for(&owner, &reference(), "bearer", &store),
+            Ok((binding(), bound.device_id.clone()))
+        );
+        assert_eq!(
+            host_device_for(&owner, &reference(), "another bearer", &store),
+            Err(DeviceCustodyError::MetadataMismatch("bearer digest"))
+        );
         assert_eq!(
             host_binding_for(&owner, &reference(), "another bearer", &store),
             Err(DeviceCustodyError::MetadataMismatch("bearer digest"))

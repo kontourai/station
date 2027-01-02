@@ -7,6 +7,7 @@
  * middleware are served by the real API server provider, with the real
  * pinned listener beside the plain one.
  */
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { TERMINAL_TICKET_PATH } from '@kontourai/station-contracts/terminal-transport';
 import type { WebSocket } from 'ws';
@@ -19,9 +20,21 @@ import {
   type HostEnrollmentAuditRecord,
 } from '../runtime/routes/host-enrollment-routes.js';
 import {
+  configureHostIdentityRotationRoutes,
+  type HostIdentityRotationAuditRecord,
+} from '../runtime/routes/host-identity-rotation-routes.js';
+import {
+  configureLocalHostAuthorityRoutes,
+  type LocalHostCutoverAuditRecord,
+} from '../runtime/routes/local-host-authority-routes.js';
+import { runtimePairingDecisionFor } from '../runtime/routes/runtime-attention-route-options.js';
+import {
+  configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
   configureRuntimePublicRoutes,
 } from '../runtime/routes/runtime-routes.js';
+import { hostDeviceProofVerifier } from '../security/host-device-proof.js';
+import type { ReplaceHostIdentityOptions } from '../security/host-identity-rotation.js';
 import {
   assertRuntimeHttpRouteCoverage,
   type RuntimeHttpRouteRegistration,
@@ -31,11 +44,13 @@ import {
   isBoundLocalGrantMintedOperator,
   isBoundRuntimeLocalOperator,
   isRuntimeRequestPrincipalCurrent,
+  runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../security/runtime-request-security.js';
 import { createStationOriginPolicy } from '../security/station-browser-origins.js';
 import { UiBootstrapCapabilities } from '../security/ui-bootstrap-capabilities.js';
 import { PinnedHostListener } from '../services/connections/pinned-host-listener.js';
 import type { EventBus } from '../services/orchestration/event-bus.js';
+import { ClientConnectionPresence } from '../services/ssh/client-connection-presence.js';
 import { EnvironmentSecurityService } from '../services/ssh/environment-security-service.js';
 import {
   registerTerminalGateway,
@@ -103,12 +118,24 @@ export async function startPinnedHostStation(options: {
    * production boot does. Off by default: without it they refuse.
    */
   localGrant?: boolean;
+  /** Test seam for the identity key replacement (`host-identity-rotation.ts`). */
+  identityReplacement?: ReplaceHostIdentityOptions;
 }) {
   const { homeDir } = options;
   const security = new EnvironmentSecurityService({ homeDir });
   await security.initialize();
   const state = { preview: options.preview ?? true };
   const audit: HostEnrollmentAuditRecord[] = [];
+  const cutoverAudit: LocalHostCutoverAuditRecord[] = [];
+  const identityAudit: HostIdentityRotationAuditRecord[] = [];
+  const warnings: string[] = [];
+  // The real presence the client-count summary reads. The first credential
+  // enrollment issues holds one connected client, so the summary reads
+  // "1 device, 1 client" once the app has enrolled and none before.
+  const presence = new ClientConnectionPresence({
+    leaseMs: 24 * 60 * 60 * 1000,
+  });
+  let presenceSeeded = false;
   const issued: Array<{
     purpose: string;
     deviceId: string;
@@ -168,6 +195,12 @@ export async function startPinnedHostStation(options: {
             security.credentialLocality(credential),
           resolveCredentialMintKind: (credential) =>
             security.credentialMintKind(credential),
+          // As production wires it.
+          verifyHostDeviceProof: hostDeviceProofVerifier({
+            binding: (credential) =>
+              security.devicePairing.hostEnrollmentFor(credential),
+            nonces: () => pinned.deviceProofNonces(),
+          }),
           // The Station's own origin, known once the plain listener binds.
           originPolicy: createStationOriginPolicy({
             configured: [],
@@ -185,6 +218,7 @@ export async function startPinnedHostStation(options: {
             }
           : {}),
         uiBootstrapCapabilities: uiBootstrap,
+        warn: (message) => warnings.push(message),
         // A browser redeems its link from the Station's own origin.
         originPolicy: { admits: async (origin) => origin === plainOrigin },
       });
@@ -193,7 +227,50 @@ export async function startPinnedHostStation(options: {
         listener: () => pinned,
         uiBootstrap,
         audit: (record) => audit.push(record),
-        issued: (event) => issued.push(event),
+        issued: (event) => {
+          issued.push(event);
+          if (!presenceSeeded) {
+            presenceSeeded = true;
+            presence.connect(event.deviceId, randomUUID());
+          }
+        },
+      });
+      // The production pending-request routes (list, confirm, deny), wired
+      // as the runtime wires them: the Station app reviews requests here
+      // with a device proof.
+      configureDevicePairingHostRoutes(app as never, security.devicePairing, {
+        verifyOperatorCredential: (credential) =>
+          security.verifyOperatorCredential(credential),
+        isApprovalCurrent: (request) =>
+          isRuntimeRequestPrincipalCurrent(request, security),
+        mayDenyPairingRequest: (request, requestId) =>
+          runtimeRequestPrincipalMayAccessHttpRoute(request, security, {
+            method: 'DELETE',
+            path: `/api/pairing/requests/${encodeURIComponent(requestId)}`,
+          }),
+        pairingDecisionFor: (request, pending) =>
+          runtimePairingDecisionFor(request, pending, security),
+        isRequestPrincipalCurrent: (request) =>
+          isRuntimeRequestPrincipalCurrent(request, security),
+        connectedClientPresence: presence,
+      });
+      configureLocalHostAuthorityRoutes(app as never, {
+        pairing: security.devicePairing,
+        listener: () => pinned,
+        verifyOperatorCredential: (credential) =>
+          security.verifyOperatorCredential(credential),
+        audit: (record) => cutoverAudit.push(record),
+      });
+      configureHostIdentityRotationRoutes(app as never, {
+        homeDir,
+        pairing: security.devicePairing,
+        listener: () => pinned,
+        verifyOperatorCredential: (credential) =>
+          security.verifyOperatorCredential(credential),
+        audit: (record) => identityAudit.push(record),
+        ...(options.identityReplacement
+          ? { replace: options.identityReplacement }
+          : {}),
       });
       // The production ticket route and gateway, over terminal sessions that
       // hold no shell: a socket is admitted by a ticket, and an unknown
@@ -248,19 +325,13 @@ export async function startPinnedHostStation(options: {
           hiddenCount: 0,
         });
       });
-      // Stand-ins for the reads the desktop app makes on its own (the
-      // tray's client count, the notification feed, the nearby admission
-      // check and a plugin bundle), in the shapes their readers parse. The
-      // real authentication middleware admits each, so a reader that reaches
-      // one with a 200 was admitted with its credential; each names the
+      // The tray's client count is the production summary route above, over
+      // `presence`. Stand-ins for the other reads the desktop app makes on
+      // its own (the notification feed, the nearby admission check and a
+      // plugin bundle), in the shapes their readers parse. The real
+      // authentication middleware admits each, so a reader that reaches one
+      // with a 200 was admitted with its credential; each names the
       // credential's mint kind where the shape has room.
-      (app as unknown as ProbeApp).get('/api/client-presence/summary', (c) =>
-        c.json({
-          connectedClients: 1,
-          connectedDevices: 1,
-          observedAt: Date.now(),
-        }),
-      );
       (app as unknown as ProbeApp).get('/api/notifications/deliveries', (c) => {
         const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
         return c.json({
@@ -314,6 +385,9 @@ export async function startPinnedHostStation(options: {
     security,
     pinned,
     audit,
+    cutoverAudit,
+    identityAudit,
+    warnings,
     issued,
     uiBootstrap,
     plain,

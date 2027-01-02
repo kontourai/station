@@ -184,7 +184,13 @@ function runtimeContext(
       ),
       taskGraphService: routeTaskGraphStub(),
       environmentSecurityService: {
-        devicePairing: { environmentId: () => 'test-environment' },
+        devicePairing: {
+          environmentId: () => 'test-environment',
+          // A home that has not cut over (#6019): legacy access stands and
+          // the cutover never fires during these tests.
+          legacyAccessRetired: () => false,
+          onLegacyAccessRetired: () => () => {},
+        },
       },
       ...overrides,
     },
@@ -443,7 +449,11 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
           }),
           connectionService: { endWith: onTestFinished },
           environmentSecurityService: {
-            devicePairing: { environmentId: () => 'test-environment' },
+            devicePairing: {
+              environmentId: () => 'test-environment',
+              legacyAccessRetired: () => false,
+              onLegacyAccessRetired: () => () => {},
+            },
             // A device of the owner's: one that is not known has ended.
             identifyDevice: (credential: string) =>
               credential === 'inference-credential'
@@ -542,7 +552,11 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       displayName: 'Hosted private',
     });
     const security = {
-      devicePairing: { environmentId: () => 'test-environment' },
+      devicePairing: {
+        environmentId: () => 'test-environment',
+        legacyAccessRetired: () => false,
+        onLegacyAccessRetired: () => () => {},
+      },
       authorizeCredential: () => true,
       resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
       verifyOperatorCredential: () => true,
@@ -1654,7 +1668,11 @@ test('personal Walkthrough imports bind canonical request authority before creat
           slug === 'alpha' ? { id: 'project-alpha', slug } : undefined,
       },
       environmentSecurityService: {
-        devicePairing: { environmentId: () => 'test-environment' },
+        devicePairing: {
+          environmentId: () => 'test-environment',
+          legacyAccessRetired: () => false,
+          onLegacyAccessRetired: () => () => {},
+        },
         authorizeCredential: () => true,
         resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
         verifyOperatorCredential: () => true,
