@@ -152,6 +152,12 @@ describe('conversation database retention', () => {
             .map(({ payload }) => payload),
         );
       const transcripts = ids.map(transcriptOf);
+      const usage = store.listUsageEventPayloads(ids[0]!);
+      expect(usage.map((event) => event.method)).toEqual([
+        'session.started',
+        'turn.started',
+        'turn.completed',
+      ]);
       const compact = () =>
         node([
           fileURLToPath(
@@ -167,6 +173,8 @@ describe('conversation database retention', () => {
       expect(db.prepare('PRAGMA auto_vacuum').get()?.auto_vacuum).toBe(2);
       const before = statSync(path).size;
       expect(run(store).moved).toHaveLength(ids.length);
+      expect(hotCount(db, ids[0]!)).toBe(0);
+      expect(store.listUsageEventPayloads(ids[0]!)).toEqual(usage);
       expect(
         db
           .prepare('SELECT count(*) AS count FROM orchestration_event_content')

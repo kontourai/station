@@ -8896,13 +8896,15 @@ export class EventStore extends SessionListingReader {
    * them. Keep optional usage fields absent rather than manufacturing nulls.
    * A method the fold reads (`foldUsageEvents`) must be listed here, or it
    * never reaches the fold in production. Lifetime usage caches what the fold
-   * makes of these rows (#373), so a change here also bumps
+   * makes of these rows (#373), so a change to the selected facts also bumps
    * `USAGE_PROJECTION_VERSION` in `session-transcript-reads.ts`.
    */
   listUsageEventPayloads(
     threadId: string,
     clock: 'provider' | 'observation' = 'provider',
   ): CanonicalRuntimeEvent[] {
+    // Seek the named methods separately so the two boundary rows don't
+    // force a walk of every delta. IN counts overlapping rows only once.
     const rows = this.retention.read(threadId, (db) =>
       (db === this.db ? this.cachedStatement.bind(this) : db.prepare.bind(db))(
         `SELECT CASE
@@ -8914,12 +8916,19 @@ export class EventStore extends SessionListingReader {
            'provider', provider, 'method', method, 'createdAt', created_at)
          END AS payload, observed_at
        FROM orchestration_events
-       WHERE thread_id = ? AND (
-         method IN ('session.started', 'session.configured', 'turn.started',
+       WHERE rowid IN (
+         SELECT rowid FROM orchestration_events
+         WHERE thread_id = ? AND method IN (
+           'session.started', 'session.configured', 'turn.started',
            'turn.completed', 'tool.completed', 'token-usage.updated',
            'engine-mcp.status')
-         OR id = (SELECT id FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1)
-         OR id = (SELECT id FROM orchestration_events WHERE thread_id = ? AND provider != 'station-agent' LIMIT 1))
+         UNION ALL
+         SELECT (SELECT rowid FROM orchestration_events
+                 WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1)
+         UNION ALL
+         SELECT (SELECT rowid FROM orchestration_events
+                 WHERE thread_id = ? AND provider != 'station-agent' LIMIT 1)
+       )
        ORDER BY sequence ASC`,
       ).all(threadId, threadId, threadId),
     ) as Array<{

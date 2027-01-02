@@ -291,7 +291,10 @@ export function cutChildWorkText(
   max: number,
 ): { text: string; truncated?: true } {
   if (text.length <= max) return { text };
-  const points = Array.from(text);
+  // Each code point uses at most two UTF-16 units. One extra unit detects
+  // truncation even after all pairs. Negative slice ends count from the end.
+  const prefix = max < 0 ? text : text.slice(0, 2 * max + 1);
+  const points = Array.from(prefix);
   if (points.length <= max) return { text };
   return { text: points.slice(0, max).join(''), truncated: true };
 }
