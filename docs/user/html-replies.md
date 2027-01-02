@@ -62,6 +62,14 @@ In a Task conversation, choose **Ask an agent**, select an Agent and open
   requires access to the original pages. Choose one to reference in your draft
   or save the selection as a Task memory decision.
 
+After choosing a page, use **Build from this page** to pick a numbered
+**Done when** item. **Draft build** adds the chosen page, requirement and
+plan version to your message. To request a correction instead, select another
+kept output under **Compare with** and choose **Draft correction**. Describe
+the difference you noticed. Review the message and Agent before you send.
+The draft asks the Agent to stop if it cannot read a reference and to report
+what it checked. The selection alone does not verify the result.
+
 References identify outputs without copying their files. Add your own request
 before sending. For feedback on a running page, [annotate it in the Browser](https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md)
 and add what should change.

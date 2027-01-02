@@ -86,8 +86,9 @@ does, and what it leaves to you.
 Open **Chat** in the Task. Choose **Ask an agent**, pick the Agent
 you want to do the work and write your request. Agents that can't answer now
 come last in the list, with the reason.
-Choose **Preview brief** to see the saved text the request will include.
-If it changes before you send, choose **Use updated brief** or **Leave out brief**.
+The document icon opens **Task context**. A new request includes the saved
+Task and, in a private Task, recent chat. Choose **Message only** to leave
+both out. If a plan you reviewed changes, review the change before sending.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
 needs approval, review it on the Task’s **Overview** or in **Inbox**. Return to
 **Chat** to read the answer or reply in the same thread. **Chats** on
@@ -2520,9 +2521,13 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Long replies ending in a
-question mark open in full. Choose **Show less** to fold one.
+with **Retry** and **Open run**. Long replies ending in a question mark open
+in full. Choose **Show less** to fold one.
+
+In the same thread the agent already has its turns. Station adds the saved
+Task again only when its text changes and can include new messages from the
+rest of the private Task chat. Earlier files are named only. Use the document
+icon to switch to **Message only**. Files you attach yourself still go along.
 
 Choose **Keep** on an agent answer to save it on **Overview**. Look under
 **What came of it so far** while work continues, **Waiting for review** during

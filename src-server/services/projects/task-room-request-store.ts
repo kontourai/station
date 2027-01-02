@@ -40,12 +40,41 @@ export function journalBytes(value: unknown) {
   return Buffer.byteLength(JSON.stringify(value, null, 2));
 }
 
+export interface ReplyContext {
+  textKey: string;
+  throughSeq: number;
+  appendix: string;
+  includesPlan: boolean;
+  includesHistory: boolean;
+  delivered: boolean;
+}
+
+function validReplyContext(value: unknown): value is ReplyContext {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return (
+    Object.keys(row).length === 6 &&
+    typeof row.includesHistory === 'boolean' &&
+    typeof row.includesPlan === 'boolean' &&
+    typeof row.textKey === 'string' &&
+    /^[0-9a-f]{64}$/.test(row.textKey) &&
+    typeof row.throughSeq === 'number' &&
+    Number.isSafeInteger(row.throughSeq) &&
+    row.throughSeq >= 0 &&
+    typeof row.appendix === 'string' &&
+    row.appendix.length <= 48000 &&
+    typeof row.delivered === 'boolean'
+  );
+}
+
 export type StoredRecord = Omit<TaskRoomWorkRecord, 'requesterId'> & {
   ownerId: string;
+  throughSeq?: number;
   replyAdmissions?: {
     operationId: string;
     requesterId: string;
     clientTurnId: string;
+    extra?: ReplyContext | null;
   }[];
 };
 const CONTEXT_STORE_VERSION = 'station.task-room-work-store/v2' as const;
@@ -79,6 +108,7 @@ function validRecord(
   return (
     Object.keys(r).length ===
       11 +
+        Number(r.throughSeq !== undefined) +
         Number(r.attachments !== undefined) +
         Number(r.context !== undefined) +
         Number(r.replyAdmissions !== undefined) +
@@ -95,6 +125,10 @@ function validRecord(
     (r.modelOptionsDigest === undefined ||
       (typeof r.modelOptionsDigest === 'string' &&
         /^[0-9a-f]{64}$/.test(r.modelOptionsDigest))) &&
+    (r.throughSeq === undefined ||
+      (typeof r.throughSeq === 'number' &&
+        Number.isSafeInteger(r.throughSeq) &&
+        r.throughSeq >= 0)) &&
     (r.replyAdmissions === undefined ||
       (Array.isArray(r.replyAdmissions) &&
         r.replyAdmissions.length <= MAX_TASK_REQUESTS &&
@@ -102,7 +136,11 @@ function validRecord(
           if (!reply || typeof reply !== 'object') return false;
           const value = reply as Record<string, unknown>;
           return (
-            Object.keys(value).length === 3 &&
+            Object.keys(value).length ===
+              3 + Number(value.extra !== undefined) &&
+            (value.extra === undefined ||
+              value.extra === null ||
+              validReplyContext(value.extra)) &&
             validText(value.operationId, 160) &&
             validText(value.requesterId, 512) &&
             typeof value.clientTurnId === 'string' &&

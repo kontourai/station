@@ -4559,13 +4559,17 @@ after a confirmed reload. A pull request runs the spec when one of its
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
-`tests/helpers/task-first-home.ts`. A seventh case holds the kit's Hanken
-Grotesk and IBM Plex Mono on the Project page at 1440 pixels and checks that
-text drawn in them keeps its height and its summed width (within 2.5%) when the
-faces replace their fallbacks. It is extended coverage because the seven
-cases require actual local Arial. A host without that font skips them; those
-skips establish no font qualification. Windows qualification requires all seven
-cases to execute without skips. Closed-sheet Home geometry, draft/focus,
+`tests/helpers/task-first-home.ts`. A seventh case delays DM Sans and
+JetBrains Mono on the Project page at 1440 pixels. Before and after the
+swap, the composer’s **Start** button must be visible with DM Sans as its
+first font family. Each measured element must stay within one pixel of its
+original height. The sum of absolute width changes must stay below 2.5%
+of the total original width.
+
+All seven cases require local Arial, so they run in the extended suite.
+A host without Arial skips them. Skips give no font qualification. Windows
+qualification requires all seven cases to execute without skips.
+Closed-sheet Home geometry, draft/focus,
 mobile touch targets and model-picker opening/closing are checked before and
 after the real DM Sans font loads; this does not establish model persistence,
 physical-phone behavior, field CLS or input-to-paint latency.

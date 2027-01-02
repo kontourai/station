@@ -2882,7 +2882,7 @@ export const e2eManifest = [
     tierTarget: 'partial',
     primary: false,
     rationale:
-      'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes. Requires actual local Arial; unavailable Arial explicitly skips these six platform-dependent cases and establishes no font qualification. Windows evidence must execute all six without skips.',
+      'Delayed-font Home geometry, draft focus, mobile touch targets and model-picker access at 360/390/1440 in both themes, plus Project control geometry at 1440 as DM Sans and JetBrains Mono load. All seven cases require local Arial. Skips give no font qualification. Windows evidence must run all seven without skips.',
     exceptions: [],
   },
   {

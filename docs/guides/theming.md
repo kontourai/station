@@ -84,7 +84,9 @@ app. An app file that did not arrive is waited for with one sentence on the
 splash, which stays, with a still mark if its own image is missing. App code that
 arrived and failed, or a first render deferred behind a color-theme
 stylesheet whose React root cannot be created or rendered, releases animation
-and provides a reload action. The initial HTML loads only splash styles and the published font/token foundations; full app styles retain their original main-entry import order, so mobile layout overrides continue to win. The
+and provides a reload action. The initial HTML loads the splash styles, Station fonts
+and the kit fonts and tokens. The full app keeps its stylesheet order so mobile
+layout overrides continue to win. The
 bundle budget still counts the immediately loaded app's static JS/CSS closure
 through its Vite manifest, in addition to the visible boot assets. The Models
 connection view and Project Settings load their own styles with their route
@@ -103,7 +105,8 @@ ready before the first animation frame, the intro is skipped.
 visible intro time for the one launch presentation, so bootstrap handoffs do
 not replay it. Pending
 platform setup, shared-Project entry and authority observation supply their own
-current stage text; labels use Hanken Grotesk and a small entrance transition.
+current stage text. Labels use the same interface font as the workspace and
+fade in.
 There is no timer-driven sequence of invented loading stages. Reduced motion
 uses the completed static lockup and track without waiting or fading. Hidden
 documents pause the intro clock. Desktop observation starts the animation only
@@ -256,9 +259,10 @@ account file and no server state, so an older server is unaffected.
   not paint one size and then settle on another. It is applied as `--st-font-scale` on
   the root, a multiplier every size role reads: `--st-meta` is
   `calc(12px * var(--st-font-scale))`, and `--st-body` reads `--k-text-sm`,
-  which is the density's base size times the same multiplier. The kit's own
-  `--k-text-*` sizes are scaled in [tokens.css](../../src-ui/src/tokens.css)
-  too, because kit components read those directly. Density and Text size
+  which is the density's base size times the same multiplier. The splash and the workspace share
+  the scaled `--k-text-md` in [fonts.css](../../src-ui/src/fonts.css) so the
+  status message keeps its size as the app loads. [tokens.css](../../src-ui/src/tokens.css)
+  scales the other kit sizes. Density and Text size
   compose: Compact at 125% is 12.5px times 1.25. `--st-field-floor` (16px,
   the size under which iOS zooms a focused field) is the one size that does
   not scale, and every phone field rule is `max(var(--st-field-floor), <role>)`,
@@ -280,17 +284,15 @@ account file and no server state, so an older server is unaffected.
   [minimum-text-size.test.ts](../../src-ui/src/__tests__/minimum-text-size.test.ts).
 - **Interface font** and **Code font** (`interfaceFont`, `codeFont`) are a
   preset id (`default`, a stack of fonts every device has) or `custom:` and a
-  family name. They are applied as `--st-font-ui` and `--st-font-mono`, which
-  tokens.css reads into `--font-sans` and `--font-mono` ahead of Station's own
-  stacks, and the kit's `--k-font-ui` and `--k-font-mono` are set to the same
-  stack, so kit components follow. With no choice nothing is set on the root
-  and each keeps its own face: Station's chrome is DM Sans and
-  JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
-  IBM Plex Mono, an existing difference this setting does not remove. Each of
-  those four faces has a metric-matched local fallback second in its stack
-  ([fonts.css](../../src-ui/src/fonts.css)), so its swap keeps line heights
-  and moves text width only slightly; tokens.css restates the kit stacks to
-  add them. A custom name is validated, never escaped: letters, digits, spaces
+  family name. Station and kit components share DM Sans for the interface and
+  JetBrains Mono for code. [fonts.css](../../src-ui/src/fonts.css) defines
+  both stacks through `--k-font-ui` and `--k-font-mono`. The older
+  `--font-sans` and `--font-mono` names are aliases. Each stack includes a
+  metric-matched local fallback to preserve line height while fonts load.
+  Choosing a font sets the matching
+  `--st-font-*` and `--k-font-*` properties together. Reset clears the inline
+  properties and restores both defaults.
+  A custom name is validated, never escaped: letters, digits, spaces
   and `. _ + -`, up to 64 characters, and it is applied inside quotes with a
   generic fallback. Anything else is the default. The terminal view draws on a
   canvas with its own font and is not affected.
@@ -466,7 +468,9 @@ owner does not restate them.
 | Row label, row description | `.page-row__label`, `.page-row__description` in page-layout.css | `--k-text-md` 14px medium; `--k-text-sm` 13px |
 | Dialog and sheet title | `.station-dialog__title`, `.responsive-dialog-header strong` in [index.css](../../src-ui/src/index.css) | `--st-heading` 15px, 22px as a phone sheet; strong |
 | Menu row | `.menu-row` in index.css | 13px, 18px in a phone sheet |
-| Button | the kit's `.button`; [IconButton.css](../../src-ui/src/components/IconButton.css) for its icon variant | `--k-text-sm` 13px medium, the kit's face |
+| Button | the kit's `.button`; [IconButton.css](../../src-ui/src/components/IconButton.css) for its icon variant | `--k-text-sm` 13px medium, interface face |
+| Field label | `.field__label` in [control-recipes.css](../../src-ui/src/styles/control-recipes.css) | `--st-body` 13px medium, sentence case |
+| Choice beside an action | [ChoiceMenu](../../src-ui/src/components/ChoiceMenu.tsx) with `appearance="action"` | Same as Button. In a labelled form, pass `fieldId` to match adjacent inputs and their 16px phone minimum. |
 | Chip, tag, count | [StatusChip.css](../../src-ui/src/components/StatusChip.css), [Tag.css](../../src-ui/src/components/Tag.css), [Count.css](../../src-ui/src/components/Count.css) | `--st-meta` 12px; a count `--st-label` 11px |
 
 `body` sets a face and no size, so an element with no size of its own, or of

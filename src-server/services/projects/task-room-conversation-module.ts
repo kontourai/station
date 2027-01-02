@@ -8,7 +8,10 @@ import {
   type TaskRecord,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
-import type { TaskRoomWorkRecord } from '@kontourai/station-contracts/task-room-work';
+import type {
+  TaskRoomContextSnapshot,
+  TaskRoomWorkRecord,
+} from '@kontourai/station-contracts/task-room-work';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   type SessionReadAuthority,
@@ -18,6 +21,7 @@ import {
   type ProjectTaskRoomRuntime,
   TaskRoomAnswerUnavailableError,
 } from '../orchestration/project-task-room-runtime.js';
+import type { TaskConversation } from './conversation-for-agent.js';
 import { ReceiverExecutionRefusal } from './project-contribution-service.js';
 import type { ChangeAuthor } from './task-change-author.js';
 import type { AuthoredTaskGraph } from './task-graph-service.js';
@@ -269,12 +273,52 @@ export class TaskRoomConversationModule {
     );
   }
 
+  async conversation(
+    taskId: string,
+    request: Request,
+    principal: PrincipalRef,
+  ): Promise<TaskConversation | undefined> {
+    // The personal transcript must never be copied into shared inference.
+    if (this.deps.readByOthers?.(taskId) !== false) return;
+    const scope = await this.deps.authorize(taskId, request, principal);
+    if (!scope) return;
+    const written = await this.deps.room()?.writtenMessages({
+      taskId,
+      request,
+      projectId: scope.roomProjectId,
+      taskCreatedAt: scope.taskCreatedAt,
+    });
+    if (!written) return;
+    const requests = await this.deps.work.list(taskId, () =>
+      this.deps.authorize(taskId, request, principal),
+    );
+    if (
+      requests.kind !== 'available' ||
+      this.deps.readByOthers?.(taskId) !== false
+    )
+      return;
+    const questions = new Map(
+      requests.records.map((record) => [
+        `room-request:${record.operationId}:${record.requesterId}`,
+        record.sessionId,
+      ]),
+    );
+    return {
+      ...written,
+      messages: written.messages.map(({ sessionId, ...message }) => {
+        const threadId = sessionId ?? questions.get(message.id);
+        return { ...message, ...(threadId ? { threadId } : {}) };
+      }),
+    };
+  }
+
   async admission(
     input: {
       taskId: string;
       taskCreatedAt: string;
       sessionId: string;
       operationId: string;
+      context?: TaskRoomContextSnapshot;
     },
     request: Request,
     principal: PrincipalRef,
@@ -293,6 +337,7 @@ export class TaskRoomConversationModule {
       this.deps.readByOthers?.(input.taskId) === true &&
       !this.deps.sessions.readByOthers(input.sessionId);
     if (heldForOwnerAlone()) return undefined;
+    let includesHistory = false;
     const recheck = async () => {
       const current = await this.deps.authorize(
         input.taskId,
@@ -318,6 +363,9 @@ export class TaskRoomConversationModule {
       if (
         !current ||
         heldForOwnerAlone() ||
+        (includesHistory &&
+          (this.deps.readByOthers?.(input.taskId) !== false ||
+            this.deps.sessions.readByOthers(input.sessionId))) ||
         current.taskCreatedAt !== admitted.taskCreatedAt ||
         current.projectId !== admitted.projectId ||
         current.roomProjectId !== admitted.roomProjectId ||
@@ -344,14 +392,20 @@ export class TaskRoomConversationModule {
         );
     };
     const releasePublication = this.holdPublication(input.taskId);
-    let clientTurnId: string;
+    let receipt: Awaited<ReturnType<TaskRoomWorkModule['admitReply']>>;
     try {
       await this.waitForPublication(input.taskId);
       await recheck();
-      clientTurnId = await this.deps.work.admitReply({
+      const conversation =
+        input.context && !this.deps.sessions.readByOthers(input.sessionId)
+          ? await this.conversation(input.taskId, request, principal)
+          : undefined;
+      receipt = await this.deps.work.admitReply({
         ...input,
         scope: admitted,
+        ...(conversation ? { conversation } : {}),
       });
+      includesHistory = receipt.includesHistory;
       await recheck();
     } catch (error) {
       releasePublication();
@@ -360,7 +414,19 @@ export class TaskRoomConversationModule {
     return {
       releasePublication,
       expectedSessionId: input.sessionId,
-      clientTurnId,
+      clientTurnId: receipt.clientTurnId,
+      appendix: receipt.appendix,
+      includesPlan: receipt.includesPlan,
+      ...(input.context
+        ? {
+            delivered: () =>
+              this.deps.work.replyDelivered(
+                input.taskId,
+                input.sessionId,
+                receipt.clientTurnId,
+              ),
+          }
+        : {}),
       roomBinding: { projectId: admitted.roomProjectId, taskId: input.taskId },
       recheck,
     };

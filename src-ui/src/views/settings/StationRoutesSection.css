@@ -5,12 +5,6 @@
   flex-direction: column;
 }
 
-.station-routes__failure {
-  margin: 0 0 var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
 .station-routes__list {
   margin: 0;
   padding: 0;
@@ -54,6 +48,7 @@
 
 .station-routes__name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
   color: var(--k-text);
@@ -230,4 +225,15 @@
   content: "";
   flex: 1;
   border-top: 1px solid currentColor;
+}
+
+.station-routes__probe {
+  display: grid;
+  gap: var(--k-space-1);
+  border-bottom: 1px solid var(--k-line);
+  padding-block-end: var(--k-space-3);
+}
+
+.station-routes__name time {
+  margin-inline-start: auto;
 }

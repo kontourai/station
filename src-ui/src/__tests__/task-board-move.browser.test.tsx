@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import {
   fixtureRequestScope,
+  loadStationFonts,
   scrollBrowserFixture,
   serveStationFonts,
 } from './scroll-browser-fixture';
@@ -73,9 +74,8 @@ export async function openBoard(width: number, list = false) {
       content: resolveCssImports(resolve('src-ui/src/index.css')),
     });
     // Both the refusal and the action beside it determine what fits.
-    await view.page.evaluate(async (asList) => {
-      for (const font of ['400 13px "DM Sans"', '500 12px "Hanken Grotesk"'])
-        if (!(await document.fonts.load(font)).length) throw Error(font);
+    await loadStationFonts(view.page);
+    await view.page.evaluate((asList) => {
       (window as unknown as { show(list: boolean): void }).show(asList);
     }, list);
     await view.page.locator('.task-card').first().waitFor();

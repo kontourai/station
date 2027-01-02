@@ -65,6 +65,7 @@ import {
   resolveNewChatAgentUnavailability,
   scheduleSelectedAgentVisibility,
 } from './startPickerPresentation';
+import { WorkModelDefaults } from './WorkModelDefaults';
 // The menus reuse the composer popover shell (`.composer-popover-*`).
 import '../chat/chat.css';
 import '../control-surfaces.css';
@@ -557,7 +558,12 @@ export function StartModelPicker({
   footer,
   keepOpenOnSelect,
   stillAnswering,
+  workDefaults,
 }: {
+  workDefaults?: {
+    binding: string;
+    onApply: (model: SelectableModel, kind: string) => void;
+  };
   profile?: AgentData;
   /** Whose models may still be missing in `models`. */
   stillAnswering?: AgentModelEntry['stillAnswering'];
@@ -597,6 +603,7 @@ export function StartModelPicker({
         onRuntimeOptionChange={onRuntimeOptionChange}
         onClose={onClose}
         profile={profile}
+        workDefaults={workDefaults}
         onEnvironmentChange={onEnvironmentChange}
         projectSelected={projectSelected}
         footer={footer}
@@ -617,6 +624,7 @@ export function StartModelPicker({
       onRuntimeOptionChange={onRuntimeOptionChange}
       onClose={onClose}
       profile={profile}
+      workDefaults={workDefaults}
       footer={footer}
       keepOpenOnSelect={keepOpenOnSelect}
       stillAnswering={stillAnswering}
@@ -661,7 +669,21 @@ function StartModelPickerSurface(
       executionAgentId={model?.executionAgentId}
       environment={props.environment}
       loading={props.loading}
-      approvals={props.footer}
+      approvals={
+        props.workDefaults &&
+        !props.loading &&
+        (!props.choice?.environmentId ||
+          props.choice.environmentId === 'current') ? (
+          <WorkModelDefaults
+            key={props.workDefaults.binding}
+            {...props.workDefaults}
+            models={props.models}
+            current={model}
+          />
+        ) : (
+          props.footer
+        )
+      }
       runtimeOptions={props.choice?.providerOptions}
       reset={
         props.onReset && props.choice?.modelId

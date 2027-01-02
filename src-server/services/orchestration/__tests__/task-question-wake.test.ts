@@ -12,12 +12,19 @@
  * A "restart" closes every piece and opens new ones on the same file with a
  * new process birth.
  */
-import { join } from 'node:path';
-import { projectSupervisionWakeKey } from '@kontourai/station-contracts/project-supervision';
+import { dirname, join } from 'node:path';
+import {
+  type ProjectSupervisionView,
+  projectSupervisionWakeKey,
+} from '@kontourai/station-contracts/project-supervision';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { GateTestAdapter } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -26,6 +33,11 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { isForegroundIndeterminateShape } from '../../../routes/orchestration/orchestration.js';
+import { composeContextEfficiencyRuntime } from '../../../runtime/context-efficiency-runtime.js';
+import type { ConfigureRuntimeRoutesContext } from '../../../runtime/routes/runtime-routes.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -439,6 +451,321 @@ describe('Task question lead wake (#4003)', () => {
     await third.inbox.reconcile();
     await settle(third);
     expect(wakeSends()).toHaveLength(1);
+  });
+
+  test('a personal Task handoff delivers once after restart and fences changed plans, reassignment and Stop at placement', async () => {
+    const file = path(),
+      home = dirname(file);
+    const task = {
+      ...baseTask(),
+      sessionId: HELPER,
+      description:
+        '## Goal\nFix checkout\n## Done when\n- [ ] A rejected payment shows a reason',
+    };
+    const description = task.description;
+    const openTask = async () => {
+      let runtime: ReturnType<typeof composeContextEfficiencyRuntime>;
+      const world = boot(file, {
+        task,
+        placementRefusal: (input) => runtime?.placementRefusal(input),
+      });
+      await startLead(world);
+      const { store, service } = world;
+      const app = new Hono(),
+        logger = createLogger({ name: 'task-handoff' });
+      const previews = new FeaturePreviewRegistry(home, logger);
+      const context = {
+        app,
+        logger,
+        orchestrationEventStore: store,
+        orchestrationService: service,
+        featurePreviews: previews,
+        eventBus: new EventBus(),
+        coordinatorSessionPreview: previews.bind({
+          id: 'coordinator-session',
+          label: 'Coordinator chat',
+          description: 'Coordinator messages',
+        }),
+        projectService: {
+          listProjects: () => [{ id: task.projectId, slug: 'project' }],
+        },
+        configLoader: { getProjectHomeDir: () => home },
+        taskGraphService: {
+          readTaskView: (id: string) => (id === task.id ? task : null),
+        },
+      } as ConfigureRuntimeRoutesContext;
+      app.use('*', async (c, next) => {
+        if (!c.req.header('x-no-owner'))
+          setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+            kind: 'credential',
+            authority: 'operator-credential',
+            credential: 'fixture',
+            source: 'bearer',
+          });
+        await next();
+      });
+      runtime = composeContextEfficiencyRuntime(context, {
+        hosted: false,
+        inbox: world.inbox,
+        person: () => ({
+          userId: OWNER,
+          mayMutate: () => true,
+          mayRead: () => true,
+        }),
+        authority: (id) =>
+          sessionReadAuthorityFromRequest(id, undefined, undefined),
+        currentRequest: () => true,
+        questionWake: () => undefined,
+        taskRequestMayRead: () => true,
+        taskBrief: async () => ({ kind: 'unbound' }),
+        sessionTaskAccess: async () => ({ kind: 'no-task' }),
+        readPlan: (taskId, request) =>
+          world.runtime.readPlanForReview(taskId, request),
+      });
+      if (!runtime) throw new Error('Supervision runtime unavailable');
+      await previews.setEnabled('coordinator-session', true);
+      await previews.setEnabled('project-supervision', true);
+      const path = `/api/tasks/task-1/supervision?away=1&taskCreatedAt=${encodeURIComponent(CREATED_AT)}`;
+      const read = async () => {
+        const response = await app.request(path);
+        const body = (await response.json()) as {
+          data: ProjectSupervisionView;
+        };
+        expect(response.status, JSON.stringify(body)).toBe(200);
+        return body.data;
+      };
+      const put = (command: object, owner = true) =>
+        app.request(path, {
+          method: 'PUT',
+          body: JSON.stringify(command),
+          headers: owner ? {} : { 'x-no-owner': 'true' },
+        });
+      return { world, runtime, read, put, previews };
+    };
+    const first = await openTask();
+    const store = first.world.store;
+    const now = new Date().toISOString();
+    const recordLead = (session: string, userId: string) => {
+      store.upsertSession({
+        threadId: session,
+        provider: 'claude',
+        status: 'ready',
+        cwd: home,
+        createdAt: now,
+        updatedAt: now,
+      });
+      for (const event of [
+        {
+          method: 'session.started',
+          sessionId: session,
+          metadata: { userId },
+        },
+        {
+          method: 'turn.started',
+          turnId: 'part-1',
+          prompt: 'Check payment handling',
+        },
+        { method: 'turn.completed', turnId: 'part-1' },
+      ] as const)
+        store.appendEvent({
+          ...event,
+          eventId: `task-${session}-${event.method}`,
+          threadId: session,
+          provider: 'claude',
+          createdAt: now,
+        });
+    };
+    recordLead(HELPER, 'human:person:other');
+    store.coordinatorStore().designate({
+      conversationId: LEAD,
+      actor: { userId: OWNER },
+      replace: false,
+      now: 1,
+    });
+    const other = await first.read();
+    expect(other.away?.blocked).toMatch(/your own workspace/);
+    // Starting the chat again leaves the Task pointing at its first session.
+    const successor = store.reserveNextConversationSession({
+      conversationId: HELPER,
+      predecessorSessionId: HELPER,
+      proposedSessionId: 'lead-restarted',
+      createdAt: now,
+    }).lineage.sessionId;
+    recordLead(successor, OWNER);
+    expect(task.sessionId).toBe(HELPER);
+    expect(first.world.service.currentConversationSessionId(HELPER)).toBe(
+      successor,
+    );
+    const draft = await first.read();
+    expect(draft.away).toMatchObject({
+      plan: {
+        goal: 'Fix checkout',
+        requirements: ['A rejected payment shows a reason'],
+      },
+    });
+    if (!draft.away?.plan) throw new Error('Missing handoff plan');
+    expect(draft.away.blocked).toBeUndefined();
+    const start = {
+      action: 'start-away',
+      revision: draft.away.plan.revision,
+      expectedGeneration: 0,
+      maxWakes: 1,
+      hours: 4,
+    };
+    expect((await first.put(start, false)).status).toBe(403);
+    task.description += '\n- [ ] Keep the cart';
+    expect((await first.put(start)).status).toBe(409);
+    task.description = description;
+    const question = {
+      projectId: task.projectId,
+      taskId: task.id,
+      taskCreatedAt: task.createdAt,
+      author: { kind: 'person' as const, principalId: OWNER },
+    };
+    expect(
+      store.taskMemoryStore().writeRecord({
+        ...question,
+        write: { kind: 'question', key: 'cart', text: 'Keep the cart?' },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    expect((await first.put(start)).status).toBe(409);
+    expect((await first.read()).away?.questions).toEqual(['Keep the cart?']);
+    expect(
+      store.taskMemoryStore().writeRecord({
+        ...question,
+        write: {
+          kind: 'question',
+          key: 'cart',
+          action: 'answer',
+          text: 'Keep it.',
+          expectedVersion: 1,
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    const replies = await Promise.all([first.put(start), first.put(start)]);
+    expect(replies.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    expect((await first.read()).intent).toMatchObject({
+      state: 'active',
+      generation: 1,
+      policy: { maxWakes: 1 },
+    });
+    first.runtime.close();
+    await crash(first.world);
+    // The runtime captures its clock when composed.
+    const clock = vi.spyOn(Date, 'now');
+    const second = await openTask();
+    try {
+      await second.runtime.reconcile();
+      await settle(second.world);
+      const report = await second.read();
+      expect(report.wakes).toMatchObject([{ state: 'queued', generation: 1 }]);
+      expect(
+        sends.filter((text) => text.includes('Station Project supervision')),
+      ).toHaveLength(1);
+      const delivery = {
+        conversationId: LEAD,
+        clientTurnId: projectSupervisionWakeKey(report.wakes[0].id),
+        payload: { actor: { userId: OWNER } },
+      };
+      expect(second.runtime.placementRefusal(delivery)).toBeUndefined();
+      second.world.store.appendEvent({
+        method: 'turn.completed',
+        turnId: 'second-checkpoint',
+        eventId: 'second-checkpoint',
+        threadId: successor,
+        provider: 'claude',
+        createdAt: new Date().toISOString(),
+      });
+      clock.mockReturnValue(report.serverNow + 120_000);
+      await second.runtime.reconcile();
+      expect((await second.read()).wakes).toHaveLength(1);
+      clock.mockReset();
+      await second.previews.setEnabled('project-supervision', false);
+      expect(second.runtime.placementRefusal(delivery)).toBeDefined();
+      await second.previews.setEnabled('project-supervision', true);
+      if (!report.intent) throw new Error('Missing handoff after restart');
+      clock.mockReturnValue(report.intent.policy.stopAt);
+      expect(second.runtime.placementRefusal(delivery)).toBeDefined();
+      clock.mockReset();
+      task.description += '\n- [ ] Keep the cart';
+      expect(second.runtime.placementRefusal(delivery)).toBeDefined();
+      expect((await second.read()).intent?.away?.requirements).toHaveLength(1);
+      task.description = description;
+      expect(second.runtime.placementRefusal(delivery)).toBeUndefined();
+      second.world.store.coordinatorStore().designate({
+        conversationId: 'replacement',
+        actor: { userId: OWNER },
+        replace: true,
+        now: 2,
+      });
+      expect(second.runtime.placementRefusal(delivery)).toBeDefined();
+      expect(
+        (await second.put({ action: 'stop-away', expectedGeneration: 1 }))
+          .status,
+      ).toBe(200);
+      expect((await second.read()).intent).toMatchObject({
+        state: 'cancelled',
+        away: { generation: 1, goal: 'Fix checkout' },
+      });
+      expect(second.runtime.placementRefusal(delivery)).toBeDefined();
+      await second.runtime.reconcile();
+      await settle(second.world);
+      expect(
+        sends.filter((text) => text.includes('Station Project supervision')),
+      ).toHaveLength(1);
+    } finally {
+      clock.mockRestore();
+      second.runtime.close();
+    }
+  });
+
+  test('a bounded supervision scan reaches every active Task past a page of retained handoffs', async () => {
+    const { store } = boot(path());
+    const records = store.projectSupervisionStore();
+    const now = Date.now();
+    for (let i = 0; i < 260; i++) {
+      records.configure(
+        {
+          projectId: 'project-1',
+          taskId: `task-${i}`,
+          taskCreatedAt: CREATED_AT,
+          ownerUserId: OWNER,
+          coordinatorConversationId: LEAD,
+          state: i < 65 ? 'cancelled' : 'active',
+          policy: {
+            maxWakes: 1,
+            maxNoProgressWakes: 1,
+            minIntervalMs: 1000,
+            stopAt: i < 130 ? now : now + 60000,
+          },
+        },
+        0,
+        () => true,
+      );
+    }
+    const observed = new Set<string>();
+    const supervisor = new ProjectSupervision({
+      store: records,
+      enabled: () => true,
+      now: () => now,
+      observe: async (intent) => {
+        observed.add(intent.taskId);
+        return undefined;
+      },
+      placementCurrent: () => false,
+      inspect: () => 'absent',
+      submit: () => {
+        throw new Error('No actionable work');
+      },
+    });
+    await supervisor.reconcile();
+    expect(observed.size).toBeLessThan(130);
+    await supervisor.reconcile();
+    expect(observed).toEqual(
+      new Set(Array.from({ length: 130 }, (_, i) => `task-${i + 130}`)),
+    );
   });
 
   test('Project supervision races and restart admit one coordinator wake, while pause fences a queued late action', async () => {

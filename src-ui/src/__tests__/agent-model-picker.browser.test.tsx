@@ -1,7 +1,12 @@
 import { resolve } from 'node:path';
+import type { Locator } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  loadStationFonts,
+  scrollBrowserFixture,
+  serveStationFonts,
+} from './scroll-browser-fixture';
 
 const cascade = [
   'src-ui/src/index.css',
@@ -10,6 +15,18 @@ const cascade = [
 ]
   .map((file) => resolveCssImports(resolve(file)))
   .join('\n');
+
+async function expectAgentRowType(rail: Locator) {
+  const add = rail.getByText('Add an agent or engine');
+  const agent = rail.getByRole('button', { name: 'Codex', exact: true });
+  const type = (row: Locator) =>
+    row.evaluate((element) => {
+      const { fontFamily, fontSize } = getComputedStyle(element);
+      return { fontFamily, fontSize };
+    });
+  expect(await add.isVisible()).toBe(true);
+  expect(await type(add)).toEqual(await type(agent));
+}
 
 const fixture = (width = 900) => `
   import React, {useRef, useState} from 'react';
@@ -114,6 +131,9 @@ test('desktop opening scrolls to the selected model and arrow navigation reaches
         }),
       )
       .toMatchObject({ withinList: true });
+    await expectAgentRowType(
+      picker.getByRole('navigation', { name: 'Agents' }),
+    );
     await row.focus();
     await page.keyboard.press('ArrowDown');
     expect(
@@ -240,6 +260,7 @@ test.each([360, 390, 412])(
         .boundingBox();
       expect(star!.width).toBeGreaterThanOrEqual(44);
       expect(star!.height).toBeGreaterThanOrEqual(44);
+      await expectAgentRowType(rail);
       const add = await rail.getByText('Add an agent or engine').boundingBox();
       expect(add!.y).toBeGreaterThanOrEqual(
         secondBox!.y + secondBox!.height - 0.5,
@@ -399,6 +420,108 @@ test.each([559, 280])(
       await effort.waitFor();
       expect(await effort.isVisible()).toBe(true);
       expect(await picker.getByRole('searchbox').isVisible()).toBe(true);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.each([320, 1440])(
+  'work defaults fit and select the saved model after reopening at %ipx',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      `
+    import { useRef, useState } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+    import { AuthorityPersistenceContext } from './src-ui/src/contexts/AuthorityPersistenceContext';
+    import { StartModelPicker } from './src-ui/src/components/chat-start/StartMenus';
+    const client = new QueryClient({defaultOptions:{queries:{staleTime: Infinity}}});
+    client.setQueryData(['feature-previews','default'],[{id:'project-coordination',enabled:true}]);
+    const models = [{id:'deep', name: 'Long model name '.repeat(6)}, {id:'fast',name:'Fast'}];
+    function Page(){
+      const anchor=useRef(null);
+      const [open,setOpen]=useState(false);
+      const [model,setModel]=useState('deep');
+      return <div style={{position:'fixed',bottom:15,left:15}}>
+        <button ref={anchor} onClick={()=>{
+          setOpen(true);
+          window.firstLayout = new Promise(resolve => requestAnimationFrame(() => {
+            const rail = document.querySelector('nav[aria-label="Agents"]');
+            const models = document.querySelector('section[aria-label="Models"]');
+            resolve(rail && models && rail.getBoundingClientRect().bottom <= models.getBoundingClientRect().top + 0.5);
+          }));
+        }}>Pick model</button>
+        {open && <StartModelPicker anchor={anchor.current} layer="dialog"
+          models={models} loading={false} modelConnections={[]} defaultModel={{id:model}}
+          onClose={()=>{setModel('fast');setOpen(false)}} onSelect={()=>{}}
+          workDefaults={{binding:'project-one',onApply:(entry,job)=>{window.applied=[entry.id,job]}}}
+        />}
+      </div>
+    }
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>
+      <AuthorityPersistenceContext.Provider value={{namespace:'owner',status:'verified',observation:null}}>
+        <Page/>
+      </AuthorityPersistenceContext.Provider>
+    </QueryClientProvider>);
+  `,
+      [],
+      {
+        viewport: { width, height: 844 },
+        hasTouch: width === 320,
+        isMobile: width === 320,
+      },
+      serveStationFonts,
+    );
+    try {
+      page.setDefaultTimeout(3500);
+      await page.addStyleTag({ content: cascade });
+      await loadStationFonts(page);
+      const open = page.getByRole('button', { name: 'Pick model' });
+      await open.click();
+      const select = page.getByLabel('Work defaults');
+      await select.click();
+      await page.getByText('Save for Writing', { exact: true }).click();
+      await page.getByText('Writing default saved on this device.').waitFor();
+      await page.keyboard.press('Escape');
+      await open.click();
+      await select.waitFor();
+      const box = await select.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      if (width === 320) expect(box!.height).toBeGreaterThanOrEqual(44);
+      if (process.env.STATION_GUIDE_SCREENSHOTS)
+        await page.screenshot({
+          path: resolve(
+            process.env.STATION_GUIDE_SCREENSHOTS,
+            `defaults-${width}.png`,
+          ),
+          animations: 'disabled',
+        });
+      const firstLayout = await page.evaluate(() =>
+        Reflect.get(window, 'firstLayout'),
+      );
+      const picker = page.getByRole('dialog', { name: 'Agent & model' });
+      const agent = picker.getByRole('button', {
+        name: 'This agent',
+        exact: true,
+      });
+      expect(
+        await agent
+          .locator('.agent-model-picker__rail-label')
+          .evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          }),
+      ).toBe(1);
+      expect(firstLayout).toBe(width === 320);
+      await select.click();
+      await page.getByText(/Writing · Long model name/).click();
+      expect(await page.evaluate(() => Reflect.get(window, 'applied'))).toEqual(
+        ['deep', 'Writing'],
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

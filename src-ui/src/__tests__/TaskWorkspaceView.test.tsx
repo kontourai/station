@@ -1801,11 +1801,10 @@ describe('TaskWorkspaceView', () => {
     fireEvent.click(
       screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
     );
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Include brief',
-      }),
-    );
+    expect(
+      screen.queryByRole('checkbox', { name: 'Include brief' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Preview brief' })).toBeNull();
     fireEvent.change(
       screen.getByRole('textbox', { name: 'Message the Task' }),
       {
@@ -1826,6 +1825,7 @@ describe('TaskWorkspaceView', () => {
     expect(roomAgentSend.mock.calls[0][0]).toMatchObject({
       agentId: 'researcher',
       prompt: 'Probe this idea',
+      context: { digest: 'a'.repeat(64) },
     });
   });
 
@@ -3190,6 +3190,131 @@ describe('TaskWorkspaceView', () => {
         .getAttribute('aria-selected'),
     ).toBe('true');
   });
+
+  test.each([true, false])(
+    'Task Details orders a failed check around the saved handoff (saved=%s)',
+    async (saved) => {
+      const { task } = graph();
+      const now = Date.parse(task.createdAt);
+      const plan = {
+        goal: 'Validate payments',
+        requirements: ['Reject negative amounts'],
+        revision: 'first',
+        lead: 'Checkout',
+        coordinator: 'Release',
+      };
+      const supervision = {
+        serverNow: now,
+        coordinatorConversationId: 'coordinator',
+        wakes: [],
+        away: {
+          plan,
+          working: false,
+          questions: [],
+          decisions: [],
+          summary: saved ? 'Payment validation changed.' : undefined,
+        },
+        intent: saved
+          ? {
+              state: 'cancelled',
+              generation: 1,
+              policy: { maxWakes: 3, stopAt: now + 3600000 },
+              away: { ...plan, startedAt: now, generation: 1 },
+            }
+          : null,
+      };
+      taskReviewView = {
+        version: 'station.task-code-review/v1',
+        projectId: task.projectId,
+        projectSlug: 'alpha',
+        projectCreatedAt: task.createdAt,
+        taskCreatedAt: task.createdAt,
+        workspace: {
+          kind: 'task-worktree',
+          state: 'available',
+          headSha: 'a'.repeat(40),
+        },
+        canRequest: false,
+        reviewers: [],
+        requestsUnavailable: false,
+        omittedRequests: 0,
+        requests: [
+          {
+            requestId: 'review-a',
+            receiptId: 'receipt-a',
+            state: 'completed',
+            startedAt: task.createdAt,
+            updatedAt: task.createdAt,
+            freshness: 'same-revision',
+            requirementsFreshness: 'unchanged',
+            reviewers: [{ name: 'Reviewer', status: 'completed' }],
+            findings: [],
+            omittedFindings: 0,
+            check: {
+              revision: plan.revision,
+              items: [
+                {
+                  line: 2,
+                  text: plan.requirements[0],
+                  observation: {
+                    outcome: 'failed',
+                    command: 'node payment.js -1',
+                    detail: 'Accepted a negative amount',
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      };
+      featurePreviews = [
+        'coordinator-session',
+        'project-supervision',
+        'task-review',
+      ].map((id) => ({ id, enabled: true }));
+      const reader = vi.mocked(
+        (await import('@kontourai/station-sdk')).getJson,
+      );
+      const previous = reader.getMockImplementation();
+      if (!previous) throw new Error('Missing Task fixture reader');
+      reader.mockImplementation(async (url, options) =>
+        url.includes('/supervision?')
+          ? Response.json({ success: true, data: supervision })
+          : previous(url, options),
+      );
+      try {
+        render(<TaskWorkspaceView taskId={task.id} />);
+        const details = within(
+          screen.getByRole('tabpanel', { name: 'Details' }),
+        );
+        const panel = await details.findByRole('region', {
+          name: saved ? 'While you were away' : 'Finish while I’m away',
+        });
+        if (saved)
+          expect(
+            within(panel).getByText('Payment validation changed.'),
+          ).toBeTruthy();
+        const evidence = details.getByRole('region', {
+          name: 'Verification evidence',
+        });
+        expect(
+          within(evidence).getByRole('button', { name: /1 failed/ }),
+        ).toBeTruthy();
+        const review = details.getByRole('heading', { name: 'Code review' });
+        const order = saved
+          ? [panel, evidence, review]
+          : [evidence, review, panel];
+        for (const [index, element] of order.slice(1).entries()) {
+          expect(
+            order[index].compareDocumentPosition(element) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+          ).toBeTruthy();
+        }
+      } finally {
+        reader.mockImplementation(previous);
+      }
+    },
+  );
 
   test('Task Details keeps incomplete review and retained gate evidence distinct', () => {
     const task = graph();

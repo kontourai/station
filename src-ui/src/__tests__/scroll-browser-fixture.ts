@@ -137,10 +137,25 @@ export async function scrollBrowserFixture(
 export async function serveStationFonts(page: Page) {
   for (const path of [
     'src-ui/public/fonts/dm-sans-latin.woff2',
+    'src-ui/public/fonts/jetbrains-mono-latin.woff2',
     'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
   ]) {
     await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
       route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
     );
   }
+}
+
+/** Call after installing the CSS. Waiting for fonts.ready alone accepts fallback text. */
+export async function loadStationFonts(page: Page) {
+  // Server tests share this fixture. Only the page has a DOM.
+  await page.evaluate(`(async () => {
+    for (const family of ['DM Sans', 'JetBrains Mono']) {
+      const faces = await document.fonts.load('400 13px "' + family + '"', 'Task');
+      if (!faces.some(face =>
+        face.status === 'loaded' && face.family.replaceAll('"', '') === family
+      )) throw new Error('Missing Station font: ' + family);
+    }
+    await document.fonts.ready;
+  })()`);
 }

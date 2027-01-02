@@ -32,6 +32,7 @@ document.getElementById('root').innerHTML = [
   '<div class="sidebar__project-btn"><span data-probe="row">Row</span></div>',
   '<div class="message assistant" data-probe="chat" style="font-size:' + scaledPx(14) + '">Hi</div>',
   '<div class="code-block-frame"><div class="code-block-body"><code data-probe="code">x</code></div></div>',
+  '<code data-probe="kitCode" style="font-family:var(--k-font-mono)">x</code>',
   '<span data-probe="kit" style="font: var(--k-text-md) var(--k-font-ui)">Kit</span>',
   '<span data-probe="meta" style="font-size: var(--st-meta)">Meta</span>',
 ].join('');
@@ -101,9 +102,9 @@ test('Text size and fonts change what the page paints, in either density, and th
     expect(base.meta.size).toBe(12);
     expect(base.kit.size).toBe(14);
     expect(base.title.family).toMatch(/^"?DM Sans/);
+    expect(base.kitCode.family).toBe(base.code.family);
     expect(base.code.family).toMatch(/^"?JetBrains Mono/);
-    // With no choice the kit keeps its own face: the setting changes nothing.
-    expect(base.kit.family).toMatch(/Hanken Grotesk/);
+    expect(base.kit.family).toBe(base.title.family);
     expect(
       await page.evaluate(() => document.documentElement.style.cssText),
     ).toBe('');
@@ -156,6 +157,7 @@ test('Text size and fonts change what the page paints, in either density, and th
     expect(fonts.title.family).toMatch(/^Georgia/);
     expect(fonts.row.family).toMatch(/^Georgia/);
     expect(fonts.kit.family).toMatch(/^Georgia/);
+    expect(fonts.kitCode.family).toBe(fonts.code.family);
     expect(fonts.code.family).toMatch(/Courier/);
     expect(fonts.title.size).toBe(28);
 
@@ -163,6 +165,7 @@ test('Text size and fonts change what the page paints, in either density, and th
     const custom = await read();
     expect(custom.title.family).toMatch(/^"Fira Code", system-ui/);
     expect(custom.kit.family).toMatch(/^"Fira Code"/);
+    expect(custom.kitCode.family).toBe(custom.code.family);
     expect(custom.code.family).toMatch(/^"Cascadia Mono", ui-monospace/);
 
     // A name that could leave its quotes is not applied, and nothing else on
@@ -190,6 +193,8 @@ test('Text size and fonts change what the page paints, in either density, and th
     expect(
       await page.evaluate(() => document.documentElement.style.cssText),
     ).toBe('');
+
+    expect(await read()).toEqual(base);
 
     // First paint: the startup script reads the device envelope and applies the
     // choice with no application code running.

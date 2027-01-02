@@ -326,6 +326,7 @@ import {
   type StagedTurnSubmission,
 } from '../../services/orchestration/turn-submission-digest.js';
 import { verifyMcpPromptOrigin } from '../../services/plugins/mcp-prompt-origin-receipt.js';
+import type { TaskConversation } from '../../services/projects/conversation-for-agent.js';
 import { isPersonChatRequest } from '../../services/projects/project-chat-defaults.js';
 import type { ReceiverExecutionAdmission } from '../../services/projects/project-contribution-service.js';
 import {
@@ -2542,9 +2543,16 @@ export function createOrchestrationRoutes(
       beforeInvocation?(taskId: string): Promise<void>;
       /** An agent is given the Task's Plan as it stands. */
       planGiven?(taskId: string): void;
+      conversation?(
+        taskId: string,
+        request: Request,
+        principal: PrincipalRef,
+      ): Promise<TaskConversation | undefined>;
+      readByOthers?(taskId: string): boolean;
       continued?(taskId: string): Promise<void>;
       admitReply?(
         input: {
+          context?: TaskRoomContextSnapshot;
           taskId: string;
           taskCreatedAt: string;
           sessionId: string;
@@ -6538,6 +6546,7 @@ export function createOrchestrationRoutes(
         recheck?: () => Promise<void>,
         roomBinding?: TaskRoomInvocationAdmission['roomBinding'],
         contextSnapshot?: TaskRoomContextSnapshot,
+        history?: string,
       ) => {
         if (roomRequest) {
           releaseRoomRequestPublication ??=
@@ -6577,7 +6586,9 @@ export function createOrchestrationRoutes(
           ...(roomAttachments ? { taskRoomAttachments: roomAttachments } : {}),
           ...(contextSnapshot
             ? {
-                prompt: formatTaskRoomPrompt(body.prompt, contextSnapshot),
+                prompt:
+                  formatTaskRoomPrompt(body.prompt, contextSnapshot) +
+                  (history ? '\n\n' + history : ''),
                 title: body.prompt.trim(),
               }
             : {}),
@@ -6709,15 +6720,25 @@ export function createOrchestrationRoutes(
               ...(roomRequest.context ? { context: roomRequest.context } : {}),
             },
             authorize,
-            async (sessionId, scope, recheck, contextSnapshot) => {
+            async (sessionId, scope, recheck, contextSnapshot, history) => {
               const handle = await dispatch(
                 sessionId,
-                recheck,
+                async () => {
+                  await recheck();
+                  if (
+                    history &&
+                    work.readByOthers?.(roomRequest.taskId) !== false
+                  )
+                    throw new TaskRoomWorkAuthorityChangedError(
+                      'Task sharing changed.',
+                    );
+                },
                 {
                   projectId: scope.roomProjectId,
                   taskId: roomRequest.taskId,
                 },
                 contextSnapshot,
+                history,
               );
               if (
                 !handle ||
@@ -6762,6 +6783,8 @@ export function createOrchestrationRoutes(
                 throw new AttachmentsUnavailable();
               }
             },
+            async () =>
+              work.conversation?.(roomRequest.taskId, c.req.raw, principal),
           );
           let outcome: TaskRoomWorkOutcome;
           if ('busySessionIds' in submitted) {
@@ -7915,9 +7938,9 @@ export function createOrchestrationRoutes(
             },
             409,
           );
-        let continuationMessage = getBody(c).message;
+        let context: TaskRoomContextSnapshot | undefined;
         if (roomReply && roomReply.attachBrief !== false && principal) {
-          const context = await deps.taskRoomWork?.resolveContext?.(
+          context = await deps.taskRoomWork?.resolveContext?.(
             roomReply.taskId,
             c.req.raw,
             principal,
@@ -7928,15 +7951,10 @@ export function createOrchestrationRoutes(
                 success: false,
                 code: 'task_room_context_unavailable',
                 error:
-                  'The latest saved brief is unavailable. Retry or turn off the brief attachment.',
+                  'The saved Task is unavailable. Retry or send just your message.',
               },
               409,
             );
-          deps.taskRoomWork?.planGiven?.(roomReply.taskId);
-          continuationMessage = formatTaskRoomPrompt(
-            continuationMessage,
-            context,
-          );
         }
         const roomAdmission =
           roomReply && principal
@@ -7946,6 +7964,7 @@ export function createOrchestrationRoutes(
                   taskCreatedAt: roomReply.taskCreatedAt,
                   operationId: roomReply.operationId,
                   sessionId: param(c, 'taskId'),
+                  ...(context ? { context } : {}),
                 },
                 c.req.raw,
                 principal,
@@ -7962,6 +7981,11 @@ export function createOrchestrationRoutes(
             403,
           );
         try {
+          const appendix =
+            roomAdmission?.appendix ??
+            (context ? formatTaskRoomPrompt('', context) : '');
+          if (context && roomReply && (roomAdmission?.includesPlan ?? true))
+            deps.taskRoomWork?.planGiven?.(roomReply.taskId);
           const roomAttachments = roomReply?.attachments?.length
             ? await deps.taskRoomWork?.resolveAttachments?.({
                 ...roomReply,
@@ -7986,7 +8010,7 @@ export function createOrchestrationRoutes(
               ? { taskRoomInvocationAdmission: roomAdmission }
               : {}),
             ...getBody(c),
-            message: continuationMessage,
+            ...(appendix ? { message: getBody(c).message + appendix } : {}),
             taskId: param(c, 'taskId'),
             userId,
             principal,
@@ -8005,6 +8029,11 @@ export function createOrchestrationRoutes(
             isRequestAuthorityCurrent: () =>
               deps.isRequestPrincipalCurrent?.(c.req.raw) ?? false,
           });
+          await roomAdmission?.delivered?.().catch((error) =>
+            deps.logger.warn?.('Task context receipt unavailable', {
+              error: errorMessage(error),
+            }),
+          );
           let roomReplyDelivery: 'posted' | 'unpublished' | undefined;
           if (roomReply && principal) {
             roomReplyDelivery = 'unpublished';

@@ -1,0 +1,59 @@
+/* Detail panels share a text edge, a trailing control and a touch floor.
+   The panel owns its inset. Rows never add a second horizontal gutter. */
+.detail-controls {
+  --icon-button-size: var(--touch-target-min, var(--st-control-h));
+  font-size: var(--st-body);
+  min-inline-size: 0;
+}
+.detail-controls strong {
+  font-weight: var(--st-w-strong);
+}
+.detail-controls :is(.button, .disclosure-toggle) {
+  min-block-size: var(--touch-target-min, var(--st-control-h));
+}
+.detail-controls .disclosure-toggle__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.detail-controls .disclosure-toggle {
+  font-size: var(--st-body);
+}
+.detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-space-label);
+  min-inline-size: 0;
+}
+/* Let the touch target extend into the panel inset without pushing the title down. */
+.task-workspace__section .detail-heading > .icon-button {
+  margin-block: max(
+    calc(-1 * var(--st-space-label)),
+    calc(
+      (var(--st-heading) * var(--st-leading-tight) - var(--icon-button-size)) /
+      2
+    )
+  );
+}
+.detail-heading > :is(h3, h4) {
+  margin: 0;
+  font-size: var(--st-heading);
+  line-height: var(--st-leading-tight);
+  font-weight: var(--st-w-strong);
+  overflow-wrap: anywhere;
+}
+.detail-heading > :is(.button, .icon-button) {
+  flex: none;
+}
+.detail-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+}
+.detail-meta > svg {
+  flex: none;
+  inline-size: var(--st-icon);
+  block-size: var(--st-icon);
+}

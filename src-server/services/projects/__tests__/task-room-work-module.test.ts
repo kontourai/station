@@ -387,6 +387,90 @@ test('settlement refuses a valid but substituted brief after invocation', async 
   expect(start).toHaveBeenCalledOnce();
 });
 
+test('only delivered Task text advances a thread and a repeated operation keeps its exact input after restart', async () => {
+  const path = await file();
+  const work = new TaskRoomWorkModule(path);
+  function plan(text: string, documentRevision: string) {
+    const context = createTaskRoomContext(
+      { ...scope, taskId: 'task' },
+      {
+        title: 'Release',
+        description: '',
+        text,
+        documentRevision,
+      },
+    );
+    if (!context) throw new Error('Missing saved plan');
+    return context;
+  }
+  const first = plan('Friday', 'one');
+  const start = vi.fn(async (sessionId: string) => ({ sessionId }));
+  const submission = await work.submit(
+    'task',
+    'alice',
+    { ...input, context: { version: first.version, digest: first.digest } },
+    async () => scope,
+    start,
+    async () => first,
+  );
+  if (submission.kind !== 'recorded') throw new Error('Missing request');
+  const sessionId = submission.record.sessionId;
+  const reply = { taskId: 'task', sessionId, scope };
+  const same = await work.admitReply({
+    ...reply,
+    operationId: 'same',
+    context: plan('Friday', 'two'),
+  });
+  expect(same.appendix).toBe('');
+  const changed = {
+    ...reply,
+    operationId: 'edit',
+    context: plan('Monday', 'three'),
+  };
+  const pending = await work.admitReply(changed);
+  expect(pending.appendix).toContain('Monday');
+  const retry = new TaskRoomWorkModule(path);
+  expect(await retry.admitReply({ ...changed, context: first })).toEqual(
+    pending,
+  );
+  await expect(
+    retry.admitReply({ ...reply, operationId: 'edit' }),
+  ).rejects.toMatchObject({ code: 'client_turn_input_conflict' });
+  const next = await retry.admitReply({ ...changed, operationId: 'next' });
+  expect(next.appendix).toContain('Monday');
+  await retry.replyDelivered('task', sessionId, next.clientTurnId);
+  const reopened = new TaskRoomWorkModule(path);
+  expect(
+    (await reopened.admitReply({ ...changed, operationId: 'known' })).appendix,
+  ).toBe('');
+  const note = { ...changed, operationId: 'note' };
+  const withNote = await reopened.admitReply({
+    ...note,
+    conversation: {
+      firstSeq: 1,
+      throughSeq: 1,
+      messages: [
+        {
+          id: 'note',
+          seq: 1,
+          name: 'Alice',
+          at: '2026-10-15T00:00:00.000Z',
+          agent: false,
+          text: 'Private note',
+        },
+      ],
+    },
+  });
+  expect(withNote.appendix).toContain('> Private note');
+  await expect(new TaskRoomWorkModule(path).admitReply(note)).rejects.toThrow(
+    'Task history access changed',
+  );
+  const list = await reopened.list('task', async () => scope);
+  expect(JSON.stringify(list)).not.toContain('Private note');
+  expect(JSON.stringify(list)).not.toContain('Monday');
+  expect(start).toHaveBeenCalledOnce();
+});
+
 test('a shortened brief preserves Unicode code points at the context boundary', () => {
   const context = createTaskRoomContext(
     {

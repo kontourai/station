@@ -191,6 +191,11 @@
   .attached-notice__icon {
   display: none;
 }
+.task-card__footer:has(> .task-card__action)
+  .task-move-notice.attached-notice--line
+  > .attached-notice__strip[data-tone] {
+  padding-inline: var(--k-space-1);
+}
 /* Two lines of it have to end under the line above. */
 .task-move-notice.attached-notice--line
   > .attached-notice__strip

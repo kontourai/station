@@ -362,6 +362,21 @@ export function StartPickerMenus({
     <StartModelPicker
       {...pickerProps}
       profile={agent}
+      workDefaults={
+        viewModel.selectedProject &&
+        effectiveExecutionStationId(
+          start.modelChoiceFor(agent)?.environmentId,
+          viewModel.selectedProject.defaultEnvironment,
+        ) === 'current'
+          ? {
+              binding: selection.modelChoiceKey(agent),
+              onApply: (model, kind) => {
+                start.chooseModel(agent, model, kind);
+                close();
+              },
+            }
+          : undefined
+      }
       projectSelected={Boolean(viewModel.selectedProject)}
       onEnvironmentChange={(environmentId) =>
         start.setExecutionEnvironment(agent, environmentId)

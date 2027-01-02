@@ -11,7 +11,9 @@ import {
   type ProjectSupervisionWake,
   projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
+import { SharedWorkingState } from '../../domain/shared-working-state.js';
 import { sameOwner } from '../identity/operator-owner.js';
+import { projectTaskRoomDocumentId } from './project-task-room-document-id.js';
 import { quotedLines } from './quoted-text.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 import type { ThreadInboxSubmission } from './thread-inbox.js';
@@ -23,6 +25,7 @@ export type {
 } from '@kontourai/station-contracts/project-supervision';
 
 export interface ProjectSupervisionStore {
+  planRevision(projectId: string, taskId: string): string;
   listWakes(intentKey: string): ProjectSupervisionWake[];
   read(key: string): ProjectSupervisionIntent | undefined;
   configure(
@@ -33,7 +36,7 @@ export interface ProjectSupervisionStore {
     expectedGeneration: number,
     isCurrent: () => boolean,
   ): ProjectSupervisionIntent;
-  list(): ProjectSupervisionIntent[];
+  list(now: number, after: string): ProjectSupervisionIntent[];
   observe(
     key: string,
     generation: number,
@@ -99,6 +102,20 @@ export function createSqliteProjectSupervisionStore(
           .all(intentKey) as { record_json: string }[]
       ).map((row) => JSON.parse(row.record_json));
     },
+    // Inbox placement needs a synchronous witness after a queued wake or restart.
+    // Read the worker's revision only, never its potentially large document.
+    planRevision(projectId, taskId) {
+      const documentId = projectTaskRoomDocumentId({ projectId, taskId });
+      const row = db
+        .prepare(
+          'SELECT revision FROM project_task_room_working_states WHERE project_id=? AND task_id=? AND document_id=?',
+        )
+        .get(projectId, taskId, documentId) as { revision: string } | undefined;
+      return row
+        ? row.revision
+        : new SharedWorkingState({ scope: { projectId, taskId, documentId } })
+            .revision;
+    },
     read,
     configure(input, expectedGeneration, isCurrent) {
       const { policy } = input;
@@ -129,13 +146,16 @@ export function createSqliteProjectSupervisionStore(
         return intent;
       });
     },
-    list() {
+    list(now, after) {
       return (
         db
           .prepare(
-            'SELECT record_json FROM project_supervision_intents ORDER BY intent_key LIMIT 128',
+            `SELECT record_json FROM project_supervision_intents
+             WHERE intent_key > ? AND json_extract(record_json, '$.state') = 'active'
+             AND json_extract(record_json, '$.policy.stopAt') > ?
+             ORDER BY intent_key LIMIT ?`,
           )
-          .all() as { record_json: string }[]
+          .all(after, now, SUPERVISION_BATCH_SIZE) as { record_json: string }[]
       ).map((row) => JSON.parse(row.record_json));
     },
     observe(key, generation, observation, attention) {
@@ -330,7 +350,9 @@ export interface ProjectSupervisionPorts {
     };
   }): ThreadInboxSubmission;
 }
+const SUPERVISION_BATCH_SIZE = 128;
 export class ProjectSupervision {
+  private after = '';
   constructor(private readonly ports: ProjectSupervisionPorts) {}
   placementRefusal(input: {
     conversationId: string;
@@ -363,8 +385,12 @@ export class ProjectSupervision {
   async reconcile(): Promise<void> {
     if (!this.ports.enabled()) return;
     for (const wake of this.ports.store.pending()) this.deliver(wake);
-    for (const intent of this.ports.store.list()) {
-      if (intent.state !== 'active') continue;
+    const batch = this.ports.store.list(this.ports.now(), this.after);
+    this.after =
+      batch.length === SUPERVISION_BATCH_SIZE
+        ? batch[batch.length - 1].key
+        : '';
+    for (const intent of batch) {
       let observation: ProjectSupervisionObservation | undefined;
       try {
         observation = await this.ports.observe(intent);

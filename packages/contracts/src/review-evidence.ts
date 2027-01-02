@@ -3,6 +3,16 @@
  * It is deliberately not a gate verdict and cannot represent pass/fail.
  */
 
+import {
+  parseStoredRequirementCheck,
+  type ReviewRequirementCheck,
+} from './review-requirements.js';
+
+export {
+  parseRequirementObservations,
+  type ReviewRequirementCheck,
+} from './review-requirements.js';
+
 export const REVIEW_EVIDENCE_SCHEMA_VERSION = 1 as const;
 
 export const REVIEW_EVIDENCE_OPERATOR_OPERATIONS = [
@@ -184,6 +194,8 @@ export type ReviewExecutionStatus =
   | 'invalid-output';
 
 export interface ReviewExecutionRecord {
+  /** Present only for checks of saved Task requirements. */
+  check?: ReviewRequirementCheck;
   reviewerId: string;
   executorAgentSlug: string;
   actor: ReviewActorIdentity;
@@ -1121,6 +1133,7 @@ function parseExecutionRecord(
       'executorAgentSlug',
       'actor',
       'lens',
+      'check',
       'status',
       'startedAt',
       'completedAt',
@@ -1180,6 +1193,14 @@ function parseExecutionRecord(
     ),
     actor: parseActor(input.actor, `${label}.actor`),
     lens,
+    ...(input.check === undefined
+      ? {}
+      : {
+          check: parseStoredRequirementCheck(
+            input.check,
+            status === 'completed',
+          ),
+        }),
     status,
     startedAt: iso(input.startedAt, `${label}.startedAt`),
     completedAt: iso(input.completedAt, `${label}.completedAt`),

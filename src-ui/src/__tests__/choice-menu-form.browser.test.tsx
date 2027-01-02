@@ -128,8 +128,31 @@ test('a form choice matches the inputs beside it and is easy to tap on a phone',
           background: style.backgroundColor,
         };
       });
+    const labels = await page.locator('.field__label').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const style = getComputedStyle(node);
+        return {
+          family: style.fontFamily,
+          transform: style.textTransform,
+          tracking: style.letterSpacing,
+          weight: style.fontWeight,
+        };
+      }),
+    );
+    const family = await page
+      .locator('#name')
+      .evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(labels).toEqual(
+      Array(3).fill({
+        family,
+        transform: 'none',
+        tracking: 'normal',
+        weight: '500',
+      }),
+    );
     const choice = await look('#scope');
     expect(choice).toEqual(await look('#name'));
+    expect(Number.parseFloat(choice.fontSize)).toBeGreaterThanOrEqual(16);
     expect(choice.height).toBeGreaterThanOrEqual(44);
 
     // A phone's Back closes a select's list; it must not take the form along.

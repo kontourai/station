@@ -62,6 +62,7 @@ import { messageProjectAgent } from '../lib/messageProjectAgent';
 import { usePersonalDraftKey } from '../lib/personalDraft';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
+import { TaskContextButton } from './TaskContextButton';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
 import { type TaskAgentIntent, TaskRoomComposer } from './TaskRoomComposer';
 import { untilAnswered } from './until-answered';
@@ -293,7 +294,12 @@ export function ProjectTaskRoomConversation({
       replyOperation.current = undefined;
     },
   );
-  const [attachBrief, setAttachBrief] = useState(true);
+  const [contextChoice, setContextChoice] = useState<boolean>();
+  const original = requests.data?.records.find(
+    (record) => record.sessionId === thread,
+  );
+  const attachBrief =
+    contextChoice ?? (!requests.isError && !!original?.context);
   const [notice, setNotice] = useState('');
   const [agentIntent, setAgentIntent] = useState<TaskAgentIntent>();
   const clearAgentIntent = useCallback(() => setAgentIntent(undefined), []);
@@ -468,12 +474,10 @@ export function ProjectTaskRoomConversation({
         return;
       }
       if (codeOf(error) === 'client_turn_input_conflict') {
-        // The brief that goes with the reply changed since, so sending it
-        // again would be a new reply: only the person decides that.
         replyOperation.current = undefined;
         setDoubt(undefined);
         setNotice(
-          'The brief changed before Station answered, and the agent may already have this reply. Look at the thread before you send it again.',
+          'The agent may already have this reply. Check the thread before sending again.',
         );
         refresh();
         return;
@@ -927,7 +931,7 @@ export function ProjectTaskRoomConversation({
     previousThread.current = thread;
     replyAttachments.clear();
     replyOperation.current = undefined;
-    setAttachBrief(true);
+    setContextChoice(undefined);
     setDoubt(undefined);
     setNotice('');
   }, [replyAttachments, thread]);
@@ -1015,16 +1019,15 @@ export function ProjectTaskRoomConversation({
                   locked: !writable || followup.isPending || !!doubt,
                   owner: `${thread}|${scope?.authorityKey}`,
                 }}
-                edge={
-                  <label className="task-room-brief-choice">
-                    <input
-                      type="checkbox"
-                      checked={attachBrief}
-                      disabled={followup.isPending || !!doubt}
-                      onChange={(event) => setAttachBrief(event.target.checked)}
-                    />
-                    Include brief
-                  </label>
+                tools={
+                  <TaskContextButton
+                    included={attachBrief}
+                    disabled={!writable || followup.isPending || !!doubt}
+                    onClick={() => {
+                      replyOperation.current = undefined;
+                      setContextChoice(!attachBrief);
+                    }}
+                  />
                 }
                 below={
                   attachBrief &&
@@ -1032,8 +1035,8 @@ export function ProjectTaskRoomConversation({
                     'Brief shortened to fit',
                   ) && (
                     <p className="room-composer__status" role="status">
-                      The brief exceeds 16,000 characters. A shortened version
-                      with a notice will be attached.
+                      The brief exceeds 16,000 characters. Only a shortened
+                      version can be shared.
                     </p>
                   )
                 }

@@ -112,7 +112,7 @@ presentation only; those fixture actors are not a real two-account browser
 journey or a deployed/native acceptance receipt.
 
 The brief review case uses two tabs of the same operator account. One tab edits
-and saves the plan. In the other, **Preview brief** reads the saved content.
+and saves the plan. In the other, the **Task context** document icon reads the saved content.
 After another edit, Send must show the updated text before any delegation.
 The case supplies a selectable agent through a discovery fixture and blocks
 delegation. It checks the decision in both themes at 390 and 1440 pixels.

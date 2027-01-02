@@ -898,7 +898,13 @@
 
     "src-server/domain/migrations/personal-board-recovery.ts",
 
-    "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts"
+    "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts",
+
+    "src-server/runtime/context-efficiency-runtime.ts",
+
+    "src-server/services/evidence/task-acceptance.ts",
+
+    "src-server/services/projects/task-room-request-store.ts"
   ],
 
   "checks": [

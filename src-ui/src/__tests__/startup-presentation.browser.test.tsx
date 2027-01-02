@@ -150,6 +150,7 @@ describe('cold-launch presentation in the browser', () => {
     reduced = false,
     viewport = { width: 1280, height: 720 },
     largeText = false,
+    withAppStyles = false,
     dark = false,
     stationReduced = false,
     missingDisplayFont = false,
@@ -177,7 +178,7 @@ describe('cold-launch presentation in the browser', () => {
           textSize: largeText ? 130 : undefined,
         },
       );
-    const appStyles = largeText
+    const appStyles = withAppStyles
       ? resolveCssImports(resolve(ROOT, 'src-ui/src/index.css')) +
         resolveCssImports(
           resolve(ROOT, 'src-ui/src/components/AccessDoubtGate.css'),
@@ -252,6 +253,39 @@ describe('cold-launch presentation in the browser', () => {
     const presentation = await import('../lib/startup-presentation');
     expect(presentation.initialStartupIsActive()).toBe(false);
   });
+
+  test.each([false, true])(
+    'the startup message keeps its type when the app styles arrive, large text=%s',
+    async (largeText) => {
+      const page = await open({ largeText });
+      try {
+        const message = page.locator('.station-startup__message');
+        const type = () =>
+          message.evaluate((node) => {
+            const { fontFamily, fontSize } = getComputedStyle(node);
+            return { family: fontFamily, size: Number.parseFloat(fontSize) };
+          });
+        const initial = await type();
+        expect(initial.family.split(',')[0]).toBe('"DM Sans"');
+        expect(initial.size).toBeCloseTo(largeText ? 18.2 : 14);
+        expect(
+          await page.evaluate(() =>
+            Array.from(document.fonts).some(
+              (face) =>
+                /^"?DM Sans"?$/.test(face.family) && face.status === 'loaded',
+            ),
+          ),
+        ).toBe(true);
+
+        await page.addStyleTag({
+          content: resolveCssImports(resolve(ROOT, 'src-ui/src/index.css')),
+        });
+        expect(await type()).toEqual(initial);
+      } finally {
+        await page.close();
+      }
+    },
+  );
 
   test.each(['missing display token', 'refused font download'])(
     'paints the wordmark despite a %s',
@@ -355,6 +389,7 @@ describe('cold-launch presentation in the browser', () => {
         query: `?message=${encodeURIComponent(message)}`,
         viewport: { width, height },
         largeText: true,
+        withAppStyles: true,
       });
       try {
         const canvas = page.locator('.station-startup__canvas');

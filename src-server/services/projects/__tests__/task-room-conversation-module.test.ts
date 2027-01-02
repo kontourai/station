@@ -441,6 +441,8 @@ async function fixture(observe = true) {
       resolveAttachments: (input) => room.resolveAttachments(input),
       authorize,
       resolveContext: async () => brief,
+      conversation: (...args) => conversation.conversation(...args),
+      readByOthers: () => readers.others,
       onStarted: (task, request) => conversation.started(task, request),
       onRecorded: (...args) => conversation.recorded(...args),
       onReply: (...args) => conversation.reply(...args),
@@ -475,6 +477,7 @@ async function fixture(observe = true) {
   return {
     task,
     readers,
+    request,
     graph,
     room,
     adapter,
@@ -672,6 +675,17 @@ test('a terminal runtime error publishes the failed room line without another re
 test('room requests start the Task and publish canonical answers and continued turns into one agent thread', async () => {
   const f = await fixture();
   try {
+    const note = async (text: string) => {
+      const result = await f.room.message({
+        taskId: f.task.id,
+        request: f.request,
+        proposalId: randomUUID(),
+        expectedTaskCreatedAt: f.task.createdAt,
+        text,
+      });
+      expect(result.kind).toBe('committed');
+    };
+    await note('Decision: Friday.\nCheck with support.');
     const created = await f.post('/delegations', {
       prompt: 'Investigate',
       target: {
@@ -695,6 +709,16 @@ test('room requests start the Task and publish canonical answers and continued t
     expect(body.data.record.state, JSON.stringify(body)).toBe('dispatched');
     expect(f.adapter.turns[0].input).toContain('# Task brief: Make the room');
     expect(f.adapter.turns[0].input).toContain('Brief shortened to fit');
+    expect(f.adapter.turns[0].input).toContain(
+      '> Decision: Friday.\n> Check with support.',
+    );
+    expect(body.data.record).not.toHaveProperty('throughSeq');
+    expect(
+      f.store.readProjectTaskRoomExecutionBinding(sessionId),
+    ).toMatchObject({
+      projectId: 'project',
+      taskId: f.task.id,
+    });
     expect(f.adapter.turns[0].input).not.toContain('"documentRevision"');
     await vi.waitFor(() =>
       expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress'),
@@ -750,6 +774,7 @@ test('room requests start the Task and publish canonical answers and continued t
         }),
       ]),
     });
+    await note('Update: Monday instead.');
     const reply = await f.post(`/delegations/${sessionId}/continue`, {
       message: 'Please refine it',
       taskRoomReply: {
@@ -762,7 +787,15 @@ test('room requests start the Task and publish canonical answers and continued t
     expect(f.adapter.turns).toHaveLength(2);
     expect(f.adapter.turns[1].threadId).toBe(sessionId);
     expect(f.adapter.turns[1].input).toContain('Please refine it');
-    expect(f.adapter.turns[1].input).toContain('# Task brief: Make the room');
+    expect(f.adapter.turns[1].input).toContain('> Update: Monday instead.');
+    for (const repeated of [
+      '# Task brief:',
+      'Decision: Friday.',
+      'Investigate',
+      'First answer',
+      'Status →',
+    ])
+      expect(f.adapter.turns[1].input).not.toContain(repeated);
     await f.started(sessionId, 'turn-2');
     const continued = await f.sessions.readSession(
       sessionId,
@@ -1123,6 +1156,9 @@ test('a thread that began while only its owner could read does not go on once th
     expect(f.sessions.readByOthers(alone)).toBe(false);
 
     f.readers.others = true;
+    expect(
+      await f.conversation.conversation(f.task.id, f.request, f.principal),
+    ).toBeUndefined();
     const refused = await reply(alone, 'reply-after-sharing');
     expect(refused.status).toBe(403);
     expect(await refused.json()).toMatchObject({
@@ -1173,56 +1209,73 @@ test('a continuation failure after admission posts no human reply', async () => 
   }
 });
 
-test('the same reply sent again starts no second turn and settles its one room line', async () => {
-  const f = await fixture();
-  try {
-    const sessionId = await requestAgent(f);
-    await f.complete(sessionId, 'turn-1', 'Initial answer');
-    await f.conversation.reconcile(f.task.id);
-    vi.spyOn(f.conversation, 'reply').mockRejectedValueOnce(
-      new Error('Controlled history failure'),
-    );
-    const send = async (message: string) => {
-      const response = await f.post(`/delegations/${sessionId}/continue`, {
-        message,
-        taskRoomReply: {
-          taskId: f.task.id,
-          taskCreatedAt: f.task.createdAt,
-          operationId: 'reply-again',
-          attachBrief: false,
-        },
-      });
-      return { status: response.status, body: await readJson(response) };
-    };
-    const delivery = async () =>
-      (
-        (await send('And on Sunday?')).body as {
-          data: { taskRoomReplyDelivery: string };
-        }
-      ).data.taskRoomReplyDelivery;
-    const lines = async () =>
-      (await f.history()).filter(
-        (record) => record.correlationId === `room-thread:${sessionId}`,
+test.each([false, true])(
+  'the same reply starts no second turn after the room changes (context %s)',
+  async (attachBrief) => {
+    const f = await fixture();
+    try {
+      const sessionId = await requestAgent(f);
+      await f.complete(sessionId, 'turn-1', 'Initial answer');
+      await f.conversation.reconcile(f.task.id);
+      vi.spyOn(f.conversation, 'reply').mockRejectedValueOnce(
+        new Error('Controlled history failure'),
       );
-    expect(await delivery()).toBe('unpublished');
-    expect(await lines()).toHaveLength(0);
-    // Posted now, and still the same reply however often it is repeated.
-    expect(await delivery()).toBe('posted');
-    expect(await delivery()).toBe('posted');
-    expect(await lines()).toHaveLength(1);
-    expect(f.adapter.turns).toHaveLength(2);
-    // The same number with another text is a different reply.
-    expect(await send('And on Monday?')).toMatchObject({
-      status: 409,
-      body: { success: false, code: 'client_turn_input_conflict' },
-    });
-    expect(f.adapter.turns).toHaveLength(2);
-    expect(await lines()).toHaveLength(1);
-  } finally {
-    vi.restoreAllMocks();
-    await f.close();
-  }
-});
+      const send = async (message: string) => {
+        const response = await f.post(`/delegations/${sessionId}/continue`, {
+          message,
+          taskRoomReply: {
+            taskId: f.task.id,
+            taskCreatedAt: f.task.createdAt,
+            operationId: 'reply-again',
+            attachBrief,
+          },
+        });
+        return { status: response.status, body: await readJson(response) };
+      };
+      const delivery = async () =>
+        (
+          (await send('And on Sunday?')).body as {
+            data: { taskRoomReplyDelivery: string };
+          }
+        ).data.taskRoomReplyDelivery;
+      const lines = async () =>
+        (await f.history()).filter(
+          (record) => record.correlationId === `room-thread:${sessionId}`,
+        );
+      expect(await delivery()).toBe('unpublished');
+      expect(await lines()).toHaveLength(0);
+      expect(
+        (
+          await f.room.message({
+            taskId: f.task.id,
+            request: f.request,
+            proposalId: randomUUID(),
+            expectedTaskCreatedAt: f.task.createdAt,
+            text: 'A note after the first attempt',
+          })
+        ).kind,
+      ).toBe('committed');
+      expect(f.adapter.turns[1].input.includes('# Task brief:')).toBe(
+        attachBrief,
+      );
+      // Posted now, and still the same reply however often it is repeated.
+      expect(await delivery()).toBe('posted');
+      expect(await delivery()).toBe('posted');
+      expect(await lines()).toHaveLength(1);
+      expect(f.adapter.turns).toHaveLength(2);
+      // The same number with another text is a different reply.
+      expect(await send('And on Monday?')).toMatchObject({
+        status: 409,
+        body: { success: false, code: 'client_turn_input_conflict' },
+      });
+      expect(f.adapter.turns).toHaveLength(2);
+      expect(await lines()).toHaveLength(1);
+    } finally {
+      vi.restoreAllMocks();
+      await f.close();
+    }
+  },
+);
 
 test('a continued provider turn remains acknowledged when posting its human reply fails', async () => {
   const f = await fixture();

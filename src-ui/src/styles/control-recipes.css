@@ -23,14 +23,14 @@
   min-height: calc(var(--k-space-6) + var(--k-space-3));
 }
 
-.content-stack .field__label,
-.settings__field .field__label,
-.station-name-control .field__label,
-.engine-sign-in-sheet .field__label,
-.add-provider .field__label,
-.provider-key-fix .field__label,
-.engine-catalog .field__label {
-  font-size: var(--k-text-sm);
+/* Field labels belong to the interface, even beside a code value. */
+.field__label {
+  font-family: var(--k-font-ui);
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  line-height: var(--st-leading);
+  text-transform: none;
+  --k-tracking-wide: normal;
 }
 
 /* Published controls honor the shell's shared mobile target floor. */

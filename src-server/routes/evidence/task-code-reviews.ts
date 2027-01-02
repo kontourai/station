@@ -17,6 +17,13 @@ const submission = z
     baseSha: z.string().regex(/^[0-9a-f]{40}$/),
     headSha: z.string().regex(/^[0-9a-f]{40}$/),
     reviewerAgentSlug: z.string().min(1).max(160),
+    check: z
+      .object({
+        revision: z.string().min(1).max(256),
+        lines: z.array(z.number().int().positive()).min(1).max(8),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

@@ -1,0 +1,39 @@
+{
+  "path": "docs/user/away.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Review and start a time-limited Task handoff, read the retained report and stop new follow-ups.",
+
+  "limits": "Source and controlled local fixtures only. No provider charges, live inbox placement, sleep recovery or device qualification.",
+
+  "sources": [
+    "packages/contracts/src/project-supervision.ts",
+
+    "src-server/runtime/context-efficiency-runtime.ts",
+
+    "src-server/services/orchestration/project-supervision.ts",
+
+    "src-server/services/orchestration/task-away.ts",
+
+    "src-ui/src/views/TaskWorkspaceView.tsx",
+
+    "src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx",
+
+    "src-ui/src/views/task-workspace/TaskAway.tsx",
+
+    "src-ui/src/views/task-workspace/useTaskSupervision.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-handoff.test.ts",
+
+    "src-ui/src/__tests__/TaskAway.browser.test.tsx"
+  ],
+
+  "checks": [
+    "Traced the preview and ownership checks, reviewed plan revision, selectable hours, wake count and generation through the controls and supervision routes.",
+
+    "Checked start and stop with a controlled Task and verified the retained report, changed plan refusal and lost acknowledgement behavior."
+  ]
+}

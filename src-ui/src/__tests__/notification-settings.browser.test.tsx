@@ -100,17 +100,15 @@ test('notification choices fit and Settings editors stay readable with full phon
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    for (const path of [
-      'src-ui/public/fonts/dm-sans-latin.woff2',
-      'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
-    ]) {
-      await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
-        route.fulfill({
-          path: resolve(import.meta.dirname, '../../..', path),
-          headers: { 'Access-Control-Allow-Origin': '*' },
-        }),
-      );
-    }
+    await page.route('**/fonts/dm-sans-latin.woff2', (route) =>
+      route.fulfill({
+        path: resolve(
+          import.meta.dirname,
+          '../../../src-ui/public/fonts/dm-sans-latin.woff2',
+        ),
+        headers: { 'Access-Control-Allow-Origin': '*' },
+      }),
+    );
     await page.setContent(
       `<!doctype html><base href="http://station.test/"><body>${container.innerHTML}</body>`,
     );
@@ -126,15 +124,11 @@ test('notification choices fit and Settings editors stay readable with full phon
         content: resolveCssImports(resolve(import.meta.dirname, '..', file)),
       });
     }
-    for (const font of ['DM Sans', 'Hanken Grotesk']) {
-      expect(
-        await page.evaluate(
-          async (family) =>
-            (await document.fonts.load(`400 16px "${family}"`)).length,
-          font,
-        ),
-      ).toBeGreaterThan(0);
-    }
+    expect(
+      await page.evaluate(
+        async () => (await document.fonts.load('400 16px "DM Sans"')).length,
+      ),
+    ).toBeGreaterThan(0);
     const sound = page.getByRole('switch', { name: 'Needs you sound' });
     expect(await sound.locator('.station-toggle__thumb').isVisible()).toBe(
       true,

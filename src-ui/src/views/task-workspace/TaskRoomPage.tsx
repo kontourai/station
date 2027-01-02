@@ -9,6 +9,7 @@ import {
   describeTaskPullRequest,
   type TaskBoardDerivation,
 } from '@kontourai/station-contracts/task-lane';
+import { taskPlan } from '@kontourai/station-contracts/task-review';
 import {
   getJson,
   mutateJson,
@@ -67,7 +68,6 @@ import type { TaskStatusPresentation } from '../project-page/taskStatusPresentat
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
 import { InspectAnswerEvidence } from './InspectAnswerEvidence';
 import { TaskOutputRow } from './TaskOutputsSection';
-import { taskPlan } from './task-plan';
 import {
   taskStatusGroup,
   taskStatusMoves,

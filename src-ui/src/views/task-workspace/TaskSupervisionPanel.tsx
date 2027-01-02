@@ -1,37 +1,33 @@
 import type { TurnDeliveryInspection } from '@kontourai/station-contracts/orchestration';
-import type {
-  ProjectSupervisionIntent,
-  ProjectSupervisionView,
-} from '@kontourai/station-contracts/project-supervision';
 import {
   type ProjectSupervisionWake,
   projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
-import {
-  getJson,
-  mutateJson,
-  readEnvelopeOrThrow,
-} from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { getTurnDelivery } from '@kontourai/station-sdk/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openNewChatDraft } from '../../lib/newChatIntent';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
 import { errorText } from '../../utils/errorText';
+import { plural } from '../../utils/plural';
 import { absoluteTime } from '../../utils/relativeTime';
+import { TaskAway } from './TaskAway';
+import { supervisionKey, useTaskSupervision } from './useTaskSupervision';
+import '../../components/detail-layout.css';
 import './TaskSupervisionPanel.css';
 
 const wakeDeliveryMessage: Record<TurnDeliveryInspection['outcome'], string> = {
   started: 'The coordinator started this turn.',
-  queued: 'This wake is queued for the coordinator.',
-  received: 'Station received the wake. The turn has not started.',
-  'not-received': 'No delivery record is visible for this wake.',
+  queued: 'This follow-up is queued for the coordinator.',
+  received: 'Station received the follow-up. The turn has not started.',
+  'not-received': 'No delivery record is visible for this follow-up.',
   expired: 'The delivery record has expired.',
   indeterminate: 'Station cannot confirm whether the turn started.',
   unknown: 'This Station cannot verify delivery in the original conversation.',
@@ -64,7 +60,7 @@ function WakeDelivery({
   });
   return (
     <fieldset>
-      <legend>Wake at {absoluteTime(wake.createdAt)}</legend>
+      <legend>Follow-up at {absoluteTime(wake.createdAt)}</legend>
       {!delivery.data && <p>{wake.reason ?? 'Outcome uncertain'}</p>}
       <div className="task-supervision-actions">
         <Button
@@ -97,6 +93,12 @@ function WakeDelivery({
   );
 }
 
+const activityLabels = {
+  pending: 'Awaiting confirmation',
+  queued: 'Queued for coordinator',
+  attention: 'Needs attention',
+};
+
 export function TaskSupervisionPanel(props: {
   projectSlug: string;
   taskId: string;
@@ -108,7 +110,17 @@ export function TaskSupervisionPanel(props: {
   // Supervision wakes the person's coordinator, so it needs both previews.
   return flags.has('project-supervision') &&
     flags.has('coordinator-session') ? (
-    <SupervisionControls {...props} />
+    <SupervisionControls
+      key={hashKey(
+        supervisionKey(
+          props.authority,
+          props.projectId,
+          props.taskId,
+          props.taskCreatedAt,
+        ),
+      )}
+      {...props}
+    />
   ) : null;
 }
 function SupervisionControls({
@@ -124,81 +136,39 @@ function SupervisionControls({
   projectId: string;
   authority: ApiRequestScope;
 }) {
-  const client = useQueryClient();
-  const key = [
-    'project-supervision',
-    authority.apiBase,
-    authority.authorityKey,
-    projectId,
-    taskId,
-    taskCreatedAt,
-  ];
-  const path = `${authority.apiBase}/api/tasks/${encodeURIComponent(taskId)}/supervision?taskCreatedAt=${encodeURIComponent(taskCreatedAt)}`;
-  const query = useQuery({
-    queryKey: key,
-    retry: false,
-    queryFn: async () => {
-      const response = await getJson(path, { requestScope: authority });
-      if (response.status === 404 || response.status === 501)
-        throw new Error(
-          'Project supervision is unavailable. Enable its Feature Preview or update this Station.',
-        );
-      return readEnvelopeOrThrow<ProjectSupervisionView>(response);
-    },
-  });
   const [maxWakes, setMaxWakes] = useState(3);
   const [chatUnavailable, setChatUnavailable] = useState(false);
   const id = useId();
-  const mutate = useMutation({
-    retry: false,
-    mutationFn: async (state: ProjectSupervisionIntent['state']) => {
-      const view = query.data;
-      if (
-        !view?.coordinatorConversationId &&
-        !view?.intent?.coordinatorConversationId
-      )
-        throw new Error(
-          'Designate your coordinator before enabling supervision.',
-        );
-      return readEnvelopeOrThrow(
-        await mutateJson(
-          path,
-          'PUT',
-          { requestScope: authority },
-          {
-            projectId,
-            taskCreatedAt,
-            expectedGeneration: view?.intent?.generation ?? 0,
-            state,
-            coordinatorConversationId:
-              view?.intent?.coordinatorConversationId ??
-              view?.coordinatorConversationId,
-            policy: view?.intent?.policy ?? {
-              maxWakes,
-              maxNoProgressWakes: 2,
-              minIntervalMs: 60_000,
-              stopAt: (view?.serverNow ?? 0) + 24 * 60 * 60_000,
-            },
-          },
-        ),
-      );
-    },
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: key });
-    },
-  });
-  const intent = query.data?.intent;
-  const latestAttention = query.data?.wakes.find(
-    (wake) =>
-      wake.state === 'attention' && wake.generation === intent?.generation,
+  const [showCheckpoints, setShowCheckpoints] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const { query, mutate } = useTaskSupervision(
+    authority,
+    projectId,
+    taskId,
+    taskCreatedAt,
+    maxWakes,
+  );
+  const view = query.isError ? undefined : query.data;
+  const intent = view?.intent;
+  const generation = intent?.away?.generation ?? intent?.generation;
+  const showHandoff =
+    view?.away && (!intent || intent.away || intent.state === 'cancelled');
+  const latestAttention = view?.wakes.find(
+    (wake) => wake.state === 'attention' && wake.generation === generation,
   );
   return (
     <section
       aria-label="Project supervision"
-      className="task-supervision-panel"
+      className="task-supervision-panel task-workspace__section detail-controls"
     >
-      <h3>Project supervision</h3>
-      <p>Wake the coordinator when an actionable Task checkpoint changes.</p>
+      {!showHandoff && (
+        <>
+          <div className="detail-heading">
+            <h3>Project supervision</h3>
+          </div>
+          <p>Ask the coordinator to follow up as the Task progresses.</p>
+        </>
+      )}
       {query.isLoading && <SkeletonBlock />}
       {query.isError && (
         <ErrorState
@@ -211,14 +181,32 @@ function SupervisionControls({
           }
         />
       )}
-      {query.data && !intent && (
+      {view && (
+        <TaskAway
+          view={view}
+          busy={mutate.isPending}
+          stale={query.isPaused}
+          submit={mutate.mutate}
+        />
+      )}
+      {view?.away?.blocked && !view.away.plan && (
+        <Button
+          disabled={query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          Reload plan
+        </Button>
+      )}
+      {view && !intent && (
         <>
-          <Empty
-            variant="compact"
-            label="Supervision is off"
-            description="Enabling it can spend model credits. It grants no setup or publication permission."
-          />
-          {!query.data.coordinatorConversationId && (
+          {!view.away && (
+            <Empty
+              variant="compact"
+              label="Supervision is off"
+              description="Supervision grants no setup or publication permission."
+            />
+          )}
+          {!view.coordinatorConversationId && (
             <div>
               <p>
                 Choose a chat as {COORDINATOR_PRODUCT_NAME} before enabling
@@ -253,58 +241,80 @@ function SupervisionControls({
               )}
             </div>
           )}
-          <label htmlFor={id}>Maximum coordinator wakes</label>
-          <input
-            id={id}
-            type="number"
-            min={1}
-            max={12}
-            value={maxWakes}
-            onChange={(event) => setMaxWakes(Number(event.target.value))}
-          />
-          <p>
-            Stops after one day, completion, cancellation or two wakes without a
-            new substantive checkpoint.
-          </p>
-          <Button
-            variant="primary"
-            disabled={
-              mutate.isPending ||
-              !query.data.coordinatorConversationId ||
-              !Number.isInteger(maxWakes) ||
-              maxWakes < 1 ||
-              maxWakes > 12
-            }
-            onClick={() => mutate.mutate('active')}
-          >
-            Enable supervision
-          </Button>
+          {view.away && (
+            <DisclosureToggle
+              expanded={showCheckpoints}
+              onToggle={() => setShowCheckpoints(!showCheckpoints)}
+              controls={`${id}-checkpoints`}
+            >
+              Follow plan changes
+            </DisclosureToggle>
+          )}
+          {(!view.away || showCheckpoints) && (
+            <div
+              className="task-supervision-panel__details"
+              id={`${id}-checkpoints`}
+            >
+              <p>
+                The coordinator follows the latest plan. Each follow-up can
+                spend credits.
+              </p>
+              <label htmlFor={id}>Maximum follow-ups</label>
+              <input
+                id={id}
+                type="number"
+                min={1}
+                max={12}
+                value={maxWakes}
+                onChange={(event) => setMaxWakes(Number(event.target.value))}
+              />
+              <p>
+                Stops after one day, completion, cancellation or two follow-ups
+                without new progress.
+              </p>
+              <Button
+                variant="primary"
+                disabled={
+                  mutate.isPending ||
+                  !view.coordinatorConversationId ||
+                  !Number.isInteger(maxWakes) ||
+                  maxWakes < 1 ||
+                  maxWakes > 12
+                }
+                onClick={() => mutate.mutate('active')}
+              >
+                Enable supervision
+              </Button>
+            </div>
+          )}
         </>
       )}
       {intent && (
         <>
-          <dl>
-            <dt>State</dt>
-            <dd>{intent.state}</dd>
-            <dt>Observed wait</dt>
-            <dd>{intent.observation?.wait ?? 'unknown'}</dd>
-            <dt>Reason</dt>
-            <dd>{intent.observation?.reason ?? 'No observation yet'}</dd>
-            <dt>Next eligible action</dt>
-            <dd>
-              {intent.observation?.nextEligibleAt
-                ? new Date(intent.observation.nextEligibleAt).toISOString()
-                : 'No eligible action observed'}
-            </dd>
-            <dt>Last substantive checkpoint</dt>
-            <dd>{intent.observation?.checkpointRevision || 'unknown'}</dd>
-            {intent.attention && (
-              <>
-                <dt>Last supervision observation</dt>
-                <dd>{intent.attention}</dd>
-              </>
-            )}
-          </dl>
+          {!intent.away && (
+            <dl>
+              <dt>State</dt>
+              <dd>{intent.state}</dd>
+              <dt>Observed wait</dt>
+              <dd>{intent.observation?.wait ?? 'unknown'}</dd>
+              <dt>Reason</dt>
+              <dd>{intent.observation?.reason ?? 'No observation yet'}</dd>
+              <dt>Next eligible action</dt>
+              <dd>
+                {intent.observation?.nextEligibleAt
+                  ? absoluteTime(intent.observation.nextEligibleAt)
+                  : 'No eligible action observed'}
+              </dd>
+              <dt>Last substantive checkpoint</dt>
+              <dd>{intent.observation?.checkpointRevision || 'unknown'}</dd>
+              {intent.attention && (
+                <>
+                  <dt>Last supervision observation</dt>
+                  <dd>{intent.attention}</dd>
+                </>
+              )}
+            </dl>
+          )}
           {latestAttention && (
             <WakeDelivery
               key={latestAttention.id}
@@ -312,22 +322,23 @@ function SupervisionControls({
               authority={authority}
             />
           )}
-          {intent.state === 'active' ? (
-            <Button
-              disabled={mutate.isPending}
-              onClick={() => mutate.mutate('paused')}
-            >
-              Pause supervision
-            </Button>
-          ) : (
-            <Button
-              disabled={mutate.isPending}
-              onClick={() => mutate.mutate('active')}
-            >
-              Resume supervision
-            </Button>
-          )}
-          {intent.state !== 'cancelled' && (
+          {!intent.away &&
+            (intent.state === 'active' ? (
+              <Button
+                disabled={mutate.isPending}
+                onClick={() => mutate.mutate('paused')}
+              >
+                Pause supervision
+              </Button>
+            ) : (
+              <Button
+                disabled={mutate.isPending}
+                onClick={() => mutate.mutate('active')}
+              >
+                Resume supervision
+              </Button>
+            ))}
+          {!intent.away && intent.state !== 'cancelled' && (
             <Button
               disabled={mutate.isPending}
               onClick={() => mutate.mutate('cancelled')}
@@ -335,25 +346,37 @@ function SupervisionControls({
               Stop supervision
             </Button>
           )}
-          <details>
-            <summary>Wake limits and recent outcomes (up to 20)</summary>
-            <p>
-              {intent.policy.maxWakes} wakes; stop at{' '}
-              {new Date(intent.policy.stopAt).toISOString()}.
-            </p>
-            <ul>
-              {query.data?.wakes.map((wake) => (
-                <li key={wake.id}>
-                  {wake.state}
-                  {wake.reason ? `: ${wake.reason}` : ''}
-                  {wake.state === 'attention' &&
-                    wake.id !== latestAttention?.id && (
-                      <WakeDelivery wake={wake} authority={authority} />
-                    )}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <DisclosureToggle
+            expanded={showHistory}
+            onToggle={() => setShowHistory(!showHistory)}
+            controls={`${id}-history`}
+          >
+            Limits and activity
+          </DisclosureToggle>
+          {showHistory && (
+            <div
+              id={`${id}-history`}
+              className="task-supervision-panel__details"
+            >
+              <p>
+                Up to {plural(intent.policy.maxWakes, 'follow-up')} · Deadline{' '}
+                {absoluteTime(intent.policy.stopAt)}
+              </p>
+              <ul>
+                {view?.wakes.map((wake) => (
+                  <li key={wake.id}>
+                    {wake.generation !== generation && 'Earlier · '}
+                    {activityLabels[wake.state]}
+                    {wake.reason ? `: ${wake.reason}` : ''}
+                    {wake.state === 'attention' &&
+                      wake.id !== latestAttention?.id && (
+                        <WakeDelivery wake={wake} authority={authority} />
+                      )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
       {mutate.isError && (

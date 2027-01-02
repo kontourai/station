@@ -7,16 +7,21 @@ import {
   FlowGateVerdictCard,
 } from '../flow/FlowGateVerdictCard';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
+import '../detail-layout.css';
 import './verification-proof-strip.css';
 
-export interface VerificationProofCheck {
+export type VerificationProofCheck = {
   id: string;
   label: ReactNode;
-  ran: ReactNode;
-  code: ReactNode;
-  proof: ReactNode;
-  actions?: ReactNode;
-}
+} & (
+  | { details: ReactNode }
+  | {
+      ran: ReactNode;
+      code: ReactNode;
+      proof: ReactNode;
+      actions?: ReactNode;
+    }
+);
 
 export function VerificationProofStrip({
   checks,
@@ -29,7 +34,9 @@ export function VerificationProofStrip({
 
   return (
     <section className="verification-proof-strip" aria-labelledby={id}>
-      <h3 id={id}>Verification evidence</h3>
+      <div className="detail-heading">
+        <h3 id={id}>Verification evidence</h3>
+      </div>
       <ul className="verification-proof-strip__checks">
         {checks.map((check, index) => {
           const expanded = open === check.id;
@@ -52,27 +59,30 @@ export function VerificationProofStrip({
                 className="verification-proof-strip__drawer"
                 hidden={!expanded}
               >
-                {expanded && (
-                  <>
-                    <div>
-                      <h4>What ran</h4>
-                      {check.ran}
-                    </div>
-                    <div>
-                      <h4>On what exact code</h4>
-                      {check.code}
-                    </div>
-                    <div>
-                      <h4>What it proves</h4>
-                      {check.proof}
-                    </div>
-                    {check.actions && (
-                      <ResponsiveSurfaceActions>
-                        {check.actions}
-                      </ResponsiveSurfaceActions>
-                    )}
-                  </>
-                )}
+                {expanded &&
+                  ('details' in check ? (
+                    check.details
+                  ) : (
+                    <>
+                      <div>
+                        <h4>What ran</h4>
+                        {check.ran}
+                      </div>
+                      <div>
+                        <h4>On what exact code</h4>
+                        {check.code}
+                      </div>
+                      <div>
+                        <h4>What it proves</h4>
+                        {check.proof}
+                      </div>
+                      {check.actions && (
+                        <ResponsiveSurfaceActions>
+                          {check.actions}
+                        </ResponsiveSurfaceActions>
+                      )}
+                    </>
+                  ))}
               </section>
             </li>
           );

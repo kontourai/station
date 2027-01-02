@@ -11,7 +11,11 @@ import {
   reviewRequirementsMessage,
 } from '../../components/review/reviewEvidenceCopy';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  ErrorState,
+  LastingState,
+  SkeletonBlock,
+} from '../../components/state';
 import {
   flowGateProofCheck,
   VerificationCodeProvenance,
@@ -21,6 +25,10 @@ import {
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { copyToClipboard } from '../../lib/clipboard';
+import {
+  RequirementCheckLabel,
+  RequirementObservations,
+} from './TaskAcceptance';
 import { TaskCodeReviewPanel } from './TaskCodeReviewPanel';
 
 const revisionLabels: Record<TaskCodeReviewEntry['freshness'], string> = {
@@ -68,7 +76,7 @@ export function TaskRoomVerification({
     visible && hasReviewCheckout,
   );
   const retained = hasKeptGates ? (gates.data ?? []) : [];
-  const checks: VerificationProofCheck[] = retained.flatMap((record) => {
+  const gateChecks: VerificationProofCheck[] = retained.flatMap((record) => {
     if (!('evaluation' in record)) return [];
     const {
       ref,
@@ -153,12 +161,14 @@ export function TaskRoomVerification({
         : undefined,
     });
   });
+  const checks: VerificationProofCheck[] = [];
   if (hasReviewCheckout) {
     for (const entry of reviews.data?.requests ?? []) {
       if (entry.receiptId)
         checks.push(reviewProofCheck(entry, entry.receiptId));
     }
   }
+  checks.push(...gateChecks);
   const gatesUnavailable =
     hasKeptGates &&
     (gates.error || retained.some((record) => 'state' in record));
@@ -204,6 +214,40 @@ function reviewProofCheck(
   const incomplete = isReviewEvidenceIncomplete(entry.reviewers);
   const requirements = reviewRequirementsMessage(entry.requirementsFreshness);
   const findings = entry.findings.length + entry.omittedFindings;
+  const check = entry.check;
+  if (check) {
+    return {
+      id: receiptId,
+      label: (
+        <RequirementCheckLabel
+          check={check}
+          entry={entry}
+          incomplete={incomplete}
+        />
+      ),
+      details: (
+        <>
+          {requirements && <p>{requirements}</p>}
+          {entry.freshness !== 'same-revision' && (
+            <p>{revisionLabels[entry.freshness]}</p>
+          )}
+          <LastingState>
+            {entry.failureReason && <p>{entry.failureReason}</p>}
+          </LastingState>
+          <RequirementObservations check={check}>
+            {entry.freshness === 'same-revision' && (
+              <p>{revisionLabels[entry.freshness]}</p>
+            )}
+            <VerificationCodeProvenance
+              baseSha={entry.baseSha}
+              headSha={entry.headSha}
+            />
+            <CopyReviewReceipt receiptId={receiptId} />
+          </RequirementObservations>
+        </>
+      ),
+    };
+  }
   return {
     id: receiptId,
     label: (

@@ -46,6 +46,7 @@ export function ChoiceMenu<T extends string>({
   options,
   icon,
   showLabel = false,
+  appearance = 'pill',
   fieldId,
   placeholder,
   disabled = false,
@@ -66,6 +67,8 @@ export function ChoiceMenu<T extends string>({
   }[];
   icon?: ReactNode;
   showLabel?: boolean;
+  /** Match adjacent action buttons. A labelled Field always uses input styling. */
+  appearance?: 'pill' | 'action';
   /** In a form `Field`: the id its label points at. Looks like its inputs. */
   fieldId?: string;
   /** Shown while no option is chosen. */
@@ -76,6 +79,7 @@ export function ChoiceMenu<T extends string>({
   onChange: (value: T) => void;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
+  const kind = fieldId === undefined ? appearance : 'field';
   const selected = options.find((option) => option.id === value);
   const current = selected?.label ?? placeholder ?? value;
   return (
@@ -84,8 +88,9 @@ export function ChoiceMenu<T extends string>({
       label={`${label}, ${current}`}
       menuLabel={label}
       disabled={disabled}
-      matchTriggerWidth={fieldId !== undefined}
-      closeOnBack={fieldId !== undefined}
+      triggerSize={kind === 'action' ? 'md' : 'sm'}
+      matchTriggerWidth={kind !== 'pill'}
+      closeOnBack={kind !== 'pill'}
       triggerProps={{
         id: fieldId,
         'aria-describedby': describedBy,
@@ -97,7 +102,7 @@ export function ChoiceMenu<T extends string>({
         },
       }}
       onOpenChange={startOnChoice}
-      triggerClassName={`choice-trigger choice-menu${fieldId === undefined ? '' : ' choice-trigger--field'}`}
+      triggerClassName={`choice-trigger choice-menu${kind === 'pill' ? '' : ` choice-trigger--${kind}`}`}
       triggerText={
         <>
           {selected?.icon ?? icon}

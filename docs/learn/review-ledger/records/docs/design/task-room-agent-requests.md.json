@@ -136,7 +136,15 @@
 
     "src-ui/src/views/task-workspace/TaskTurnReferenceView.tsx",
 
-    "tests/task-answer-support.spec.ts"
+    "tests/task-answer-support.spec.ts",
+
+    "src-server/services/projects/task-room-request-store.ts",
+
+    "src-server/services/projects/conversation-for-agent.ts",
+
+    "src-ui/src/workspace-panes/TaskContextButton.tsx",
+
+    "src-server/services/orchestration/project-task-room-history.ts"
   ],
 
   "checks": [

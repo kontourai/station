@@ -127,6 +127,14 @@
       "section": "Use Station"
     },
     {
+      "source": "docs/user/away.md",
+      "section": "Use Station"
+    },
+    {
+      "source": "docs/user/task-acceptance.md",
+      "section": "Use Station"
+    },
+    {
       "source": "docs/user/personal-boards.md",
       "section": "Use Station"
     },

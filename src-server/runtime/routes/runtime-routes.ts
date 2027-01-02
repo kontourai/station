@@ -2469,6 +2469,13 @@ export function configureRuntimeRoutes(
         }
       : undefined;
   };
+  const taskReadByOthers = (taskId: string) => {
+    try {
+      return context.projectSharedTasks?.admission(taskId) !== undefined;
+    } catch {
+      return true;
+    }
+  };
   const roomConversation = new TaskRoomConversationModule({
     graph: context.taskGraphService,
     authorOf: (request) => changeAuthorOf(request),
@@ -2483,13 +2490,7 @@ export function configureRuntimeRoutes(
     room: () => projectTaskRoomRuntime,
     authorize: (...args) => authorizeTaskRoomWork(...args),
     sessions: context.orchestrationService,
-    readByOthers: (taskId) => {
-      try {
-        return context.projectSharedTasks?.admission(taskId) !== undefined;
-      } catch {
-        return true;
-      }
-    },
+    readByOthers: taskReadByOthers,
     readBinding: (sessionId) =>
       context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(
         sessionId,
@@ -11240,6 +11241,8 @@ export function configureRuntimeRoutes(
     currentRequest: isRequestPrincipalCurrent,
     questionWake: () => durableTaskQuestionWake,
     taskRequestMayRead: canonicalTaskSourceMayRead,
+    readPlan: (taskId, request) =>
+      projectTaskRoomRuntime?.readPlanForReview(taskId, request),
     taskBrief: (sessionId) => taskBriefSource.forSession(sessionId),
     keepAnswersInBrief,
     sessionTaskAccess: (sessionId) =>
@@ -11673,6 +11676,9 @@ export function configureRuntimeRoutes(
           authorize: authorizeTaskRoomWork,
           readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
         }),
+        conversation: (taskId, request, principal) =>
+          roomConversation.conversation(taskId, request, principal),
+        readByOthers: taskReadByOthers,
         admitReply: (input, request, principal) =>
           roomConversation.admission(input, request, principal),
         onReply: (input, request, principal) =>
@@ -17185,7 +17191,7 @@ export function configureRuntimeRoutes(
               ]);
               assertCurrent();
               return plan.kind === 'available' && memory.kind === 'available'
-                ? { plan: plan.text, records: memory.records }
+                ? { ...plan, records: memory.records }
                 : undefined;
             },
           };

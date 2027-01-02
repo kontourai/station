@@ -3328,6 +3328,33 @@ it('an indeterminate bound provider invocation prevents source closure after res
   }
 });
 
+it('reads only the latest authorized records in chronological order', async () => {
+  const room = history();
+  try {
+    await room.open({ grant: grant('discover') });
+    for (const id of ['a', 'b', 'c', 'd', 'e']) await room.append(message(id));
+    const latest = async (limit: number) => {
+      const page = await room.readLatest({
+        grant: grant('history-read'),
+        limit,
+      });
+      if (page.kind !== 'available') return page.kind;
+      return page.records.map((record) => record.envelope.proposal.proposalId);
+    };
+    expect(await latest(2)).toEqual(['d', 'e']);
+    expect(await latest(50)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(await latest(0)).toBe('unavailable');
+    expect(
+      await room.readLatest({
+        grant: grant('history-read', 'denied'),
+        limit: 2,
+      }),
+    ).toEqual({ kind: 'denied' });
+  } finally {
+    await room.close();
+  }
+});
+
 it('finds an exact retained proposal through the validated history reader', async () => {
   const room = history();
   try {

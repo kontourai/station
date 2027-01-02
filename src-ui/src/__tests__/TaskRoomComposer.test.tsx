@@ -511,7 +511,8 @@ test('send attaches the latest saved brief by default and request-only is explic
   expect(mocks.agent.mock.calls[0][0].context.digest).toBe('b'.repeat(64));
   fireEvent.change(textbox, { target: { value: '@res', selectionStart: 4 } });
   fireEvent.keyDown(textbox, { key: 'Enter' });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Include brief' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task context' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Message only' }));
   fireEvent.change(textbox, { target: { value: 'Request only' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledTimes(2));
@@ -528,7 +529,7 @@ test('a reviewed brief survives reload and changes require a new choice before S
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'Investigate' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task context' }));
   const preview = await screen.findByRole('dialog', { name: 'Task brief' });
   for (const field of ['Shared objective', 'Release scope', 'Agreed brief.']) {
     expect(within(preview).getByText(field)).toBeTruthy();
@@ -586,6 +587,8 @@ test('a reviewed brief survives reload and changes require a new choice before S
 });
 
 test('a failed brief preview cannot show cached text and the request can still omit it', async () => {
+  mocks.brief.text =
+    'Agreed brief.\n\n> Brief shortened to fit the agent context limit (16,000 characters).';
   render(<TaskRoomComposer {...props} />);
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '@res', selectionStart: 4 },
@@ -594,19 +597,23 @@ test('a failed brief preview cannot show cached text and the request can still o
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'Check this' },
   });
+  const status = screen.getByText(/brief exceeds 16,000 characters/);
+  expect(status.getAttribute('role')).toBe('status');
+  expect(screen.queryByRole('button', { name: 'Message only' })).toBeNull();
   mocks.refetch.mockResolvedValueOnce({
     data: { context: mocks.brief },
     isError: true,
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
-  await screen.findByText(/Task brief is unavailable/);
-  expect(screen.queryByText('Agreed brief.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Task context' }));
+  expect(await screen.findByText(/Task brief is unavailable/)).toBe(status);
+  expect(screen.queryByText(/brief exceeds 16,000 characters/)).toBeNull();
+  expect(screen.queryByText(/Agreed brief\./)).toBeNull();
   expect(mocks.agent).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Leave out brief' }),
-  );
-  expect(screen.queryByRole('button', { name: 'Preview brief' })).toBeNull();
+  const omit = screen.getByRole('button', { name: 'Message only' });
+  expect(omit.closest('[role="status"]')).toBeNull();
+  fireEvent.click(omit);
+  expect(status.isConnected).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Task context' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
   await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
   expect(mocks.agent.mock.calls[0][0].context).toBeUndefined();
@@ -618,13 +625,13 @@ test('losing room read access hides an open brief and prevents another inspectio
   fireEvent.click(
     screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task context' }));
   expect(await screen.findByText('Agreed brief.')).toBeTruthy();
   view.rerender(
     <TaskRoomComposer {...props} readable={false} writable={false} />,
   );
   expect(screen.queryByText('Agreed brief.')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Preview brief' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Task context' })).toBeNull();
   expect(mocks.agent).not.toHaveBeenCalled();
 });
 
@@ -1118,8 +1125,7 @@ describe('writing on while a message is sent', () => {
 
   test('the brief shows once an Agent is asked, picked or typed', () => {
     render(<TaskRoomComposer {...props} />);
-    const brief = () =>
-      screen.queryByRole('checkbox', { name: 'Include brief' });
+    const brief = () => screen.queryByRole('button', { name: 'Task context' });
     expect(brief()).toBeNull();
     write('Which berths are free?');
     expect(brief()).toBeNull();
@@ -1878,7 +1884,8 @@ test('a reload offers a draft for explicit restoration without sending or reatta
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: '@researcher private unsent draft' },
   });
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Include brief' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task context' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Message only' }));
   first.unmount();
   mocks.scope.authorityKey = 'new-page-boot';
   render(<TaskRoomComposer {...props} />);
@@ -1892,9 +1899,9 @@ test('a reload offers a draft for explicit restoration without sending or reatta
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
     '@researcher private unsent draft',
   );
-  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(
-    false,
-  );
+  expect(
+    screen.getByRole('button', { name: 'Message only. Add Task context' }),
+  ).toBeTruthy();
   expect(mocks.message).not.toHaveBeenCalled();
 });
 

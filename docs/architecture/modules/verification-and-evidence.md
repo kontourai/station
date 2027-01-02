@@ -292,9 +292,17 @@ at commit. Project and aggregate readers keep Task-associated evidence behind
 the same personal-only boundary; delta ancestry cannot drop that association.
 The personal-host [Task code-review routes](../../../src-server/routes/evidence/task-code-reviews.ts)
 recheck current Task authority and keep checkout observation, revision freshness
-and reviewer outcomes separate. The [Overview panel](../../../src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx)
+and reviewer outcomes separate. The [Details panel](../../../src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx)
 uses Project-scoped SDK queries and preserves the original request across response
 loss. Task checkout facts do not prove placement parity for independent room requests.
+
+For a [requirement check](../../../src-server/services/evidence/task-acceptance.ts),
+the Task owner resolves the submitted line numbers against the saved revision.
+A fresh reviewer receives the selected text and target commit. The
+[parser](../../../packages/contracts/src/review-requirements.ts) checks the
+reported commit and exact sequence of lines before retaining observations.
+The Task view shows those reports separately from findings. Project receipt
+lists, direct receipt reads and aggregates exclude these checks.
 
 **Consumers and evidence.** API, SDK client, CLI and station-control MCP share
 `REVIEW_EVIDENCE_OPERATOR_SURFACE`. Project Review UI uses that client; the old

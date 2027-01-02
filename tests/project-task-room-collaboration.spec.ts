@@ -600,7 +600,10 @@ test.describe
           name: 'Message the Task',
         });
         await message.fill('Check staffing for this time.');
-        const preview = draft.getByRole('button', { name: 'Preview brief' });
+        const preview = draft.getByRole('button', {
+          name: 'Task context',
+          exact: true,
+        });
         await preview.press('Enter');
         const dialog = draft.getByRole('dialog', {
           name: 'Task brief',

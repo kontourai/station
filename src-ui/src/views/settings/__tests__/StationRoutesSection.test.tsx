@@ -166,11 +166,12 @@ afterEach(async () => {
 });
 
 describe('StationRoutesSection', () => {
-  it('shows the failure once and notes only what differs on each route', () => {
+  it('shows the failure once and notes only what differs on each route', async () => {
     renderPanel(station());
-    expect(screen.getByText("Can't reach Kontour.").getAttribute('role')).toBe(
-      'status',
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
     );
+    expect(screen.getByRole('status').textContent).toBe("Can't reach Kontour.");
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(within(rows[0]!).getByText('Local network')).toBeTruthy();
@@ -201,9 +202,65 @@ describe('StationRoutesSection', () => {
     await waitFor(() =>
       expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
     );
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(
+      screen.getByText('No verified check on this device yet.'),
+    ).toBeTruthy();
     const inUse = screen.getByText('In use').closest('li');
     expect(within(inUse!).getByText('Tailscale HTTPS')).toBeTruthy();
+  });
+
+  it('checks this device again and drops the last success when the session is rejected', async () => {
+    const checkedAt = Date.now();
+    state.health = {
+      ...state.health,
+      status: 'connected',
+      reason: null,
+      checkedAt,
+      routes: [{ endpointId: lan.id, state: 'in-use' }],
+    };
+    const view = renderPanel(station());
+    const checkedRoute = () => {
+      const time = screen.getByTitle(/^Checked /);
+      expect(time.getAttribute('datetime')).toBe(
+        new Date(checkedAt).toISOString(),
+      );
+      return within(time.closest('li')!);
+    };
+    expect(checkedRoute().getByText('Local network')).toBeTruthy();
+    expect(screen.getByText('Remote access is unconfirmed.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(recheck).toHaveBeenCalledOnce();
+    const client = new QueryClient();
+    const refresh = () =>
+      view.rerender(
+        <QueryClientProvider client={client}>
+          <StationRoutesSection />
+        </QueryClientProvider>,
+      );
+    state.health = { ...state.health, checking: true };
+    refresh();
+    expect(screen.queryByTitle(/^Checked /)).toBeNull();
+    state.health = {
+      ...state.health,
+      checking: false,
+      routes: [{ endpointId: https.id, state: 'in-use' }],
+    };
+    refresh();
+    expect(checkedRoute().getByText('Tailscale HTTPS')).toBeTruthy();
+    expect(screen.queryByText('Remote access is unconfirmed.')).toBeNull();
+    state.health = {
+      ...state.health,
+      status: 'error',
+      reason: 'authentication-failed',
+      blocked: true,
+    };
+    refresh();
+    expect(screen.queryByTitle(/^Checked /)).toBeNull();
+    expect(screen.queryByText('In use')).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
+    );
   });
 
   it('offers remove only for routes the user added, after Edit', () => {

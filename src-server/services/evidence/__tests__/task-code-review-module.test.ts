@@ -1,17 +1,12 @@
 import { existsSync } from 'node:fs';
-import { readdir, realpath, writeFile } from 'node:fs/promises';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { execGit } from '../../../utils/git-exec.js';
-import { GitReviewWorkspaceSource } from '../git-review-workspace-source.js';
-import { ReviewEvidenceModule } from '../review-evidence-module.js';
+import { createTaskCodeReviewRoutes } from '../../../routes/evidence/task-code-reviews.js';
 import { FileReviewReceiptStore } from '../review-receipt-store.js';
-import {
-  TaskCodeReviewError,
-  TaskCodeReviewModule,
-  type TaskCodeReviewScope,
-} from '../task-code-review-module.js';
+import { TaskCodeReviewError } from '../task-code-review-module.js';
+import { fixture } from './task-code-review-fixture.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -53,117 +48,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 afterEach(() => publication.set(undefined));
-
-async function fixture(options: { beforeReceiptCommit?: () => void } = {}) {
-  const root = await realpath(makeTempDir('station-task-code-review-'));
-  const git = async (...args: string[]) =>
-    (await execGit(args, { cwd: root, timeout: 5000 })).stdout.trim();
-  await git('init', '-b', 'main');
-  await git('config', 'user.name', 'Review fixture');
-  await git('config', 'user.email', 'review@example.test');
-  await writeFile(
-    join(root, '.gitignore'),
-    '.station/\ncoordination/\nreview-workspaces/\n',
-  );
-  await writeFile(join(root, 'work.txt'), 'base\n');
-  await git('add', '.');
-  await git('commit', '-m', 'base');
-  const base = await git('rev-parse', 'HEAD');
-  await writeFile(join(root, 'work.txt'), 'changed\n');
-  await git('commit', '-am', 'change');
-  const head = await git('rev-parse', 'HEAD');
-  const project = {
-    id: 'project-1',
-    slug: 'project',
-    name: 'Project',
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
-    workingDirectory: root,
-    agents: [],
-  };
-  let workspace = root;
-  let current = true;
-  const scope: TaskCodeReviewScope = {
-    project,
-    task: {
-      id: 'task-1',
-      projectId: project.id,
-      title: 'Review the change',
-      description: '',
-      priority: 'normal',
-      status: 'in_progress',
-      agentId: 'implementer',
-      createdBy: 'operator',
-      createdAt: '2026-01-02T00:00:00Z',
-      updatedAt: '2026-01-02T00:00:00Z',
-      workspaceBinding: { availability: 'available', workingDirectory: root },
-    },
-    owner: { ownerUserId: 'operator' },
-    assertCurrent() {
-      if (!current) throw new Error('Task revoked');
-    },
-    assertMayExecute() {
-      this.assertCurrent();
-    },
-  };
-  const resolver = { workspace: () => workspace };
-  const store = new FileReviewReceiptStore(resolver, {
-    coordinationDirectory: join(root, 'coordination'),
-    ...options,
-  });
-  const execute = vi.fn(async () => ({
-    kind: 'completed' as const,
-    workspaceRelease: 'safe' as const,
-    output: { findings: [], deltaAssessments: [] },
-  }));
-  const reviews = new ReviewEvidenceModule({
-    source: new GitReviewWorkspaceSource(
-      { workspace: () => root },
-      join(root, 'review-workspaces'),
-    ),
-    receipts: store,
-    submissions: store,
-    executor: { workspaceAccess: 'read-only', execute },
-    principals: {
-      resolveAgent: async (slug) => ({ actorId: `agent:${slug}` }),
-    },
-    observer: { record() {}, diagnostic() {} },
-  });
-  const module = new TaskCodeReviewModule({
-    reviews,
-    submissions: store,
-    baseCommit: () => base,
-    reviewers: async () => [{ slug: 'reviewer', name: 'Reviewer' }],
-    reportError() {},
-  });
-  const request = {
-    requestId: 'review-1',
-    projectId: project.id,
-    projectCreatedAt: project.createdAt,
-    taskCreatedAt: scope.task.createdAt,
-    baseSha: base,
-    headSha: head,
-    reviewerAgentSlug: 'reviewer',
-  };
-  return {
-    root,
-    git,
-    module,
-    reviews,
-    resolver,
-    scope,
-    store,
-    execute,
-    request,
-    revoke: () => {
-      current = false;
-    },
-    replaceWorkspace: (replacement: string) => {
-      workspace = replacement;
-      current = false;
-    },
-  };
-}
 
 describe('Task code review producer and consumer', () => {
   it('refuses revocation after temporary receipt sync but before rename', async () => {
@@ -228,7 +112,11 @@ describe('Task code review producer and consumer', () => {
     const replacement = await realpath(
       makeTempDir('station-replacement-review-'),
     );
-    f.execute.mockImplementationOnce(async () => {
+    const worktrees = () => f.git('worktree', 'list', '--porcelain');
+    const before = await worktrees();
+    let reviewRoot = '';
+    f.execute.mockImplementationOnce(async ({ workspace }) => {
+      reviewRoot = await realpath(workspace.root);
       f.replaceWorkspace(replacement);
       return {
         kind: 'completed',
@@ -239,11 +127,9 @@ describe('Task code review producer and consumer', () => {
     await expect(f.module.run(f.scope, f.request)).rejects.toThrow();
     expect(f.execute).toHaveBeenCalledTimes(1);
     expect(existsSync(join(replacement, '.station'))).toBe(false);
-    expect(
-      (await readdir(join(f.root, 'review-workspaces'))).filter((name) =>
-        name.startsWith('review-'),
-      ),
-    ).toEqual([]);
+    expect(reviewRoot).toBeTruthy();
+    expect(existsSync(reviewRoot)).toBe(false);
+    expect(await worktrees()).toBe(before);
   });
 
   it('rechecks Task authority at the actual receipt publication seam', async () => {
@@ -295,7 +181,11 @@ describe('Task code review producer and consumer', () => {
   it('keeps an exact Task review through retries and distinguishes moved HEAD from dirty files', async () => {
     const f = await fixture();
     let plan = 'Verify 1,000 rows';
-    f.scope.readRequirements = async () => ({ plan, records: [] });
+    f.scope.readRequirements = async () => ({
+      text: plan,
+      revision: 'r',
+      records: [],
+    });
     const before = await f.module.read(f.scope);
     expect(before.workspace).toMatchObject({
       state: 'available',
@@ -497,5 +387,219 @@ describe('Task code review starts a reviewer only on an explicit, current reques
     ]);
     expect(f.execute).toHaveBeenCalledTimes(2);
     expect((await f.module.read(f.scope)).requests).toHaveLength(2);
+  });
+});
+
+describe('independent Task requirement checks', () => {
+  it('pins description requirements when the saved plan is empty', async () => {
+    const f = await fixture();
+    f.scope.readRequirements = async () => ({
+      text: '',
+      revision: 'empty',
+      records: [],
+    });
+    f.scope.task.description = '## Done when\n- [ ] Original';
+    const { requirements } = await f.module.read(f.scope);
+    if (!requirements) throw new Error('Missing description requirements');
+    expect(requirements.items).toEqual([{ line: 2, text: 'Original' }]);
+    f.scope.task.description = '## Done when\n- [ ] Replacement';
+    await expect(
+      f.module.run(f.scope, {
+        ...f.request,
+        check: { revision: requirements.revision, lines: [2] },
+      }),
+    ).rejects.toThrow('plan changed');
+    expect(f.execute).not.toHaveBeenCalled();
+  });
+  it('pins chosen plan lines through HTTP, the detached checkout, retry, reload and a new plan', async () => {
+    const f = await fixture();
+    let revision = 'rev-1';
+    const plan =
+      '## Done when\n- [ ] Show changed\n- [ ] Show original\n- [ ] Show changed\n- [ ] Sign in\n- [ ] Private unselected';
+    f.scope.readRequirements = async () => ({
+      revision,
+      text: plan,
+      records: [],
+    });
+    const app = createTaskCodeReviewRoutes({
+      module: f.module,
+      authorize: async () => f.scope,
+      reportError(error) {
+        throw error;
+      },
+    });
+    const post = (lines: number[], rev = revision) =>
+      app.request('/task-1/review/code', {
+        method: 'POST',
+        body: JSON.stringify({ ...f.request, check: { revision: rev, lines } }),
+      });
+    for (const lines of [[1], [2, 2], [4, 2], [9], []])
+      expect((await post(lines)).status).toBe(400);
+    expect((await post([2], 'rev-0')).status).toBe(400);
+    expect(f.execute).not.toHaveBeenCalled();
+    const command = 'cat work.txt';
+    f.execute.mockImplementationOnce(async ({ workspace, prompt }) => {
+      const value = (
+        await readFile(join(workspace.root, 'work.txt'), 'utf8')
+      ).trim();
+      expect(workspace.root).not.toBe(f.root);
+      expect(prompt).not.toContain('Private unselected');
+      expect(prompt).toContain('Show original');
+      return {
+        kind: 'completed',
+        workspaceRelease: 'safe',
+        output: {
+          headSha: workspace.target.headSha,
+          items: [
+            {
+              line: 2,
+              observation: { outcome: 'observed', command, detail: value },
+            },
+            {
+              line: 3,
+              observation: {
+                outcome: 'failed',
+                command,
+                detail: `Expected original, read ${value}`,
+              },
+            },
+            {
+              line: 4,
+              observation: { outcome: 'observed', command, detail: value },
+            },
+            {
+              line: 5,
+              observation: {
+                outcome: 'unverified',
+                detail: 'No sign-in available',
+              },
+            },
+          ],
+        },
+      };
+    });
+    for (let i = 0; i < 2; i++)
+      expect((await post([2, 3, 4, 5])).status).toBe(200);
+    expect(f.execute).toHaveBeenCalledTimes(1);
+    const read = async () => {
+      const response = await app.request(
+        '/task-1/review/code?taskCreatedAt=' +
+          encodeURIComponent(f.request.taskCreatedAt),
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await read()).toMatchObject({
+      data: {
+        requests: [
+          {
+            requirementsFreshness: 'unchanged',
+            freshness: 'same-revision',
+            headSha: f.request.headSha,
+            check: {
+              revision: 'rev-1',
+              items: [
+                {
+                  line: 2,
+                  text: 'Show changed',
+                  observation: { outcome: 'observed', detail: 'changed' },
+                },
+                {
+                  line: 3,
+                  text: 'Show original',
+                  observation: { outcome: 'failed', command },
+                },
+                {
+                  line: 4,
+                  text: 'Show changed',
+                  observation: { outcome: 'observed' },
+                },
+                {
+                  line: 5,
+                  observation: {
+                    outcome: 'unverified',
+                    detail: 'No sign-in available',
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    const { slug } = f.scope.project;
+    const receiptId = (await f.module.read(f.scope)).requests[0].receiptId;
+    if (!receiptId) throw new Error('Missing task check');
+    expect(await f.reviews.read(receiptId, slug)).toBeNull();
+    expect(await f.reviews.status(f.request.requestId, slug)).toBeNull();
+    expect(await f.reviews.list(slug)).toEqual([]);
+    expect(await f.reviews.listAll([slug])).toMatchObject({ receipts: [] });
+    revision = 'rev-2';
+    await writeFile(join(f.root, 'work.txt'), 'fixed');
+    await f.git('commit', '-am', 'fix');
+    expect(await read()).toMatchObject({
+      data: {
+        requests: [
+          {
+            requirementsFreshness: 'changed',
+            freshness: 'different-revision',
+            check: { revision: 'rev-1' },
+          },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    'wrong HEAD',
+    'missing item',
+    'absent command',
+    'timed out',
+  ] as const)('keeps %s explicitly incomplete', async (scenario) => {
+    const f = await fixture();
+    f.scope.readRequirements = async () => ({
+      revision: 'r',
+      text: '## Done when\n- [ ] Show changed',
+      records: [],
+    });
+    f.execute.mockResolvedValueOnce(
+      scenario === 'timed out'
+        ? { kind: 'timed-out', reason: 'timeout', workspaceRelease: 'safe' }
+        : {
+            kind: 'completed',
+            workspaceRelease: 'safe',
+            output: {
+              headSha:
+                scenario === 'wrong HEAD'
+                  ? f.request.baseSha
+                  : f.request.headSha,
+              items:
+                scenario === 'missing item'
+                  ? []
+                  : [
+                      {
+                        line: 2,
+                        observation: {
+                          outcome: 'observed',
+                          detail: 'Yes',
+                          ...(scenario === 'absent command'
+                            ? {}
+                            : { command: 'cat work.txt' }),
+                        },
+                      },
+                    ],
+            },
+          },
+    );
+    await f.module.run(f.scope, {
+      ...f.request,
+      check: { revision: 'r', lines: [2] },
+    });
+    const [entry] = (await f.module.read(f.scope)).requests;
+    expect(entry.reviewers[0].status).toBe(
+      scenario === 'timed out' ? 'timed-out' : 'invalid-output',
+    );
+    expect(entry.failureReason).toBeTruthy();
+    expect(entry.check?.items).toEqual([{ line: 2, text: 'Show changed' }]);
   });
 });

@@ -472,7 +472,11 @@
 
     "src-ui/src/views/project-settings/CopiedChatsRow.tsx",
 
-    "src-server/services/orchestration/copied-chats-deletion.ts"
+    "src-server/services/orchestration/copied-chats-deletion.ts",
+
+    "src-ui/src/workspace-panes/TaskContextButton.tsx",
+
+    "src-server/services/projects/conversation-for-agent.ts"
   ],
 
   "checks": [

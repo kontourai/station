@@ -82,7 +82,11 @@
 
     "src-server/services/orchestration/project-supervision.ts",
 
-    "src-server/services/orchestration/__tests__/task-question-wake.test.ts"
+    "src-server/services/orchestration/__tests__/task-question-wake.test.ts",
+
+    "src-server/routes/orchestration/__tests__/conversation-continuation-matrix.qualification.test.ts",
+
+    "docs/user/away.md"
   ],
 
   "checks": [

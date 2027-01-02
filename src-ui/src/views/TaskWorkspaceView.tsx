@@ -118,6 +118,7 @@ import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
+import { useHasTaskHandoff } from './task-workspace/useTaskSupervision';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
@@ -705,6 +706,32 @@ function TaskWorkspaceContent({
     flags.has('github-task-updates') &&
     graph.task.workItemProvenance === 'project-board' &&
     !!graph.task.workItemRef?.startsWith('github:');
+  const hasHandoff = useHasTaskHandoff(
+    requestScope,
+    graph.task.projectId,
+    graph.task.id,
+    graph.task.createdAt,
+  );
+  const handoff = tab === 'Details' && requestScope && (
+    <TaskSupervisionPanel
+      key="supervision"
+      projectSlug={projectSlug}
+      taskId={graph.task.id}
+      taskCreatedAt={graph.task.createdAt}
+      projectId={graph.task.projectId}
+      authority={requestScope}
+    />
+  );
+  const verification = reviewEnabled && requestScope && (
+    <TaskRoomVerification
+      key={`${requestScope.apiBase}:${requestScope.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
+      authority={requestScope}
+      projectId={projectId}
+      projectSlug={projectSlug}
+      graph={graph}
+      visible={tab === 'Details'}
+    />
+  );
   const supervisionAuthority = requestScope;
   const agents = useAgents();
   const task = graph.task;
@@ -1104,6 +1131,7 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
+        {hasHandoff ? [handoff, verification] : [verification, handoff]}
         {requestScope && tab === 'Details' && (
           <LazyBoundary
             load={loadTaskHistory}
@@ -1133,25 +1161,6 @@ function TaskWorkspaceContent({
                 .getElementById(`task-tab-${view.replaceAll(' ', '-')}`)
                 ?.focus();
             }}
-          />
-        )}
-        {reviewEnabled && requestScope && (
-          <TaskRoomVerification
-            key={`${requestScope.apiBase}:${requestScope.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
-            authority={requestScope}
-            projectId={projectId}
-            projectSlug={projectSlug}
-            graph={graph}
-            visible={tab === 'Details'}
-          />
-        )}
-        {requestScope && (
-          <TaskSupervisionPanel
-            projectSlug={projectSlug}
-            taskId={graph.task.id}
-            taskCreatedAt={graph.task.createdAt}
-            projectId={graph.task.projectId}
-            authority={requestScope}
           />
         )}
         <AutomationRunHistory links={graph.links} />

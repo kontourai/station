@@ -206,6 +206,12 @@ export interface ProjectTaskRoomHistory extends ProjectTaskRoomAuthority {
     | { kind: 'unsealed' | 'denied' | 'unavailable' }
   >;
 
+  /** Newest records in order. Continue with nextCursor on a byte-limited page. */
+  readLatest(input: {
+    grant: ProjectTaskRoomGrant<'history-read'>;
+    limit: number;
+  }): Promise<ProjectTaskRoomReadOutcome>;
+
   findByProposal(input: {
     grant: ProjectTaskRoomGrant<'history-read'>;
     proposalId: string;
@@ -1103,6 +1109,40 @@ function createProjectTaskRoomHistoryInternal(
     };
   }
 
+  async function readLatest({
+    grant,
+    limit,
+  }: Parameters<
+    ProjectTaskRoomHistory['readLatest']
+  >[0]): Promise<ProjectTaskRoomReadOutcome> {
+    const operationGeneration = generation;
+    if (closed || !validReadInput(undefined, limit))
+      return { kind: 'unavailable' };
+    const resolved = await resolveAuthorized(grant, 'history-read');
+    if (!active(operationGeneration)) return { kind: 'unavailable' };
+    if (resolved.kind !== 'granted') return { kind: 'denied' };
+    const located = await totalStorage(storage, {
+      type: 'locate-latest',
+      scope: resolved.receipt.scope,
+      channelId: projectTaskRoomChannelId(resolved.receipt.scope),
+      limit: Math.min(limit, PROJECT_TASK_ROOM_LIMITS.pageRecords),
+    });
+    if (
+      !active(operationGeneration) ||
+      !isPlainOwn(located, ['kind', 'cursor']) ||
+      located.kind !== 'located' ||
+      !validReadInput(located.cursor, limit)
+    )
+      return { kind: 'unavailable' };
+    // The one bounded page read checks history, scope and current authority.
+    return read({
+      grant,
+      cursor:
+        located.cursor as import('@kontourai/station-contracts/project-task-room').ProjectTaskRoomCursor,
+      limit,
+    });
+  }
+
   async function findByProposal({
     grant,
     proposalId,
@@ -1200,6 +1240,7 @@ function createProjectTaskRoomHistoryInternal(
     transferReplica,
     readSourceSeal,
     readReplicaAttachment,
+    readLatest,
     findByProposal,
     close,
     dispose,

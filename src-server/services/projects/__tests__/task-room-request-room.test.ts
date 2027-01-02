@@ -233,7 +233,11 @@ test('a Task that is really full says so, and holds up no other Task', async () 
         operationId: `reply-${n}`,
         scope,
       }),
-    ).toMatch(/^room-reply:/);
+    ).toMatchObject({
+      clientTurnId: expect.stringMatching(/^room-reply:/),
+      appendix: '',
+      includesPlan: false,
+    });
   expect(
     await module.submit('another', 'alice', ask('first'), authorize, start),
   ).toMatchObject({ kind: 'recorded' });

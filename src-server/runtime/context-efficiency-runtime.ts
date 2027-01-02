@@ -21,6 +21,7 @@ import {
 } from '../routes/chat/session-summary-generation.js';
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
+import { isOperatorActingInPerson } from '../security/narrowed-operator-device.js';
 import { runtimeRequestPrincipalMayAccessHttpRoute } from '../security/runtime-request-security.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
 import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
@@ -45,6 +46,10 @@ import {
   projectSupervisionKey,
 } from '../services/orchestration/project-supervision.js';
 import { quotedLines } from '../services/orchestration/quoted-text.js';
+import {
+  createTaskAway,
+  type TaskPlanRead,
+} from '../services/orchestration/task-away.js';
 import type { TaskQuestionWake } from '../services/orchestration/task-question-wake.js';
 import type { ThreadInboxDelivery } from '../services/orchestration/thread-inbox.js';
 import { ProjectManifestStore } from '../services/projects/project-manifest-store.js';
@@ -176,6 +181,7 @@ export function composeContextEfficiencyRuntime(
     currentRequest(request: Request): boolean;
     questionWake(): TaskQuestionWake | undefined;
     taskRequestMayRead(request: Request, taskId: string): boolean;
+    readPlan?: TaskPlanRead;
     taskBrief(sessionId: string): Promise<TaskBriefForSession>;
     keepAnswersInBrief?: () => boolean;
     sessionTaskAccess(
@@ -696,6 +702,17 @@ export function composeContextEfficiencyRuntime(
       return undefined;
     }
   };
+  const away = createTaskAway({
+    events,
+    store: supervisors,
+    readPlan: options.readPlan,
+    sourceBinding,
+    sourceGrant,
+    currentSession: (conversation) =>
+      service.currentConversationSessionId(conversation),
+    owner: (session) => service.sessionRecordedOwnerId(session),
+    active: (session) => service.hasActiveTurn(session),
+  });
   const placementCurrent = (
     intent: ProjectSupervisionIntent,
     wake: { observation: ProjectSupervisionObservation },
@@ -707,6 +724,7 @@ export function composeContextEfficiencyRuntime(
         canUseTaskSource(context, task, intent.ownerUserId, true) &&
         task.status !== 'done' &&
         task.status !== 'canceled' &&
+        away.current(task, intent) &&
         coordinator.designation(intent.ownerUserId)?.conversationId ===
           intent.coordinatorConversationId &&
         intent.sourceGrant === sourceGrant(task) &&
@@ -727,6 +745,7 @@ export function composeContextEfficiencyRuntime(
         task.createdAt !== intent.taskCreatedAt ||
         !canUseTaskSource(context, task, intent.ownerUserId, true) ||
         !task.sessionId ||
+        !away.current(task, intent) ||
         intent.sourceGrant !== sourceGrant(task)
       )
         return undefined;
@@ -1137,6 +1156,28 @@ export function composeContextEfficiencyRuntime(
         .strict(),
     })
     .strict();
+  const handoff = z.discriminatedUnion('action', [
+    z
+      .object({
+        action: z.literal('start-away'),
+        revision: z.string().length(64),
+        expectedGeneration: z.number().int().nonnegative(),
+        hours: z.union([
+          z.literal(1),
+          z.literal(4),
+          z.literal(8),
+          z.literal(24),
+        ]),
+        maxWakes: z.number().int().min(1).max(12),
+      })
+      .strict(),
+    z
+      .object({
+        action: z.literal('stop-away'),
+        expectedGeneration: z.number().int().positive(),
+      })
+      .strict(),
+  ]);
   const supervisionRoute = async (c: Context, write: boolean) => {
     if (!coordinatorEnabled())
       return c.json(disabled('coordinator-session'), 404);
@@ -1162,9 +1203,101 @@ export function composeContextEfficiencyRuntime(
     const existing = supervisors.read(key);
     if (existing && !sameOwner(existing.ownerUserId, person.userId))
       return c.json({ success: false, error: 'Task not found' }, 404);
+    const operator = isOperatorActingInPerson(c.req.raw);
+    if (existing?.away && !operator)
+      return c.json({ success: false, error: 'Task not found' }, 404);
     try {
-      if (write) {
-        const body = supervise.parse(await c.req.json());
+      const payload = write ? await c.req.json() : undefined;
+      const action =
+        write && payload?.action ? handoff.parse(payload) : undefined;
+      if (action && !operator)
+        return c.json(
+          {
+            success: false,
+            error: 'Only the Station owner can hand off a Task.',
+          },
+          403,
+        );
+      const view =
+        operator &&
+        (action?.action === 'start-away' ||
+          (!write && c.req.query('away') === '1'))
+          ? await away.view(task, person.userId, c.req.raw, (id) =>
+              person.mayRead(id),
+            )
+          : undefined;
+      const allowed = () =>
+        supervisionEnabled() &&
+        options.currentRequest(c.req.raw) &&
+        options.taskRequestMayRead(c.req.raw, task.id) &&
+        options.person(c)?.userId === person.userId &&
+        canUseTaskSource(context, task, person.userId, true);
+      if (action?.action === 'start-away') {
+        const coordinatorConversationId = coordinator.designation(
+          person.userId,
+        )?.conversationId;
+        if (existing && existing.state !== 'cancelled')
+          throw new Error('Stop the current supervision before handing off.');
+        if (
+          !view?.plan ||
+          view.blocked ||
+          action.revision !== view.plan.revision ||
+          !coordinatorConversationId
+        )
+          throw new Error(
+            view?.blocked ??
+              'The plan or coordinator changed. Review the Task again.',
+          );
+        const startedAt = Date.now();
+        const snapshot = {
+          ...view.plan,
+          startedAt,
+          generation: action.expectedGeneration + 1,
+        };
+        supervisors.configure(
+          {
+            projectId: task.projectId,
+            taskCreatedAt: task.createdAt,
+            taskId: task.id,
+            ownerUserId: person.userId,
+            coordinatorConversationId,
+            state: 'active',
+            sourceGrant: sourceGrant(task),
+            sourceBinding: sourceBinding(task),
+            away: snapshot,
+            policy: {
+              maxWakes: action.maxWakes,
+              maxNoProgressWakes: 2,
+              minIntervalMs: 60_000,
+              stopAt: startedAt + action.hours * 3600_000,
+            },
+          },
+          action.expectedGeneration,
+          () => {
+            const current = context.taskGraphService.readTaskView(task.id);
+            return (
+              allowed() &&
+              !!current &&
+              person.mayMutate(coordinatorConversationId) &&
+              away.current(current, {
+                ownerUserId: person.userId,
+                away: snapshot,
+              })
+            );
+          },
+        );
+      } else if (action?.action === 'stop-away') {
+        if (!existing?.away || existing.state !== 'active')
+          throw new Error('This handoff has already stopped.');
+        supervisors.configure(
+          { ...existing, state: 'cancelled' },
+          action.expectedGeneration,
+          allowed,
+        );
+      } else if (write) {
+        if (existing?.away && existing.state !== 'cancelled')
+          throw new Error('Stop the handoff before changing supervision.');
+        const body = supervise.parse(payload);
         if (
           body.taskCreatedAt !== task.createdAt ||
           body.projectId !== task.projectId ||
@@ -1186,13 +1319,12 @@ export function composeContextEfficiencyRuntime(
               : {}),
           },
           body.expectedGeneration,
-          () =>
-            options.currentRequest(c.req.raw) &&
-            canUseTaskSource(context, task, person.userId, true),
+          allowed,
         );
       }
       const data = {
         intent: supervisors.read(key) ?? null,
+        away: view,
         coordinatorConversationId: coordinator.designation(person.userId)
           ?.conversationId,
         serverNow: Date.now(),

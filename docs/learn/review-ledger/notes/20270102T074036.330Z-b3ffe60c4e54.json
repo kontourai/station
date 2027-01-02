@@ -1,0 +1,9 @@
+{
+  "revision": "be1bda63c5bbc4345bfa6a2ff5d9329a5370e1e7",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked Task context and Message only against the composer and agent request. Private follow-ups omit earlier turns from that session and quote file names. The separate Project controls preserve originals when deleting copied chats.","inputs":["docs/user/getting-started.md","src-ui/src/workspace-panes/TaskContextButton.tsx","src-server/services/projects/conversation-for-agent.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the available model filter, Work defaults and Forget in the picker, plus the handoff and requirement check preview links. Removing eligible copied chats requires a saved change to Project copying and leaves these controls alone.","inputs":["docs/user/settings.md","src-ui/src/components/chat-start/WorkModelDefaults.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","docs/user/away.md","docs/user/task-acceptance.md"]}
+  ]
+}

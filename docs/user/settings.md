@@ -310,6 +310,18 @@ The operator can edit or delete notes under
 Saved Task model and effort defaults still apply while the preview is on.
 Use **Clear** in **Chat defaults** to remove them.
 
+With this preview on, choose a Project and Agent for a new chat on the
+current Station. In the model picker, open **Work defaults** and save the
+current model for coding, research, writing or review. To use it later, open
+**Work defaults** again and select the kind of work. Check the kind and
+model in the composer before you start. This choice overrides the usual
+Project or Agent default. Picking another model overrides your choice.
+
+The shortcuts stay on this device for your Station account, Project and
+Agent. **Forget** clears a shortcut. A hidden or unavailable model cannot
+be applied. Station never guesses a kind of work from the prompt. Turning
+off the preview hides the shortcuts and leaves your draft unchanged.
+
 ### Agent profiles in rooms
 
 Turn on **Task collaboration** in **Settings → Advanced → Feature previews**.
@@ -832,7 +844,7 @@ removed, or kept for a stated reason
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |
 | `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Somebody else's chat with an agent that can reach your computer is not summarized. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
-| `project-supervision` | Project supervision | Retains opted-in Task supervision and reconciles missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |
+| `project-supervision` | Project supervision | Supports [Finish while I’m away](https://github.com/kontourai/station/blob/main/docs/user/away.md) and checks for missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |
 | `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks or existing chats (`post-to-thread`) under retained budgets, and enables durable reactive PR/workflow watches (`watch_pull_request`, `watch_workflow_run`). | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. Turning it off pauses reactive watch wakes and refuses new watches without losing persisted subscriptions. |
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
 | `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only, and turning it off ends unused ones; audit and cleanup remain available when disabled. |
@@ -899,7 +911,7 @@ removed, or kept for a stated reason
 | `shared-task-presence` | Shared Task presence | Let guests choose to show when they are here. Other members see a participant label while the Task is open. | Guests start hidden. Choose **Show me here** to share your label from a participating browser. If you can reply, **Show when I’m typing** is a separate choice, off each visit. Draft text stays private. **Hide me** ends this visit. |
 | `shared-task-agents` | Shared Task agents | Let eligible contributors ask an approved agent to answer in a shared Task. | [Set up an agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models) under Project settings → Agents. The host’s local Ollama model receives the Brief and selected answers. Contributors with participating browsers can read and refine answers. |
 | `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
-| `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | With Shared Task agents enabled, contributors can comment on a published answer. Use **Select feedback → Preview → Send feedback** to pass chosen comments to the original Agent. Sending feedback to a lead Agent or requesting code review may incur provider charges. Screen capture needs a committed workspace. |
+| `task-review` | Task review | Adds Review, Timeline, committed-code review, [requirement checks](https://github.com/kontourai/station/blob/main/docs/user/task-acceptance.md) and verification evidence to eligible Tasks. | With Shared Task agents enabled, contributors can comment on a published answer. Use **Select feedback → Preview → Send feedback** to pass chosen comments to the original Agent. Sending feedback to a lead Agent or requesting code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `connected-app-data` | Connected app data | Allows trusted apps to read a configured JSON resource using your personal MCP sign-in. | Off by default. Reads contact the integration and can display private data. Turning this off stops new reads without disconnecting your account. |
 | `pane-apps` | Plugin apps | Offers [Task apps](https://github.com/kontourai/station/blob/main/docs/guides/workspace-pane-authoring.md#task-destinations) in Task **Details**. Opening one gives it the Task ID. Direct inspection stays available. Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
@@ -1111,7 +1123,7 @@ Turning the preview off hides Review and Timeline; a
 On personal hosts, open the Task's **Details** tab for **Code review**. Its checkout label,
 branch and commit describe the Task's recorded working directory; they do not
 establish where every linked conversation runs or whether dependencies are
-prepared. Expand **Checkout and comparison** to inspect the path and base
+prepared. Expand the checkout row beside the branch icon to inspect the path and base
 commit. When Station observes active writers with that same working directory, the panel links
 up to five chats you can read so you can coordinate edits. Assign a lead Agent and configure a different Codex Agent in the Project
 to request a read-only review. Requesting review can spend provider credits.
@@ -1480,6 +1492,11 @@ failed attempts. While connected, the app learns the LAN, Tailscale and
 Tailscale HTTPS addresses the Station reports and marks them "found
 automatically". These addresses reach the same Station. Learning an address
 doesn't give another Station permission to send tasks.
+
+Before leaving, switch your paired phone from Wi-Fi to cellular and choose
+**Check now** in **Routes** on the phone. Look for the route and time of
+the latest successful check. A check on your home network tells you only
+about that network. Keep the host running and awake.
 
 For editable connections, use **Add route** to enter an address and **Edit**
 to remove one you added. Native apps retain the saved canonical address.

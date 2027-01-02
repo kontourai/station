@@ -1,0 +1,13 @@
+{
+  "revision": "ed7a8e59fc946e95759cc18c55fba607b97de3f3",
+
+  "notes": [
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Checked the Task review form against the saved request and recovery flow. Only a completed response closes the original form. An absent response leaves the selection in place and preserves the request ID for retry. Reviewer eligibility, evidence and Task status are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Task review form against the saved request and recovery flow. Only a completed response closes the original form. An absent response leaves the selection in place and preserves the request ID for retry. Reviewer eligibility, evidence and Task status are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Task review form against the saved request and recovery flow. Only a completed response closes the original form. An absent response leaves the selection in place and preserves the request ID for retry. Reviewer eligibility, evidence and Task status are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]},
+
+    {"path":"docs/user/task-acceptance.md","note":"Checked the Task review form against the saved request and recovery flow. Only a completed response closes the original form. An absent response leaves the selection in place and preserves the request ID for retry. Reviewer eligibility, evidence and Task status are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx"]}
+  ]
+}

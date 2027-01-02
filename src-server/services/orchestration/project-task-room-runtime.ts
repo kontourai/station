@@ -70,6 +70,7 @@ import {
 import { taskRoomDocumentSeedRefusal } from '../../domain/task-room-document-capacity.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
+import type { SaidMessage } from '../projects/conversation-for-agent.js';
 import type { ChangeAuthor } from '../projects/task-change-author.js';
 import type { AuthoredTaskGraph } from '../projects/task-graph-service.js';
 import type { TaskRoomAttachments } from '../projects/task-room-attachments.js';
@@ -118,6 +119,7 @@ type RecoverableRoomHistory = Omit<ProjectTaskRoomAuthority, 'append'> &
   Partial<
     Pick<
       ProjectTaskRoomHistory,
+      | 'readLatest'
       | 'findByProposal'
       | 'readSourceSeal'
       | 'transferReplica'
@@ -429,6 +431,9 @@ interface PendingAgentLifecycle {
   readonly authorizationReceiptId: string;
 }
 
+type TaskRoomWrittenMessage = Omit<SaidMessage, 'threadId'> & {
+  sessionId?: string;
+};
 type ProjectTaskRoomRuntimeOutcome<T> =
   | T
   | { readonly kind: 'not-found' | 'unavailable' };
@@ -2267,6 +2272,103 @@ export class ProjectTaskRoomRuntime {
         return { ...page, records };
       next = page.nextCursor;
     }
+  }
+
+  async writtenMessages(input: {
+    taskId: string;
+    request: Request;
+    projectId: string;
+    taskCreatedAt: string;
+  }): Promise<
+    | {
+        firstSeq: number;
+        throughSeq: number;
+        messages: readonly TaskRoomWrittenMessage[];
+      }
+    | undefined
+  > {
+    const grant = await this.#issue(
+      input.taskId,
+      input.request,
+      'history-read',
+      undefined,
+      input.taskCreatedAt,
+    );
+    const reader = grant && this.#issued.get(grant.opaqueToken)?.principal;
+    if (!grant || reader?.kind !== 'granted' || reader.member) return undefined;
+    let page = await this.#history.readLatest?.({
+      grant,
+      limit: 50,
+    });
+    if (page?.kind !== 'available') return undefined;
+    const end = page.checkpoint.throughSeq;
+    const records = [...page.records];
+    // A page can stop at its byte limit before it reaches the one after it.
+    while ((records.at(-1)?.envelope.seq ?? end) < end) {
+      if (!page.nextCursor) return undefined;
+      page = await this.#history.read({
+        grant,
+        cursor: page.nextCursor,
+        limit: end - records.at(-1)!.envelope.seq,
+      });
+      if (page.kind !== 'available' || !page.records.length) return undefined;
+      records.push(...page.records);
+    }
+    if (
+      records.some(
+        (r) =>
+          r.scope.taskId !== input.taskId ||
+          r.scope.projectId !== input.projectId,
+      )
+    )
+      return;
+    await this.#hydrateHistoryLabels({ ...page, records });
+    if ((await this.#resolveGrant(grant, 'history-read')).kind !== 'granted')
+      return;
+    return {
+      firstSeq: records[0]?.envelope.seq ?? end + 1,
+      throughSeq: end,
+      messages: records.flatMap((record) => this.#writtenMessage(record)),
+    };
+  }
+
+  #writtenMessage({
+    principal,
+    body,
+    envelope,
+    correlationId,
+  }: ProjectTaskRoomRecord): TaskRoomWrittenMessage[] {
+    if (
+      body.kind !== 'human-message' ||
+      ['room-status', 'room-system'].includes(correlationId ?? '')
+    )
+      return [];
+    const agent = principal.kind === 'agent';
+    const sessionId = correlationId?.startsWith('room-thread:')
+      ? correlationId.slice('room-thread:'.length)
+      : agent
+        ? agentSessionId(principal)
+        : undefined;
+    return [
+      {
+        id: envelope.proposal.proposalId,
+        seq: envelope.seq,
+        agent,
+        name: agent
+          ? (this.#agentNames.get(principal.agentId) ?? principal.agentId)
+          : (this.#displayNames.get(
+              principal.kind === 'member'
+                ? principal.principalId
+                : principal.operatorId,
+            ) ?? 'Teammate'),
+        at: envelope.committedAt,
+        text: body.text,
+        ...(body.attachments?.length
+          ? { files: body.attachments.map((file) => file.name) }
+          : {}),
+        ...(sessionId ? { sessionId } : {}),
+      },
+    ];
   }
 
   async sharedHistory(input: {

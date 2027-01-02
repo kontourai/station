@@ -3124,7 +3124,9 @@ the normal prompt and execution target remain outside it. Supporting servers
 also advertise `contextVersion: 'station.task-room-context/v1'` and an authorized
 Task/shared-document snapshot in the read response. A create can supply only its
 `context: { version, digest }` reference. The server captures and saves that exact
-brief for a new operation; an existing operation reuses its saved snapshot.
+brief for a new operation. A private Task can also contribute recent quoted
+room messages under the caller’s history grant. Omitting the context reference
+leaves out both. An existing operation reuses its saved snapshot.
 A stale/unavailable context is refused before invocation, and changed context
 under an existing operation conflicts. This initial path
 admits current-Station execution in the exact Task Project, with the existing
@@ -3157,8 +3159,10 @@ implicit publication of private tool events or transcripts.
 
 `POST /api/orchestration/delegations/:sessionId/continue` can include
 `taskRoomReply: {taskId, taskCreatedAt, operationId, attachBrief?}`. It retains the
-existing continuation owner and defaults to attaching the latest saved brief
-as readable markdown. The server rechecks the request journal, immutable room
+existing continuation owner. Unless `attachBrief` is false, a new operation
+can add changed Task text and new messages outside the current thread from
+the private Task chat. With `attachBrief: false` neither is added. A retry
+keeps its original prepared input and provider turn key. The server rechecks the request journal, immutable room
 binding, Task incarnation and current caller at the provider effect. A room
 reply cannot select another environment/model or replace its Session.
 An unavailable brief is a pre-invocation `409` with
@@ -3168,7 +3172,7 @@ came, also after Station restarted: one turn starts and one room line is posted.
 `409` names what else a repeat can meet: `client_turn_in_flight`,
 `provider_session_starting` or `turn_start_busy` while something has not finished,
 and `client_turn_input_conflict` when that `operationId` was taken in with other
-text, for example because the attached brief changed. Never retry an unknown
+text or another context choice. Never retry an unknown
 execution error under a new `operationId` automatically.
 
 `PATCH /api/tasks/:taskId/title` accepts `{title, expectedCreatedAt}` (1–512
@@ -12691,6 +12695,21 @@ authorization, failure, privacy and preview lifecycle limits.
 
 ## Task review threads
 
+### Task supervision handoff
+
+With Coordinator chat and Project supervision enabled, the personal operator
+can request a [handoff](../user/away.md) through
+`GET /api/tasks/:taskId/supervision?taskCreatedAt=...&away=1`. Inspect
+`away.blocked` and `away.plan` before acting. The opaque plan revision binds
+the Task, saved plan, owner, workspace, lead and coordinator.
+
+Use `PUT` on the same path with `taskCreatedAt` in the query. Send
+`action: "start-away"`, the displayed `revision`, `hours` (1, 4, 8 or 24),
+`maxWakes` (1–12) and `expectedGeneration` (zero without an existing intent).
+To stop, send only `action: "stop-away"` and the current `expectedGeneration`.
+Refresh on a 409 conflict. Stopping retains the last handoff and prevents
+further coordinator follow-ups. Running work keeps its existing permissions.
+
 ### Independent code review
 
 Personal hosts expose `GET /api/tasks/:taskId/review/code?taskCreatedAt=...&projectId=...`
@@ -12722,6 +12741,15 @@ retries join retained requests even after the checkout advances. Reusing an ID
 for different work is 409 `review_request_conflict`; uncertain outcomes are not
 authorization for a new request ID.
 
+For a [requirement check](../user/task-acceptance.md), read `requirements`
+or `requirementsUnavailable` from the view. Submit the optional `check` field
+with that `revision` and one to eight strictly increasing, one-based `lines`
+from the returned items. A new check requires a clean checkout. A changed
+plan can prevent a retry, so refresh the Task and inspect the original request
+before deciding whether to start another. Completed checks retain each line
+and its observation under the Task request's `check.items`. An incomplete
+attempt cannot establish that a requirement was observed.
+
 The read uses current Task person-review authority; submission also needs Task
 execution authority and the transport's POST permission. `canRequest` reflects
 both. Deployment-account principals cannot use either leaf, even alongside a
@@ -12739,7 +12767,9 @@ association in the generic review body.
 Task/Project incarnation is retained in the review submission record before
 reviewer invocation. Task-associated submission rows use private schema version
 2; older binaries refuse those rows rather than execute them without their
-binding. Immutable review receipt format remains unchanged.
+binding. A requirement check adds an optional `check` to its execution
+record. Older strict readers may reject such receipts. The Task view owns
+these observations. Project review lists and direct receipt reads omit them.
 Project lists, direct receipt/status reads and the aggregate also exclude these
 Task-associated results for deployment-account readers. An unavailable admission
 association refuses rather than treating the result as ordinary Project evidence.

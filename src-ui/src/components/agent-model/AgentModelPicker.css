@@ -188,6 +188,7 @@
 
 .agent-model-picker__rail details summary {
   display: flex;
+  font-size: var(--st-body);
   align-items: center;
   gap: var(--k-space-2);
   padding-inline: var(--k-space-2);
@@ -520,6 +521,7 @@
 }
 
 .agent-model-picker__footer {
+  position: relative;
   border-block-start: 1px solid var(--k-line);
   flex-wrap: wrap;
 }
@@ -628,7 +630,9 @@
   display: none;
 }
 
-.agent-model-picker[data-compact] .agent-model-picker__rail [data-rail] {
+.agent-model-picker[data-compact]
+  .agent-model-picker__rail
+  :is(button, summary) {
   font-size: var(--k-text-md);
 }
 

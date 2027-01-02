@@ -1,6 +1,11 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import type { TaskCodeReviewView } from '../packages/contracts/src/task-review';
 import { execGit } from '../src-server/utils/git-exec';
 import { contrastRatio } from './helpers/color-contrast';
@@ -144,6 +149,13 @@ async function fixture(page: Page, info: TestInfo) {
   const panel = page.getByRole('region', { name: 'Code review', exact: true });
   await expect(panel).toBeVisible();
   return { panel, task, view: response.data, endpoint, directory };
+}
+
+async function refreshCheckout(panel: Locator) {
+  const toggle = panel.getByRole('button', { name: 'Checkout and comparison' });
+  if ((await toggle.getAttribute('aria-expanded')) === 'true')
+    await toggle.click();
+  await toggle.click();
 }
 
 async function openReviewTask(
@@ -291,9 +303,7 @@ test('actual Task checkout and dirty-file disclosure stay distinct from review o
   ).toHaveAttribute('aria-expanded', 'true');
   await expect(f.panel.getByText(f.directory, { exact: true })).toBeVisible();
   await writeFile(`${f.directory}/README.md`, 'Uncommitted work\n');
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
   await expect(
     f.panel.getByText('Uncommitted changes are outside this review.', {
       exact: true,
@@ -443,9 +453,8 @@ test('controlled review transport loss never automatically starts another review
     ];
     await route.abort('failed');
   });
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
+  await f.panel.getByRole('button', { name: 'General code review' }).click();
   const request = f.panel.getByRole('button', {
     name: 'Request review',
     exact: true,
@@ -482,9 +491,7 @@ test('controlled review transport loss never automatically starts another review
     requirementsFreshness: 'changed',
     reviewers: [{ name: 'Independent reviewer', status: 'failed' }],
   };
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
   const evidence = page.getByRole('region', {
     name: 'Verification evidence',
     exact: true,
@@ -515,9 +522,7 @@ test('controlled review transport loss never automatically starts another review
     inspectIncomplete: true,
   });
   view.requests[0] = { ...view.requests[0], freshness: 'same-revision' };
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
   await review.press('Enter');
   await expect(
     drawer.getByText('Same committed revision', { exact: false }),
@@ -530,28 +535,20 @@ test('controlled review transport loss never automatically starts another review
   expect(submissions).toBe(2);
   view.requests = [];
   view.requestsUnavailable = true;
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
   await expect(
     f.panel.getByText('Some review history is unavailable', { exact: true }),
   ).toBeVisible();
-  await expect(
-    f.panel.getByText(
-      'Request a review of the committed changes in this checkout.',
-      { exact: true },
-    ),
-  ).toHaveCount(0);
+  await expect(evidence).toHaveCount(0);
   view.requestsUnavailable = false;
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await f.panel.getByRole('button', { name: 'Retry history' }).click();
   await expect(
-    f.panel.getByText(
-      'Request a review of the committed changes in this checkout.',
-      { exact: true },
-    ),
-  ).toBeVisible();
+    f.panel.getByText('Some review history is unavailable', { exact: true }),
+  ).toHaveCount(0);
+  await expect(evidence).toHaveCount(0);
+  await f.panel.getByRole('button', { name: 'General code review' }).click();
+  await expect(request).toBeEnabled();
+  expect(submissions).toBe(2);
   await page.unroute(`**/api/tasks/${f.task.id}/review/code*`);
 });
 
@@ -609,9 +606,7 @@ test('controlled denied refresh removes cached findings and recovers through the
         : { json: { success: true, data: view } },
     ),
   );
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
   const evidence = page.getByRole('region', {
     name: 'Verification evidence',
     exact: true,
@@ -621,9 +616,7 @@ test('controlled denied refresh removes cached findings and recovers through the
     .press('Enter');
   await expect(evidence.getByText(summary, { exact: true })).toBeVisible();
   denied = true;
-  await f.panel
-    .getByRole('button', { name: 'Refresh code review', exact: true })
-    .click();
+  await refreshCheckout(f.panel);
   await expect(
     page.getByText('Code review unavailable', { exact: true }),
   ).toBeVisible();

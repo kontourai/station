@@ -72,7 +72,7 @@ type StartAgentChoice = {
 };
 const startChoices = {
   agents: new Map<string, StartAgentChoice>(),
-  models: new Map<string, NewChatModelChoice>(),
+  models: new Map<string, { choice: NewChatModelChoice; work?: string }>(),
   /**
    * Home's own project pick (a context) per Station access, like the Agent
    * choices: a pick made under one Station is not Home's pick under another.
@@ -153,7 +153,7 @@ export function useStartSelection(
   const modelKey = (target: AgentData) =>
     JSON.stringify([namespace, modelChoiceKey(target)]);
   const modelChoiceFor = (target: AgentData) =>
-    startChoices.models.get(modelKey(target));
+    startChoices.models.get(modelKey(target))?.choice;
   const findAgent = (slug: string) =>
     scopedAgents.find((candidate) => candidate.slug === slug) ??
     flatList.find((candidate) => candidate.slug === slug) ??
@@ -259,41 +259,55 @@ export function useStartSelection(
     }
   };
 
-  const modelFor = (target: AgentData) =>
-    resolveModelChoice(
+  const modelFor = (target: AgentData) => {
+    const work = startChoices.models.get(modelKey(target))?.work;
+    const resolved = resolveModelChoice(
       modelChoiceFor(target),
       defaultEffectiveModelForAgent(target),
       executionModelsForAgent(target),
     );
+    return work
+      ? { ...resolved, label: `${work} · ${resolved.label}` }
+      : resolved;
+  };
 
   const updateModelChoice = (
     target: AgentData,
     update: (current: NewChatModelChoice) => NewChatModelChoice,
+    work?: string,
   ) => {
     const key = modelKey(target);
     changeStartChoices(() =>
-      startChoices.models.set(
-        key,
-        update(startChoices.models.get(key) ?? { providerOptions: {} }),
-      ),
+      startChoices.models.set(key, {
+        choice: update(modelChoiceFor(target) ?? { providerOptions: {} }),
+        work,
+      }),
     );
   };
 
-  const chooseModel = (target: AgentData, model: SelectableModel) => {
-    updateModelChoice(target, (current) => ({
-      ...current,
-      modelId: model.id,
-      executionAgentId: model.executionAgentId,
-      environmentId: model.environmentId,
-      expectedDefinitionFingerprint: model.expectedDefinitionFingerprint,
-      providerId: model.providerId,
-      providerType: model.providerType,
-      providerOptions: sanitizeRuntimeOptionsForModel(
-        model,
-        current.providerOptions,
-      ),
-    }));
-    if (!model.executionAgentId)
+  const chooseModel = (
+    target: AgentData,
+    model: SelectableModel,
+    work?: string,
+  ) => {
+    updateModelChoice(
+      target,
+      (current) => ({
+        ...current,
+        modelId: model.id,
+        executionAgentId: model.executionAgentId,
+        environmentId: model.environmentId,
+        expectedDefinitionFingerprint: model.expectedDefinitionFingerprint,
+        providerId: model.providerId,
+        providerType: model.providerType,
+        providerOptions: sanitizeRuntimeOptionsForModel(
+          model,
+          current.providerOptions,
+        ),
+      }),
+      work,
+    );
+    if (!work && !model.executionAgentId)
       trackLastChosenModel(buildLastChosenModelBindingKey(target), model.id);
     // A Model picked on an Agent's row means that Agent.
     chooseAgent(target.slug);
@@ -313,14 +327,18 @@ export function useStartSelection(
   };
 
   const setRuntimeOption = (target: AgentData, key: string, value: unknown) =>
-    updateModelChoice(target, (current) => ({
-      ...current,
-      providerOptions: updateModelRuntimeOption(
-        current.providerOptions,
-        key,
-        value,
-      ),
-    }));
+    updateModelChoice(
+      target,
+      (current) => ({
+        ...current,
+        providerOptions: updateModelRuntimeOption(
+          current.providerOptions,
+          key,
+          value,
+        ),
+      }),
+      startChoices.models.get(modelKey(target))?.work,
+    );
 
   /** The selection a start carries, exactly as the chips show it. */
   const startSelection = (

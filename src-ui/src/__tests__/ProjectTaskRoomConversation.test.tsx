@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
     prompt: string;
     agentId?: string;
     executionAgentId?: string;
+    context?: { digest: string };
     state?: string;
   }[],
   markRead: vi.fn(),
@@ -640,7 +641,9 @@ test('a brief that changed meanwhile leaves the decision to the person', async (
       status: 400,
     }),
   );
-  expect(await within(thread).findByText(/The brief changed/)).toBeTruthy();
+  expect(
+    await within(thread).findByText(/The agent may already have this reply/),
+  ).toBeTruthy();
   expect(box.value).toBe('First reply');
   expect(box.readOnly).toBe(false);
   enter();
@@ -892,8 +895,15 @@ test('a reply the agent has but the room does not says so and stays in the box',
   ).toBe(true);
 });
 
-test('a shortened brief is disclosed before sending a thread reply and can be detached', () => {
+test('a thread reply can leave the Task and chat out without sending twice', async () => {
   mocks.records = [record(1, true)];
+  mocks.requestRecords = [
+    {
+      sessionId: 'session-1',
+      prompt: 'Original',
+      context: { digest: 'a'.repeat(64) },
+    },
+  ];
   mocks.contextText =
     'Plan excerpt. Brief shortened to fit the agent context limit.';
   mount();
@@ -902,12 +912,32 @@ test('a shortened brief is disclosed before sending a thread reply and can be de
   expect(
     within(thread).getByText(/brief exceeds 16,000 characters/),
   ).toBeTruthy();
-  fireEvent.click(
-    within(thread).getByRole('checkbox', { name: 'Include brief' }),
-  );
+  const context = within(thread).getByRole('button', {
+    name: 'Use message only',
+  });
+  const tools = context.closest('.room-composer__bar');
+  expect(
+    tools?.contains(
+      within(thread).getByRole('button', { name: 'Attach files' }),
+    ),
+  ).toBe(true);
+  expect(
+    tools?.contains(within(thread).getByRole('button', { name: 'Send reply' })),
+  ).toBe(true);
+  fireEvent.click(context);
   expect(
     within(thread).queryByText(/brief exceeds 16,000 characters/),
   ).toBeNull();
+  expect(mocks.continue).not.toHaveBeenCalled();
+  fireEvent.change(within(thread).getByRole('textbox'), {
+    target: { value: 'Only these words' },
+  });
+  fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
+  await waitFor(() => expect(mocks.continue).toHaveBeenCalledOnce());
+  expect(mocks.continue.mock.calls[0][2]).toMatchObject({
+    message: 'Only these words',
+    taskRoomReply: { attachBrief: false },
+  });
 });
 
 test('a completed private run without a room request is not a failed answer', () => {
@@ -1298,7 +1328,7 @@ test('a dropped screenshot in an agent thread is sent as an attachment to that s
         taskId: 'task-1',
         taskCreatedAt: '2026-10-01T00:00:00.000Z',
         operationId: expect.any(String),
-        attachBrief: true,
+        attachBrief: false,
         attachments: await mocks.upload.mock.results[0].value,
       },
     },

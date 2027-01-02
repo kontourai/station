@@ -65,8 +65,8 @@ speaks the Agent Client Protocol can be added. See the
 
 ## Inspect the receipt
 
-When an agent says “Tests passed,” choose **Keep**. Under **Overview → Ready to
-review**, select **Inspect evidence** beside the answer to see what supports it.
+When an agent says “Tests passed,” choose **Keep**. On the Task’s **Overview**,
+select **Inspect evidence** beside the kept answer to see what supports it.
 For recorded gates and reviews, enable **Task review** and open **Details →
 Verification evidence**.
 
@@ -74,6 +74,7 @@ Verification evidence**.
 | --- | --- |
 | Kept Flow gate | The original verdict and the standing of the evaluation and its evidence. A route-back can name the step to revisit. A blocked gate can require a human-accepted exception. |
 | Independent review | Check the base and HEAD commits and whether requirements changed. **Review incomplete** means some reviewers did not finish. Findings are advisory. |
+| [Requirement check](docs/user/task-acceptance.md) | The plan lines you chose, the commit, and what the reviewer observed, reproduced or could not verify. |
 
 Station’s own contributor checks also produce
 [verification receipts](docs/reference/verification-receipts.md) pinned to a

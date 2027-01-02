@@ -122,7 +122,13 @@
 
     "scripts/__tests__/test-mutations.test.ts",
 
-    "tests/helpers/layout-shift-summary.ts"
+    "tests/helpers/layout-shift-summary.ts",
+
+    "src-server/services/evidence/task-acceptance.ts",
+
+    "packages/contracts/src/review-requirements.ts",
+
+    "src-server/services/evidence/review-prompt.ts"
   ],
 
   "checks": []

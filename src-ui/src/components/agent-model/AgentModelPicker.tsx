@@ -249,9 +249,7 @@ export function AgentModelPicker({
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const { width, height } = entry.contentRect;
+    const measure = (width: number, height: number) => {
       const searching = document.activeElement === searchRef.current;
       setLayout((previous) => {
         if (width >= 560) return 'wide';
@@ -262,6 +260,11 @@ export function AgentModelPicker({
           return 'keep-pair';
         return 'short';
       });
+    };
+    // The first observer delivery is too late for the sheet's first paint.
+    if (panel.clientWidth > 0) measure(panel.clientWidth, panel.clientHeight);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) measure(entry.contentRect.width, entry.contentRect.height);
     });
     observer.observe(panel);
     return () => observer.disconnect();

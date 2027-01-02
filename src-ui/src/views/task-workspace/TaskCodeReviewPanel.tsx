@@ -11,19 +11,23 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Input, Select } from '@kontourai/ui/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Field, Textarea } from '@kontourai/ui/react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { AgentGlyph, BranchGlyph } from '../../components/icons/Glyph';
 import { reviewRequirementsMessage } from '../../components/review/reviewEvidenceCopy';
 import { StatusSummary } from '../../components/StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
-import { branchHeading } from '../../utils/branchLabel';
 import { errorText } from '../../utils/errorText';
+import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { TaskAcceptance } from './TaskAcceptance';
+import '../../components/detail-layout.css';
 import './TaskCodeReviewPanel.css';
 
 const stateLabels = {
@@ -55,6 +59,7 @@ export function TaskCodeReviewPanel({
     taskCreatedAt,
   );
   const [details, setDetails] = useState(false);
+  const [mode, setMode] = useState<'check' | 'general'>();
   const [reviewer, setReviewer] = useState('');
   const [base, setBase] = useState<string | null>(null);
   const recoveryKey = JSON.stringify([
@@ -93,6 +98,20 @@ export function TaskCodeReviewPanel({
         (request) => request.requestId === operation.requestId,
       )
     : undefined;
+  // The receipt can replace the trigger as the pending request settles.
+  // Restore keyboard focus only after the matching receipt is in the DOM.
+  const returnToCheck = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!returnToCheck.current) return;
+    if (mode || query.error || returnToCheck.current !== operation?.requestId) {
+      returnToCheck.current = null;
+      return;
+    }
+    if (!tracked) return;
+    returnToCheck.current = null;
+    if (document.activeElement === document.body)
+      document.getElementById(`${id}-check-trigger`)?.focus();
+  }, [id, mode, operation?.requestId, query.error, tracked]);
   const refused =
     mutation.error instanceof StationHttpError &&
     (mutation.error.status === 400 ||
@@ -131,7 +150,7 @@ export function TaskCodeReviewPanel({
       onClick={() => void query.refetch()}
       pending={query.isFetching}
     >
-      {label === 'Refresh code review' ? 'Refresh' : label}
+      {label}
     </Button>
   );
   if (query.error)
@@ -155,6 +174,11 @@ export function TaskCodeReviewPanel({
   const requestsWithoutReceipt = view.requests.filter(
     (entry) => !entry.receiptId,
   );
+  const checkoutLabel =
+    view.workspace.versionControl ??
+    (view.workspace.branch === 'HEAD'
+      ? 'Detached head'
+      : view.workspace.branch);
   const selectedReviewer = reviewer || view.reviewers[0]?.slug || '';
   const selectedBase = base ?? view.workspace.baseSha ?? '';
   const blocked = !view.canRequest
@@ -168,12 +192,39 @@ export function TaskCodeReviewPanel({
         : view.workspace.state !== 'available' || !view.workspace.headSha
           ? 'The Task checkout must be available to request review.'
           : undefined;
-  async function requestReview() {
+  const invalidReview =
+    selectedBase.trim().toLowerCase() === view.workspace.headSha ||
+    !/^[a-f0-9]{40}$/i.test(selectedBase.trim()) ||
+    !view.reviewers.some((agent) => agent.slug === selectedReviewer);
+  const chooseScope =
+    !uncertain && Boolean(view.requirements || view.requirementsUnavailable);
+  const reviewerPicker = (
+    <ChoiceMenu
+      appearance="action"
+      label="Independent reviewer"
+      icon={<AgentGlyph />}
+      value={
+        uncertain && operation ? operation.reviewerAgentSlug : selectedReviewer
+      }
+      onChange={setReviewer}
+      disabled={uncertain || mutation.isPending}
+      options={view.reviewers.map((agent) => ({
+        id: agent.slug,
+        label: agent.name,
+      }))}
+    />
+  );
+  function toggleMode(next: 'check' | 'general') {
+    setMode(mode === next ? undefined : next);
+    if (mode !== next) void query.refetch();
+  }
+  async function requestReview(check?: TaskCodeReviewRequest['check']) {
     if (sending.current || !view?.workspace.headSha) return;
     const request: TaskCodeReviewRequest =
       uncertain && operation
         ? operation
         : {
+            ...(check ? { check } : {}),
             requestId: randomCorrelationId(),
             projectId,
             projectCreatedAt: view.projectCreatedAt,
@@ -189,10 +240,23 @@ export function TaskCodeReviewPanel({
       setRecoveryError(true);
       return;
     }
+    const form = check && document.getElementById(`${id}-check`);
+    const restoreFocus = form?.contains(document.activeElement);
     sending.current = true;
     setOperation(request);
     try {
-      await mutation.mutateAsync(request);
+      const result = await mutation.mutateAsync(request);
+      // A later response must not close a form the person reopened.
+      if (form?.isConnected && result?.state === 'completed') {
+        if (
+          restoreFocus &&
+          (document.activeElement === document.body ||
+            form.contains(document.activeElement))
+        ) {
+          returnToCheck.current = request.requestId;
+        }
+        setMode(undefined);
+      }
     } catch (error) {
       if (
         error instanceof StationHttpError &&
@@ -212,40 +276,38 @@ export function TaskCodeReviewPanel({
   }
   return (
     <section
-      className="task-code-review task-workspace__section content-stack"
+      className="task-code-review task-workspace__section content-stack detail-controls"
       aria-labelledby={`${id}-title`}
     >
-      <div className="task-code-review__heading">
-        <div>
-          <h3 id={`${id}-title`}>Code review</h3>
-          <p>Committed changes, reviewed independently.</p>
-        </div>
-        <ActionRow
-          primary={refresh('Refresh code review')}
-          overflowLabel="More code review actions"
-        />
+      <div className="detail-heading">
+        <h3 id={`${id}-title`}>Code review</h3>
       </div>
-      <StatusSummary
-        title={
-          view.workspace.kind === 'task-worktree'
-            ? 'Task worktree'
-            : view.workspace.kind === 'project-checkout'
-              ? 'Project checkout'
-              : 'Checkout unknown'
-        }
-        badge={
-          view.workspace.state === 'unavailable'
-            ? { label: 'Unavailable', tone: 'caution' }
-            : null
-        }
-        current={
-          view.workspace.versionControl ??
-          (view.workspace.branch === 'HEAD'
-            ? 'Detached head'
-            : view.workspace.branch)
-        }
-        checkedAt={query.dataUpdatedAt}
-      />
+      <DisclosureToggle
+        aria-label="Checkout and comparison"
+        expanded={details}
+        onToggle={() => {
+          setDetails(!details);
+          if (!details) void query.refetch();
+        }}
+        controls={`${id}-details`}
+      >
+        <span className="task-code-review__checkout">
+          <span>
+            {view.workspace.kind === 'task-worktree'
+              ? 'Task worktree'
+              : view.workspace.kind === 'project-checkout'
+                ? 'Project checkout'
+                : 'Checkout unknown'}
+          </span>
+          {checkoutLabel && (
+            <span className="detail-meta">
+              {!view.workspace.versionControl && <BranchGlyph />}
+              {checkoutLabel}
+            </span>
+          )}
+        </span>
+      </DisclosureToggle>
+      {view.workspace.state === 'unavailable' && <p>Checkout unavailable</p>}
       {Boolean(view.workspace.writers?.length) && (
         <div>
           <p>
@@ -277,38 +339,46 @@ export function TaskCodeReviewPanel({
           Uncommitted changes are outside this review.
         </p>
       )}
-      <DisclosureToggle
-        expanded={details}
-        onToggle={() => setDetails(!details)}
-        controls={`${id}-details`}
-      >
-        Checkout and comparison
-      </DisclosureToggle>
       {details && (
         <div id={`${id}-details`} className="task-code-review__details">
           <dl>
             <div>
-              <dt>Path</dt>
-              <dd>{view.workspace.path ?? 'Unavailable'}</dd>
-            </div>
-            <div>
-              <dt>{branchHeading(view.workspace)}</dt>
-              <dd>
-                {view.workspace.versionControl ??
-                  view.workspace.branch ??
-                  'Unavailable'}
+              <dt>Checked</dt>
+              <dd title={absoluteTime(query.dataUpdatedAt)}>
+                {messageTime(query.dataUpdatedAt, Date.now())}
               </dd>
             </div>
             <div>
+              <dt>Path</dt>
+              <dd>{view.workspace.path ?? 'Unavailable'}</dd>
+            </div>
+            {!checkoutLabel && (
+              <div>
+                <dt>Branch</dt>
+                <dd>Unavailable</dd>
+              </div>
+            )}
+            <div>
               <dt>Head commit</dt>
-              <dd>{view.workspace.headSha ?? 'Unavailable'}</dd>
+              <dd>
+                {view.workspace.headSha ? (
+                  <code>{view.workspace.headSha}</code>
+                ) : (
+                  'Unavailable'
+                )}
+              </dd>
             </div>
           </dl>
           <Field label="Base commit" htmlFor={`${id}-base`}>
-            <Input
+            <Textarea
+              rows={2}
+              autoCapitalize="none"
+              className="task-code-review__base"
               id={`${id}-base`}
               value={selectedBase}
-              onChange={(event) => setBase(event.target.value)}
+              onChange={(event) =>
+                setBase(event.target.value.replace(/[\r\n]/g, ''))
+              }
               placeholder="Full commit SHA"
               spellCheck={false}
               disabled={uncertain || mutation.isPending}
@@ -333,54 +403,71 @@ export function TaskCodeReviewPanel({
         />
       ) : (
         <div className="task-code-review__request">
-          <div className="task-code-review__controls">
-            <Field
-              className="task-code-review__reviewer"
-              label="Reviewer"
-              htmlFor={`${id}-reviewer`}
-            >
-              <Select
-                id={`${id}-reviewer`}
-                value={selectedReviewer}
-                onChange={(event) => setReviewer(event.target.value)}
-                disabled={uncertain || mutation.isPending}
+          {chooseScope && (
+            <>
+              <DisclosureToggle
+                id={`${id}-check-trigger`}
+                expanded={mode === 'check'}
+                controls={`${id}-check`}
+                onToggle={() => toggleMode('check')}
               >
-                {view.reviewers.map((agent) => (
-                  <option key={agent.slug} value={agent.slug}>
-                    {agent.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <ActionRow
-              overflowLabel="More review request actions"
-              primary={
-                <Button
-                  variant="primary"
-                  onClick={() => void requestReview()}
-                  pending={mutation.isPending}
-                  pendingLabel="Requesting review…"
-                  disabled={
-                    !uncertain &&
-                    (selectedBase.trim().toLowerCase() ===
-                      view.workspace.headSha ||
-                      !/^[a-f0-9]{40}$/i.test(selectedBase.trim()) ||
-                      !view.reviewers.some(
-                        (agent) => agent.slug === selectedReviewer,
-                      ))
+                Check requirements
+              </DisclosureToggle>
+              {mode === 'check' && (
+                <div id={`${id}-check`} className="task-code-review__request">
+                  <TaskAcceptance
+                    key={JSON.stringify([
+                      view.requirements?.revision,
+                      view.workspace.headSha,
+                    ])}
+                    view={view}
+                    reviewer={reviewerPicker}
+                    disabled={invalidReview || query.isFetching}
+                    pending={mutation.isPending}
+                    onRun={(check) => void requestReview(check)}
+                  />
+                </div>
+              )}
+              <DisclosureToggle
+                expanded={mode === 'general'}
+                controls={`${id}-general`}
+                onToggle={() => toggleMode('general')}
+              >
+                General code review
+              </DisclosureToggle>
+            </>
+          )}
+          {(!chooseScope || mode === 'general') && (
+            <div id={`${id}-general`} className="task-code-review__request">
+              <div className="task-code-review__controls">
+                {reviewerPicker}
+                <ActionRow
+                  overflowLabel="More review request actions"
+                  primary={
+                    <Button
+                      onClick={() => void requestReview()}
+                      pending={mutation.isPending}
+                      pendingLabel="Requesting review…"
+                      disabled={
+                        !uncertain && (invalidReview || query.isFetching)
+                      }
+                    >
+                      {uncertain ? 'Retry request' : 'Request review'}
+                    </Button>
                   }
-                >
-                  {uncertain ? 'Retry request' : 'Request review'}
-                </Button>
-              }
-            />
-          </div>
-          <p className="task-code-review__note">
-            Runs the selected agent and may incur provider charges.
-          </p>
+                />
+              </div>
+              <p className="task-code-review__note">
+                {uncertain
+                  ? 'Same request and commits.'
+                  : 'Committed changes only.'}{' '}
+                Charges may apply.
+              </p>
+            </div>
+          )}
           {(!selectedBase ||
             selectedBase.trim().toLowerCase() === view.workspace.headSha) && (
-            <p>Choose an earlier base commit in Checkout and comparison.</p>
+            <p>Expand the checkout to choose an earlier base commit.</p>
           )}
         </div>
       )}
@@ -404,7 +491,7 @@ export function TaskCodeReviewPanel({
           }
           description={
             uncertain
-              ? 'Refresh to check delivery, or retry the same request and commits.'
+              ? 'Check delivery or retry the original request.'
               : errorText(mutation.error)
           }
           action={refresh('Check request')}
@@ -419,7 +506,7 @@ export function TaskCodeReviewPanel({
         <ErrorState
           variant="compact"
           title="Some review history is unavailable"
-          description="Refresh to read the missing review records."
+          description="Some review records could not be read."
           action={refresh('Retry history')}
         />
       )}
@@ -429,13 +516,6 @@ export function TaskCodeReviewPanel({
             <ReviewEntry key={entry.requestId} entry={entry} />
           ))}
         </div>
-      )}
-      {!view.requests.length && !view.requestsUnavailable && !blocked && (
-        <Empty
-          variant="compact"
-          label="Nothing here yet"
-          description="Request a review of the committed changes in this checkout."
-        />
       )}
       {view.omittedRequests > 0 && (
         <p className="task-code-review__note">

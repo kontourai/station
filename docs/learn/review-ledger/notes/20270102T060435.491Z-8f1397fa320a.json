@@ -1,0 +1,7 @@
+{
+  "revision": "bd3655452f95ee10440b32fe24a1dd2b7ee792b8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified Work defaults against the model identity and the manual device check against connected route status. The new handoff and requirement links coexist with the separate server restart card and its Make smaller action.","inputs":["docs/user/settings.md","src-ui/src/components/chat-start/WorkModelDefaults.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","docs/user/away.md","docs/user/task-acceptance.md"]}
+  ]
+}

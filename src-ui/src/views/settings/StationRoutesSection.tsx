@@ -26,18 +26,25 @@ import {
   useStationRoutesPreview,
   useStationRoutesQuery,
 } from '../../components/connections/useStationRoutes';
+import { ClockGlyph } from '../../components/icons/Glyph';
 import { RememberDevice } from '../../components/RememberDevice';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  AttachedNotice,
+  ErrorState,
+  SkeletonBlock,
+} from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   checkServerHealth,
   probeServerConnection,
 } from '../../lib/serverHealth';
+import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RemoteAccessGuide } from './RemoteAccessGuide';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
+import '../../components/detail-layout.css';
 import './StationRoutesSection.css';
 
 function reasonText(reason: ConnectionFailureReason, host: string): string {
@@ -112,6 +119,16 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
       ? reasonText(health.reason, host)
       : null;
 
+  const activeRoute =
+    health.status === 'connected'
+      ? routes.find((endpoint) => results.get(endpoint.id)?.state === 'in-use')
+      : undefined;
+  const kind = activeRoute && connectionRouteKind(activeRoute);
+  const checkedAt =
+    activeRoute && !health.checking && connection.environmentId
+      ? health.checkedAt
+      : null;
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -154,7 +171,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
       <div
         {...settingsRow('station-routes')}
         tabIndex={-1}
-        className="station-routes"
+        className="station-routes detail-controls"
       >
         <RememberDevice />
         {reported.isPending && (
@@ -178,11 +195,30 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             refresh={() => void reported.refetch()}
           />
         )}
-        {failure && (
-          <p className="station-routes__failure" role="status">
-            {failure}
+        <div className="station-routes__probe">
+          <div className="detail-heading">
+            <h4>Before you leave</h4>
+            <Button disabled={health.checking} onClick={() => health.recheck()}>
+              {health.checking ? 'Checking…' : 'Check now'}
+            </Button>
+          </div>
+          <AttachedNotice
+            notice={failure ? { tone: 'warning', text: failure } : null}
+          >
+            <p className="station-routes__meta">
+              {health.checking
+                ? null
+                : !checkedAt
+                  ? 'No verified check on this device yet.'
+                  : kind === 'lan' || kind === 'local'
+                    ? 'Remote access is unconfirmed.'
+                    : 'This device can reach the Station.'}
+            </p>
+          </AttachedNotice>
+          <p className="station-routes__meta">
+            Keep the host awake. Test on cellular from your paired phone.
           </p>
-        )}
+        </div>
         <ul className="station-routes__list">
           {routes.map((endpoint) => {
             const result = results.get(endpoint.id);
@@ -197,9 +233,22 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
               <li key={endpoint.id} className="station-routes__row">
                 <div className="station-routes__body">
                   <span className="station-routes__name">
-                    {label}
-                    {result?.state === 'in-use' && (
+                    <span>{label}</span>
+                    {endpoint === activeRoute && (
                       <StatusChip tone="positive">In use</StatusChip>
+                    )}
+                    {endpoint === activeRoute && !!checkedAt && (
+                      <time
+                        className="detail-meta"
+                        dateTime={new Date(checkedAt).toISOString()}
+                        title={`Checked ${absoluteTime(checkedAt)}`}
+                      >
+                        <ClockGlyph />
+                        <span className="sr-only">
+                          Checked on this device at{' '}
+                        </span>
+                        {messageTime(checkedAt, Date.now())}
+                      </time>
                     )}
                   </span>
                   <span className="station-routes__meta">
