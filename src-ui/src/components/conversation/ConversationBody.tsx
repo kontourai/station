@@ -74,6 +74,7 @@ import { useSTT } from '../../hooks/useSTT';
 import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useTTS } from '../../hooks/useTTS';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { isWorkspaceRefusedTurn } from '../../lib/workspaceRefusal';
@@ -915,6 +916,7 @@ function LiveConversationBody({
   // means unknown, and unknown shows. The answer is as of the last open read:
   // a scope changed mid-session shows on the next one, and until then the
   // server's own refusal still stands.
+  const text = useUiLabels();
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
   // The composer's `#` menu: this host's own chat in a Project, while the
@@ -1366,6 +1368,10 @@ function LiveConversationBody({
     !activeSession.usageLimitStopped &&
     !activeOrchestrationSession?.lastRuntimeErrorUsageLimit
       ? latestFailure
+      : undefined;
+  const incidentHint =
+    incident && !latestMarker
+      ? chatErrorHintFor(incident, callerAccess)
       : undefined;
   const refusedSignIn =
     failureText !== null && !latestMarker && latestFailure?.signIn === true;
@@ -2159,7 +2165,7 @@ function LiveConversationBody({
       ? new Map(
           executionBinding.routeFailures.map(({ model, reason }) => [
             model,
-            modelRouteFailureLabel(reason),
+            text(modelRouteFailureLabel(reason)),
           ]),
         )
       : undefined;
@@ -3399,12 +3405,12 @@ function LiveConversationBody({
             tone: 'warning',
             text:
               (incident.incident === 'tool'
-                ? 'Tool sign-in required'
-                : incident.title) +
+                ? text('Tool sign-in required')
+                : text(incident.title)) +
               (incident.incident === 'provider' && failedRoute
                 ? ` · ${failedRoute}`
                 : ''),
-            detail: !latestMarker && chatErrorHintFor(incident, callerAccess),
+            detail: incidentHint && text(incidentHint),
             onDismiss: () => setDismissedIncident(incidentKey),
           }}
         />

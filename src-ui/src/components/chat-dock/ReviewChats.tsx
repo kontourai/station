@@ -12,10 +12,17 @@ import { Field, Input } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { Dialog } from '../Dialog';
-import { AttachedNotice, Empty, ErrorState, SkeletonList } from '../state';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  SkeletonList,
+} from '../state';
 import {
   currentConversation,
   draftTarget,
@@ -49,6 +56,7 @@ function PersonalReview({
   onClose,
 }: Props & { scope: Scope }) {
   const work = useConversationWorkState();
+  const text = useUiLabels();
   const [step, show] = useState<
     'select' | 'draft' | 'checks' | 'confirm' | 'result' | 'added'
   >('select');
@@ -88,25 +96,25 @@ function PersonalReview({
     (row) =>
       row.id !== checks.currentChat &&
       !Object.hasOwn(work.settled, row.id) &&
-      (row.title + ' ' + (row.projectSlug || 'No project'))
+      (row.title + ' ' + (row.projectSlug || text('No project')))
         .toLowerCase()
         .includes(filter.trim().toLowerCase()),
   );
-  const text = draftText(rows, included);
+  const draft = draftText(rows, included);
   const count = review.filter((row) => 'revision' in row).length;
   const title = (id: string) => {
     const row = rows.find((item) => item.id === id);
     return (
-      (row?.title || 'Untitled chat') +
+      (row?.title || text('Untitled chat')) +
       ' · ' +
-      (row?.projectSlug || 'No project')
+      (row?.projectSlug || text('No project'))
     );
   };
 
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     if (pending.current) return;
     if (!current()) {
-      warn('The chat changed. Close and reopen the review.');
+      warn(text('The chat changed. Close and reopen the review.'));
       return;
     }
     pending.current = new AbortController();
@@ -116,7 +124,7 @@ function PersonalReview({
     try {
       await action(signal);
     } catch {
-      if (!signal.aborted) warn("Couldn't load this review. Try again.");
+      if (!signal.aborted) warn(text("Couldn't load this review. Try again."));
     } finally {
       pending.current = null;
       wait(false);
@@ -132,7 +140,9 @@ function PersonalReview({
       }))
     ) {
       warn(
-        'Choose private chats on this Station, including the chat receiving your draft.',
+        text(
+          'Choose private chats on this Station, including the chat receiving your draft.',
+        ),
       );
       return false;
     }
@@ -152,11 +162,13 @@ function PersonalReview({
         localHold(id)
           ? {
               id,
-              reason: 'There is unfinished work or a draft on this device.',
+              reason: text(
+                'There is unfinished work or a draft on this device.',
+              ),
             }
           : (data.find((row) => row.id === id) ?? {
               id,
-              reason: 'Station could not verify this chat.',
+              reason: text('Station could not verify this chat.'),
             }),
       ),
     );
@@ -170,7 +182,9 @@ function PersonalReview({
       if (signal.aborted || !current()) break;
       const previous = results.find((item) => item.id === id);
       if (undo && !previous?.undoAt) {
-        outcomes.push(previous ?? { id, note: 'No confirmed change to undo.' });
+        outcomes.push(
+          previous ?? { id, note: text('No confirmed change to undo.') },
+        );
         continue;
       }
       if ('reason' in row) {
@@ -178,7 +192,7 @@ function PersonalReview({
         continue;
       }
       if (!undo && localHold(id)) {
-        outcomes.push({ id, note: 'Left open because work changed.' });
+        outcomes.push({ id, note: text('Left open because work changed.') });
         continue;
       }
       try {
@@ -192,8 +206,8 @@ function PersonalReview({
         );
         outcomes.push(
           undo
-            ? { id, note: 'Reopened' }
-            : { id, note: 'Marked done', undoAt: at },
+            ? { id, note: text('Reopened') }
+            : { id, note: text('Marked done'), undoAt: at },
         );
       } catch (error) {
         outcomes.push({
@@ -201,8 +215,8 @@ function PersonalReview({
           note:
             error instanceof StationHttpError &&
             [403, 404, 409].includes(error.status)
-              ? 'Skipped. Access or chat status changed.'
-              : 'Change unconfirmed. Check this chat in your Inbox.',
+              ? text('Skipped. Access or chat status changed.')
+              : text('Change unconfirmed. Check this chat in your Inbox.'),
         });
       }
     }
@@ -211,7 +225,7 @@ function PersonalReview({
       for (const row of review.slice(outcomes.length))
         outcomes.push({
           id: row.id,
-          note: 'Skipped because the active chat changed.',
+          note: text('Skipped because the active chat changed.'),
         });
       report(outcomes);
       show('result');
@@ -285,8 +299,12 @@ function PersonalReview({
                         ))
                       )
                         return;
-                      if (!target?.append(text)) {
-                        warn('The draft changed. Go back to preview it again.');
+                      if (!target?.append(draft)) {
+                        warn(
+                          text(
+                            'The draft changed. Go back to preview it again.',
+                          ),
+                        );
                         return;
                       }
                       show('added');
@@ -306,7 +324,7 @@ function PersonalReview({
                   disabled={busy || !count}
                   onClick={() => void run((signal) => apply(signal, false))}
                 >
-                  Mark {count} done
+                  {`Mark ${count} done`}
                 </Button>
               )}
             </>
@@ -329,7 +347,7 @@ function PersonalReview({
               />
             </Field>
             <strong aria-live="polite">
-              {rows.length} of {selectionLimit} selected
+              {`${rows.length} of ${selectionLimit} selected`}
             </strong>
             {page.isPending ? (
               <SkeletonList count={3} />
@@ -368,9 +386,9 @@ function PersonalReview({
                           }
                         >
                           <span>
-                            {row.title || 'Untitled chat'}
+                            {row.title || text('Untitled chat')}
                             <span className="review-chats__detail">
-                              {row.projectSlug || 'No project'} ·{' '}
+                              {row.projectSlug || text('No project')} ·{' '}
                               {new Date(row.updatedAt).toLocaleString()}
                             </span>
                           </span>
@@ -409,7 +427,7 @@ function PersonalReview({
                 Open a chat on this Station first to add this text to a draft.
               </p>
             )}
-            <div className="review-chats__preview">{text}</div>
+            <div className="review-chats__preview">{draft}</div>
             {rows.map(({ id }) => (
               <div key={id}>
                 {available.has(id) ? (
@@ -469,7 +487,7 @@ function PersonalReview({
                       })
                     }
                   >
-                    Choose excerpts · {title(id)}
+                    {`Choose excerpts · ${title(id)}`}
                   </Button>
                 )}
               </div>
@@ -512,11 +530,11 @@ function PersonalReview({
                 {title(row.id)}
                 <span className="review-chats__detail">
                   {'reason' in row
-                    ? 'Skipped · ' + row.reason
+                    ? text`Skipped · ${row.reason}`
                     : [
-                        'Ready',
-                        row.merged && row.merged + ' merged',
-                        row.removed && row.removed + ' removed',
+                        text('Ready'),
+                        row.merged && text`${row.merged} merged`,
+                        row.removed && text`${row.removed} removed`,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -535,23 +553,22 @@ function PersonalReview({
         {step === 'added' && (
           <p>Added to your draft. Review it in the chat before sending.</p>
         )}
-        <AttachedNotice
-          notice={
-            error
-              ? { tone: 'warning', text: error, onDismiss: () => warn('') }
-              : busy
-                ? {
-                    tone: 'info',
-                    text:
-                      step === 'draft'
-                        ? 'Loading excerpts…'
-                        : step === 'checks'
-                          ? 'Checking chats…'
-                          : 'Updating your Inbox…',
-                  }
-                : null
-          }
-        />
+        {error ? (
+          <AttachedNotice
+            notice={{ tone: 'warning', text: error, onDismiss: () => warn('') }}
+          />
+        ) : busy ? (
+          <SkeletonBlock
+            count={1}
+            label={
+              step === 'draft'
+                ? 'Loading excerpts…'
+                : step === 'checks'
+                  ? 'Checking chats…'
+                  : 'Updating your Inbox…'
+            }
+          />
+        ) : null}
       </div>
     </Dialog>
   );

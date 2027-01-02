@@ -23,6 +23,8 @@ const header = 'src-ui/src/components/header/utils.ts';
 const crumbs = 'src-ui/src/components/header/section-crumbs.ts';
 const hosts = 'src-ui/src/components/host-action/host-action-copy.ts';
 
+const errors = 'src-ui/src/utils/chatErrorTranslation.ts';
+const routeFailure = 'src-ui/src/utils/modelRouteFailure.ts';
 const scenes = 'src-ui/src/lib/appearance-scenes.ts';
 const fonts = 'src-ui/src/lib/font-preferences.ts';
 const settings = 'src-ui/src/views/settings/settings-catalog.ts';
@@ -33,6 +35,8 @@ const registry = [
   'packages/contracts/src/settings-registry.ts',
 ];
 const staticFiles = [
+  errors,
+  routeFailure,
   scenes,
   fonts,
   destinations,
@@ -54,10 +58,46 @@ export function inspectSource(source: string, file: string) {
         ts.ScriptTarget.Latest,
         true,
       );
+      function collectLabel(value: ts.Expression) {
+        if (ts.isStringLiteralLike(value)) messages.push(value.text);
+        else if (ts.isConditionalExpression(value)) {
+          collectLabel(value.whenTrue);
+          collectLabel(value.whenFalse);
+        }
+      }
       function visit(node: ts.Node) {
+        if (
+          file === routeFailure &&
+          ts.isReturnStatement(node) &&
+          node.expression &&
+          ts.isBlock(node.parent) &&
+          ts.isFunctionDeclaration(node.parent.parent) &&
+          node.parent.parent.name?.text === 'modelRouteFailureLabel'
+        )
+          collectLabel(node.expression);
+        if (
+          file === errors &&
+          ts.isVariableDeclaration(node) &&
+          node.name.getText() === 'SIGN_IN_ELSEWHERE' &&
+          node.initializer
+        )
+          collectLabel(node.initializer);
         if (ts.isPropertyAssignment(node)) {
           const name = node.name.getText();
           const value = node.initializer;
+          // Only the fixed incident labels reach the notice. Bodies can
+          // contain the original server response.
+          if (
+            file === errors &&
+            (name === 'title' || name === 'hint') &&
+            ts.isObjectLiteralExpression(node.parent) &&
+            node.parent.properties.some(
+              (prop) =>
+                ts.isPropertyAssignment(prop) &&
+                prop.name.getText() === 'incident',
+            )
+          )
+            collectLabel(value);
           const container = node.parent.parent;
           const declaration = ts.isAsExpression(container)
             ? container.parent

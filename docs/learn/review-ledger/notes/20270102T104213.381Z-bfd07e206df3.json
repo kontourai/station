@@ -1,0 +1,23 @@
+{
+  "revision": "dbaf11980facf507fb63f82425a7e846268e68d5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ConversationBody still owns chat incident notices. The component now looks up the visible title and allowed hint after the existing provider and caller decisions.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The folder notice translates the waiting status and keeps writer names and links intact. The composer shows translated incident hints under the same permission and replay conditions.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/FolderWriterNotice.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The shared conversation body translates the warning text in place. ConversationReader, session detail ownership and return navigation stay the same.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"A translated provider warning retains the model label from the selected route. The relay policy, caller permissions and connection selection are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked provider and sign-in notices against the Troubleshoot entry points. The caller access check still selects the permitted hint before display and no recovery action was added.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The change in ConversationBody is limited to incident copy and model warnings. Ask and Guide still have the same preview, model and capture requirements.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The inventory now includes fixed provider labels and incident hints alongside JSX. The UI keeps chat drafts and route identifiers outside the lookup. The placeholder and English fallback rules still apply.","inputs":["docs/patterns/frontend.md","scripts/check-ui-messages.ts"]},
+
+    {"path":"docs/user/html-replies.md","note":"The warning labels in ConversationBody do not change how visual replies open, which agents publish them or how attached content renders.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Provider policy stays in chatErrorTranslation and the shared conversation body still owns the notice. Only the selected title, hint and model warning are localized.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
