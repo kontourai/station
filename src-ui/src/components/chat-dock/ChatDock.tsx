@@ -6229,7 +6229,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           importedSession.reportedModel ??
           importedSession.appliedModel ??
           importedSession.effectiveModel,
-        access: 'Read only',
+        access: 'View only',
       };
     }
     if (coveringStaleChat)
@@ -6269,7 +6269,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       access:
         conversationAccessFor(activeSession, conversationConnection)
           ?.continue === false
-          ? 'Read only'
+          ? 'View only'
           : approval
             ? approvalModeLabel(approval)
             : undefined,
