@@ -1,4 +1,4 @@
-import { verifyTauriUpdaterSignature } from './lib/release-artifacts.mjs';
+import { verifyTauriUpdaterSignature } from './lib/tauri-updater-signature.mjs';
 
 const [updater, signature] = process.argv.slice(2);
 verifyTauriUpdaterSignature({

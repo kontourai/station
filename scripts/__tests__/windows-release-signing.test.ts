@@ -415,30 +415,10 @@ describe('release.yml desktop-windows Authenticode steps', () => {
     expect(config).toBeNull();
   });
 
-  it('keeps every Tauri updater secret mandatory', () => {
-    const updater = step(UPDATER);
-    expect(Object.keys(updater.env ?? {}).sort()).toEqual([
-      'TAURI_SIGNING_PRIVATE_KEY',
-      'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
-      'TAURI_SIGNING_PUBLIC_KEY',
-    ]);
-    const loop = (updater.run as string).slice(
-      0,
-      (updater.run as string).indexOf('done') + 'done'.length,
-    );
-    const present = {
-      TAURI_SIGNING_PRIVATE_KEY: 'k',
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'p',
-      TAURI_SIGNING_PUBLIC_KEY: 'pub',
-    };
-    expect(runStep(loop, root, present).status).toBe(0);
-    for (const name of Object.keys(present)) {
-      const missing = runStep(loop, root, { ...present, [name]: '' });
-      expect(missing.status, name).not.toBe(0);
-      expect(missing.stderr).toContain(
-        `Missing required protected secret: ${name}`,
-      );
-    }
+  it('gives the build no updater secret', () => {
+    // The Stable key signs in its own protected job (sign-desktop-updates).
+    expect(step(UPDATER).env).toBeUndefined();
+    expect(JSON.stringify(step(UPDATER))).not.toContain('secrets.');
   });
 
   it('feeds the observation step the mode and the imported signer', () => {

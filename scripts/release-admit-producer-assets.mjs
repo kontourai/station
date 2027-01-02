@@ -52,6 +52,8 @@ export function producerArtifactSources({ channel, iosBundleVersion } = {}) {
     { artifact: 'station-desktop-macos-x86_64', directory: '.' },
     { artifact: 'station-desktop-windows-x86_64', directory: '.' },
     { artifact: 'station-desktop-linux-x86_64', directory: '.' },
+    // release.yml `sign-desktop-updates`: the `.sig` beside each archive above.
+    { artifact: 'station-desktop-update-signatures', directory: '.' },
     { artifact: 'station-portable', directory: '.' },
     // release.yml `host-manifest` (#2959): the five station-server archives
     // and the unsigned manifest payload. The per-target

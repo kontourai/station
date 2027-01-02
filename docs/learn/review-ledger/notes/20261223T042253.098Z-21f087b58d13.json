@@ -1,0 +1,19 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/reference/cli.md","note":"Signature parsing moved to its own module without a behavior change. Inventory rules described here are unchanged.","inputs":["scripts/lib/release-artifacts.mjs"]}
+  ]
+}

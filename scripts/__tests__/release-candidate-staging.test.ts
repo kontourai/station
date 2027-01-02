@@ -69,6 +69,10 @@ const release = load(
   readFileSync(resolve(repoRoot, '.github/workflows/release.yml'), 'utf8'),
 ) as { jobs: Record<string, Job> };
 
+const published = load(
+  readFileSync(join(repoRoot, '.github/workflows/publish-release.yml'), 'utf8'),
+) as { jobs: Record<string, Job> };
+
 function stepRun(job: string, match: (step: Step) => boolean): string {
   const run = release.jobs[job]?.steps?.find(match)?.run;
   if (typeof run !== 'string') throw new Error(`missing ${job} step`);
@@ -270,12 +274,6 @@ it('stages same-source RCs independently and refuses an existing candidate image
       digest: DIGEST,
     }),
   );
-  const published = load(
-    readFileSync(
-      join(repoRoot, '.github/workflows/publish-release.yml'),
-      'utf8',
-    ),
-  ) as { jobs: Record<string, Job> };
   const promote = published.jobs.publish.steps?.find(
     (step) => step.name === 'Promote only the recorded immutable GHCR digest',
   )?.run;
@@ -443,8 +441,15 @@ function nativeProducers(
     mkdirSync(dirname(path), { recursive: true });
     const bytes = Buffer.from(`${artifact}/${file}\n`);
     writeFileSync(path, bytes);
-    if (signed)
-      writeFileSync(`${path}.sig`, minisignSignature(bytes, privateKey, keyId));
+    // sign-desktop-updates uploads every signature as one separate artifact.
+    if (signed) {
+      const signatures = join(artifacts, 'station-desktop-update-signatures');
+      mkdirSync(signatures, { recursive: true });
+      writeFileSync(
+        join(signatures, `${file}.sig`),
+        minisignSignature(bytes, privateKey, keyId),
+      );
+    }
   };
   for (const [artifact, stem, primary, updater] of [
     ['station-desktop-macos-aarch64', 'macos-aarch64', 'dmg', 'app.tar.gz'],
@@ -708,19 +713,85 @@ function stageCandidate() {
   return { runnerTemp, work, assets, fragments, env, updaterPublicKey };
 }
 
+// Run the publication job's real preflight in a fresh checkout. Only the
+// checkout identity and the asset download stand in for GitHub.
+function revalidateForPublication(
+  assets: string,
+  env: Record<string, string>,
+  stable: string | null,
+) {
+  const run = published.jobs.publish.steps?.find(
+    named('Download and revalidate every staged release asset'),
+  )?.run;
+  if (!run) throw new Error('missing publication validation');
+  const cwd = makeTempDir('station-rc-publication-');
+  const policy = join(cwd, 'release-policy');
+  mkdirSync(join(policy, 'config'), { recursive: true });
+  mkdirSync(join(policy, 'scripts/lib'), { recursive: true });
+  // The key reader resolves the policy file relative to its own location.
+  for (const file of [
+    'desktop-updater-keys.mjs',
+    'module-entry.mjs',
+    'tauri-updater-signature.mjs',
+  ])
+    copyFileSync(
+      join(repoRoot, 'scripts/lib', file),
+      join(policy, 'scripts/lib', file),
+    );
+  for (const file of [
+    'release-artifacts.mjs',
+    'release-sbom-predicates.mjs',
+    'verify-release-checksums.sh',
+  ])
+    symlinkSync(join(repoRoot, 'scripts', file), join(policy, 'scripts', file));
+  const nightly = minisignPublicKey(
+    generateKeyPairSync('ed25519').publicKey,
+    Buffer.from('nightly!'),
+  );
+  writeFileSync(
+    join(policy, 'config/desktop-updater-keys.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      channels: {
+        stable: { publicKey: stable },
+        nightly: { publicKey: nightly },
+      },
+    }),
+  );
+  return bash(
+    `git() { test "$*" = 'rev-parse HEAD' || return 2; echo "$RELEASE_SHA"; }
+gh() { test "$1 $2 $3" = "release download $RELEASE_TAG" || return 2; cp -R "$STAGED_ASSETS/." release-assets/; }
+${run}`,
+    cwd,
+    {
+      ...env,
+      RUNNER_TEMP: cwd,
+      STAGED_ASSETS: assets,
+      TAURI_SIGNING_PUBLIC_KEY: readFileSync(
+        join(assets, 'station-updater-public-key.txt'),
+        'utf8',
+      ).trim(),
+    },
+  );
+}
+
 function assembleInventory(
   work: string,
   env: Record<string, string>,
   updaterPublicKey: string,
 ) {
-  return bash(
-    stepRun(
-      'assemble-draft',
-      named('Assemble and validate one deterministic inventory'),
-    ),
-    work,
-    { ...env, TAURI_SIGNING_PUBLIC_KEY: updaterPublicKey },
+  // The step takes the Stable key from reviewed source. Rehearse it with the
+  // key this producer set was signed with, replacing only that command.
+  const reviewed = 'node scripts/lib/desktop-updater-keys.mjs --print stable';
+  const run = stepRun(
+    'assemble-draft',
+    named('Assemble and validate one deterministic inventory'),
   );
+  expect(run.split(reviewed)).toHaveLength(2);
+  return bash(run.replace(reviewed, `printf '%s\\n' "$REHEARSAL_KEY"`), work, {
+    ...env,
+    REHEARSAL_KEY: updaterPublicKey,
+  });
 }
 
 describe('a release candidate stages through release.yml to a validated draft inventory (#4929)', () => {
@@ -737,6 +808,26 @@ describe('a release candidate stages through release.yml to a validated draft in
 
     const inventoryStep = assembleInventory(work, env, updaterPublicKey);
     expect(inventoryStep.status, inventoryStep.stderr).toBe(0);
+
+    const accepted = revalidateForPublication(assets, env, updaterPublicKey);
+    expect(accepted.status, accepted.stderr).toBe(0);
+    // The staged candidate is valid and carries its own key. Neither it
+    // nor the runner's environment may supply a missing policy key.
+    const unset = revalidateForPublication(assets, env, null);
+    expect(unset.status).toBe(1);
+    expect(unset.stderr).toContain('stable public key is not recorded yet');
+    const refused = revalidateForPublication(
+      assets,
+      env,
+      minisignPublicKey(
+        generateKeyPairSync('ed25519').publicKey,
+        Buffer.from('87654321'),
+      ),
+    );
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain(
+      'release-bound updater public key does not match validation authority',
+    );
     const inventory = JSON.parse(
       readFileSync(join(assets, 'station-release-inventory.json'), 'utf8'),
     );
@@ -906,7 +997,19 @@ async function promotionFixture() {
     policySha: 'c'.repeat(40),
     workflowSha: 'd'.repeat(40),
     assetsDir: staged.assets,
+    updaterPublicKey: staged.updaterPublicKey,
   });
+  // Promotion checks the reviewed key itself, not only the step before it.
+  await expect(
+    createPromotionPlan({
+      ...plan,
+      assetsDir: staged.assets,
+      updaterPublicKey: minisignPublicKey(
+        generateKeyPairSync('ed25519').publicKey,
+        Buffer.from('87654321'),
+      ),
+    }),
+  ).rejects.toThrow('does not match validation authority');
   const refs = new Map([[TAG, staged.env.RELEASE_SHA]]);
   const files = new Map<string, Map<string, Buffer>>([
     [
@@ -998,6 +1101,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
     const result = await copyCandidateToFinal({
       plan: f.plan,
       assetsDir: f.assets,
+      updaterPublicKey: f.updaterPublicKey,
       github: f.github,
       journalPath: f.journalPath,
       receiptPath: f.receiptPath,
@@ -1118,6 +1222,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: join(f.runnerTemp, 'repair-journal.json'),
         receiptPath: f.receiptPath,
@@ -1132,6 +1237,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: join(f.runnerTemp, 'missing-repair-journal.json'),
         receiptPath: f.receiptPath,
@@ -1150,6 +1256,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: f.journalPath,
         receiptPath: f.receiptPath,
@@ -1168,6 +1275,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: f.journalPath,
         receiptPath: f.receiptPath,
@@ -1189,6 +1297,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: f.journalPath,
         receiptPath: f.receiptPath,
@@ -1202,6 +1311,7 @@ describe('candidate-to-final artifact transfer through the real promotion owner'
       copyCandidateToFinal({
         plan: f.plan,
         assetsDir: f.assets,
+        updaterPublicKey: f.updaterPublicKey,
         github: f.github,
         journalPath: join(f.runnerTemp, 'retry.json'),
         receiptPath: f.receiptPath,

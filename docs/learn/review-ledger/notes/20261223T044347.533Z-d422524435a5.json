@@ -1,0 +1,11 @@
+{
+  "revision": "e9dd4cdf4a2a7fb5abb610ea22ecac1a3c2d6010",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test file joined the existing process-heavy group. The groups, worker limits and rules described here are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test file joined the existing process-heavy group. The groups, worker limits and rules described here are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test file joined the existing process-heavy group. The groups, worker limits and rules described here are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "channels": {
+    "stable": { "publicKey": null },
+    "nightly": { "publicKey": null }
+  }
+}

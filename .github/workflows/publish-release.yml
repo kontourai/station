@@ -286,7 +286,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           mkdir release-assets
           gh release download "$RELEASE_TAG" --dir release-assets --pattern '*'
-          node release-policy/scripts/release-artifacts.mjs validate --assets-dir release-assets --inventory release-assets/station-release-inventory.json --container-descriptor release-assets/station-container-release.json --updater-public-key release-assets/station-updater-public-key.txt
+          # The reviewed Stable key, not the one the release brought along: a
+          # candidate built before Stable had its own key (v0.2.0-rc.4 and
+          # earlier) carries the key Nightly signs with, and must never ship.
+          node release-policy/scripts/lib/desktop-updater-keys.mjs --print stable > "$RUNNER_TEMP/station-stable-updater.pub"
+          node release-policy/scripts/release-artifacts.mjs validate --assets-dir release-assets --inventory release-assets/station-release-inventory.json --container-descriptor release-assets/station-container-release.json --updater-public-key "$RUNNER_TEMP/station-stable-updater.pub"
           node release-policy/scripts/release-sbom-predicates.mjs --assets-dir release-assets
           test "$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync("release-assets/station-release-inventory.json")).sourceSha)' )" = "$RELEASE_SHA"
           test "$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync("release-assets/station-container-release.json")).createdAt)' )" = "$RELEASE_CREATED_AT"

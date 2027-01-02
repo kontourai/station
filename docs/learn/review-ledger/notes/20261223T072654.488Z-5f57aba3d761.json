@@ -1,0 +1,17 @@
+{
+  "revision": "febcabb074b2a5579dd4efc60ea723f9ba2a8086",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Added an expectation for the signing job's permissions. Nothing this page describes changed.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Added an expectation for the signing job's permissions. Nothing this page describes changed.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Added an expectation for the signing job's permissions. Nothing this page describes changed.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Added an expectation for the signing job's permissions. Nothing this page describes changed.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Added an expectation for the signing job's permissions. Nothing this page describes changed.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Added an expectation for the signing job's permissions. Nothing this page describes changed.","inputs":["scripts/__tests__/release-workflow.test.ts"]}
+  ]
+}

@@ -26,9 +26,9 @@ import {
   releaseVariants,
   signedHostManifestAsset,
   validateReleaseInventory,
-  verifyTauriUpdaterSignature,
 } from '../lib/release-artifacts.mjs';
 import { generateReleaseSboms } from '../lib/release-sbom-generation.mjs';
+import { verifyTauriUpdaterSignature } from '../lib/tauri-updater-signature.mjs';
 import {
   createWindowsReleaseSigningReceipt,
   windowsSigningReceiptAsset,

@@ -1,0 +1,7 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"The Nightly signing and verification scripts changed only an import path. Nightly still signs with the values this guide names.","inputs":["docs/guides/nightly.md","scripts/assemble-nightly-desktop.mjs","scripts/verify-release-cohort.mjs"]}
+  ]
+}

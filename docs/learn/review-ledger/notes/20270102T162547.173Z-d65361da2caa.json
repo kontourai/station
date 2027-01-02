@@ -1,0 +1,121 @@
+{
+  "revision": "3b68dc7fe861f8ba5f469ebf7a121fdbf9982701",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Traced preflight through every tagged producer, the protected signing job, revalidation of downloaded candidates, promotion and availability. The publication rehearsal uses disposable signatures and rejects both missing and mismatched reviewed keys. The owner retains the current Nightly signer and needs a fresh Stable key. No live environment, installer or feed was changed.","inputs":["docs/guides/native-releases.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the updated native channel selection and managed route through startup, checking, installation and cache restore. Host pinning, local checkout diagnostics, service launch and idle restart policy govern the separate host and cannot choose the app signing key. The tests exercise the real updater plugin with throwaway signatures.","inputs":["docs/guides/desktop-build.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/decisions/nightly-is-a-channel.md","note":"Compared the D6 amendment with release staging and publication checks, channel identity selection and reciprocal signature refusal. Nightly retains its signer. Private copies of the pre-split candidates cannot be excluded and need manual replacement. The one-app channel switch remains a target.","inputs":["docs/decisions/nightly-is-a-channel.md","config/desktop-updater-keys.json","scripts/lib/desktop-updater-keys.mjs","src-desktop/src/desktop_update.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked that every tagged producer depends on preflight and that a missing, malformed or shared updater key now blocks all producers before any store upload. The signing job alone receives the protected secrets. Artifact formats, mobile signing, platform identities and host release rules stay the same.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the tagged workflow contract. It requires the environment and both reviewed updater keys in unconditional blocking preflight steps. Signing stays separate from producers. These checks do not establish publication or a device installation.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the tagged workflow contract. It requires the environment and both reviewed updater keys in unconditional blocking preflight steps. Signing stays separate from producers. These checks do not establish publication or a device installation.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the tagged workflow contract. It requires the environment and both reviewed updater keys in unconditional blocking preflight steps. Signing stays separate from producers. These checks do not establish publication or a device installation.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the tagged workflow contract. It requires the environment and both reviewed updater keys in unconditional blocking preflight steps. Signing stays separate from producers. These checks do not establish publication or a device installation.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the tagged workflow contract. It requires the environment and both reviewed updater keys in unconditional blocking preflight steps. Signing stays separate from producers. These checks do not establish publication or a device installation.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the tagged workflow contract. It requires the environment and both reviewed updater keys in unconditional blocking preflight steps. Signing stays separate from producers. These checks do not establish publication or a device installation.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Compared the merged desktop startup changes with the updater registration and selected channel. The app identifier determines trust. Developer host controls, service startup, local credential migration and pinned listener changes do not authorize a different desktop updater key.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/testing.md","note":"The new macOS service fixture and the updater signing tests are tracked as process-heavy. Test routing changes leave the documented channel and release behavior unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The new macOS service fixture and the updater signing tests are tracked as process-heavy. Test routing changes leave the documented channel and release behavior unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The new macOS service fixture and the updater signing tests are tracked as process-heavy. Test routing changes leave the documented channel and release behavior unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Reviewed the native signature check and the desktop host lifecycle after merging host-selection and restart changes. The app uses only the selected channel key and the host has its own signed manifests.","inputs":["docs/guides/desktop-build.md"]}
+  ]
+}

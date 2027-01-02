@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINUX_IMAGE } from './lib/linux-nightly.mjs';
-import { verifyTauriUpdaterSignature } from './lib/release-artifacts.mjs';
+import { verifyTauriUpdaterSignature } from './lib/tauri-updater-signature.mjs';
 import {
   assembleNightlyDesktopManifest,
   assertWindowsNightlyReceipt,

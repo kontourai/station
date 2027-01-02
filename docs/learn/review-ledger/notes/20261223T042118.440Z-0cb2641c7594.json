@@ -1,0 +1,9 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the updater text here: registration, routes, logging and the signed-package check are unchanged. Updates must now be signed with the app's own channel key.","inputs":["src-desktop/src/desktop_update.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the updater text here: registration, routes, logging and the signed-package check are unchanged. Updates must now be signed with the app's own channel key.","inputs":["src-desktop/src/desktop_update.rs"]}
+  ]
+}

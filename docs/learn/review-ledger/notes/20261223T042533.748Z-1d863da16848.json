@@ -1,0 +1,7 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Checked Desktop updater keys against release.yml (one job reads the Stable key, build jobs use a job-local key), sign-desktop-updates.mjs, desktop-updater-keys.mjs and the publish-release.yml key comparison. A real tagged run is unverified.","inputs":["docs/guides/native-releases.md","scripts/release-admit-producer-assets.mjs","scripts/verify-release-cohort.mjs"]}
+  ]
+}

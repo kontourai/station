@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { assertProductVersion } from '../product-version.mjs';
+import { loadDesktopUpdaterKeys } from './desktop-updater-keys.mjs';
 import { invokedDirectly } from './module-entry.mjs';
 import { parseReleaseTag as parseSharedReleaseTag } from './release-tag.mjs';
 
@@ -166,9 +167,29 @@ export function updaterPluginConfig(updaterPublicKey, updaterEndpoint) {
   };
 }
 
+/** Read by `src-desktop/src/desktop_update.rs` (`UPDATE_CHANNELS_KEY`). */
+export const UPDATE_CHANNELS_PLUGIN_KEY = 'station-update-channels';
+const DESKTOP_UPDATER_TAGS = Object.freeze({
+  stable: STABLE_DESKTOP_UPDATER_TAG,
+  nightly: 'nightly-desktop',
+});
+
+/** Every channel's key and feed; the app uses only its selected channel's. */
+export function updateChannelsConfig(updaterKeys) {
+  return Object.fromEntries(
+    Object.entries(DESKTOP_UPDATER_TAGS).map(([channel, updaterTag]) => [
+      channel,
+      {
+        pubkey: updaterKeys[channel],
+        endpoint: `${GITHUB_RELEASE_ORIGIN}${STATION_RELEASE_DOWNLOAD_ROOT}/${updaterTag}/latest.json`,
+      },
+    ]),
+  );
+}
+
 export function createNativeReleaseConfig({
   tag,
-  updaterPublicKey,
+  updaterKeys,
   updaterEndpoint,
   channelIdentity = false,
 }) {
@@ -185,19 +206,22 @@ export function createNativeReleaseConfig({
     config.identifier = nativeIdentifierForChannel(channel);
     config.productName = nativeProductNameForChannel(channel);
   }
-  if (updaterPublicKey !== undefined) {
+  if (updaterKeys !== undefined) {
     if (updaterEndpoint === undefined)
-      fail('updater public key requires an updater endpoint');
+      fail('updater keys require an updater endpoint');
     const updaterTag = desktopUpdaterTagForReleaseTag(tag);
     assertUpdaterEndpointIdentity(updaterEndpoint, updaterTag, tag);
     const { createUpdaterArtifacts, plugins } = updaterPluginConfig(
-      updaterPublicKey,
+      updaterKeys[channel],
       updaterEndpoint,
     );
     return {
       ...config,
       bundle: { ...config.bundle, createUpdaterArtifacts },
-      plugins,
+      plugins: {
+        ...plugins,
+        [UPDATE_CHANNELS_PLUGIN_KEY]: updateChannelsConfig(updaterKeys),
+      },
     };
   }
   return config;
@@ -228,7 +252,6 @@ function assertKnownCliArguments(args) {
     '--tag',
     '--check-package-json',
     '--output',
-    '--updater-public-key-file',
     '--updater-endpoint',
   ]);
   const booleanOptions = new Set([
@@ -273,16 +296,13 @@ if (invokedDirectly(import.meta.url)) {
   if (!output) {
     if (!packageJson) fail('--output is required');
   } else {
-    const updaterPublicKeyFile = option('updater-public-key-file', args);
-    const updaterPublicKey = updaterPublicKeyFile
-      ? readFileSync(updaterPublicKeyFile, 'utf8')
-      : undefined;
+    // An updater build always takes its keys from reviewed source.
     const updaterEndpoint = option('updater-endpoint', args);
-    if (updaterEndpoint !== undefined && updaterPublicKey === undefined)
-      fail('--updater-endpoint requires --updater-public-key-file');
+    const updaterKeys =
+      updaterEndpoint === undefined ? undefined : loadDesktopUpdaterKeys();
     const config = createNativeReleaseConfig({
       tag,
-      updaterPublicKey,
+      updaterKeys,
       updaterEndpoint,
       channelIdentity: args.includes('--channel-identity'),
     });

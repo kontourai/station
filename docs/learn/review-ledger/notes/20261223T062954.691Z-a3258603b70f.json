@@ -1,0 +1,7 @@
+{
+  "revision": "c3e49289a539e5ad0cbe2b1c4af0be0c6b207a7f",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"An update signed for another version now has its own message; the refusal, the kept version and the job that signs are as described.","inputs":["docs/guides/desktop-build.md",".github/workflows/release.yml","src-desktop/src/desktop_update.rs"]}
+  ]
+}

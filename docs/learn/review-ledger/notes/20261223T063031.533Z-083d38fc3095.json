@@ -1,0 +1,33 @@
+{
+  "revision": "c3e49289a539e5ad0cbe2b1c4af0be0c6b207a7f",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The update signing job now fetches only its signer, and preflight first checks the signing environment. This page states neither, and tagged runs still fail closed without credentials.","inputs":[".github/workflows/release.yml"]}
+  ]
+}

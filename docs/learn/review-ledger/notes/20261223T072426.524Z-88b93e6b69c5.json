@@ -1,0 +1,7 @@
+{
+  "revision": "3d57964e2dec332e662d518e87f8ec9165cbafe8",
+
+  "notes": [
+    {"path":"docs/guides/native-releases.md","note":"Checked the approval list against release.yml: the signing job needs all three desktop jobs, draft assembly needs the signing job, and the Android and iOS store uploads are separate jobs in the same run.","inputs":["docs/guides/native-releases.md"]}
+  ]
+}

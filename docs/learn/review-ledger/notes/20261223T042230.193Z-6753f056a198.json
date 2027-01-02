@@ -1,0 +1,17 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Updater keys now come from reviewed source and both channels are written into a tagged build. Tag parsing, versions and store numbers described here are unchanged.","inputs":["scripts/lib/native-release-config.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Updater keys now come from reviewed source and both channels are written into a tagged build. Tag parsing, versions and store numbers described here are unchanged.","inputs":["scripts/lib/native-release-config.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Updater keys now come from reviewed source and both channels are written into a tagged build. Tag parsing, versions and store numbers described here are unchanged.","inputs":["scripts/lib/native-release-config.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Updater keys now come from reviewed source and both channels are written into a tagged build. Tag parsing, versions and store numbers described here are unchanged.","inputs":["scripts/lib/native-release-config.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Updater keys now come from reviewed source and both channels are written into a tagged build. Tag parsing, versions and store numbers described here are unchanged.","inputs":["scripts/lib/native-release-config.mjs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Updater keys now come from reviewed source and both channels are written into a tagged build. Tag parsing, versions and store numbers described here are unchanged.","inputs":["scripts/lib/native-release-config.mjs"]}
+  ]
+}

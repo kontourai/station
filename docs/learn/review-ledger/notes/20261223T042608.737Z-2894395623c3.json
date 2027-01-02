@@ -1,0 +1,7 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The desktop guide it cites changed only in which job signs update archives and how an untrusted update is refused. The lifecycle and host update decisions here do not state either.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]}
+  ]
+}

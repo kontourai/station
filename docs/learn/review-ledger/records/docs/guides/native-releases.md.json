@@ -190,7 +190,35 @@
 
     "scripts/lib/optional-plugin-packages.mjs",
 
-    "examples/registry/optional-packages.json"
+    "examples/registry/optional-packages.json",
+
+    "config/desktop-updater-keys.json",
+
+    "scripts/check-signing-environment.mjs",
+
+    "scripts/fetch-update-signer.mjs",
+
+    "scripts/lib/desktop-updater-keys.mjs",
+
+    "scripts/lib/tauri-updater-signature.mjs",
+
+    "scripts/sign-desktop-updates.mjs",
+
+    "scripts/release-availability-driver.mjs",
+
+    "scripts/verify-windows-updater.mjs",
+
+    "scripts/release-promotion.mjs",
+
+    "scripts/__tests__/native-release-config.test.ts",
+
+    "scripts/__tests__/release-admit-producer-assets.test.ts",
+
+    "scripts/__tests__/release-candidate-staging.test.ts",
+
+    "scripts/__tests__/sign-desktop-updates.test.ts",
+
+    "scripts/__tests__/windows-release-signing.test.ts"
   ],
 
   "checks": [
