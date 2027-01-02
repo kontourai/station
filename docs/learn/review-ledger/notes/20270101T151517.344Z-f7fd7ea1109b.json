@@ -1,0 +1,13 @@
+{
+  "revision": "17279271a599e4054898afbf7f4d83dfb1f5ca3f",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Verified the busy-review conflict goes through the route error sanitizer and retains its retry guidance and 409 response. Install and review tests reached the handler.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Verified the busy-review conflict goes through the route error sanitizer and retains its retry guidance and 409 response. Install and review tests reached the handler.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the busy-review conflict goes through the route error sanitizer and retains its retry guidance and 409 response. Install and review tests reached the handler.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the busy-review conflict goes through the route error sanitizer and retains its retry guidance and 409 response. Install and review tests reached the handler.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]}
+  ]
+}

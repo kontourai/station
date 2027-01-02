@@ -180,6 +180,7 @@ jobs:
       - id: allocation
         name: Check this run's reserved version and individual builds
         env:
+          SILICON_RUNNER: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail

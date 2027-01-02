@@ -345,16 +345,29 @@ export function backfillCascadeStopIntents(
           global_sequence: z.number().int(),
           session_state: z.string().nullable(),
           turn_id: z.string().nullable(),
+          may_have_children: z.number(),
         }),
       )
       .parse(
         db
           .prepare(`
-      SELECT id, thread_id, method, global_sequence, session_state, turn_id FROM orchestration_events e
+      SELECT id, thread_id, method, global_sequence, session_state, turn_id,
+        (EXISTS (SELECT 1 FROM orchestration_session_ownership o WHERE o.parent_session_id = e.thread_id)
+          OR EXISTS (SELECT 1 FROM orchestration_ownership_starts s WHERE s.parent_session_id = e.thread_id)
+          OR instr(e.thread_id, char(0)) > 0) AS may_have_children
+      FROM orchestration_events e
       WHERE ${cascadeTriggerSql('e')} ORDER BY global_sequence`)
           .all(),
       );
-    for (const row of rows)
+    for (const row of rows) {
+      // Requests also stop the session itself. Keep the original lookups for
+      // NUL or malformed text whose decoded ID may differ from SQLite's bytes.
+      if (
+        row.may_have_children === 0 &&
+        row.method !== 'session.cancellation-requested' &&
+        !row.thread_id.includes('\uFFFD')
+      )
+        continue;
       deriveCascadeStopIntents(
         db,
         {
@@ -367,6 +380,7 @@ export function backfillCascadeStopIntents(
         row.global_sequence,
         settled,
       );
+    }
   });
 }
 

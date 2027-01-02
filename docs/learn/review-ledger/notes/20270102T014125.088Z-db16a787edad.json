@@ -1,0 +1,7 @@
+{
+  "revision": "f7bea0ccb65bbb4e5d51509a0f768d4361b927f6",
+
+  "notes": [
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the reasoning disclosure against ReasoningSection and the streaming ChatMessageList caller. The row skips unchanged props. Focused tests verified live count and headline updates on phone and desktop, folding when the answer arrives, and the reader’s choice across growth and remount. No replay protocol or guide changes.","inputs":["docs/design/session-tape-replay.md","src-ui/src/components/chat/ReasoningSection.tsx"]}
+  ]
+}

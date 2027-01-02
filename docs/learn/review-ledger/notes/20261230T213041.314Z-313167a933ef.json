@@ -1,0 +1,19 @@
+{
+  "revision": "eb216aa41b241675478978c53bb7e09b831f9195",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Home coverage matrix and testing guide against the Home and Task resize loop. It now checks that a selection exists and the whole textbox stays in view, waits for fonts and attaches each viewport once with distinct desktop names. The fixtures, history profiling boundaries and Pixel 7 journey are unchanged. The captures are diagnostic images and do not establish device or timing results.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Home coverage matrix and testing guide against the Home and Task resize loop. It now checks that a selection exists and the whole textbox stays in view, waits for fonts and attaches each viewport once with distinct desktop names. The fixtures, history profiling boundaries and Pixel 7 journey are unchanged. The captures are diagnostic images and do not establish device or timing results.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the product suite entry and its parallel execution explanation against the coverage matrix, browser smoke contract, multiplayer and UX plans, and layout parity fixture. Only the description of test-owned files changes to include PNGs alongside JSON. The spec remains in the full product bucket. Smoke selection, parallel scheduling, fixture prerequisites and guest access coverage are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the product suite entry and its parallel execution explanation against the coverage matrix, browser smoke contract, multiplayer and UX plans, and layout parity fixture. Only the description of test-owned files changes to include PNGs alongside JSON. The spec remains in the full product bucket. Smoke selection, parallel scheduling, fixture prerequisites and guest access coverage are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the product suite entry and its parallel execution explanation against the coverage matrix, browser smoke contract, multiplayer and UX plans, and layout parity fixture. Only the description of test-owned files changes to include PNGs alongside JSON. The spec remains in the full product bucket. Smoke selection, parallel scheduling, fixture prerequisites and guest access coverage are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the product suite entry and its parallel execution explanation against the coverage matrix, browser smoke contract, multiplayer and UX plans, and layout parity fixture. Only the description of test-owned files changes to include PNGs alongside JSON. The spec remains in the full product bucket. Smoke selection, parallel scheduling, fixture prerequisites and guest access coverage are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked the product suite entry and its parallel execution explanation against the coverage matrix, browser smoke contract, multiplayer and UX plans, and layout parity fixture. Only the description of test-owned files changes to include PNGs alongside JSON. The spec remains in the full product bucket. Smoke selection, parallel scheduling, fixture prerequisites and guest access coverage are unchanged.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

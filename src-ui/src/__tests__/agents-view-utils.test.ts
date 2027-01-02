@@ -20,6 +20,29 @@ import {
 import { toggleIntegrationToolAutoApprove } from '../views/agent-editor/utils';
 
 describe('agents view utils', () => {
+  test('a new empty selection and clearing the last skill both send an explicit empty list', () => {
+    const empty = { ...createEmptyAgentForm(), slug: 'writer', name: 'Writer' };
+    expect(
+      JSON.parse(
+        JSON.stringify(buildAgentPayload(empty, { isCreating: true })),
+      ),
+    ).toMatchObject({ skills: [] });
+    expect(
+      buildAgentUpdatePayload(empty, { ...empty, skills: ['review'] }),
+    ).toMatchObject({ skills: [] });
+  });
+  test('changing engines never opts an unassigned agent into connection defaults', () => {
+    const saved = formFromAgent({ slug: 'writer', name: 'Writer' });
+    expect(
+      buildAgentUpdatePayload(
+        {
+          ...saved,
+          execution: { ...saved.execution, agentConnectionId: 'claude' },
+        },
+        saved,
+      ),
+    ).toMatchObject({ skills: [] });
+  });
   test('a copy preserves restrictions and starts without the source grants, credentials or project', () => {
     expect(
       cloneableAgentFields({
@@ -312,7 +335,7 @@ describe('agents view utils', () => {
         runtimeOptions: { timeout: 30 },
       },
       icon: undefined,
-      skills: undefined,
+      skills: [],
       project: null,
     });
   });

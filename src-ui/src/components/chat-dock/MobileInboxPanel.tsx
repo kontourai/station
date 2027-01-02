@@ -518,8 +518,8 @@ function MobileInboxPanelImpl({
               showMap
                 ? undefined
                 : (item) => {
-                    holdStill(item.id);
-                    writeSelected((previous) => new Set(previous).add(item.id));
+                    if (!selecting) holdStill(item.id);
+                    writeSelected(new Set([item.id]));
                   }
             }
             selectedIds={selected}

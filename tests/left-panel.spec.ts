@@ -93,6 +93,12 @@ async function open(page: Page, width: number) {
       );
     },
   );
+  // "staging" matches a title. The parallel transcript search has no hits.
+  await page.route('**/api/conversations/search?query=staging', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json([]))
+      : route.fallback(),
+  );
   // The hover card's read, when the mouse comes to rest on a chat.
   await page.route(
     /\/api\/orchestration\/sessions\/c\d\/inventory\?/,
@@ -224,8 +230,8 @@ for (const width of [1440, 390]) {
       const dock = chatDockShell(page);
       const list = chatList(page, phone);
       if (phone) await dock.getByRole('button', { name: /^Chats/ }).click();
-      // The closed dock opens with its list.
-      else await dock.getByRole('button', { name: /^Show chats/i }).click();
+      // The folded desktop panel opens with its list when its tab is pressed.
+      else await dock.getByRole('tab', { name: 'Chat', exact: true }).click();
       await expect(list).toBeVisible();
       await findOld(page, list, phone);
     });

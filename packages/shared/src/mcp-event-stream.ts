@@ -66,6 +66,7 @@ export async function observeMcpEventStream(
 ): Promise<JSONRPCResponse> {
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let pendingLine = '';
+  let pendingLineBytes = 0;
   let pendingCR = false;
   let totalBytes = 0;
   let frameBytes = 0;
@@ -132,9 +133,17 @@ export async function observeMcpEventStream(
   };
 
   const scanLines = async (text: string) => {
-    const lines = (pendingLine + text.replace(/\r\n?/gu, '\n')).split('\n');
-    pendingLine = lines.pop() ?? '';
-    if (Buffer.byteLength(pendingLine) > maxFrameBytes)
+    // Split only the new text so fragmented lines aren't rescanned on every read.
+    const lines = text.replace(/\r\n?/gu, '\n').split('\n');
+    const tail = lines.pop() ?? '';
+    if (lines.length > 0) {
+      lines[0] = pendingLine + lines[0];
+      pendingLine = '';
+      pendingLineBytes = 0;
+    }
+    pendingLine += tail;
+    pendingLineBytes += Buffer.byteLength(tail);
+    if (pendingLineBytes > maxFrameBytes)
       throw new Error('MCP event stream line exceeds the read limit');
 
     for (const line of lines) {

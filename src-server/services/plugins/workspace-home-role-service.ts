@@ -200,6 +200,7 @@ export async function clearWorkspaceHomeRole(
 interface WorkspaceHomeRoleStatusDeps {
   projectHomeDir: string;
   pluginsDir: string;
+  pluginIsAllowed?: (name: string) => boolean;
   listContributions: () => InstalledPluginWorkspacePaneContribution[];
 }
 
@@ -235,14 +236,13 @@ export function deriveWorkspaceHomeRoleStatus(
     (entry) => entry.pluginName === pluginId,
   );
   if (pluginEntries.length === 0) {
-    // Zero contributions cannot distinguish "uninstalled" from "installed
-    // but no longer declaring any pane" — both must lapse, but the reason
-    // shown to the user should be the true one. The manifest's presence is
-    // the discriminating fact.
+    if (!existsSync(join(deps.pluginsDir, pluginId, 'plugin.json')))
+      return lapsed('plugin-missing');
+    // An excluded source is absent from the catalog even with intact bytes.
     return lapsed(
-      existsSync(join(deps.pluginsDir, pluginId, 'plugin.json'))
-        ? 'pane-missing'
-        : 'plugin-missing',
+      deps.pluginIsAllowed?.(pluginId) === false
+        ? 'pane-disabled'
+        : 'pane-missing',
     );
   }
   const live = pluginEntries.find(

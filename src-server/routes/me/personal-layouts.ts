@@ -41,20 +41,17 @@ import {
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 import { resolveLayoutPaneReferences } from '../../services/layouts/layout-pane-reference.js';
-import {
-  BoardRevisionConflict,
-  PersonalBoardAuthoring,
-} from '../../services/layouts/personal-board-authoring.js';
 import { personalLayoutConforms } from '../../services/layouts/personal-layout-policy.js';
 import {
+  hasSavedDashboard,
   type OwnedLayoutStore,
-  PersonalBoardAuthoringRequired,
   PersonalBoardMoveConflict,
   PersonalLayoutConflictError,
   PersonalLayoutOrderError,
   PersonalLayoutService,
   ProjectLayoutRefusedError,
   personalLayoutOwner,
+  SavedContentConflict,
 } from '../../services/layouts/personal-layout-service.js';
 import {
   PLUGIN_PANE_APP_CONFIG_KEY,
@@ -64,11 +61,6 @@ import {
 } from '../../services/layouts/plugin-pane-app-boards.js';
 import type { InstalledPluginWorkspacePaneContribution } from '../../services/plugins/distribution-profile-service.js';
 import { WORKING_DIRECTORY_KEY } from '../projects/layout-working-directory.js';
-import {
-  personalBoardDismissSchema,
-  personalBoardProposalSchema,
-  personalBoardSaveSchema,
-} from '../schemas/schema-definitions/personal-board.js';
 import {
   errorMessage,
   getBody,
@@ -314,7 +306,7 @@ const AGENT_PROPOSES_ONLY = {
   success: false,
   code: 'agent_proposes_only',
   error:
-    'Agents cannot change your apps. Propose the change instead, and add, move or remove the app in Station.',
+    'Agents cannot change your apps. Add, move or remove the app in Station.',
 } as const;
 
 const agentsProposeOnly: MiddlewareHandler = async (c, next) => {
@@ -337,9 +329,7 @@ export function createPersonalLayoutRoutes(
   // (add, add from a plugin, reorder, update, clone, promote, remove) refuses
   // a request that may be an agent's, including Station's internal token,
   // which is never the operator here. Registered first, so nothing is read
-  // or validated for a refused caller. Board saves and dismissals under
-  // `/boards` keep their own refusals; proposing a Board stays open to
-  // agents.
+  // or validated for a refused caller.
   app.use('/layouts/*', agentsProposeOnly);
   app.use('/layouts', agentsProposeOnly);
   const service = new PersonalLayoutService(store, {
@@ -348,7 +338,6 @@ export function createPersonalLayoutRoutes(
     listAgents: deps.listAgents,
     resolveWorkspacePath: deps.resolveWorkspacePath,
   });
-  const authoring = new PersonalBoardAuthoring(store);
   const eligible = async (
     c: Context,
     layout: Pick<
@@ -415,79 +404,6 @@ export function createPersonalLayoutRoutes(
       return handle(c, owner);
     };
 
-  const boardAction = async (
-    c: Context,
-    operation: () => unknown | Promise<unknown>,
-  ) => {
-    try {
-      return c.json({ success: true, data: await operation() });
-    } catch (error) {
-      if (error instanceof BoardRevisionConflict)
-        return c.json({ success: false, error: errorMessage(error) }, 409);
-      if (error instanceof FileStorageNotFoundError) return noSuchBoard(c);
-      throw error;
-    }
-  };
-  app.get(
-    '/boards/:layoutSlug',
-    withOwner((c, owner) => {
-      const slug = addressableSlug(c);
-      return slug === undefined
-        ? noSuchBoard(c)
-        : boardAction(c, () =>
-            authoring.get(
-              owner,
-              slug,
-              c.req.query('inspect') === 'surface'
-                ? { expectedRevision: c.req.query('revision') }
-                : undefined,
-            ),
-          );
-    }),
-  );
-  app.post(
-    '/boards/:layoutSlug/proposal',
-    validate(personalBoardProposalSchema),
-    withOwner((c, owner) => {
-      const slug = addressableSlug(c);
-      return slug === undefined
-        ? noSuchBoard(c)
-        : boardAction(c, () => authoring.propose(owner, slug, getBody(c)));
-    }),
-  );
-  app.put(
-    '/boards/:layoutSlug',
-    validate(personalBoardSaveSchema),
-    withOwner((c, owner) => {
-      if (requestMayBeAnAgent(c.req.raw))
-        return c.json(
-          { success: false, error: 'Review and save this Board in Station.' },
-          403,
-        );
-      const slug = addressableSlug(c);
-      return slug === undefined
-        ? noSuchBoard(c)
-        : boardAction(c, () => authoring.save(owner, slug, getBody(c)));
-    }),
-  );
-  app.delete(
-    '/boards/:layoutSlug/proposal',
-    validate(personalBoardDismissSchema),
-    withOwner((c, owner) => {
-      if (requestMayBeAnAgent(c.req.raw))
-        return c.json(
-          { success: false, error: 'Dismiss this proposal in Station.' },
-          403,
-        );
-      const slug = addressableSlug(c);
-      return slug === undefined
-        ? noSuchBoard(c)
-        : boardAction(c, () =>
-            authoring.dismiss(owner, slug, getBody(c).revision),
-          );
-    }),
-  );
-
   app.get(
     '/layouts',
     withOwner(async (c, owner) => {
@@ -495,9 +411,14 @@ export function createPersonalLayoutRoutes(
       for (const item of service.list(owner)) {
         const record = service.get(owner, item.slug);
         if (record && (await eligible(c, record)))
-          visible.push(
-            layoutSubject(record) ? { ...item, presentation: 'tabs' } : item,
-          );
+          visible.push({
+            ...item,
+            ...(layoutSubject(record) ? { presentation: 'tabs' } : {}),
+            ...(record.config.workReview !== undefined ||
+            hasSavedDashboard(record.config)
+              ? { personalOnly: true }
+              : {}),
+          });
       }
       return c.json({ success: true, data: visible });
     }),
@@ -539,18 +460,6 @@ export function createPersonalLayoutRoutes(
     validate(personalLayoutCreateSchema),
     withOwner(async (c, owner) => {
       const body = getBody(c);
-      if (
-        body.config &&
-        ('dashboard' in body.config || 'dashboardProposal' in body.config)
-      )
-        return c.json(
-          {
-            success: false,
-            error:
-              'Use the Board editor or proposal API to author a dashboard.',
-          },
-          400,
-        );
       try {
         assertSafeLayoutPathSegment('layout slug', body.slug);
       } catch (error) {
@@ -877,7 +786,10 @@ export function createPersonalLayoutRoutes(
       });
       return c.json({ success: true, data: readView(created) }, 201);
     } catch (error) {
-      if (error instanceof PersonalLayoutConflictError)
+      if (
+        error instanceof PersonalLayoutConflictError ||
+        error instanceof SavedContentConflict
+      )
         return c.json({ success: false, error: errorMessage(error) }, 409);
       throw error;
     }
@@ -975,21 +887,6 @@ export function createPersonalLayoutRoutes(
       // rather than spread into the record by `service.update`.
       const { paneReferences: _paneReferences, ...patch } = getBody(c);
       const saved = service.get(owner, layoutSlug);
-      if (
-        patch.config &&
-        (saved?.config.dashboard ||
-          saved?.config.dashboardProposal ||
-          'dashboard' in patch.config ||
-          'dashboardProposal' in patch.config)
-      )
-        return c.json(
-          {
-            success: false,
-            error:
-              'Use the Board editor or proposal API to author a dashboard.',
-          },
-          400,
-        );
       if (saved && !(await eligible(c, { ...saved, ...patch })))
         return c.json(
           {
@@ -1002,7 +899,7 @@ export function createPersonalLayoutRoutes(
       try {
         updated = await service.update(owner, layoutSlug, patch);
       } catch (error) {
-        if (error instanceof PersonalBoardAuthoringRequired)
+        if (error instanceof SavedContentConflict)
           return c.json({ success: false, error: errorMessage(error) }, 400);
         throw error;
       }
@@ -1033,17 +930,6 @@ export function createPersonalLayoutRoutes(
           { success: false, error: 'Project mutation is forbidden' },
           403,
         );
-      if (
-        service.get(owner, layoutSlug)?.config.dashboardProposal !== undefined
-      )
-        return c.json(
-          {
-            success: false,
-            error:
-              'Apply or dismiss the Board proposal before moving it to a Project.',
-          },
-          409,
-        );
       try {
         assertSafeLayoutPathSegment('project slug', projectSlug);
       } catch (error) {
@@ -1062,16 +948,10 @@ export function createPersonalLayoutRoutes(
         // verbatim — same status, same message, same diagnostics the project
         // route would have answered — because it IS that route's refusal,
         // produced by the function both call (#2062 review BLOCKING-2).
-        if (error instanceof PersonalLayoutConflictError)
-          return c.json(
-            {
-              success: false,
-              error:
-                'Apply or dismiss the Board proposal before moving it to a Project.',
-            },
-            409,
-          );
-        if (error instanceof PersonalBoardMoveConflict)
+        if (
+          error instanceof SavedContentConflict ||
+          error instanceof PersonalBoardMoveConflict
+        )
           return c.json({ success: false, error: errorMessage(error) }, 409);
         if (error instanceof ProjectLayoutRefusedError) {
           return c.json(error.body, 400);

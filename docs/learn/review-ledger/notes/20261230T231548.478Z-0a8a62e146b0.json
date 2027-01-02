@@ -1,0 +1,35 @@
+{
+  "revision": "2c1ab845993fe01e0db265949c6379007432940b",
+
+  "notes": [
+    {"path":"README.md","note":"Checked Docker and Compose entry points. The added Layout recovery step changes neither image preparation nor authenticated ingress.","inputs":["README.md","docs/guides/deployment.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Startup inventories Layouts after schema admission. The new files remain in the Station home. The Compose mounts, proxy endpoints and operator authentication advice still apply.","inputs":["deploy/public-ingress/README.md","src-server/domain/migration.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Checked receiver provisioning and retention against the new local Layout inventory. No telemetry payload, receiver store or public route changes.","inputs":["deployment/telemetry/README.md","docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Rechecked persistence and reverse-proxy references. Personal Layout recovery runs within the existing home. The guide retains separate public ingress and operator responsibilities.","inputs":["docs/architecture/abstraction-review.md","docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the existing storage and Apps library owners. The inspector reuses the personal Layout query and the adapter uses the existing mutation lock. No surface registration or new route.","inputs":["docs/architecture/module-map.md","src-server/domain/file-storage-adapter.ts","src-ui/src/views/apps/AppDetailsDialog.tsx","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The changed adapter operations apply to principal Layout records. Knowledge registration reads and their observation limits are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the asynchronous Layout path lock and JSON publisher. Recovery snapshots use the existing publish primitive and deletion takes the same per-record lock. The archive still owns the layouts tree.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked project-owned deletion and the Project revision writer. Both still route through ProjectFileTransactions. Inventory counts Project records without staging their content.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked deployment authorization guidance. Recovery does not add an inbound route or change Automation access or execution policy.","inputs":["docs/design/automations.md","docs/guides/deployment.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Verified that Your apps retains its preview, phone drawer and expanded-sidebar entry. The new read-only action in Details leaves ownership, Project subjects and promotion distinct.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced startup after schema admission, private staging and resume, the bounded owner and address checks, and removal on mutation. The receipt covers one inventory only. Checked the temporary-home test cases by inspection. No real home, live upgrade or platform qualification.","inputs":["docs/guides/deployment.md","src-server/domain/migration.ts","src-server/domain/migrations/personal-board-recovery.ts","src-server/domain/__tests__/personal-board-recovery.test.ts","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the deployment and restore handoff. Layout snapshots use the same local home and introduce no hosted persistence contract.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked personal reads, writes, promotion and deletion against the adapter. An update or deletion retires the staged copy under the record lock. The existing route permissions, request fields and response shapes still apply.","inputs":["docs/reference/api.md","src-server/domain/file-storage-adapter.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"The new inspection journey is separate from the earlier authoring screenshots. The recorded revision and historical device limits remain accurate.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced Details through the Apps library preview to the signed-in Layout read, separate saved and draft text, access loss and identity checks. Reviewed mounted and managed browser test coverage by source. No claim of physical-device verification.","inputs":["docs/user/personal-boards.md","src-ui/src/views/apps/AppDetailsDialog.tsx","src-ui/src/views/apps/AppsLibrary.tsx","src-ui/src/views/apps/__tests__/AppsLibrary.test.tsx","tests/personal-board-authoring.spec.ts"]}
+  ]
+}

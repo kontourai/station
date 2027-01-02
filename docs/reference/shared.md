@@ -18,6 +18,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/parsers`
 - `@kontourai/station-shared/delegation-files` — coded file-delivery refusals and batch name/size/data checks for CLI preflight and server materialization; validation supplies no staging or execution authority
 - `@kontourai/station-shared/build`
+- `@kontourai/station-shared/agent-plugin-review` — Node-only `inspectPluginReview(directory, binding?)` reads an [Agent Plugin review](agent-plugins.md#no-code-reviews), checks its Skill files and returns the package identity, choices and changes without reading a Station. `portableReviewSkill(text)` rebuilds selected Markdown with just name, description, license and compatibility in frontmatter. Review the remaining free text before sharing.
 - `@kontourai/station-shared/http-upload` — Node HTTP receive deadlines shared by the API and serialized CLI listener; takes the media route policy as an argument and preserves socket keep-alive timeouts; `configureHttpKeepAlive` holds an idle connection for 65 seconds instead of Node's 5, so a polling client reuses it rather than opening a new one, and a reverse proxy with a 60-second idle limit closes its upstream connection before Node does; also owns the typed `UploadBodyLimitError` used by streamed body budgets and routes
 - `@kontourai/station-shared/ui-document-policy` — the content-hashed build-asset pattern and the document Content-Security-Policy; the serialized CLI UI listener applies both (with its per-request script nonce), and the web build injects them into the service worker so offline caching and the offline shell follow the same rules
 - `@kontourai/station-shared/page-reload` — decides about every reload for a missing file that nobody pressed: only when the page itself can be fetched and the caller doesn't hold it back (the app does once somebody has used the page); three in a run, then one when ten minutes are over or the network or the person is back. Self-contained: the app imports it, and the CLI sends it to the page for the watch over the entry script.
@@ -57,6 +58,17 @@ The browser-safe `@kontourai/station-shared/html-reply-document` subpath builds
 the restrictive page document and page-only proxy bootstrap used by the
 [HTML reply sandbox](../decisions/html-replies.md). It also validates bounded page references for event-window projection. It
 carries no MCP tool or session bridge and does not publish or store pages.
+
+## Inspect a manifest-only review
+
+The [regular-file reader](../../packages/shared/src/regular-file.ts) exposes
+`readBoundedRegularBytesSync(path, maxBytes)` from
+`@kontourai/station-shared/regular-file`. It returns a Buffer or null.
+After checking that a package contains only its manifest, the review
+inspector uses the exact bytes it parsed for `manifestOnlyPluginDigest(bytes)`
+from `@kontourai/station-shared/plugin-tree-digest`. The digest identifies
+the reviewed content. Inclusion in a distribution gives no permission to
+install it, invoke an Agent or read work.
 
 ## Sample workspace
 

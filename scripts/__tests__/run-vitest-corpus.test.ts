@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,18 +13,26 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
+import { parseGroupManifest } from '../lib/qualification-failure-manifest.mjs';
 import {
+  buildIsolatedRetryCommand,
   buildVitestCommand,
   buildWindowsSerializedCommand,
   coverageSliceArguments,
   descriptorFiles,
   emitResult,
+  flakeClassificationReport,
+  flakyRetryCandidates,
+  MAX_FLAKY_RETRY_FILES,
   ORDINARY_SHARD_COUNT,
   ORDINARY_SHARD_DESCRIPTORS,
   parseVitestCorpusArguments,
   partitionShardFiles,
   quarantineExclusionReport,
+  RETRY_FLAKY_FILES_ENV,
+  reportFlakyFiles,
   reportQuarantineExclusions,
+  resolveRetryFlakyFiles,
   runVitestCorpus,
   runVitestGroup,
   runWindowsSerializedCorpus,
@@ -256,13 +265,20 @@ const delay = () => new Promise((resolve, reject) => {
 ${phase === 'collection' ? 'await delay();' : ''}
 let closeObservation = () => {};
 const observe = (observedMarker) => new Promise(resolve => {
+  let done = false;
   const finish = () => {
-    if (!existsSync(observedMarker)) return;
+    if (done || !existsSync(observedMarker)) return;
+    done = true;
+    clearInterval(poll);
     observer.close();
     resolve();
   };
   const observer = watch(dirname(observedMarker), finish);
-  closeObservation = () => observer.close();
+  const poll = setInterval(finish, 25);
+  closeObservation = () => {
+    clearInterval(poll);
+    observer.close();
+  };
   finish();
 });
 ${phase === 'afterEach' ? 'afterEach(() => observe(marker));' : ''}
@@ -1655,5 +1671,452 @@ describe('coverage slices', () => {
         onResult: () => {},
       }),
     ).rejects.toThrow(/timeoutScale/);
+  });
+});
+
+describe('bounded single-retry flake classification', () => {
+  const repo = resolve(import.meta.dirname, '../..');
+
+  function makeVitestFixture(files: Record<string, string>) {
+    const root = makeTempDir('corpus-flake-retry-');
+    mkdirSync(resolve(root, 'scripts'), { recursive: true });
+    symlinkSync(
+      resolve(repo, 'node_modules'),
+      resolve(root, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    copyFileSync(
+      resolve(repo, 'scripts/vitest-failure-reporter.mjs'),
+      resolve(root, 'scripts/vitest-failure-reporter.mjs'),
+    );
+    writeFileSync(resolve(root, 'package.json'), '{"type":"module"}\n');
+    writeFileSync(
+      resolve(root, 'vitest.config.mjs'),
+      "export default { test: { include: ['**/*.test.mjs'], exclude: ['node_modules/**'] } };\n",
+    );
+    for (const [name, source] of Object.entries(files))
+      writeFileSync(resolve(root, name), source);
+    return root;
+  }
+
+  it('resolves qualification-mode default, explicit CLI flag, and env overrides fail-closed', () => {
+    expect(MAX_FLAKY_RETRY_FILES).toBe(5);
+    expect(resolveRetryFlakyFiles({}, {})).toBe(false);
+    expect(
+      resolveRetryFlakyFiles({}, { manifestDirectory: '/tmp/manifest' }),
+    ).toBe(true);
+    expect(
+      resolveRetryFlakyFiles(
+        { [RETRY_FLAKY_FILES_ENV]: '0' },
+        { manifestDirectory: '/tmp/manifest' },
+      ),
+    ).toBe(false);
+    expect(
+      resolveRetryFlakyFiles({ [RETRY_FLAKY_FILES_ENV]: 'true' }, {}),
+    ).toBe(true);
+    expect(() =>
+      resolveRetryFlakyFiles({ [RETRY_FLAKY_FILES_ENV]: 'sometimes' }, {}),
+    ).toThrow(/invalid STATION_VITEST_RETRY_FLAKY_FILES/);
+    expect(
+      parseVitestCorpusArguments([
+        '--group=process-heavy',
+        '--retry-flaky-files',
+      ]),
+    ).toEqual({ groupName: 'process-heavy', retryFlakyFiles: true });
+    expect(parseVitestCorpusArguments(['--retry-flaky-files'])).toEqual({
+      retryFlakyFiles: true,
+    });
+    expect(() =>
+      parseVitestCorpusArguments([
+        '--retry-flaky-files',
+        '--retry-flaky-files',
+      ]),
+    ).toThrow(/may be supplied once/);
+  });
+
+  it('builds single-worker isolated retry commands and rejects unsafe paths', () => {
+    const command = buildIsolatedRetryCommand('src-ui/a.test.ts', {
+      root: '/repo',
+      failureReportJson: '/tmp/vitest.json',
+      failureReport: '/tmp/failures.json',
+      env: { GITHUB_ACTIONS: 'true' },
+    });
+    expect(command).toEqual(
+      expect.arrayContaining([
+        '--maxWorkers=1',
+        '--no-file-parallelism',
+        '--reporter=default',
+        '--reporter=github-actions',
+        '--reporter=json',
+        '--outputFile.json=/tmp/vitest.json',
+        'src-ui/a.test.ts',
+      ]),
+    );
+    expect(command.some((arg) => arg.startsWith('--shard='))).toBe(false);
+    for (const bad of [
+      '',
+      '../escape.test.ts',
+      '/abs/a.test.ts',
+      'a//b.test.ts',
+    ])
+      expect(() => buildIsolatedRetryCommand(bad), bad).toThrow(
+        /safe relative test path/,
+      );
+  });
+
+  it('gates retry eligibility fail-closed on bounds, runner errors, unhandled errors, coverage, and count mismatches', () => {
+    const baseResult = {
+      passed: false,
+      cancelled: false,
+      error: null,
+      status: 1,
+      signal: null,
+    };
+    const makeEntry = (
+      files: string[],
+      overrides: Record<string, unknown> = {},
+    ) => ({
+      group: 'ordinary-1-of-8',
+      exitStatus: 1,
+      signal: null,
+      failedTests: files.map((file) => ({ file, titlePath: ['case'] })),
+      failedFiles: [],
+      runnerErrors: [],
+      counts: {
+        reporterFailedTests: files.length,
+        reporterFailedFiles: files.length,
+        unhandledErrors: 0,
+      },
+      explained: true,
+      ...overrides,
+    });
+
+    expect(
+      flakyRetryCandidates(baseResult, makeEntry(['b.test.ts', 'a.test.ts'])),
+    ).toEqual({
+      eligible: true,
+      files: ['a.test.ts', 'b.test.ts'],
+      skippedReason: null,
+    });
+    expect(
+      flakyRetryCandidates(
+        baseResult,
+        makeEntry([
+          '1.test.ts',
+          '2.test.ts',
+          '3.test.ts',
+          '4.test.ts',
+          '5.test.ts',
+          '6.test.ts',
+        ]),
+      ),
+    ).toMatchObject({
+      eligible: false,
+      skippedReason: '6 failing files exceed retry bound of 5',
+    });
+    expect(
+      flakyRetryCandidates(baseResult, makeEntry(['a.test.ts']), {
+        coverageDirectory: '/tmp/cov',
+      }),
+    ).toMatchObject({
+      eligible: false,
+      skippedReason: expect.stringContaining('coverage'),
+    });
+    expect(
+      flakyRetryCandidates(
+        { ...baseResult, cancelled: true },
+        makeEntry(['a.test.ts']),
+      ),
+    ).toMatchObject({ eligible: false });
+    expect(
+      flakyRetryCandidates(
+        baseResult,
+        makeEntry(['a.test.ts'], {
+          runnerErrors: [{ kind: 'process-tree-alive', message: 'leaked' }],
+        }),
+      ),
+    ).toMatchObject({ eligible: false });
+    expect(
+      flakyRetryCandidates(
+        baseResult,
+        makeEntry(['a.test.ts'], {
+          counts: {
+            reporterFailedTests: 1,
+            reporterFailedFiles: 1,
+            unhandledErrors: 1,
+          },
+        }),
+      ),
+    ).toMatchObject({ eligible: false });
+    expect(
+      flakyRetryCandidates(
+        baseResult,
+        makeEntry(['a.test.ts'], {
+          counts: {
+            reporterFailedTests: 1,
+            reporterFailedFiles: 2,
+            unhandledErrors: 0,
+          },
+        }),
+      ),
+    ).toMatchObject({ eligible: false });
+  });
+
+  it('formats and emits explicit flake annotations, structured logs, step summary, and diagnostic JSON', () => {
+    const flakyFiles = [
+      {
+        file: 'src-ui/odd%name.test.ts',
+        group: 'ordinary-1-of-8',
+        classification: 'flake',
+        initialFailedTests: [['suite', 'transient timeout']],
+        initialFailedFileReasons: [],
+      },
+    ];
+    const report = flakeClassificationReport('ordinary-1-of-8', flakyFiles);
+    expect(report.annotations).toEqual([
+      '::warning title=Flaky test passed on isolated retry::src-ui/odd%25name.test.ts failed in ordinary-1-of-8 (suite > transient timeout) and passed on isolated retry — classified as flake.',
+    ]);
+    expect(report.lines).toEqual([
+      '[vitest-corpus] ordinary-1-of-8: FLAKE src-ui/odd%name.test.ts (failed in corpus, passed on isolated retry)',
+      expect.stringContaining('"classification":"flake"'),
+    ]);
+    const written: string[] = [];
+    const appended: Array<[string, string]> = [];
+    reportFlakyFiles(report, {
+      env: { GITHUB_STEP_SUMMARY: '/summary.md' },
+      write: (text) => written.push(text),
+      append: (path, text) => appended.push([path, text]),
+    });
+    expect(written.join('')).toContain(
+      '::warning title=Flaky test passed on isolated retry::',
+    );
+    expect(appended).toEqual([
+      [
+        '/summary.md',
+        expect.stringContaining('Flaky tests classified on isolated retry'),
+      ],
+    ]);
+
+    const diagnosticDirectory = makeTempDir('corpus-flake-diag-');
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    try {
+      emitResult(
+        {
+          name: 'ordinary-1-of-8',
+          passed: true,
+          status: 0,
+          outputBytes: 10,
+          stdout: '',
+          flakyFiles,
+        },
+        { diagnosticDirectory },
+      );
+      expect(stdout.mock.calls.flat().join('')).toContain(
+        '1 flaky file(s) passed on isolated retry: src-ui/odd%name.test.ts',
+      );
+      expect(
+        JSON.parse(
+          readFileSync(
+            resolve(diagnosticDirectory, 'flakes-ordinary-1-of-8.json'),
+            'utf8',
+          ),
+        ),
+      ).toEqual({
+        schemaVersion: 1,
+        group: 'ordinary-1-of-8',
+        passed: true,
+        flakyFiles,
+      });
+    } finally {
+      stdout.mockRestore();
+    }
+  });
+
+  it('classifies a transient single-file flake as PASS on isolated retry with explicit warning and valid passing manifest', async () => {
+    const root = makeVitestFixture({
+      'flaky.test.mjs': `import { existsSync, writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+const marker = 'flaky-once.marker';
+describe('flaky suite', () => {
+  it('fails once then passes in isolation', () => {
+    if (!existsSync(marker)) {
+      writeFileSync(marker, 'attempted');
+      expect('first-run').toBe('clean');
+    }
+    expect(process.env.STATION_VITEST_CORPUS_GROUP).toBe('process-heavy');
+    expect(1).toBe(1);
+  });
+});
+`,
+      'stable.test.mjs': `import { expect, it } from 'vitest';
+it('stays green', () => { expect(true).toBe(true); });
+`,
+    });
+    const manifestDirectory = resolve(root, 'manifest');
+    const reports: Array<{
+      annotations: string[];
+      summary: string[];
+      lines: string[];
+    }> = [];
+    const result = await runVitestGroup(
+      { name: 'process-heavy', maxWorkers: 1 },
+      ['flaky.test.mjs', 'stable.test.mjs'],
+      {
+        root,
+        manifestDirectory,
+        retryFlakyFiles: true,
+        reportFlakes: (report) => reports.push(report),
+      },
+    );
+    expect(result.passed).toBe(true);
+    expect(result.status).toBe(0);
+    expect(result.flakyFiles).toEqual([
+      {
+        file: 'flaky.test.mjs',
+        group: 'process-heavy',
+        classification: 'flake',
+        initialFailedTests: [
+          ['flaky suite', 'fails once then passes in isolation'],
+        ],
+        initialFailedFileReasons: [],
+      },
+    ]);
+    expect(reports).toHaveLength(1);
+    expect(reports[0].annotations[0]).toContain(
+      '::warning title=Flaky test passed on isolated retry::',
+    );
+    expect(reports[0].annotations[0]).toContain('flaky.test.mjs');
+    const manifest = parseGroupManifest(
+      readFileSync(resolve(manifestDirectory, 'process-heavy.json'), 'utf8'),
+    );
+    expect(manifest).toMatchObject({
+      group: 'process-heavy',
+      exitStatus: 0,
+      failedTests: [],
+      failedFiles: [],
+      runnerErrors: [],
+      explained: true,
+    });
+  }, 60_000);
+
+  it('keeps deterministic failures red and records only persistent failures alongside any classified flake', async () => {
+    const root = makeVitestFixture({
+      'flaky.test.mjs': `import { existsSync, writeFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+it('passes on second attempt', () => {
+  if (!existsSync('flaky-mixed.marker')) {
+    writeFileSync('flaky-mixed.marker', '1');
+    expect(1).toBe(2);
+  }
+  expect(1).toBe(1);
+});
+`,
+      'broken.test.mjs': `import { expect, it } from 'vitest';
+it('always fails deterministically', () => { expect('actual').toBe('expected'); });
+`,
+    });
+    const manifestDirectory = resolve(root, 'manifest');
+    const reports: Array<{ annotations: string[] }> = [];
+    const result = await runVitestGroup(
+      { name: 'process-heavy', maxWorkers: 1 },
+      ['flaky.test.mjs', 'broken.test.mjs'],
+      {
+        root,
+        manifestDirectory,
+        retryFlakyFiles: true,
+        reportFlakes: (report) => reports.push(report),
+      },
+    );
+    expect(result.passed).toBe(false);
+    expect(result.status).toBe(1);
+    expect(result.flakyFiles).toHaveLength(1);
+    expect(result.flakyFiles?.[0].file).toBe('flaky.test.mjs');
+    expect(reports).toHaveLength(1);
+    const manifest = parseGroupManifest(
+      readFileSync(resolve(manifestDirectory, 'process-heavy.json'), 'utf8'),
+    );
+    expect(manifest).toMatchObject({
+      group: 'process-heavy',
+      exitStatus: 1,
+      failedTests: [
+        {
+          file: 'broken.test.mjs',
+          titlePath: ['always fails deterministically'],
+        },
+      ],
+      failedFiles: [],
+      runnerErrors: [],
+      explained: true,
+    });
+  }, 60_000);
+
+  it('skips retries when failing files exceed maxFlakyRetryFiles', async () => {
+    const files: Record<string, string> = {};
+    for (let index = 1; index <= 3; index += 1) {
+      files[`fail-${index}.test.mjs`] =
+        `import { existsSync, writeFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+it('fails once', () => {
+  const marker = 'marker-${index}';
+  if (!existsSync(marker)) {
+    writeFileSync(marker, '1');
+    expect(1).toBe(2);
+  }
+});
+`;
+    }
+    const root = makeVitestFixture(files);
+    const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    try {
+      const result = await runVitestGroup(
+        { name: 'process-heavy', maxWorkers: 1 },
+        Object.keys(files),
+        {
+          root,
+          retryFlakyFiles: true,
+          maxFlakyRetryFiles: 2,
+          reportFlakes: () => {
+            throw new Error('must not classify flakes when bound is exceeded');
+          },
+        },
+      );
+      expect(result.passed).toBe(false);
+      expect(result.status).toBe(1);
+      expect(stdout.mock.calls.flat().join('')).toContain(
+        'skipping flake retry (3 failing files exceed retry bound of 2)',
+      );
+    } finally {
+      stdout.mockRestore();
+    }
+  }, 60_000);
+
+  it('validates maxFlakyRetryFiles and threads retry options only when enabled', async () => {
+    await expect(
+      runVitestCorpus({
+        groups: GROUPS,
+        platform: 'linux',
+        maxFlakyRetryFiles: 0,
+        onResult: () => {},
+      }),
+    ).rejects.toThrow(/maxFlakyRetryFiles/);
+
+    const seen: Array<Record<string, unknown>> = [];
+    const result = await runVitestCorpus({
+      groups: GROUPS,
+      platform: 'linux',
+      groupName: 'shared-output',
+      retryFlakyFiles: true,
+      maxFlakyRetryFiles: 3,
+      onResult: () => {},
+      runGroup: async (group, _files, options) => {
+        seen.push(options);
+        return { name: group.name, passed: true, status: 0 };
+      },
+    });
+    expect(result.passed).toBe(true);
+    expect(seen[0]).toMatchObject({
+      retryFlakyFiles: true,
+      maxFlakyRetryFiles: 3,
+    });
   });
 });

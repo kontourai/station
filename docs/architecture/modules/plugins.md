@@ -154,7 +154,11 @@ or bundled module asset tree and immutable compiled validators are shared across
 Skill, MCP-document, MCP-entry, and unsupported-transport failures remain isolated at
 their specified boundary. Every recognized package root is excluded from legacy
 recursive Skill discovery, even when the package fails fatally or none of its portable
-Skills validate. Unreadable Skill enumeration is isolated to that component. Recognized
+Skills validate. A package declaring a Station `review` also stays out of
+canonical Agent Skill discovery. The loader retains the declaration's presence
+even if validation disables the extension, so an unsupported version cannot
+expose the bundled Skills to Agents. Unreadable Skill enumeration is isolated
+to that component. Recognized
 packages never enter the legacy `prompts` or copied-`integrations` contribution paths,
 and the shared hidden-content manifest scan runs before format dispatch. Stdio path and
 environment projection owns containment, default cwd, single-pass placeholders, and

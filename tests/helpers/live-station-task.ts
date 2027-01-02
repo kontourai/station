@@ -870,6 +870,7 @@ export async function pairBrowserDevice(
   live: Pick<LiveStation, 'api' | 'ui'>,
   operatorCredential: string,
   deviceName: string,
+  grantedScope?: string,
 ) {
   const access = await fetch(
     `${live.api}/.well-known/station/v1/pairing/access-request`,
@@ -899,7 +900,7 @@ export async function pairBrowserDevice(
         ...e2eOperatorAuthorizationHeaders(operatorCredential),
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ matchNumber }),
+      body: JSON.stringify({ matchNumber, scope: grantedScope }),
     },
   );
   if (!confirmed.ok)

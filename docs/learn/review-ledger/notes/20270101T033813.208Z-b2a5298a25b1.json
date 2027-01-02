@@ -1,0 +1,21 @@
+{
+  "revision": "e17e95f79f6e0fc3567e3b9c40b22d2fd6282d21",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]},
+
+    {"path":"docs/reference/product-laws.md","note":"Verified win32 default concurrency cap (<=2) in scripts/product-law-gate.mjs: manifest bounds, structured verdict checks, solo fail-closed fallback, and exit codes (80/2/1) remain unchanged; prose remains accurate.","inputs":["scripts/product-law-gate.mjs"]}
+  ]
+}

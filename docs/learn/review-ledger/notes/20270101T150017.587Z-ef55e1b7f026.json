@@ -1,0 +1,73 @@
+{
+  "revision": "4090d27fb46cb4964200f70e0c213635e465e68f",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the preview PUT against the cited HTTP and access paths and operator sign-in and step-up captures. It announces only the feature-previews query key after the request. Admission, refusal handling, route responses, distribution selection and device consent screens are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]}
+  ]
+}

@@ -12,17 +12,17 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  type SessionReadAuthority,
-  sessionReadAuthorityFromRequest,
-} from '@kontourai/station-contracts/tenancy';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
+import type { AgentActivitySessionReaderDeps } from '../agent-activity-session-reader.js';
 
 // Passthrough spy: what the composition hands the phone card's reader.
-const reader = vi.hoisted(() => ({ deps: [] as unknown[] }));
+const reader = vi.hoisted(() => ({
+  deps: [] as AgentActivitySessionReaderDeps[],
+}));
 vi.mock('../agent-activity-session-reader.js', async (importOriginal) => {
   const original =
     await importOriginal<
@@ -186,12 +186,7 @@ test('a queued inbox follow-up holds the finished alert and the card Done until 
 
   // The phone card's reader reads the same episodes: held, and released.
   expect(reader.deps).toHaveLength(1);
-  const cardDeps = reader.deps[0] as {
-    finishedAlertHeld?: (threadId: string) => boolean;
-    finishedAlertRelease?: (
-      threadId: string,
-    ) => { key: string; at: number } | undefined;
-  };
+  const cardDeps = reader.deps[0];
   expect(cardDeps.finishedAlertHeld?.('thread-held')).toBe(true);
   expect(cardDeps.finishedAlertHeld?.('thread-free')).toBe(false);
   expect(cardDeps.finishedAlertRelease?.('thread-free')).toBeDefined();
@@ -242,19 +237,13 @@ test('the card reads the snoozes the chat list writes, and hears when one is mad
     workState,
   });
   shutdowns.push(() => services.notificationService.shutdown());
-  const { isSnoozed } = reader.deps[0] as {
-    isSnoozed(
-      authority: SessionReadAuthority,
-      sessionId: string,
-      since: string | undefined,
-    ): boolean;
-  };
+  const { snoozesForRead } = reader.deps[0];
   const operator = sessionReadAuthorityFromRequest(
     'human:local:operator',
     undefined,
     undefined,
   );
-  expect(isSnoozed(operator, 'thread', undefined)).toBe(false);
+  expect(snoozesForRead!(operator)('thread', undefined)).toBe(false);
   const flushesBefore = publisher.flushes;
   expect(
     workState.setSnooze(
@@ -265,10 +254,16 @@ test('the card reads the snoozes the chat list writes, and hears when one is mad
     ),
   ).toBe(true);
   expect(publisher.flushes).toBe(flushesBefore + 1);
-  expect(isSnoozed(operator, 'thread', undefined)).toBe(true);
-  expect(
-    isSnoozed(operator, 'thread', new Date(Date.now() + 1000).toISOString()),
-  ).toBe(false);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const reads = vi.spyOn(workState, 'readSnoozes');
+  const isSnoozed = snoozesForRead!(operator);
+  expect(isSnoozed('thread', undefined)).toBe(true);
+  expect(isSnoozed('thread', new Date(Date.now() + 1000).toISOString())).toBe(
+    false,
+  );
+  vi.setSystemTime(Date.now() + 60_000);
+  expect(isSnoozed('thread', undefined)).toBe(false);
+  expect(reads).toHaveBeenCalledTimes(1);
 });
 
 test('a restart that finds a finish already written hands its record to the coordinator wake the runtime passes in', async () => {

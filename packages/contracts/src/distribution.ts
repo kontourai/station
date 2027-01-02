@@ -16,6 +16,12 @@ export const LAYOUT_CATALOG_ITEM_ID_PATTERN =
 export interface DistributionProfile {
   /** Declarative preferences only; execution and Home-role consent remain separate. */
   requiredSlots?: RequiredSlotAssignments;
+  /** Optional order-only offer. Never installs, binds, or grants a plugin. */
+  review?: {
+    source: 'bundled' | 'local';
+    name: string;
+    packageDigest: string;
+  };
   /** Stable, path-safe identifier. `standard` and `minimal` are reserved. */
   id: string;
   registrySources: DistributionRegistrySource[];
@@ -103,6 +109,12 @@ export interface ResolvedCatalogLayout {
 export const STANDARD_DISTRIBUTION_PROFILE: Readonly<DistributionProfile> =
   Object.freeze<DistributionProfile>({
     id: 'standard',
+    review: Object.freeze({
+      source: 'bundled',
+      name: 'unblock',
+      packageDigest:
+        'sha256:3cca9725d09f99c7a1045845027e2797f280a77b029675047ce5bd5d88e73e99',
+    }),
     registrySources: [
       { id: 'builtin', kind: 'builtin' },
       { id: 'installed-plugins', kind: 'local', source: 'plugins' },

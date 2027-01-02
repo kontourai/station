@@ -19,7 +19,7 @@ import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture'
 
 const DEFAULT_PROJECT = {
   id: 'p-default',
-  slug: 'station',
+  slug: 'default',
   name: 'Default',
   description: 'Default project',
   hasWorkingDirectory: false,
@@ -32,6 +32,10 @@ const DEFAULT_AGENT = {
   name: 'Station',
   description: 'Default agent with full access to manage Station',
   source: 'local',
+  engineId: 'station',
+  engineDisplayName: 'Station',
+  engineDefault: true,
+  available: true,
   model: 'llama3.2',
 };
 
@@ -143,6 +147,19 @@ async function seedDefaultAgentRoutes(
   );
 
   await Promise.all([
+    // Keep a live boot response from preselecting another engine before the
+    // fixture's Agent and provider reads settle.
+    page.route('**/api/boot', (route) =>
+      route.fulfill(
+        json({
+          version: 1,
+          sections: {
+            projects: { data: { success: true, data: [DEFAULT_PROJECT] } },
+            agents: { data: { success: true, data: [DEFAULT_AGENT] } },
+          },
+        }),
+      ),
+    ),
     page.route('**/api/system/status', (route) =>
       route.fulfill(
         json({
@@ -421,12 +438,14 @@ async function seedDefaultAgentRoutes(
       }
 
       const conversationId = request.conversationId ?? 'conv-default-1';
+      const title = executionRequests[0]?.message;
+      if (!title) throw new Error('Missing opening message');
       state.conversations = [
         {
           id: conversationId,
           resourceId: 'default',
           userId: 'casey',
-          title: 'Station Chat',
+          title,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:10Z',
         },
@@ -724,7 +743,7 @@ test.describe('Default agent workflow', () => {
       page
         .getByRole('complementary', { name: 'Chats' })
         .locator('.inbox-row')
-        .filter({ hasText: 'Station Chat' }),
+        .getByRole('button', { name: /^open the chat Station / }),
     ).toHaveCount(1);
   });
 
@@ -932,7 +951,7 @@ test.describe('Default agent workflow', () => {
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
   });
 
-  test('surfaces provider errors ephemerally instead of silently no-oping', async ({
+  test('keeps a refused follow-up visible with its failure and recovery actions', async ({
     page,
   }) => {
     const { executionRequests } = await seedDefaultAgentRoutes(page, {
@@ -964,18 +983,22 @@ test.describe('Default agent workflow', () => {
       success: false,
       error: 'Synthetic provider failure',
     });
-    // archive#191 R1: the SDK client now parses the server's JSON error body
-    // instead of discarding it behind a bare 'HTTP ${status}' string, so the
-    // error card shows the real failure reason. The card is titled "Error"
-    // with the reason as its body (`formatChatErrorDisplay`), not one
-    // "Error: <reason>" string, and offers Retry.
-    const transcript = page.getByRole('log', {
-      name: 'Conversation transcript',
-    });
-    await expect(transcript).toContainText('Synthetic provider failure');
+    const failed = page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByRole('article')
+      .filter({ hasText: 'trigger failure' });
     await expect(
-      transcript.getByRole('button', { name: 'Retry' }),
+      failed.getByRole('status').filter({ hasText: /^Not sent$/ }),
     ).toBeVisible();
+    await expect(
+      failed.getByRole('button', { name: 'Send now' }),
+    ).toBeEnabled();
+    await expect(failed.getByRole('button', { name: 'Discard' })).toBeEnabled();
+    await failed.getByText('Details', { exact: true }).click();
+    await expect(failed.locator('details[open]')).toContainText(
+      'Synthetic provider failure',
+    );
+    await expect(textarea).toHaveValue('trigger failure');
     expect(executionRequests.map((request) => request.message)).toEqual([
       'open the chat',
       'trigger failure',

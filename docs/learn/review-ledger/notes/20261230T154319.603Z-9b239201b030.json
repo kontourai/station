@@ -1,0 +1,25 @@
+{
+  "revision": "841f7a8877b51750cf7b8e49519aa8754639e65b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked both PR statuses against the source publisher, the iOS workflow and the full attempt jobs for run 52703780375. The Linux verdict and replacement steps passed after a confirmed unassigned Mac. The policy tests distinguish that recovery from a cancelled run, missing steps, changed evidence and real build failures.","inputs":["docs/guides/testing.md","scripts/__tests__/source-verification-policy.test.ts","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the platform admission and skipped build rules against the publisher. A replacement requires completed packaging and simulator startup. The classifier alone can still justify exclusion only on the existing successful workflow path. No authority or permission changed.","inputs":["docs/guides/dependency-security.md","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Compared the landing and qualification sections with the publisher. The same publisher sets both statuses and reads existing trusted evidence. A successful replacement on a PR grants no release qualification.","inputs":["docs/guides/releasing.md","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the links and claims about testing in the quality guide, daily driver qualification, scripts index and contributor instructions. The updated PR recovery paragraph leaves the test schedule, local commands, cold Home measurement and qualification rules unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -273,7 +273,7 @@ export function skillSourceLabel(origin: SkillOrigin | undefined): string {
     case 'migrated-playbook':
       return 'Migrated playbook';
     case 'package':
-      return 'Built in';
+      return 'Package';
     default:
       return 'Source unrecorded';
   }
@@ -281,7 +281,7 @@ export function skillSourceLabel(origin: SkillOrigin | undefined): string {
 
 /**
  * Group order. The roots a user authored or installed into come first because
- * those are the rows they act on; the read-only built-in bulk sorts last so it
+ * those are the rows they act on; read-only packages sort last so they
  * cannot push a user's own two skills below the fold. `undefined` is last of
  * all — an unrecorded source is the least useful band to land in first.
  */

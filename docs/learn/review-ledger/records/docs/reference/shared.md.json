@@ -164,7 +164,11 @@
 
     "packages/shared/src/runtime-event-projection.ts",
 
-    "packages/shared/src/conversation-message.ts"
+    "packages/shared/src/conversation-message.ts",
+
+    "packages/shared/src/regular-file.ts",
+
+    "packages/shared/src/plugin-tree-digest.ts"
   ],
 
   "checks": [

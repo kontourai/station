@@ -78,12 +78,16 @@ export function historyTail(
   retention: ConversationRetention,
   session: HistorySelection['records'][number],
 ) {
-  const rows = retention.read(session.threadId, (db) =>
-    db
-      .prepare(
-        `SELECT payload FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1000`,
-      )
-      .all(session.threadId),
+  const { rows, archived } = retention.read(
+    session.threadId,
+    (db, archived) => ({
+      archived,
+      rows: db
+        .prepare(
+          `SELECT payload FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1000`,
+        )
+        .all(session.threadId),
+    }),
   );
   const events = rows.reverse().map((row) => {
     if (
@@ -102,6 +106,8 @@ export function historyTail(
   const { lifecycleState, lifecycleChangedAt, pendingReview } =
     facts.foldedLifecycle;
   return {
+    archived,
+    delegated: !!facts.delegation,
     status: session.status,
     controlMode: facts.controlMode,
     lifecycleState,
@@ -135,72 +141,103 @@ export abstract class ConversationHistoryQuery extends SessionProjectionReader {
           ? 'h.owner_user_id = ?'
           : `h.owner_user_id IN (${owners.map(() => '?').join(', ')})`,
       ];
-      const conversationPredicates = ['row_rank = 1'];
+      const pagePredicates: string[] = [];
+      const page: Record<string, string | number> = { take: options.limit + 1 };
       const values: unknown[] = [...owners];
       if (options.tenantId !== undefined) {
         memberPredicates.push('h.tenant_id = ?');
         values.push(options.tenantId);
       }
       if (options.agentSlug !== undefined) {
-        conversationPredicates.push('agent_slug = ?');
-        values.push(options.agentSlug);
+        pagePredicates.push('agent_slug = :agent');
+        page.agent = options.agentSlug;
       }
-      if (options.requireBound)
-        conversationPredicates.push('agent_slug IS NOT NULL');
+      if (options.requireBound) pagePredicates.push('agent_slug IS NOT NULL');
       if (options.cursor) {
-        conversationPredicates.push(
-          '(updated_at < ? OR (updated_at = ? AND thread_id < ?))',
-        );
-        values.push(
-          options.cursor.updatedAt,
-          options.cursor.updatedAt,
-          options.cursor.threadId,
-        );
+        pagePredicates.push('(updated_at, thread_id) < (:updated, :thread)');
+        page.updated = options.cursor.updatedAt;
+        page.thread = options.cursor.threadId;
       }
-      values.push(options.limit + 1);
-      const conversationId = 'cs.conversation_id';
+      const eligible = pagePredicates.join(' AND ') || '1';
       // Environment identity is server-owned, independent of the requesting client.
       const environmentId = `COALESCE((
         SELECT environment_id FROM orchestration_retention
-        WHERE thread_id = h.thread_id AND archived_at IS NOT NULL
+        WHERE thread_id = members.thread_id AND archived_at IS NOT NULL
       ), (
         SELECT json_extract(e.payload, '$.metadata.environmentId')
         FROM orchestration_events e
-        WHERE e.thread_id = h.thread_id
+        WHERE e.thread_id = members.thread_id
           AND e.method IN ('session.started', 'session.configured')
           AND json_valid(e.payload)
           AND json_type(e.payload, '$.metadata.environmentId') = 'text'
         ORDER BY e.sequence DESC
         LIMIT 1
       ), '')`;
-      const partition = `${environmentId}, ${conversationId}`;
+      const partition = 'environment_id, conversation_id';
+      // Every possible winner is an eligible Session. Two pages of them
+      // suffice if exhausted or if at least take are guaranteed winners
+      // (no siblings). Otherwise rank the full scope in the same snapshot.
+      // Expand whole lineages before ranking: a sibling outside the prefix
+      // can supply the title, contribute counts or disqualify a candidate.
       return this.db
         .prepare(
-          `WITH ranked AS (
-             SELECT h.thread_id, h.owner_user_id, h.tenant_id, h.agent_slug,
-                    ${conversationId} AS conversation_id,
-                    ${environmentId} AS environment_id,
-                    h.title,
-                    h.title_source,
-                    h.created_at,
-                    h.updated_at,
+          `WITH scoped AS NOT MATERIALIZED (
+             SELECT * FROM orchestration_conversation_history h
+             WHERE ${memberPredicates.join(' AND ')}
+           ), prefix AS MATERIALIZED (
+             SELECT cs.conversation_id, h.thread_id
+             FROM scoped h
+             JOIN orchestration_conversation_sessions cs ON cs.session_id = h.thread_id
+             WHERE ${eligible}
+             ORDER BY h.updated_at DESC, h.thread_id DESC
+             LIMIT 2 * :take
+           ), coverage AS MATERIALIZED (
+             SELECT COUNT(*) < 2 * :take OR COUNT(*) FILTER (WHERE NOT EXISTS (
+               SELECT 1 FROM orchestration_conversation_sessions sibling
+               WHERE sibling.conversation_id = p.conversation_id
+                 AND sibling.session_id <> p.thread_id
+             )) >= :take AS sufficient
+             FROM prefix p
+           ), members AS (
+             SELECT h.*, cs.conversation_id
+             FROM coverage
+             CROSS JOIN orchestration_conversation_sessions cs
+             CROSS JOIN scoped h ON h.thread_id = cs.session_id
+             WHERE sufficient
+               AND cs.conversation_id IN (SELECT conversation_id FROM prefix)
+             UNION ALL
+             SELECT h.*, cs.conversation_id
+             FROM coverage
+             CROSS JOIN scoped h
+             CROSS JOIN orchestration_conversation_sessions cs ON cs.session_id = h.thread_id
+             WHERE NOT sufficient
+           ), identified AS MATERIALIZED (
+             SELECT members.*, ${environmentId} AS environment_id FROM members
+           ), ranked AS (
+             SELECT thread_id, owner_user_id, tenant_id, agent_slug,
+                    conversation_id,
+                    environment_id,
+                    title,
+                    title_source,
+                    created_at,
+                    updated_at,
                     ROW_NUMBER() OVER (
                       PARTITION BY ${partition}
-                      ORDER BY h.updated_at DESC, h.thread_id DESC
+                      ORDER BY updated_at DESC, thread_id DESC
                     ) AS row_rank,
-                    SUM(h.message_count) OVER (
+                    SUM(message_count) OVER (
                       PARTITION BY ${partition}
                     ) AS message_count,
-                    MIN(h.created_at) OVER (
+                    MIN(created_at) OVER (
                       PARTITION BY ${partition}
                     ) AS conversation_created_at,
-                    FIRST_VALUE(h.title) OVER (
+                    FIRST_VALUE(title) OVER (
                       PARTITION BY ${partition}
-                      ORDER BY h.created_at ASC, h.thread_id ASC
+                      ORDER BY created_at ASC, thread_id ASC
                     ) AS root_title,
-                    FIRST_VALUE(h.title_source) OVER (
+                    FIRST_VALUE(title_source) OVER (
                       PARTITION BY ${partition}
-                      ORDER BY h.created_at ASC, h.thread_id ASC
+                      ORDER BY created_at ASC, thread_id ASC
                     ) AS root_title_source,
                     -- #4266: the earliest title in the conversation that
                     -- names something, so a root row titled "Continue"
@@ -208,17 +245,14 @@ export abstract class ConversationHistoryQuery extends SessionProjectionReader {
                     -- whose thread never said more) yields to a later
                     -- Session's real title. Read time, so existing rows need
                     -- no backfill.
-                    FIRST_VALUE(h.title) OVER meaningful AS meaningful_title,
-                    FIRST_VALUE(h.title_source) OVER meaningful
+                    FIRST_VALUE(title) OVER meaningful AS meaningful_title,
+                    FIRST_VALUE(title_source) OVER meaningful
                       AS meaningful_title_source
-             FROM orchestration_conversation_history h
-             JOIN orchestration_conversation_sessions cs
-               ON cs.session_id = h.thread_id
-             WHERE ${memberPredicates.join(' AND ')}
+             FROM identified
              WINDOW meaningful AS (
                PARTITION BY ${partition}
-               ORDER BY ${MEANINGFUL_TITLE_SQL_FUNCTION}(h.title) IS NULL,
-                        h.created_at ASC, h.thread_id ASC
+               ORDER BY ${MEANINGFUL_TITLE_SQL_FUNCTION}(title) IS NULL,
+                        created_at ASC, thread_id ASC
              )
            )
            SELECT thread_id, ranked.conversation_id,
@@ -242,11 +276,11 @@ export abstract class ConversationHistoryQuery extends SessionProjectionReader {
            FROM ranked
            LEFT JOIN orchestration_conversation_names n
              ON n.conversation_id = ranked.conversation_id
-           WHERE ${conversationPredicates.join(' AND ')}
+           WHERE row_rank = 1 AND ${eligible}
            ORDER BY updated_at DESC, thread_id DESC
-           LIMIT ?`,
+           LIMIT :take`,
         )
-        .all(...values) as HistoryRow[];
+        .all(page, ...values) as HistoryRow[];
     };
     const owners =
       options.tenantId === undefined && !options.requireBound

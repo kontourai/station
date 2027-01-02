@@ -1,0 +1,11 @@
+{
+  "revision": "2294a43148921a12474886dab9fe476d8dc56e7a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Reviewed the plugin architecture and official migration fixture against the loader suite. Fixture files, adaptation notes and component ownership stay unchanged. The independent review cases now check the source-bound snapshot and empty default from #7201 while retaining explicit-name denials.","inputs":["src-server/services/plugins/__tests__/agent-plugin-loader.test.ts"]},
+
+    {"path":"src-server/services/plugins/__fixtures__/agent-plugins-example/UPSTREAM.md","note":"Reviewed the plugin architecture and official migration fixture against the loader suite. Fixture files, adaptation notes and component ownership stay unchanged. The independent review cases now check the source-bound snapshot and empty default from #7201 while retaining explicit-name denials.","inputs":["src-server/services/plugins/__tests__/agent-plugin-loader.test.ts"]},
+
+    {"path":"src-server/services/plugins/__fixtures__/agent-plugins-example/skills/migrate-agent-plugin/SKILL.md","note":"Reviewed the plugin architecture and official migration fixture against the loader suite. Fixture files, adaptation notes and component ownership stay unchanged. The independent review cases now check the source-bound snapshot and empty default from #7201 while retaining explicit-name denials.","inputs":["src-server/services/plugins/__tests__/agent-plugin-loader.test.ts"]}
+  ]
+}

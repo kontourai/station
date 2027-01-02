@@ -3,11 +3,24 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import type { WorkChat } from '@kontourai/station-contracts/work-follow-up';
+import {
+  WORK_CLAIM_LIST_MAX,
+  WORK_CLAIM_MAX_ACTIVE_PER_SESSION,
+} from '../../routes/orchestration/work-claim-limits.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { runtimeRequestPrincipalMayAccessHttpRoute } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import type { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import type { DelegationResultDelivery } from '../../services/orchestration/delegation-result-delivery.js';
+import {
+  readWorkClaimantStates,
+  workClaimantKey,
+  workClaimSessionEnded,
+} from '../../services/orchestration/work-claims.js';
+import { resolveDistributionProfile } from '../../services/plugins/distribution-profile-service.js';
+import { readDistributionReview } from '../../services/plugins/distribution-review.js';
+import { WorkFactsChanged } from '../../services/projects/project-work-facts.js';
 import { WorkFollowUp } from '../../services/projects/work-follow-up.js';
 import type { ConversationPullRequestLinkStore } from '../../services/pull-requests/conversation-pull-request-link-store.js';
 import type { PullRequestFeedbackRuntime } from './runtime-pull-request-feedback.js';
@@ -20,6 +33,10 @@ export function bindWorkFollowUp(
     taskReadable: (request: Request, id: string) => boolean;
     authority: (request: Request) => SessionReadAuthority;
     links: ConversationPullRequestLinkStore;
+    coordinatorSlots?: ConstructorParameters<
+      typeof WorkFollowUp
+    >[0]['coordinatorSlots'];
+    supervision?: ConstructorParameters<typeof WorkFollowUp>[0]['supervision'];
     feedback?: PullRequestFeedbackRuntime;
     coordination?: DelegationResultDelivery;
     resolutions: ConversationWorkStateStore;
@@ -34,8 +51,58 @@ export function bindWorkFollowUp(
       'Trace issues, Tasks, chats and pull requests. Save follow-ups and choose a daily summary. Uses local records on a personal Station.',
   });
   const orchestration = context.orchestrationService;
+  const store = events.createWorkClaimStore({
+    maxActivePerClaimant: WORK_CLAIM_MAX_ACTIVE_PER_SESSION,
+  });
   return new WorkFollowUp({
+    coordinatorSlots: options.coordinatorSlots,
+    supervision: options.supervision,
+    async claims(request, projectId) {
+      if (
+        !runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          {
+            method: 'GET',
+            path: '/api/orchestration/work-claims',
+          },
+        )
+      )
+        return null;
+      const authority = options.authority(request);
+      const readable = () =>
+        store
+          .listUnexpired({ scope: { kind: 'project', id: projectId } })
+          .filter(
+            (claim) =>
+              orchestration.canUserReadSession(claim.sessionId, authority) &&
+              (!claim.taskId || options.taskReadable(request, claim.taskId)),
+          );
+      const before = readable();
+      const states = await readWorkClaimantStates(orchestration, before);
+      if (JSON.stringify(before) !== JSON.stringify(readable()))
+        throw new WorkFactsChanged();
+      const active = before.filter(
+        (c) => !workClaimSessionEnded(states.get(workClaimantKey(c))),
+      );
+      if (active.length > WORK_CLAIM_LIST_MAX) return null;
+      return active.map(
+        ({ claimId, sessionId, taskId, renewedAt, expiresAt }) => ({
+          claimId,
+          sessionId,
+          taskId,
+          renewedAt,
+          expiresAt,
+        }),
+      );
+    },
     home: context.configLoader.getProjectHomeDir(),
+    reviewSelection: () =>
+      readDistributionReview(
+        resolveDistributionProfile(context.appConfig.distributionProfile)
+          .review,
+        context.configLoader.getProjectHomeDir(),
+      ),
     enabled: () =>
       preview.select({ enabled: () => true, disabled: () => false }),
     owner: (r) =>
@@ -63,6 +130,7 @@ export function bindWorkFollowUp(
         graph: context.taskGraphService.workMapCandidates(),
         canReadTask: (id) => !request || options.taskReadable(request, id),
         feedback: options.feedback,
+        waitsAvailable: !!options.coordination,
         waits: options.feedback?.linkedSnapshotsEnabled()
           ? (options.coordination?.activePullRequestWaits() ?? [])
           : [],

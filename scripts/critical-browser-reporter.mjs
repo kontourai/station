@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { PR_BROWSER_SMOKE_CONTRACT } from '../tests/e2e-manifest.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
@@ -78,27 +84,26 @@ export function contractForSpecs(specs) {
   };
 }
 
-export function sourceIdentity() {
+export function sourceIdentity(cwd = process.cwd()) {
   const options = {
+    cwd,
     env: isolatedRunnerEnv(),
     encoding: 'utf8',
     windowsHide: true,
   };
-  const head = execFileSyncBounded(
-    'git',
-    ['rev-parse', 'HEAD'],
-    options,
-  ).trim();
-  const diff = execFileSyncBounded(
-    'git',
-    ['diff', '--no-ext-diff', 'HEAD', '--'],
-    options,
-  );
-  const status = execFileSyncBounded(
-    'git',
-    ['status', '--porcelain', '--untracked-files=normal'],
-    options,
-  );
+  // isolatedRunnerEnv replaces HOME with an empty temp directory, so git cannot
+  // read the runner's ~/.gitconfig safe.directory entry inside container jobs.
+  const realCwd = realpathSync(cwd);
+  const safeArgs = [
+    '-c',
+    `safe.directory=${cwd}`,
+    ...(realCwd !== cwd ? ['-c', `safe.directory=${realCwd}`] : []),
+  ];
+  const git = (args) =>
+    execFileSyncBounded('git', [...safeArgs, ...args], options);
+  const head = git(['rev-parse', 'HEAD']).trim();
+  const diff = git(['diff', '--no-ext-diff', 'HEAD', '--']);
+  const status = git(['status', '--porcelain', '--untracked-files=normal']);
   return {
     head,
     trackedDiffSha256: createHash('sha256').update(diff).digest('hex'),

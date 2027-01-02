@@ -955,11 +955,11 @@ for (const [label, viewport] of [
     await seedRoutes(page, executionRequests);
     const { composer } = await openStartComposer(page, label);
     const mic = composer.getByRole('button', { name: 'Set up dictation' });
-    await expect(mic).toBeVisible();
-    // By keyboard alone: Tab from the message box to the microphone.
+    // Focusing Home's resting composer reveals its tools.
     await composer
       .getByRole('textbox', { name: 'What would you like done?' })
       .focus();
+    await expect(mic).toBeVisible();
     let reached = false;
     for (let tabs = 0; tabs < 15 && !reached; tabs += 1) {
       await page.keyboard.press('Tab');
@@ -1337,6 +1337,7 @@ test.describe('on a touch phone', () => {
     const field = composer.getByRole('textbox', {
       name: 'What would you like done?',
     });
+    await field.tap();
     // With nobody chosen to hear them, the microphone opens setup.
     const mic = composer.getByRole('button', { name: 'Set up dictation' });
     await expect(mic).not.toHaveAttribute('aria-disabled', 'true');

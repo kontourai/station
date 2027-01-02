@@ -24,10 +24,7 @@ export const OPEN_PROJECT_CHATS_EVENT = 'station:open-project-chats';
  * name and the dock reports what it was told. A second dispatcher gets its own
  * entry here rather than being mislabelled as this one.
  */
-type ProjectChatEntrySource =
-  | 'project-page-cta'
-  | 'new-plugin'
-  | 'personal-board';
+type ProjectChatEntrySource = 'project-page-cta' | 'new-plugin';
 
 /**
  * Text offered for the NEW chat's composer. The dock shows it in the New

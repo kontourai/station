@@ -41,12 +41,31 @@ beforeEach(() => vi.stubEnv('STATION_EXPERIMENTAL_S3_SOURCES', '1'));
 afterEach(() => vi.unstubAllEnvs());
 
 describe('station-control tool classification', () => {
-  test('default-off S3 tools are not advertised to Agents', () => {
+  test('each catalog read owns its array and descriptors', () => {
+    const tools = stationControlToolCatalog();
+    const expected = structuredClone(tools);
+    const first = tools.shift()!;
+    first.name = 'changed';
+    first.description = 'changed';
+    first.readOnly = !first.readOnly;
+    first.title = 'changed';
+    first.group = 'changed';
+    expect(stationControlToolCatalog()).toEqual(expected);
+  });
+
+  test('optional S3 tools follow the current setting only in Knowledge', () => {
+    const control = stationControlToolCatalog();
+    expect(control.some((tool) => tool.name.includes('_s3_'))).toBe(false);
+    expect(stationKnowledgeToolCatalog().map((tool) => tool.name)).toContain(
+      'list_project_s3_sources',
+    );
     vi.stubEnv('STATION_EXPERIMENTAL_S3_SOURCES', '');
     expect(
       stationKnowledgeToolCatalog().some((tool) => tool.name.includes('_s3_')),
     ).toBe(false);
+    expect(stationControlToolCatalog()).toEqual(control);
   });
+
   test('every registered tool is explicitly classified', () => {
     const names = registeredToolNames();
     expect(names.length).toBeGreaterThan(30);

@@ -1,0 +1,7 @@
+{
+  "revision": "7f72cbab010fb83636fe2c3cdcedc8e4d9b51ac6",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked workflow table and usability-feedback / account-requirement sections against nightly-gallery.yml (dead OPENAI_API_KEY fallback removed; CODEX_REVIEW_API_KEY retained with STATION_CI_ACCOUNTS=absent) and trimmed scripts/__tests__/ci-workflow-contract.test.ts (all security, trust-boundary, status-publisher, and runtime-read contracts preserved); no prose change needed.","inputs":["docs/guides/testing.md",".github/workflows/nightly-gallery.yml","scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

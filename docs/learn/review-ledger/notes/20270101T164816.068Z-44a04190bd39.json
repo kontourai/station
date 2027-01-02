@@ -1,0 +1,11 @@
+{
+  "revision": "2d0055eb5f58f9388a1bae44b8a0b0ef4dc41d49",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the knowledge guide and API brief descriptions against MemoryReviewService, the owner route and first-turn provider. Bounding the initial prefix preserves the 512-byte truncation result and the 6,144-byte combined entry budget. Focused tests covered Project filtering, access checks and rechecking the reserved text before delivery.","inputs":["src-server/knowledge-store/memory-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the knowledge guide and API brief descriptions against MemoryReviewService, the owner route and first-turn provider. Bounding the initial prefix preserves the 512-byte truncation result and the 6,144-byte combined entry budget. Focused tests covered Project filtering, access checks and rechecking the reserved text before delivery.","inputs":["src-server/knowledge-store/memory-review.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the plan’s private memory decisions evidence. The route suite still covers approval, rejection, correction and replacements. It also verifies the exact 512-byte entry returned after the owner confirms a long multilingual claim.","inputs":["src-server/routes/knowledge/__tests__/memory-review.routes.test.ts"]}
+  ]
+}

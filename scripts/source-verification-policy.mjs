@@ -16,6 +16,7 @@ const PLATFORMS = [
     file: 'windows-pr-verification.yml',
     name: 'PR: Windows',
     job: 'Windows PR portable floor',
+    exclusionMarker: 'Confirm no Windows-specific inputs',
     // Runs with this step could shorten the floor and leave the rest to the
     // queue, so they are no landing proof.
     shortenedBy: 'Classify duplicate PR feedback',
@@ -24,6 +25,7 @@ const PLATFORMS = [
     file: 'build-ios.yml',
     name: 'PR: iOS build',
     job: 'build-ios-verification',
+    exclusionMarker: 'Confirm no native iOS inputs',
   },
 ];
 // Every ci.yml run-name line that names metadata-only edits `PR metadata`;
@@ -176,6 +178,94 @@ function jobState(job) {
   )
     return 'failure';
   return 'pending';
+}
+
+// A Mac lost before assignment can leave the whole run red (#7133).
+// Recognize only the two recovered PR paths in build-ios.yml. The jobs
+// endpoint calls the lost job cancelled even when needs says abandoned.
+function iosRecoveryProof(jobs, markers) {
+  const byName = new Map(jobs.map((job) => [job.name, job]));
+  if (jobs.length !== 9 || byName.size !== jobs.length) return null;
+  const skipped = (job) =>
+    jobState(job) === 'skipped' &&
+    Array.isArray(job.steps) &&
+    !job.steps.length;
+  const passed = (job, ...required) =>
+    jobState(job) === 'success' &&
+    Array.isArray(job.steps) &&
+    job.steps.every((step) =>
+      ['success', 'skipped'].includes(jobState(step)),
+    ) &&
+    required.every((name) => {
+      const matches = job.steps.filter((step) => step.name === name);
+      return matches.length === 1 && jobState(matches[0]) === 'success';
+    });
+  if (
+    !skipped(byName.get('queue-verdict')) ||
+    !passed(byName.get('classify'), 'Classify iOS verification inputs') ||
+    markers.length !== 1 ||
+    jobState(markers[0]) !== 'skipped' ||
+    !passed(
+      byName.get('build-ios-verification'),
+      'Require one successful build or an explicit exclusion',
+    )
+  )
+    return null;
+
+  const attempts = [1, 2, 3].map((n) => byName.get(`iOS build attempt ${n}`));
+  const confirmations = [
+    'confirm-first',
+    'confirm-second',
+    'confirm-third',
+  ].map((name) => byName.get(name));
+  const winner = attempts.findIndex((job) => jobState(job) === 'success');
+  if (winner < 1) return null;
+  for (const [index, build] of attempts.entries()) {
+    const confirmation = confirmations[index];
+    if (index > winner) {
+      if (!skipped(build) || !skipped(confirmation)) return null;
+      continue;
+    }
+    if (
+      !Array.isArray(build?.labels) ||
+      build.labels.length !== 1 ||
+      build.labels[0] !== 'macos-26'
+    )
+      return null;
+    if (index === winner) {
+      if (
+        !passed(
+          build,
+          'Verify and package simulator artifact',
+          'Prove the packaged WKWebView leaves startup',
+        ) ||
+        !Number.isSafeInteger(build.runner_id) ||
+        build.runner_id <= 0 ||
+        !skipped(confirmation)
+      )
+        return null;
+    } else if (
+      build.status !== 'completed' ||
+      build.conclusion !== 'cancelled' ||
+      ![0, null].includes(build.runner_id) ||
+      !['', null].includes(build.runner_name) ||
+      !Array.isArray(build.steps) ||
+      build.steps.length !== 0 ||
+      !passed(
+        confirmation,
+        'Require one cancelled Mac job with no runner or steps',
+      )
+    )
+      return null;
+  }
+  // Bind each role to its job ID across the publisher's two snapshots.
+  return [
+    attempts[winner].id,
+    attempts[winner].runner_id,
+    ...attempts.map((job) => job.id),
+    ...confirmations.map((job) => job.id),
+    byName.get('queue-verdict').id,
+  ];
 }
 
 const METADATA_AGGREGATE_NAMES = [
@@ -337,6 +427,15 @@ function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
   // the actual producer jobs, never the aggregate's display-name expression.
   if (plan === 'skipped' && statics === 'skipped' && forkSmoke === 'skipped') {
     if (isCompletedMetadata(jobs, run, trustedCancelledMetadata)) return null;
+    // Zero-compute deferred runs skip plan, statics, shards and journeys and
+    // record the deferral marker on the aggregate.
+    if (
+      !fork &&
+      jobState(proofJob(jobs, ['fast-checks', 'Fast checks execution'])) ===
+        'success' &&
+      cheapOnlyRun(jobs)
+    )
+      return pending(CHEAP_ONLY_DESCRIPTION);
     // Arming with the switch off, or a fork's arming: nothing ran, so the
     // run proves and refutes nothing and the older run's verdict stands.
     if (
@@ -370,9 +469,12 @@ function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
     : [
         plan,
         statics,
-        // Pre-split runs have only statics. The aggregate requires the entire
-        // matrix, and a visible failed or pending leg must agree with it.
-        ...(journeys ? [jobState(journeys)] : []),
+        // Pre-split runs have only statics; slim PR runs skip journeys (which
+        // run on coalesced main pushes, merge groups, and full-checks PRs). A
+        // visible non-skipped journeys leg must still agree with the aggregate.
+        ...(journeys && jobState(journeys) !== 'skipped'
+          ? [jobState(journeys)]
+          : []),
         jobState(proofJob(jobs, ['fast-checks', 'Fast checks execution'])),
       ];
   if (required.includes('failure'))
@@ -644,7 +746,20 @@ export async function reconcileSourceVerification({
           !Number.isFinite(Date.parse(attempt.run_started_at))
         )
           throw new Error('Untrusted source attempt identity');
-        attempts.push(attempt);
+        attempts.push({
+          ...attempt,
+          confirmedFailure: [summary, current, attempt].every(
+            (row) =>
+              row.id === attempt.id &&
+              row.path === attempt.path &&
+              row.workflow_id === attempt.workflow_id &&
+              row.event === attempt.event &&
+              row.head_sha === attempt.head_sha &&
+              row.run_attempt === attempt.run_attempt &&
+              row.status === 'completed' &&
+              row.conclusion === 'failure',
+          ),
+        });
       }
       attempts.sort(
         (left, right) =>
@@ -689,12 +804,19 @@ export async function reconcileSourceVerification({
           'jobs',
         );
         const job = proofJob(jobs, platform.job);
-        const classifier = proofJob(jobs, 'classify');
+        const classifier = proofJob(jobs, [
+          'classify',
+          'Classify Windows PR inputs',
+        ]);
         const markers = Array.isArray(classifier?.steps)
           ? classifier.steps.filter(
-              (step) => step.name === 'Confirm no native iOS inputs',
+              (step) => step.name === platform.exclusionMarker,
             )
           : [];
+        const recovery =
+          platform.file === 'build-ios.yml' && run.confirmedFailure
+            ? iosRecoveryProof(jobs, markers)
+            : null;
         examined.push([
           identity.id,
           run.id,
@@ -708,6 +830,7 @@ export async function reconcileSourceVerification({
           classifier?.id,
           jobState(classifier),
           markers,
+          recovery,
           landing,
         ]);
         if (
@@ -723,20 +846,25 @@ export async function reconcileSourceVerification({
           return wait;
         if (jobState(job) === 'failure')
           return failure(`${platform.job} failed or was cancelled`);
-        if (run.status !== 'completed' || run.conclusion !== 'success')
-          return wait;
         if (
-          landing &&
-          platform.shortenedBy &&
-          (!Array.isArray(job.steps) ||
-            job.steps.some((step) => step?.name === platform.shortenedBy))
+          run.status !== 'completed' ||
+          (run.conclusion !== 'success' && !recovery)
         )
-          return pending(`${platform.job} may have run shortened`);
-        if (jobState(job) === 'success') continue;
-        // Only the trusted iOS classifier can justify a skipped build.
+          return wait;
+        if (jobState(job) === 'success') {
+          if (
+            landing &&
+            platform.shortenedBy &&
+            (!Array.isArray(job.steps) ||
+              job.steps.some((step) => step?.name === platform.shortenedBy))
+          )
+            return pending(`${platform.job} may have run shortened`);
+          continue;
+        }
+        // Only the trusted platform classifier can justify a skipped build.
         // An unarmed, draft or otherwise skipped job is never proof.
         if (
-          platform.file !== 'build-ios.yml' ||
+          !platform.exclusionMarker ||
           jobState(job) !== 'skipped' ||
           jobState(classifier) !== 'success' ||
           markers.length !== 1 ||

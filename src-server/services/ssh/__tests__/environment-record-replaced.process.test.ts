@@ -46,12 +46,17 @@ test('reads keep answering while another process replaces the record, and neithe
       await new Promise((resolve) => setImmediate(resolve));
     }
   };
-  const [result] = await Promise.all([
+  // Keep the home alive until the writer exits even when a reader fails.
+  const [writerResult, ...readers] = await Promise.allSettled([
     written,
     ...Array.from({ length: 8 }, readUntilWritten),
   ]);
 
-  expect(result).toMatchObject({ status: 0 });
+  for (const reader of readers) {
+    if (reader.status === 'rejected') throw reader.reason;
+  }
+  if (writerResult.status === 'rejected') throw writerResult.reason;
+  expect(writerResult.value).toMatchObject({ status: 0 });
   // The reads really overlapped the replacements, and saw them at once.
   expect(signatures.size).toBeGreaterThan(5);
   const after = await service.createPublicProof('nonce');

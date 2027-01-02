@@ -1,0 +1,7 @@
+{
+  "revision": "cd4652954a5658c3d697e791efc457a240a22e3a",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the weekly schedule, manual packaged-start and voice inputs, retained reports and Keychain job against daily-driver.yml. Documented the temporary hosted Keychain and restoration. The job still runs both real WebViews and checks fixture cleanup. Local shell requirements are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml"]}
+  ]
+}

@@ -248,6 +248,92 @@ export function turnLabel(
   return `${turnPosition(index, count, olderHistory)}: ${landmark.prompt}${marker}`;
 }
 
+// Moving the pointer changes the preview on every turn. Only a preview
+// describing the focused button needs to update the tick list.
+const TurnTicks = memo(function TurnTicks({
+  landmarks,
+  rowCount,
+  activeTurn,
+  olderHistory,
+  railRef,
+  onJump,
+  tabStop,
+  describedTurn,
+  previewId,
+}: Pick<
+  TranscriptTurnRailProps,
+  | 'landmarks'
+  | 'rowCount'
+  | 'activeTurn'
+  | 'olderHistory'
+  | 'railRef'
+  | 'onJump'
+> & {
+  tabStop: number;
+  describedTurn: number | undefined;
+  previewId: string;
+}) {
+  const focusTurn = (turn: number) => {
+    const target = Math.min(landmarks.length - 1, Math.max(0, turn));
+    railRef.current
+      ?.querySelector<HTMLElement>(`[data-turn-index="${target}"]`)
+      ?.focus();
+    onJump(target);
+  };
+  const onTickKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    turn: number,
+  ) => {
+    const step: Record<string, number> = {
+      ArrowUp: turn - 1,
+      ArrowLeft: turn - 1,
+      ArrowDown: turn + 1,
+      ArrowRight: turn + 1,
+      Home: 0,
+      End: landmarks.length - 1,
+    };
+    const target = step[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    focusTurn(target);
+  };
+
+  return (
+    <ol className="transcript-turn-rail__ticks">
+      {landmarks.map((landmark, index) => (
+        <li
+          key={landmark.turnId ?? landmark.rowId}
+          className="transcript-turn-rail__item"
+          style={{ top: `${(landmark.rowIndex / rowCount) * 100}%` }}
+        >
+          <button
+            type="button"
+            className="transcript-turn-rail__tick"
+            data-turn-index={index}
+            data-turn-id={landmark.turnId}
+            data-marker={landmark.marker}
+            tabIndex={index === tabStop ? 0 : -1}
+            aria-current={index === activeTurn ? 'location' : undefined}
+            aria-label={turnLabel(
+              landmark,
+              index,
+              landmarks.length,
+              olderHistory,
+            )}
+            aria-describedby={describedTurn === index ? previewId : undefined}
+            onKeyDown={(event) => onTickKeyDown(event, index)}
+            // Pointer presses are handled by the rail (they also drag);
+            // this is the keyboard's Enter and Space.
+            onClick={(event) => {
+              if (event.detail === 0) onJump(index);
+            }}
+          />
+        </li>
+      ))}
+    </ol>
+  );
+});
+
 /**
  * A slim gutter beside the live transcript: one tick per user turn, placed by
  * the turn's position in the row model, with the reader's viewport drawn over
@@ -362,31 +448,6 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   };
 
-  const focusTurn = (turn: number) => {
-    const target = Math.min(landmarks.length - 1, Math.max(0, turn));
-    railRef.current
-      ?.querySelector<HTMLElement>(`[data-turn-index="${target}"]`)
-      ?.focus();
-    onJump(target);
-  };
-  const onTickKeyDown = (
-    event: ReactKeyboardEvent<HTMLButtonElement>,
-    turn: number,
-  ) => {
-    const step: Record<string, number> = {
-      ArrowUp: turn - 1,
-      ArrowLeft: turn - 1,
-      ArrowDown: turn + 1,
-      ArrowRight: turn + 1,
-      Home: 0,
-      End: landmarks.length - 1,
-    };
-    const target = step[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    focusTurn(target);
-  };
-
   // Escape dismisses the preview where it stands (WCAG 1.4.13); pointing at
   // or focusing another turn, or leaving the rail, shows previews again.
   const [dismissed, setDismissed] = useState<number>();
@@ -476,40 +537,17 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
         }}
       >
         <div className="transcript-turn-rail__band" aria-hidden="true" />
-        <ol className="transcript-turn-rail__ticks">
-          {landmarks.map((landmark, index) => (
-            <li
-              key={landmark.turnId ?? landmark.rowId}
-              className="transcript-turn-rail__item"
-              style={{ top: `${(landmark.rowIndex / rowCount) * 100}%` }}
-            >
-              <button
-                type="button"
-                className="transcript-turn-rail__tick"
-                data-turn-index={index}
-                data-turn-id={landmark.turnId}
-                data-marker={landmark.marker}
-                tabIndex={index === tabStop ? 0 : -1}
-                aria-current={index === activeTurn ? 'location' : undefined}
-                aria-label={turnLabel(
-                  landmark,
-                  index,
-                  landmarks.length,
-                  olderHistory,
-                )}
-                aria-describedby={
-                  focused === index && preview === index ? previewId : undefined
-                }
-                onKeyDown={(event) => onTickKeyDown(event, index)}
-                // Pointer presses are handled by the rail (they also drag);
-                // this is the keyboard's Enter and Space.
-                onClick={(event) => {
-                  if (event.detail === 0) onJump(index);
-                }}
-              />
-            </li>
-          ))}
-        </ol>
+        <TurnTicks
+          landmarks={landmarks}
+          rowCount={rowCount}
+          activeTurn={activeTurn}
+          olderHistory={olderHistory}
+          railRef={railRef}
+          onJump={onJump}
+          tabStop={tabStop}
+          describedTurn={focused === preview ? preview : undefined}
+          previewId={previewId}
+        />
         {previewed && preview !== undefined && (
           <div
             className="transcript-turn-rail__preview"

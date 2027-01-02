@@ -2,6 +2,7 @@ import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-
 import { useIsMobile } from '../../hooks/useIsMobile';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
+import { focusProviderLink } from '../page-frame/provider-breadcrumb-focus';
 import { usePageName } from '../page-frame/top-bar-trail';
 import { sectionCrumbs } from './section-crumbs';
 import type { getHeaderBreadcrumb } from './utils';
@@ -113,6 +114,11 @@ export default function HeaderBreadcrumb({
           {itemView ? (
             <span
               className="app-toolbar__breadcrumb-link"
+              ref={
+                !isMobile && itemView.type === 'connections-models'
+                  ? focusProviderLink
+                  : undefined
+              }
               {...activatable(() => onNavigate(itemView), { role: 'link' })}
             >
               {item.label}

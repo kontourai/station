@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "unblock",
+  "version": "1.0.0",
+  "author": { "name": "Kontour" },
+  "extensions": {
+    "io.kontourai.station": {
+      "schemaVersion": "1.0",
+      "review": {
+        "version": "1.0",
+        "id": "unblock",
+        "question": "What can I unblock?",
+        "skills": [],
+        "defaults": {
+          "order": "downstream-impact",
+          "coordinator": null,
+          "reviewer": null,
+          "view": null,
+          "routine": null
+        }
+      }
+    }
+  }
+}

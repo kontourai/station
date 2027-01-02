@@ -57,7 +57,7 @@ black or white text partner. Values are `#rgb` or `#rrggbb`.
 
 Agents may read and propose. Keep, save, dismiss, turn off and the render
 report refuse any request that may be an agent's (`requestMayBeAnAgent`, 403
-`custom_appearance_person_only`), as the Personal Board routes do. Propose,
+`custom_appearance_person_only`). Propose,
 save and keep compare the revision; a stale one is 409. A change that would
 take the stored document over its 16 MiB limit is 413
 `custom_appearance_store_full` and changes nothing.
@@ -67,13 +67,13 @@ take the stored document over its 16 MiB limit is 413
 agent-origin header. An agent that holds the person's own CLI credential, a
 personal access token, or a signed-in browser (a Browser pane on Station
 itself) is indistinguishable from the person and can save or keep directly.
-This is the Personal Board posture; the same agent could press an approval in
+The same agent could press an approval in
 that browser too.
 
 Station-control has `get_appearance` (the document plus a guide: roles, CSS
 rules, hook selectors, "propose small changes; the person previews at
 /appearance") and `propose_appearance`. Both are `role: 'self'` with any
-caller assurance, the Personal Board tools' policy: a proposal changes nothing
+caller assurance. A proposal changes nothing
 the person has not seen, so a bearer-exposed caller may make one. They are in
 the restricted-network allow-list for the same reason.
 

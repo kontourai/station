@@ -99,7 +99,7 @@ test.describe
       await page.goto(`${station.live.ui}/?dock=open&maximize=true`);
       await expect(
         page
-          .getByRole('region', { name: 'Chats', exact: true })
+          .getByRole('complementary', { name: 'Chats', exact: true })
           .getByRole('region', { name: /^Needs you/ }),
       ).toContainText('Interrupted', { timeout: 30_000 });
     }
@@ -124,11 +124,13 @@ test.describe
       await restartWhileAsked(page);
       await standsOnceEverywhere(page);
 
-      const list = page.getByRole('region', { name: 'Chats', exact: true });
+      const list = page.getByRole('complementary', {
+        name: 'Chats',
+        exact: true,
+      });
       const row = list
         .getByRole('region', { name: /^Needs you/ })
-        .locator('.inbox-row__open')
-        .first();
+        .getByRole('button', { name: /Interrupted$/ });
       await row.click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Mark done' }).click();
       await expect(page.getByText('Marking done…')).toBeVisible();

@@ -94,17 +94,31 @@ export function formatUsdBreakdown(
 
 type Cost = { amount: number; currency: string };
 
+let chatCurrencyFormat:
+  | { currency: string; formatter: Intl.NumberFormat }
+  | undefined;
+
 function formatChatCost({ amount, currency }: Cost): string {
   if (Math.abs(amount) > 0 && Math.abs(amount) < 0.01)
     return currency === 'USD'
       ? formatUsd(amount)
       : `${formatCostAmount(amount)} ${currency}`;
   try {
-    return new Intl.NumberFormat(undefined, {
+    if (chatCurrencyFormat && chatCurrencyFormat.currency === currency)
+      return chatCurrencyFormat.formatter.format(amount);
+    const formatter = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
       maximumFractionDigits: 2,
-    }).format(amount);
+    });
+    if (!chatCurrencyFormat) {
+      // The next render may have a different default locale.
+      queueMicrotask(() => {
+        chatCurrencyFormat = undefined;
+      });
+    }
+    chatCurrencyFormat = { currency, formatter };
+    return formatter.format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
   }

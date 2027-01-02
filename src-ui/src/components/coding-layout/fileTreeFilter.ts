@@ -57,10 +57,11 @@ export function treeOfMatches(matches: CodingFileEntry[]): FilteredTree {
     folder.children ??= [];
     return folder.children;
   };
+  const collator = new Intl.Collator('en', { numeric: true });
   // Shorter paths first, so a found folder exists before what is in it.
   const byPath = [
     ...new Map(matches.map((match) => [match.path, match])).values(),
-  ].sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true }));
+  ].sort((a, b) => collator.compare(a.path, b.path));
   for (const match of byPath) {
     if (match.type === 'file') levelOf(match.path).push(match);
     else if (!folders.has(match.path)) {

@@ -160,6 +160,11 @@ jobs:
         run: |
           export PW_REPORTER="list,$PWD/.main/scripts/browser-specs-reporter.mjs"
           export BROWSER_SPECS_RESULTS="$RUNNER_TEMP/browser-specs.ndjson"
+          # Match Main: Browser journeys so a focused run exercises Plan
+          # autosave on Linux. The reference benchmark still needs Windows.
+          if [[ "$SUITE" == smoke-live ]]; then
+            export STATION_PERFORMANCE_BRIEF_FUNCTIONAL=1
+          fi
           read -ra specs <<< "$SPECS"
           node scripts/run-e2e-suite.mjs "--suite=$SUITE" "${specs[@]/#/--spec=}"
       - name: Collect results, pictures and traces

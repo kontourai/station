@@ -3,20 +3,15 @@ import { JSON_SCHEMA, load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
 import { FAST_CHECKS_JOB_TIMEOUT_MINUTES } from '../actionlint-gate.mjs';
 import {
-  BROWSER_FEEDBACK_IF,
   collectCiWorkflowGovernanceFindings,
   collectPrimaryCiWorkflowTriggerFindings,
   collectRequiredBrowserSmokeFindings,
   collectStatusWriterFindings,
   FAST_CHECKS_AGGREGATE_RUN,
   FAST_CHECKS_AGGREGATE_STEP_IF,
-  FAST_CHECKS_LEGACY_DETECT_RUN,
-  FAST_CHECKS_LEGACY_OUTPUT,
-  FAST_CHECKS_LEGACY_STEP_IF,
   FAST_CHECKS_MATRIX,
   FAST_CHECKS_PART_RESULTS_RUN,
   FAST_CHECKS_PLAN_RUN,
-  FAST_CHECKS_PLANNED_STEP_IF,
   FAST_CHECKS_PROVISIONAL_RUN,
   FAST_CHECKS_PROVISIONAL_STEP_IF,
   FAST_CHECKS_SHARD_IF,
@@ -34,6 +29,7 @@ import {
   QUEUE_SHARD_FAIL_FAST,
   REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION,
   REQUIRED_FAST_CHECKS_CONDITION,
+  REQUIRED_FAST_CHECKS_JOURNEYS_CONDITION,
   REQUIRED_FAST_CHECKS_STATICS_CONDITION,
 } from '../ci-workflow-governance.mjs';
 import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
@@ -73,26 +69,17 @@ jobs:
     needs: [classify, pr-admission]
     if: ${REQUIRED_FAST_CHECKS_CONDITION}
     outputs:
-      legacy: ${FAST_CHECKS_LEGACY_OUTPUT}
       integration-ready: \${{ steps.merge-decision.outputs.integration-ready }}
       full-regression: \${{ steps.merge-decision.outputs.full-regression }}
       shards: \${{ steps.plan.outputs.shards }}
       shard-count: \${{ steps.plan.outputs.shard-count }}
       empty: \${{ steps.plan.outputs.empty }}
     steps:
-      - name: Detect a candidate without the sharded lane
-        id: mode
-        run: ${block(FAST_CHECKS_LEGACY_DETECT_RUN, 10)}
       - run: npm run dependencies:ci
-      - name: Run legacy unsharded ci:fast
-        if: ${FAST_CHECKS_LEGACY_STEP_IF}
-        run: npm run ci:fast
       - name: Plan the affected-test selection
         id: plan
-        if: ${FAST_CHECKS_PLANNED_STEP_IF}
         run: '${FAST_CHECKS_PLAN_RUN}'
       - name: Upload fast-checks plan
-        if: ${FAST_CHECKS_PLANNED_STEP_IF}
         uses: actions/upload-artifact@v7
   fast-checks-shard:
     needs: [classify, pr-admission, fast-checks-plan, actionlint-artifact]
@@ -113,20 +100,21 @@ jobs:
         with:
           if-no-files-found: error
   fast-checks-statics:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [statics, journeys]
     needs: [classify, pr-admission, actionlint-artifact]
     if: ${REQUIRED_FAST_CHECKS_STATICS_CONDITION}
     steps:
       - name: Run fast CI
-        if: matrix.part == 'statics'
         env:
           STATION_CI_FAST_SCOPE: statics
         run: npm run ci:fast
+      - name: Upload bounded fast-feedback diagnostics
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+  fast-checks-journeys:
+    needs: [classify, pr-admission]
+    if: ${REQUIRED_FAST_CHECKS_JOURNEYS_CONDITION}
+    steps:
       - name: Verify critical browser journeys before merge
-        if: ${BROWSER_FEEDBACK_IF}
         run: npm run test:e2e:pr-smoke
       - name: Upload bounded fast-feedback diagnostics
         continue-on-error: true
@@ -145,7 +133,7 @@ jobs:
       - id: delta
         run: node scripts/ui-bundle-delta-report.mjs
   fast-checks:
-    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta, repo-scans]
+    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, fast-checks-journeys, ui-bundle-delta, repo-scans]
     if: ${REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION}
     outputs:
       landing: \${{ steps.landing.outputs.complete }}
@@ -153,6 +141,7 @@ jobs:
     steps:
       - name: Require every fast-checks part job to succeed
         env:
+          EVENT: \${{ github.event_name }}
           NEEDS: \${{ toJSON(needs) }}
         run: ${block(FAST_CHECKS_PART_RESULTS_RUN, 10)}
       - name: Verify fast-checks shard receipts
@@ -519,11 +508,15 @@ describe('primary CI workflow governance', () => {
     });
     // The required smoke's clean startup builds and gates its own UI. A
     // standalone UI build repeats that cost without adding an assertion.
+    const journeysSteps = parsedJob(workflow, 'fast-checks-journeys')?.steps as
+      | Array<{ name?: string; run?: string; env?: Record<string, unknown> }>
+      | undefined;
     expect(
       fastSteps?.filter((step) => step.run === 'npm run build:ui'),
     ).toHaveLength(0);
     expect(
-      fastSteps?.find((step) => step.run === 'npm run test:e2e:pr-smoke')?.env,
+      journeysSteps?.find((step) => step.run === 'npm run test:e2e:pr-smoke')
+        ?.env,
     ).toMatchObject({
       STATION_UI_BUNDLE_BUDGET: 'enforce',
       VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0',
@@ -719,7 +712,7 @@ describe('required browser evidence cannot silently disappear', () => {
     );
   });
   const executesOnce =
-    'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.';
+    'Required browser smoke must execute once for every viable merge group, main push, dispatch, and full-checks PR inside fast-checks-journeys.';
   const recordsLanding =
     'fast-checks must record a landing proof only after judging every landing check present and passed.';
   const admitsPlan =
@@ -756,7 +749,7 @@ describe('required browser evidence cannot silently disappear', () => {
       'conditional skip',
       (text: string) =>
         text.replace(
-          `if: ${BROWSER_FEEDBACK_IF}\n        run: npm run test:e2e:pr-smoke`,
+          'run: npm run test:e2e:pr-smoke',
           'if: false\n        run: npm run test:e2e:pr-smoke',
         ),
       executesOnce,
@@ -788,7 +781,7 @@ describe('required browser evidence cannot silently disappear', () => {
     [
       'landing judgement that no longer needs the scans',
       (text: string) =>
-        text.replace('.["repo-scans"].result != "success"', 'false'),
+        text.replace('.["repo-scans"].result == "success"', 'true'),
       recordsLanding,
     ],
     [
@@ -861,8 +854,8 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'an aggregator that does not wait for the shards',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta, repo-scans]',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics, ui-bundle-delta, repo-scans]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, fast-checks-journeys, ui-bundle-delta, repo-scans]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics, fast-checks-journeys, ui-bundle-delta, repo-scans]',
       'Required fast-checks must not depend on optional or manual completion jobs.',
     ],
     [
@@ -884,9 +877,9 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
       'Required fast-checks must fail unless every part job succeeded and every shard receipt verifies.',
     ],
     [
-      'a receipt verification skipped whenever legacy is not exactly false',
+      'a receipt verification with a weakened trigger',
       `        if: ${FAST_CHECKS_AGGREGATE_STEP_IF}\n        run: '${FAST_CHECKS_AGGREGATE_RUN}'`,
-      `        if: \${{ needs.fast-checks-plan.outputs.legacy != 'false' }}\n        run: '${FAST_CHECKS_AGGREGATE_RUN}'`,
+      `        if: false\n        run: '${FAST_CHECKS_AGGREGATE_RUN}'`,
       'Required fast-checks must fail unless every part job succeeded and every shard receipt verifies.',
     ],
     [
@@ -974,46 +967,16 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
       'Required fast-checks-statics must admit PR and merge candidates without swallowing failures.',
     ],
     [
-      'a missing journeys leg',
-      'part: [statics, journeys]',
-      'part: [statics]',
-      'fast-checks-statics must run one statics lane and one journeys lane.',
+      'a missing journeys job',
+      '  fast-checks-journeys:\n',
+      '  other-journeys:\n',
+      'Required fast-checks-journeys must admit PR and merge candidates without swallowing failures.',
     ],
     [
       'a statics lane that is not scoped to statics',
       'STATION_CI_FAST_SCOPE: statics',
       'STATION_CI_FAST_SCOPE: all',
-      'fast-checks-statics must run one statics lane and one journeys lane.',
-    ],
-    [
-      'a legacy branch that skips the plan and statics results',
-      '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and ',
-      '',
-      'Required fast-checks must fail unless every part job succeeded and every shard receipt verifies.',
-    ],
-    [
-      'a legacy lane scoped to statics only',
-      `        if: ${FAST_CHECKS_LEGACY_STEP_IF}\n        run: npm run ci:fast\n`,
-      `        if: ${FAST_CHECKS_LEGACY_STEP_IF}\n        env:\n          STATION_CI_FAST_SCOPE: statics\n        run: npm run ci:fast\n`,
-      'fast-checks-plan must run the whole unsharded ci:fast lane exactly when the candidate lacks the sharded lane.',
-    ],
-    [
-      'a legacy lane that also runs on sharded candidates',
-      `        if: ${FAST_CHECKS_LEGACY_STEP_IF}\n        run: npm run ci:fast\n`,
-      '        run: npm run ci:fast\n',
-      'fast-checks-plan must run the whole unsharded ci:fast lane exactly when the candidate lacks the sharded lane.',
-    ],
-    [
-      'a detection that always reports legacy',
-      'if [ -f scripts/fast-checks-shard.mjs ]; then',
-      'if false; then',
-      'fast-checks-plan must run the whole unsharded ci:fast lane exactly when the candidate lacks the sharded lane.',
-    ],
-    [
-      'a plan uploaded even on the legacy path',
-      `        if: ${FAST_CHECKS_PLANNED_STEP_IF}\n        uses: actions/upload-artifact@v7`,
-      '        uses: actions/upload-artifact@v7',
-      'fast-checks-plan must compute the plan exactly once.',
+      'fast-checks-statics must run one statics lane without a matrix.',
     ],
     [
       'a plan that is never computed',

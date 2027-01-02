@@ -102,6 +102,7 @@ function buildSourceHome() {
   write(home, 'work-follow-up.json', '{"settings":{"alerts":true}}');
   write(home, 'work-follow-up.json.previous', '{"settings":{"digestHour":8}}');
   write(home, 'work-follow-up.json.mutation', 'lock');
+  write(home, 'work-review-draft.json', '{"current":{"trigger":"weekly"}}');
   write(home, 'data/agent-runtime/steps.sqlite', 'journal');
   // Links to other machines.
   write(home, 'devices/setup.json', '{}');
@@ -205,6 +206,7 @@ describe('seedDevHome', () => {
       'work-follow-up.json',
       'work-follow-up.json.previous',
       'work-follow-up.json.mutation',
+      'work-review-draft.json',
       'data/agent-runtime',
       'devices',
       'environments',
@@ -237,6 +239,7 @@ describe('seedDevHome', () => {
         'work-follow-up.json',
         'work-follow-up.json.previous',
         'work-follow-up.json.mutation',
+        'work-review-draft.json',
       ]),
     );
     expect(marker.dropped['other-machines']).toEqual(

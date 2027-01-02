@@ -1,0 +1,7 @@
+{
+  "revision": "e0516eda6e75a7facb443586f045d70d39386395",
+
+  "notes": [
+    {"path":"docs/guides/deployment.md","note":"Reviewed Personal Board recovery before launch against startup staging, hashed owner paths, interrupted writes and the upgrade tests. The renamed tempBackupDir is still inside the tracked temporary home. Resume, deletion, owner isolation and original byte assertions are unchanged. The guide still accurately limits this coverage to temporary homes.","inputs":["docs/guides/deployment.md","src-server/domain/__tests__/personal-board-recovery.test.ts"]}
+  ]
+}

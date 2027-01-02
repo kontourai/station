@@ -1,0 +1,13 @@
+{
+  "revision": "be52709371f52c304429ed33f1de8b35207ae4b8",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the named imports after organizing the review conflict error. The install and recovery handlers still deliver the same busy-review refusal and HTTP status.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the named imports after organizing the review conflict error. The install and recovery handlers still deliver the same busy-review refusal and HTTP status.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the named imports after organizing the review conflict error. The install and recovery handlers still deliver the same busy-review refusal and HTTP status.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the named imports after organizing the review conflict error. The install and recovery handlers still deliver the same busy-review refusal and HTTP status.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]}
+  ]
+}

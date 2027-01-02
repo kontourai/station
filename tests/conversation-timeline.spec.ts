@@ -203,6 +203,7 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     provider: 'codex',
     model: 'gpt-5',
     canContinue: true,
+    callerAccess: { continue: true, startChat: true },
     turns: () => restoreTurns,
   });
   await mockRuntimeConversation(page, {

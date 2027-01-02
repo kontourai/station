@@ -1,0 +1,7 @@
+{
+  "revision": "ba0b8ee2ca74cb69d38f812418929acc4bb5e55a",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Rechecked the selection against both private saves and the Project identity key after integration. Explicit and saved choices bypass the profile. The refresh and refusal cases still use the real SDK.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]}
+  ]
+}
