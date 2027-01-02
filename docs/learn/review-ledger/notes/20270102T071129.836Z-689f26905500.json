@@ -1,0 +1,13 @@
+{
+  "revision": "98e1061b7ac846186cae7edc99bed7a954524366",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the unavailable Task connections section. The Add a Station action still navigates directly without a Project edit. Save and Discard remain owned by the Project draft bar.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Project settings retains the same sectioned layout and shared Empty component. The new text describes the second Station prerequisite without changing loading or page ownership.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Compared the retention note with the review guide. Both rejection choices preserve the text in Decided. Delete is still a separate owner action.","inputs":["docs/guides/knowledge.md","src-ui/src/views/settings/MemoryReview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Project settings with one Station. Task connections is hidden until another Station is saved or paired. Its direct address explains the prerequisite and offers Add a Station.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.tsx"]}
+  ]
+}
