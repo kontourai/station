@@ -112,7 +112,8 @@ signature checks, backup and rollback always apply _(engineering addition)_.
   [Nightly guide](../guides/nightly.md) describe them.
 - `station upgrade` follows the channel already installed. It cannot change
   channel.
-- Desktop builds for both channels are signed with one shared updater key.
+- Nightly uses its existing updater key. Tagged builds and publication
+  require [separate reviewed keys](../guides/native-releases.md#desktop-updater-keys).
 - The published desktop app contains no `station` command
   ([#6936](https://github.com/kontourai/station/issues/6936)). This was checked
   in one macOS Nightly build only.
@@ -129,11 +130,14 @@ signature checks, backup and rollback always apply _(engineering addition)_.
    requires. While an app is on Stable, it must never accept an update signed
    for Nightly.
 
-The first Stable app should carry both public keys and accept only the key of
-the channel the person chose _(engineering addition)_. An app that knows only
-one key would refuse the other channel's updates, and could learn the second
-key only from an update signed with the first. A release candidate built before
-the split carries the shared key, so promotion needs a candidate built after it.
+**Amendment to ADR 0020 D6 (2027-01-02).** No distribution of a Stable
+desktop build with a working updater is known. This replaces D6's proposed
+bootstrap update. Nightly keeps its current key. From its first release,
+Stable carries both public keys and accepts only the Stable signature.
+
+Private downloads of `v0.2.0-rc.1` through `v0.2.0-rc.4` cannot be ruled out.
+Those candidates trust the shared key. Anyone using one needs to install
+a verified fresh Stable build manually. Never promote those candidates.
 
 **After it**, in this order _(engineering addition)_:
 

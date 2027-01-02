@@ -40,6 +40,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
+      - name: Require distinct desktop updater keys
+        run: node scripts/lib/desktop-updater-keys.mjs --print stable > /dev/null
       - name: Require the protected update signing environment
         env:
           GITHUB_TOKEN: ${{ github.token }}

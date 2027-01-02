@@ -933,30 +933,31 @@ provisioning, keystore, updater-key, or store credential files.
 
 ### Desktop updater keys
 
-Before the first tagged build with separate keys, record the new Stable
-public key and the public key used by Nightly in
-[`desktop-updater-keys.json`](../../config/desktop-updater-keys.json).
-The build stops if either entry is missing or both identify the same key.
-Keep the current Nightly signer if existing Nightly installs must keep
-updating without a migration.
+Stable accepts only its own updater key from its first release. Nightly
+keeps its current key so existing Nightly installs continue to update.
+Before the first Stable release, the owner must complete these steps in order.
 
-**Decide how to move existing installs first.** Changing the feed cannot
-replace the key an installed app trusts. A Stable build that trusts the
-old shared key keeps running but rejects an update signed only with the
-new Stable key. Its users need a verified installer or a transition update
-signed by the old key that installs the new trust settings. This workflow
-does not produce that transition update. If automatic migration is required,
-plan it before switching signers, as described in
-[ADR 0020 D6](../adr/0020-distribution-two-trains-channels-as-pointers.md#d6-client-updates-are-signed-per-trust-boundary).
-While Nightly still uses the shared key, older Stable builds still trust
-that signer.
+1. Generate a new Stable updater key. Back it up securely, keep its password
+   separately and verify the backup with a test signature.
+2. Record its public key and Nightly's existing public key in
+   [`desktop-updater-keys.json`](../../config/desktop-updater-keys.json).
+   Review both fingerprints and verify a published Nightly archive's signature
+   with the recorded Nightly key. An unset entry or a shared key stops the
+   whole tagged release in preflight, before desktop or mobile builds start.
+   Publication independently checks the reviewed keys.
+3. Configure `desktop-stable-signing` with a required reviewer, no administrator
+   bypass and only `v*` tags. Store the Stable signing key and password there.
+
+Cut a fresh candidate. Never promote `v0.2.0-rc.4` or earlier candidates.
+Anyone with a private copy of an old candidate should manually install a
+verified fresh build. Editing the feed cannot replace the key in an installed
+app. Stable never accepts Nightly signatures as a recovery mechanism.
 
 - **The app.** A tagged build carries both public keys and both feeds. It uses
   only the key and feed of its own channel, and
   [refuses anything else](../../src-desktop/src/desktop_update.rs). Choosing
   another channel is not offered yet: Stable and Nightly are still separate
-  apps. See ADR 0020 D6 in the
-  [distribution decision](../adr/0020-distribution-two-trains-channels-as-pointers.md#d6-client-updates-are-signed-per-trust-boundary).
+  apps. See the [amendment to ADR 0020 D6](../decisions/nightly-is-a-channel.md#order).
 - **The build jobs** make each update archive with a key that exists only in
   that job, and discard its signature. Tauri warns that this key does not match
   the app's; that warning is expected.
@@ -996,8 +997,11 @@ Check:
    is assembled. Phone builds from the same run may already be on the stores'
    test tracks.
 
-Changing a key that shipped apps already trust needs an update signed with the
-old key first. Editing the file alone would strand those apps.
+If access to the Stable signer is lost, pause publication. Restore a safe
+backup only after verifying the public key and ruling out exposure. If the
+key might have leaked or no backup exists, stop using it, notify users
+independently and distribute verified replacement installers with a fresh
+key. Installed apps cannot learn a replacement key from the feed alone.
 
 The tag workflow fails closed when a required credential is absent. It verifies
 macOS code signing and the notarization staple, Windows Authenticode when it is

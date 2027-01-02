@@ -745,13 +745,23 @@ describe('native release workflow topology', () => {
       'Fetch only the signer the lockfile pins',
       'Sign each archive and verify it against the reviewed Stable key',
     ]);
-    // A release stops before it builds if the environment is unprotected.
-    expect(
-      namedStep(
-        workflowJob(release, 'preflight'),
+    // Stop the whole tag before any producer can upload a mobile build.
+    const preflight = workflowJob(release, 'preflight');
+    for (const [name, command] of [
+      [
         'Require the protected update signing environment',
-      ).run,
-    ).toBe('node scripts/check-signing-environment.mjs');
+        'node scripts/check-signing-environment.mjs',
+      ],
+      [
+        'Require distinct desktop updater keys',
+        'node scripts/lib/desktop-updater-keys.mjs --print stable > /dev/null',
+      ],
+    ] as const) {
+      const check = namedStep(preflight, name);
+      expect(check.run).toBe(command);
+      expect(check.if).toBeUndefined();
+      expect(check['continue-on-error']).toBeUndefined();
+    }
   });
 
   it('publishes only a release that carries the reviewed Stable key', () => {
