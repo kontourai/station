@@ -302,11 +302,15 @@ describe('TaskGraphService', () => {
       worktreePath: join(home, 'tree'),
     };
     writeFileSync(path, JSON.stringify(graph));
-    expect(service.listWorkspaceRoots()).toEqual([
+    const firstRoots = service.listWorkspaceRoots();
+    expect(firstRoots).toEqual([
       join(home, 'first'),
       join(home, 'repo'),
       join(home, 'tree'),
     ]);
+    const warmRoots = service.listWorkspaceRoots();
+    expect(warmRoots).toEqual(firstRoots);
+    expect(Object.isFrozen(warmRoots)).toBe(true);
     graph.tasks[0].workspaceBinding.workingDirectory = join(home, 'second');
     writeFileSync(path, JSON.stringify(graph));
     expect(service.listWorkspaceRoots()).toEqual([
