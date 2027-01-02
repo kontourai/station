@@ -1,0 +1,11 @@
+{
+  "revision": "ec8ce57f41347277b98dd0e97e346f4c5d94f82b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the merged runtime routes. The new Project repository check consults the request principal and existing membership, Task, room and binding records. The restart and invitation test passed. Writer links still use canonicalTaskSourceMayRead and checkpoint restore uses runWorkspaceRestore. Verified the four named test sources cover the coordinatorChat setting, with coordinator storage withheld on hosted Stations. No live provider claim.","inputs":["docs/architecture/modules/orchestration.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The changed orchestration passage names the coordinatorChat setting in CoordinatorWakeDelivery. The design still points to SessionQueryModule for event content. The change leaves that section, event storage and the spill planner untouched.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Inspected the regenerated bundle diff against the orchestration source. Only the CoordinatorWakeDelivery evidence paragraph changed in this revision. The topic ID, source, static delivery and search interface remain the same.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
