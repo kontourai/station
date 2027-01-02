@@ -6,7 +6,7 @@ import {
   searchDestination,
   searchDestinationLabel,
 } from '../../knowledge-index/search-destination.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { findUsableCapabilityConnection } from '../../services/connections/capability-connection.js';
 import type { ProviderService } from '../../services/connections/provider-service.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
@@ -80,7 +80,7 @@ export function createCrossProjectKnowledgeRoutes(
       const automaticSearch = automaticStatus && {
         ...automaticStatus(),
         destination: searchDestination(embeddingConn ?? undefined),
-        canChange: isOperatorInPersonNotAgent(c.req.raw),
+        canChange: isOperatorActingInPerson(c.req.raw),
       };
       const projects = await snapshot(c.req.raw);
       let totalDocuments = 0;

@@ -5269,6 +5269,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/integrations/:serverId/ui/:toolName/initial-result',
     },
+    // Status counts only readable Projects. Search uses the same visibility
+    // checks and retains the family's operate requirement for POST.
+    { method: 'GET', path: '/api/knowledge/status' },
+    { method: 'POST', path: '/api/knowledge/search' },
     { method: 'GET', path: '/api/knowledge/memory/chat-modes' },
     { method: 'GET', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'PUT', path: '/api/knowledge/memory/chats/:conversationId' },

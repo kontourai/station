@@ -19,6 +19,7 @@ import {
   stationServerScopeHeaders,
 } from '../../../security/station-server-scope.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
+import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import {
@@ -27,6 +28,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
   INTERNAL_TENANT_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { shutdownRuntimeServices } from '../../bootstrap/runtime-shutdown.js';
 import { StationRuntime } from '../../bootstrap/station-runtime.js';
 import { createConsentApp } from '../../consent/consent-listener.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
@@ -129,6 +131,7 @@ describe('runtime routes: device pairing security wiring', () => {
     channel.markListening(4324);
     const warn = vi.fn();
     const app = new Hono();
+    const detachConfig = vi.fn();
     const context = deepStub({
       projectMembership: undefined,
       projectSharedTasks: undefined,
@@ -143,7 +146,11 @@ describe('runtime routes: device pairing security wiring', () => {
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        onLaunchabilityChange: () => detachConfig,
       },
+      providerService: deepStub({ listProviderConnections: () => [] }),
+      // Registration and shutdown must see the same service instance.
+      orchestrationService: deepStub({ shutdown: async () => {} }),
       logger: { debug() {}, info() {}, warn, error() {} },
       activeAgents: new Map(),
       agentService: { listAgents: () => [] },
@@ -155,7 +162,9 @@ describe('runtime routes: device pairing security wiring', () => {
       memoryAdapters: new Map(),
       metricsLog: [],
       monitoringEvents: [],
+      eventBus: new EventBus(),
       orchestrationEventStore: deepStub({
+        chatsLeftInIndex: undefined,
         sessionTurnBoundaryAuthority: () => ({
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
@@ -203,12 +212,23 @@ describe('runtime routes: device pairing security wiring', () => {
     const request = (url: string, init: RequestInit, peer: string) =>
       app.request(url, init, { incoming: { socket: { remoteAddress: peer } } });
     const dispose = async () => {
+      await shutdownRuntimeServices({
+        logger: context.logger,
+        timers: [],
+        orchestrationService: context.orchestrationService,
+        mcpConfigs: new Map(),
+        activeAgents: context.activeAgents,
+        acpBridge: { shutdown: async () => {} },
+        feedbackService: { stop() {} },
+        voiceService: { stop: async () => {} },
+      });
       await result.browserService?.shutdown();
       await result.deviceHosts?.dispose();
       await result.deviceToolchainService?.shutdown();
       if (runtime) Reflect.get(runtime, 'operatorPasskeyRegistry')?.close();
     };
     return {
+      detachConfig,
       pairing: operatorMode ? security.devicePairing : pairing,
       warn,
       request,
@@ -277,6 +297,7 @@ describe('runtime routes: device pairing security wiring', () => {
       } finally {
         await h.dispose();
       }
+      expect(h.detachConfig).toHaveBeenCalledTimes(mode === 'personal' ? 1 : 0);
     },
   );
 

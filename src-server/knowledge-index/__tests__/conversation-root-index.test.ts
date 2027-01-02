@@ -629,6 +629,37 @@ describe('root:conversations — end-to-end K3 index integration (station#1879)'
     expect(sent).toHaveBeenCalledTimes(2);
   });
 
+  test('a long pasted line stays searchable only while its excerpt is current', async () => {
+    const { worker, sessions, sent, request } = await fixture();
+    sessions[0].messages = [
+      textMessage('paste', 'user', 'x'.repeat(1100) + 'sourdough recipe'),
+    ];
+    await worker.refresh();
+    await worker.tick();
+    const passage = sent.mock.calls
+      .flatMap(([texts]) => texts)
+      .find((text) => text.endsWith('sourdough recipe'));
+    expect(passage).toBeDefined();
+    expect(passage!.length).toBeLessThanOrEqual(552);
+    const search = async () => {
+      const response = await request('/index/search', {
+        query: passage,
+        rootIds: [CONVERSATION_ROOT_ID],
+        topK: 1,
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    expect(await search()).toMatchObject({
+      data: [{ recordId: threadId, excerpt: passage }],
+    });
+    sessions[0].messages = [textMessage('paste', 'user', 'Edited')];
+    expect(await search()).toMatchObject({
+      data: [],
+      index: { staleRecords: 1 },
+    });
+  });
+
   test('splits long lines safely and isolates a refused piece while indexing the rest', async () => {
     const { worker, sessions, sent, indexed } = await fixture();
     const text =

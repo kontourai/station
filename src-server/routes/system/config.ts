@@ -81,6 +81,7 @@ import {
   managedCapabilityRefusalBody,
   telemetryAllowedByManagedPolicy,
 } from '../../security/managed-capability-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   grantedPairingScope,
   type PairingScopeContextStore,
@@ -689,7 +690,7 @@ export function createConfigRoutes(
       if (
         (Object.hasOwn(body, 'pastChatSearchDestination') ||
           Object.hasOwn(body, 'knowledgeStores')) &&
-        !isOperatorInPersonNotAgent(c.req.raw)
+        !isOperatorActingInPerson(c.req.raw)
       ) {
         logRefusal('past_chat_search_operator_required');
         return c.json(

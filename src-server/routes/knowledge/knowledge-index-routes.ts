@@ -26,6 +26,7 @@ import {
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { Hono } from 'hono';
 import { knowledgeEmbeddingIdentity } from '../../knowledge-index/embedding-identity.js';
+import { chunkIndexRecord } from '../../knowledge-index/index-chunks.js';
 import { RebuildInProgressError } from '../../knowledge-index/inflight-guard.js';
 import { migratePreIndexKnowledge } from '../../knowledge-index/migrate-pre-index-knowledge.js';
 import { isSafePathSegment } from '../../knowledge-index/path-safety.js';
@@ -34,7 +35,6 @@ import {
   knowledgeRootReadKind,
   SESSION_BACKED_BUILD_FORBIDDEN_ERROR,
 } from '../../knowledge-store/session-backed-roots.js';
-import { chunkKnowledgeText } from '../../services/knowledge/knowledge-storage.js';
 import {
   canReadDirectly,
   isCurrentKnowledgeRecord,
@@ -830,7 +830,10 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           if (current === undefined) {
             const record = await adapter.get(hit.recordId);
             current = record
-              ? { record, chunks: new Set(chunkKnowledgeText(record.body)) }
+              ? {
+                  record,
+                  chunks: new Set(chunkIndexRecord(hit.rootId, record.body)),
+                }
               : null;
             currentRecords.set(recordKey, current);
           }

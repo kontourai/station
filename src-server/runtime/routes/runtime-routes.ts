@@ -707,10 +707,8 @@ import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inferen
 import { createLocalV1GatewayRoutes } from '../../routes/inference/local-v1-gateway.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
 import { createChatMemoryRoutes } from '../../routes/knowledge/chat-memory-routes.js';
-import {
-  createCrossProjectKnowledgeRoutes,
-  createKnowledgeRoutes,
-} from '../../routes/knowledge/knowledge.js';
+import { createKnowledgeRoutes } from '../../routes/knowledge/knowledge.js';
+import { createCrossProjectKnowledgeRoutes } from '../../routes/knowledge/knowledge-cross-project.js';
 import { createKnowledgeDocumentImportRoutes } from '../../routes/knowledge/knowledge-document-import-routes.js';
 import { createKnowledgeIndexRoutes } from '../../routes/knowledge/knowledge-index-routes.js';
 import { createKnowledgeRecordRoutes } from '../../routes/knowledge/knowledge-record-routes.js';

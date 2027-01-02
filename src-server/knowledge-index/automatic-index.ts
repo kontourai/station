@@ -5,10 +5,10 @@ import { CONVERSATION_ROOT_ID } from '../knowledge-store/adapters/conversation-s
 import type { KnowledgeStoreProvider } from '../knowledge-store/knowledge-store-provider.js';
 import { localModelAnswering } from '../providers/llm/local-model-activity.js';
 import { runAsStationKnowledgeIndexer } from '../runtime/request-read-authority-context.js';
-import { chunkKnowledgeText } from '../services/knowledge/knowledge-storage.js';
 import { isCurrentKnowledgeRecord } from '../services/knowledge/local-recall.js';
 import { knowledgeEmbeddingIdentity } from './embedding-identity.js';
 import { type IndexActivity, IndexBatch } from './index-batch.js';
+import { chunkIndexRecord } from './index-chunks.js';
 import type { GraphCleanup } from './index-cleanup.js';
 import { searchDestination } from './search-destination.js';
 import type { SqliteVecIndexProvider } from './sqlite-vec-index-provider.js';
@@ -347,7 +347,7 @@ export class AutomaticIndex {
         if (!valid()) return;
         const texts =
           record && isCurrentKnowledgeRecord(record)
-            ? chunkKnowledgeText(record.body)
+            ? chunkIndexRecord(job.root.id, record.body)
             : [];
         const ordinals = index.changedChunks(
           job.root.id,
@@ -376,7 +376,7 @@ export class AutomaticIndex {
     };
     const selected = ordinals.slice(0, 32);
     const matches = (body: string) => {
-      const current = chunkKnowledgeText(body);
+      const current = chunkIndexRecord(root.id, body);
       return selected.every((i) => texts[i] === current[i]);
     };
     const discard = () => {

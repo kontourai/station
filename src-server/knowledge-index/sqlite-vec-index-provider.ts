@@ -26,7 +26,6 @@ import type {
   KnowledgeStoreAdapter,
 } from '@kontourai/station-contracts/knowledge-store';
 import { getLoadablePath } from 'sqlite-vec';
-import { chunkKnowledgeText } from '../services/knowledge/knowledge-storage.js';
 import {
   knowledgeIndexOps,
   knowledgeIndexRebuildDuration,
@@ -36,6 +35,7 @@ import { emptyWriteAhead, overwriteDeletedText } from '../utils/erase-rows.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import { applyWalJournalMode } from '../utils/sqlite-wal.js';
 import { knowledgeEmbeddingIdentity } from './embedding-identity.js';
+import { chunkIndexRecord } from './index-chunks.js';
 import { KeyedInFlightGuard } from './inflight-guard.js';
 
 const require = createRequire(import.meta.url);
@@ -622,7 +622,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
       metadata: Record<string, unknown>;
     }> = [];
     for (const record of records) {
-      const chunks = chunkKnowledgeText(record.body);
+      const chunks = chunkIndexRecord(rootId, record.body);
       chunks.forEach((text, chunkOrdinal) => {
         pending.push({
           recordId: record.id,

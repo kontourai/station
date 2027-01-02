@@ -223,7 +223,11 @@ export async function readKnowledgeDocuments<T>(
   );
 }
 
-export function chunkKnowledgeText(text: string, maxChunkSize = 500): string[] {
+export function chunkKnowledgeText(
+  text: string,
+  maxChunkSize = 500,
+  mode: 'document' | 'conversation' = 'document',
+): string[] {
   const sections = text.split(/(?=^#{1,6}\s)/m);
   const chunks: string[] = [];
   let current = '';
@@ -272,7 +276,10 @@ export function chunkKnowledgeText(text: string, maxChunkSize = 500): string[] {
           if (current) chunks.push(current);
           current = trimmedLine;
           // A pasted JSON object or log entry may be one very long line.
-          while (current.length > Math.max(2, maxChunkSize)) {
+          while (
+            mode === 'conversation' &&
+            current.length > Math.max(2, maxChunkSize)
+          ) {
             let end = Math.max(2, maxChunkSize);
             if (/[\uD800-\uDBFF]/.test(current[end - 1])) end--;
             chunks.push(current.slice(0, end));
