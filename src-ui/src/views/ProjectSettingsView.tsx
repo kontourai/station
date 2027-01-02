@@ -891,7 +891,8 @@ function ProjectSettingsEditor({
               savedForm,
               setForm,
               setField,
-              instructionsAvailable: true,
+              // Only a confirmed lack of support should ask for an update.
+              instructionsAvailable: capability.data?.instructions,
               graduated,
               pauseEnabled: true,
             }}
