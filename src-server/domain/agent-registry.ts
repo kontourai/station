@@ -453,7 +453,7 @@ function agentFileBindsConnection(
 
 /** Seeds only the immutable Station Agent; connection/default lifecycle is Wave 2. */
 export async function loadOrCreateAgentRegistry(
-  configLoader: ConfigLoader,
+  configLoader: Pick<ConfigLoader, 'getProjectHomeDir'>,
   hooks: AgentRegistryReadHooks = {},
   signal?: AbortSignal,
 ): Promise<AgentRegistry> {

@@ -128,6 +128,7 @@ interface RuntimeInitializationContext {
   resolveBuiltinEngineBinding?: (
     appConfig: AppConfig,
   ) => Promise<BuiltinAgentEngineBinding | null>;
+  acpPreparation?: InitializeRuntimeDeps['acpPreparation'];
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
   /** Chat images from the host, the setting station-runtime composes. */
@@ -248,6 +249,7 @@ export function createRuntimeInitializationDeps(
     voiceService: context.voiceService,
     acpBridge: context.acpBridge,
     resolveBuiltinEngineBinding: context.resolveBuiltinEngineBinding,
+    acpPreparation: context.acpPreparation,
     onACPConnectionsReady: context.onACPConnectionsReady,
     orchestrationEventStore: context.orchestrationEventStore,
     hostImagesEnabled: context.hostImagesEnabled,

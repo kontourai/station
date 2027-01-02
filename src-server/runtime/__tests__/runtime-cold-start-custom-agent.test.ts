@@ -104,12 +104,14 @@ import { WorktreeProvisioningService } from '../../services/projects/worktree-pr
 import { openRelayEnrollmentJournal } from '../../services/relay/relay-enrollment-journal.js';
 import type { RuntimeSearch } from '../../services/search/runtime-search.js';
 import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
+import { TelemetryPublisherService } from '../../services/telemetry-publisher-service.js';
 import { FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION } from '../../services/usage-telemetry-inventory.js';
 import { UsageTelemetryService } from '../../services/usage-telemetry-service.js';
 import * as fakeGh from '../../services/work-item-providers/__tests__/fixtures/fake-gh.js';
 import type { TaskFollowUpStoreHolder } from '../../services/work-item-providers/task-follow-up-store.js';
 import { preToolPolicyLaunchFingerprint } from '../agents/pre-tool-policy-generation.js';
 import type { EnginePrerequisitePrimingOptions } from '../bootstrap/engine-prerequisite-priming.js';
+import * as background from '../bootstrap/runtime-background-tasks.js';
 import { builtinStationControlServerPath } from '../bootstrap/station-control-runtime-env.js';
 import { stationControlDisclosureForToken } from '../mcp/station-control-mcp-token.js';
 import { installSignedStartupProvider } from './fixtures/signed-provider-startup.js';
@@ -2009,6 +2011,128 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     expect(adoption.signal?.aborted).toBe(true);
   });
 
+  it('keeps the home leased when a registry lookup outlasts failed startup and the shutdown deadline', async () => {
+    home = await createSchemaHome('station-acp-registry-shutdown-');
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    const failure = new Error('policy refused');
+    const authority = runtime['registryTrustPolicyAuthority'];
+    if (!authority) throw new Error('Missing startup policy authority');
+    const publish = vi
+      .spyOn(authority, 'publishApplied')
+      .mockRejectedValue(failure);
+    const bridge = vi.spyOn(runtime['acpBridge'], 'startAll');
+    const dispose = vi.spyOn(runtime['configLoader'], 'dispose');
+    const gate = deferred<void>();
+    const entered = vi.fn();
+    const start = background.startRuntimeACPConnections;
+    const preparation = vi
+      .spyOn(background, 'startRuntimeACPConnections')
+      .mockImplementation((context) =>
+        start({
+          ...context,
+          loadRegisteredRuntimeConnectionIds: async () => {
+            entered();
+            await gate.promise;
+            return context.loadRegisteredRuntimeConnectionIds!();
+          },
+        }),
+      );
+    try {
+      await expect(runtime.initialize()).rejects.toBe(failure);
+      await vi.waitFor(() => expect(entered).toHaveBeenCalledOnce());
+      runtime['agentConfigurationShutdownDrainGraceMs'] = 100;
+      await expect(runtime.shutdown()).rejects.toThrow(
+        'startup home operations',
+      );
+      expect(dispose).not.toHaveBeenCalled();
+      expect(() => acquireStationHomeMaintenanceLease(home)).toThrow(
+        StationHomeActiveError,
+      );
+    } finally {
+      gate.resolve();
+      await preparation.mock.results[0]?.value;
+      preparation.mockRestore();
+      publish.mockRestore();
+    }
+    await runtime.shutdown();
+    runtime = undefined;
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(bridge).not.toHaveBeenCalled();
+    acquireStationHomeMaintenanceLease(home).release();
+  });
+
+  it('retains the lease when a startup notice outlasts optional network shutdown', async () => {
+    home = await createSchemaHome('station-slow-notice-');
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    const gate = deferred<void>();
+    const original = TelemetryPublisherService.prototype.notice;
+    const notice = vi
+      .spyOn(TelemetryPublisherService.prototype, 'notice')
+      .mockImplementation(async function (
+        this: TelemetryPublisherService,
+        headless,
+      ) {
+        await gate.promise;
+        await original.call(this, headless);
+      });
+    const started = vi.spyOn(UsageTelemetryService.prototype, 'stationStarted');
+    try {
+      await runtime.initialize();
+      await vi.waitFor(() => expect(notice).toHaveBeenCalledOnce());
+      runtime['agentConfigurationShutdownDrainGraceMs'] = 100;
+      await expect(runtime.shutdown()).rejects.toThrow(
+        'startup home operations',
+      );
+      expect(() => acquireStationHomeMaintenanceLease(home)).toThrow(
+        StationHomeActiveError,
+      );
+    } finally {
+      gate.resolve();
+      try {
+        await started.mock.results[0]?.value;
+        expect(notice.mock.settledResults).toMatchObject([
+          { type: 'fulfilled' },
+        ]);
+      } finally {
+        notice.mockRestore();
+        started.mockRestore();
+      }
+    }
+    await runtime.shutdown();
+    runtime = undefined;
+    acquireStationHomeMaintenanceLease(home).release();
+  });
+
+  it('shuts down while the boot-time engine handshake is still pending', async () => {
+    home = await createSchemaHome('station-acp-handshake-');
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    const handshake = deferred<void>();
+    const bridge = vi
+      .spyOn(runtime['acpBridge'], 'startAll')
+      .mockReturnValue(handshake.promise);
+    try {
+      await runtime.initialize();
+      await vi.waitFor(() => expect(bridge).toHaveBeenCalledOnce());
+      await runtime.shutdown();
+      runtime = undefined;
+      acquireStationHomeMaintenanceLease(home).release();
+    } finally {
+      handshake.resolve();
+    }
+  });
+
   it.each([
     'applied',
     'failed',
@@ -3268,9 +3392,20 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       'captureAgentConfigurationRevisions',
     );
 
-    await expect(runtime.initialize()).resolves.toBeUndefined();
-    expect(captureSpy).toHaveBeenCalled();
-    captureSpy.mockRestore();
+    const started = vi.spyOn(UsageTelemetryService.prototype, 'stationStarted');
+    try {
+      await expect(runtime.initialize()).resolves.toBeUndefined();
+      expect(captureSpy).toHaveBeenCalled();
+      await runtime.shutdown();
+      runtime = undefined;
+      // The fixture removes the home immediately after shutdown.
+      expect(started.mock.settledResults).toMatchObject([
+        { type: 'fulfilled' },
+      ]);
+    } finally {
+      captureSpy.mockRestore();
+      started.mockRestore();
+    }
   });
 
   it('applies a changed policy with a pinned provider present and fences its old composition without blocking startup', async () => {

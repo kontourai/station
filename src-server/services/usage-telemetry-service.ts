@@ -1604,7 +1604,22 @@ export class UsageTelemetryService {
       );
     }
   }
-  async stationStarted(): Promise<void> {
+  stationStarted(): Promise<void> {
+    if (!this.acceptingTracks) return Promise.resolve();
+    // The notice writes local state before track() registers the event.
+    // Give shutdown ownership of that work even on an immediate quit.
+    const startup = this.recordStationStarted();
+    this.tracking.add(startup);
+    void startup.then(
+      () => this.tracking.delete(startup),
+      (error) => {
+        this.tracking.delete(startup);
+        this.warn('Usage telemetry startup failed.', error);
+      },
+    );
+    return startup;
+  }
+  private async recordStationStarted(): Promise<void> {
     await this.recoverPendingConsent();
     await this.askAgainAfterNewWording();
     await this.pluginPublishers?.notice(

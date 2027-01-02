@@ -143,6 +143,66 @@ describe('startRuntimeACPConnections', () => {
     );
   });
 
+  test.each([true, false])(
+    'only suppresses the owned cancellation while reading the switch (own reason %s)',
+    async (ownReason) => {
+      const { logger, acpBridge } = harness();
+      const controller = new AbortController();
+      const loadACPSwitchOn = vi.fn(async () => {
+        controller.abort();
+        throw ownReason
+          ? controller.signal.reason
+          : new Error('switch unreadable');
+      });
+      await startRuntimeACPConnections({
+        signal: controller.signal,
+        loadACPConfig: async () => ({ connections: [] }),
+        loadACPSwitchOn,
+        acpBridge,
+        logger: { ...logger, debug: vi.fn() },
+        listProvidersFn: () => [],
+      });
+      expect(loadACPSwitchOn).toHaveBeenCalledOnce();
+      expect(acpBridge.startAll).not.toHaveBeenCalled();
+      if (ownReason) expect(logger.warn).not.toHaveBeenCalled();
+      else
+        expect(logger.warn).toHaveBeenCalledWith(
+          '[Runtime] ACP startup failed',
+          {
+            error: 'switch unreadable',
+          },
+        );
+    },
+  );
+
+  test('preparation releases shutdown before a handshake and skips late readiness', async () => {
+    const { logger, acpBridge } = harness();
+    const controller = new AbortController();
+    const onReady = vi.fn();
+    let finish!: () => void;
+    const handshake = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    acpBridge.startAll.mockReturnValue(handshake);
+    try {
+      await startRuntimeACPConnections({
+        signal: controller.signal,
+        loadACPConfig: async () => ({ connections: [] }),
+        acpBridge,
+        logger: { ...logger, debug: vi.fn() },
+        listProvidersFn: () => [],
+        onReady,
+      });
+      expect(acpBridge.startAll).toHaveBeenCalledOnce();
+      controller.abort();
+    } finally {
+      finish();
+      await handshake;
+    }
+    expect(acpBridge.isConnected).not.toHaveBeenCalled();
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
   test('starts only ACP runtimes committed in the Agent registry', async () => {
     const { logger, acpBridge } = harness();
     startRuntimeACPConnections({

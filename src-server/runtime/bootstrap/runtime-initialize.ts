@@ -316,6 +316,11 @@ export interface InitializeRuntimeDeps {
   resolveBuiltinEngineBinding?: (
     appConfig: AppConfig,
   ) => Promise<BuiltinAgentEngineBinding | null>;
+  /** Keep boot-time home reads inside the runtime lease, including failed boots. */
+  acpPreparation?: {
+    signal: AbortSignal;
+    track: (work: Promise<void>) => void;
+  };
   /** Reconcile the built-in role after background ACP readiness settles. */
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
@@ -463,17 +468,29 @@ interface InitializeRuntimeResult {
 export function initializeRuntimeBackgroundTasks(
   deps: Pick<
     InitializeRuntimeDeps,
-    'timers' | 'logger' | 'configLoader' | 'acpBridge' | 'onACPConnectionsReady'
+    | 'timers'
+    | 'logger'
+    | 'configLoader'
+    | 'acpBridge'
+    | 'acpPreparation'
+    | 'onACPConnectionsReady'
   >,
 ): void {
   const { timers, logger, configLoader, acpBridge, onACPConnectionsReady } =
     deps;
 
   scheduleRuntimeEngineSpawnTmpReaping({ timers, logger });
-  startRuntimeACPConnections({
-    loadACPConfig: async () => (await configLoader.loadACPConfig()) as any,
+  const signal = deps.acpPreparation?.signal;
+  const preparation = startRuntimeACPConnections({
+    signal,
+    loadACPConfig: async () =>
+      (await configLoader.loadACPConfig()) as ACPConfig,
     loadRegisteredRuntimeConnectionIds: async () => {
-      const registry = await loadOrCreateAgentRegistry(configLoader as any);
+      const registry = await loadOrCreateAgentRegistry(
+        configLoader,
+        {},
+        signal,
+      );
       return new Set(registry.engineConnections.map(({ id }) => String(id)));
     },
     loadACPSwitchOn: async () =>
@@ -483,6 +500,7 @@ export function initializeRuntimeBackgroundTasks(
     logger,
     onReady: onACPConnectionsReady,
   });
+  deps.acpPreparation?.track(preparation);
 }
 
 export async function initializeRuntime(
@@ -1543,13 +1561,7 @@ export async function initializeRuntime(
       })),
     ),
   );
-  initializeRuntimeBackgroundTasks({
-    timers,
-    logger,
-    configLoader,
-    acpBridge,
-    onACPConnectionsReady: deps.onACPConnectionsReady,
-  });
+  initializeRuntimeBackgroundTasks(deps);
 
   scheduleRuntimePluginUpdateCheck({
     timers,

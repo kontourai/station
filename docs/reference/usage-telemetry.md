@@ -765,6 +765,12 @@ the event is not replayed when disclosure is first acknowledged later. A failed
 operational-event append is reported separately and is not a durable readiness
 receipt merely because the runtime became usable.
 
+Shutdown stops accepting startup notices and waits for local notice writes
+that already started. The 1.5-second limit on optional network delivery
+does not release the Station home. If a local write outlasts the runtime
+drain deadline, shutdown reports a failure and keeps the home leased
+until cleanup succeeds on retry.
+
 The [cold-start regression](../../src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts)
 enters through `StationRuntime.initialize()` with restored disclosure and
 success/failure controls at final policy publication, shutdown during that step

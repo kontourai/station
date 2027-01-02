@@ -1231,7 +1231,7 @@ export const MUTATIONS = [
           exactReplace(
             exactReplace(
               source,
-              '      void this.usageTelemetry?.stationStarted();',
+              '      this.trackStartupWork(this.usageTelemetry?.stationStarted());',
               '',
             ),
             '    this.observeRuntimeConfigurationSources();\n    // This is the last awaited startup step.',

@@ -1797,6 +1797,70 @@ describe('UsageTelemetryService', () => {
       await subject.shutdown();
     }
   });
+
+  test.each(['written', 'failed'] as const)(
+    'immediate shutdown joins a startup notice until it is %s',
+    async (outcome) => {
+      const homeDir = await home();
+      const log = logger();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const dailyFacts = vi.fn(async () => {
+        await held;
+        if (outcome === 'failed') throw new Error('startup facts unavailable');
+        return {
+          paired_devices_bucket: '0',
+          private_plugins_bucket: '0',
+          layouts_customized: 'unknown',
+          home_replaced: false,
+          branding_overridden: true,
+        } as const;
+      });
+      const subject = await service({ homeDir, logger: log, dailyFacts });
+      const order: string[] = [];
+      // Do not yield between acceptance and shutdown. A registration inside
+      // the publisher or track() would miss the shutdown snapshot.
+      const started = subject
+        .stationStarted()
+        .then(() => order.push('startup'));
+      const stopped = subject.shutdown().then(() => order.push('shutdown'));
+      try {
+        await vi.waitFor(() => expect(dailyFacts).toHaveBeenCalledOnce());
+        expect(order).toEqual([]);
+      } finally {
+        release();
+        await Promise.all([started, stopped]);
+      }
+      expect(order).toEqual(['startup', 'shutdown']);
+      const warning = 'Usage telemetry notice unavailable; Lite remains gated.';
+      if (outcome === 'failed') {
+        expect(log.warn).toHaveBeenCalledWith(warning, {
+          error: 'startup facts unavailable',
+        });
+      } else {
+        expect(log.warn).not.toHaveBeenCalledWith(warning, expect.anything());
+        const daily = await readFile(
+          join(homeDir, 'config', 'telemetry-daily.json'),
+          'utf8',
+        );
+        expect(JSON.parse(daily).ping.branding_overridden).toBe(true);
+      }
+      await subject.stationStarted();
+      expect(dailyFacts).toHaveBeenCalledOnce();
+    },
+  );
+
+  test('shutdown closes startup admission even before the first notice', async () => {
+    const subject = await service();
+    const recover = vi.spyOn(subject, 'recoverPendingConsent');
+    await subject.shutdown();
+    recover.mockClear();
+    await subject.stationStarted();
+    expect(recover).not.toHaveBeenCalled();
+  });
+
   test('SHUTDOWN LIFETIME DEFECT: a track-started flush finishes its dropped ledger before shutdown returns', async () => {
     const fetch = vi.fn().mockImplementation(acceptProductBatch);
     const subject = await service({
