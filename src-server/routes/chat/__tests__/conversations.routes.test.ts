@@ -2117,7 +2117,15 @@ describe('Conversation Routes', () => {
         expect(adapter.deleteConversation).toHaveBeenCalledWith('c1');
         if (index === 'is in use') throw new Error('in use');
       });
-      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      const args: Parameters<typeof createConversationRoutes> = [
+        new Map([
+          [
+            'default',
+            adapter as unknown as InstanceType<typeof FileMemoryAdapter>,
+          ],
+        ]),
+        mockLogger,
+      ];
       args[9] = () => 'delete-user';
       const summaryStays = index === 'goes though the summary stays';
       args[17] = {
@@ -2127,10 +2135,8 @@ describe('Conversation Routes', () => {
           if (summaryStays) throw new Error('disk full');
         }),
       };
-      args[30] = forgetInKnowledge;
-      const app = createConversationRoutes(
-        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
-      );
+      args[ROUTE_OPTIONS] = { forgetInKnowledge };
+      const app = createConversationRoutes(...args);
       const response = await app.request('/station/conversations/c1', {
         method: 'DELETE',
       });
@@ -2157,13 +2163,19 @@ describe('Conversation Routes', () => {
       if (fails)
         adapter.deleteConversation.mockRejectedValue(new Error('disk full'));
       const forgetInKnowledge = vi.fn(async () => {});
-      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      const args: Parameters<typeof createConversationRoutes> = [
+        new Map([
+          [
+            'default',
+            adapter as unknown as InstanceType<typeof FileMemoryAdapter>,
+          ],
+        ]),
+        mockLogger,
+      ];
       args[9] = () => 'index-user';
       args[17] = { read: vi.fn(), write: vi.fn(), dismiss: vi.fn() };
-      args[30] = forgetInKnowledge;
-      const app = createConversationRoutes(
-        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
-      );
+      args[ROUTE_OPTIONS] = { forgetInKnowledge };
+      const app = createConversationRoutes(...args);
       const response = await (['clear-history', 'add-system-message'].includes(
         what,
       )
