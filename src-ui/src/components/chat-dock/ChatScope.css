@@ -39,6 +39,18 @@ button.chat-scope {
   block-size: 1em;
 }
 
+/* Keep the agent in place until the project can open its dialog. */
+.chat-dock__mobile-identity-lines span.chat-scope > .chat-scope__project {
+  margin-inline-end: calc(1em + var(--k-space-1));
+}
+
+/* The two lines fit inside the region bar with its padding reclaimed.
+   Keep the same 28px control row while the rest of Chat loads. */
+.region-chrome
+  .chat-dock__header-identity:has(.chat-dock__identity-lines > .chat-scope) {
+  margin-block: calc(-1 * var(--space-2));
+}
+
 .chat-scope > :last-child:not(svg, bdi) {
   flex: 1 1 5em;
   min-inline-size: 0;

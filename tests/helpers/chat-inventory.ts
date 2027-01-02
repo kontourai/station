@@ -1,4 +1,32 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { MIN_TOUCH_TARGET_PX } from './touch-target';
+
+/** The scope label is one line. Its actual tap target spans both title lines. */
+export async function expectPhoneScopeTarget(header: Locator, project: string) {
+  const scope = header.getByRole('button', {
+    name: `Chat scope, ${project}`,
+    exact: true,
+  });
+  const title = await header
+    .locator('.chat-dock__mobile-identity')
+    .boundingBox();
+  if (!title) throw new Error('Expected a rendered phone chat title');
+  const hits = await scope.evaluate(
+    (button, { title, floor }) => {
+      const cx = title.x + title.width / 2;
+      const cy = title.y + title.height / 2;
+      const edge = (floor - 1) / 2;
+      return [-edge, edge].every((dx) =>
+        [-edge, edge].every((dy) =>
+          button.contains(document.elementFromPoint(cx + dx, cy + dy)),
+        ),
+      );
+    },
+    { title, floor: MIN_TOUCH_TARGET_PX },
+  );
+  expect(hits, 'Chat scope needs a 44px target across the title').toBe(true);
+  return scope;
+}
 
 export function phoneChatDetailsControls(page: Page) {
   return {

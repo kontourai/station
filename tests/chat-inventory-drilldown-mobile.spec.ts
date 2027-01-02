@@ -13,6 +13,7 @@ import {
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import {
+  expectPhoneScopeTarget,
   openChatDetailsInputs,
   phoneChatDetailsControls,
 } from './helpers/chat-inventory';
@@ -289,28 +290,11 @@ test.describe('Chat inventory item drill-down on a phone', () => {
         await expect(header.getByRole('button')).toHaveCount(
           actionBoxes.length + 1,
         );
-        const scope = header.getByRole('button', {
-          name: 'Chat scope, No project',
-          exact: true,
-        });
+        const scope = await expectPhoneScopeTarget(header, 'No project');
         const label = await box(scope);
         expect(label.y + label.height).toBeLessThanOrEqual(
           headerBox.y + headerBox.height + 0.5,
         );
-        const hits = await scope.evaluate(
-          (button, { title, floor }) => {
-            const cx = title.x + title.width / 2;
-            const cy = title.y + title.height / 2;
-            const edge = (floor - 1) / 2;
-            return [-edge, edge].every((dx) =>
-              [-edge, edge].every((dy) =>
-                button.contains(document.elementFromPoint(cx + dx, cy + dy)),
-              ),
-            );
-          },
-          { title: titleBox, floor: MIN_TOUCH_TARGET_PX },
-        );
-        expect(hits, `Chat scope needs a 44px target at ${width}px`).toBe(true);
       }).toPass({ timeout: 5_000 });
     }
 
