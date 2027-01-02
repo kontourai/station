@@ -5,6 +5,10 @@ import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
 // a lazy view importing a new export from an eager module makes the export
 // part of the entry bundle. Only the schedule surfaces read these.
 
+// Eight combinations of weekday, date and zone label for the reader and a schedule.
+const MAX_RUN_FORMATTERS = 16;
+let runFormatters: Map<string, Intl.DateTimeFormat> | undefined;
+
 /**
  * A run's moment in the reader's own zone, the one formatter for the schedule
  * surfaces (the automation row, its facts, the run table and the project
@@ -23,16 +27,32 @@ export function runInstant(
     timeZone?: string;
   } = {},
 ): string {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return 'Invalid Date';
-  return date.toLocaleString(undefined, {
-    ...(parts.weekday ? { weekday: 'short' } : {}),
-    ...(parts.date ? { day: 'numeric', month: 'short' } : {}),
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: parts.timeZone,
-    ...(parts.zone ? { timeZoneName: 'short' } : {}),
-  });
+  const instant = new Date(at);
+  if (Number.isNaN(instant.getTime())) return 'Invalid Date';
+
+  if (!runFormatters) {
+    runFormatters = new Map();
+    // The next render may have a different default locale or time zone.
+    queueMicrotask(() => {
+      runFormatters = undefined;
+    });
+  }
+  const { weekday = false, date = false, timeZone, zone = false } = parts;
+  const key = JSON.stringify({ weekday, date, timeZone, zone });
+  let formatter = runFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(undefined, {
+      ...(weekday ? { weekday: 'short' } : {}),
+      ...(date ? { day: 'numeric', month: 'short' } : {}),
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone,
+      ...(zone ? { timeZoneName: 'short' } : {}),
+    });
+    if (runFormatters.size < MAX_RUN_FORMATTERS)
+      runFormatters.set(key, formatter);
+  }
+  return formatter.format(instant);
 }
 
 /**
