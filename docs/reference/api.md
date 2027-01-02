@@ -9761,6 +9761,11 @@ respective codes; failed/refused outcomes return 422. An indeterminate result
 means work may have started: inspect its run rather than automatically replaying
 the request.
 
+A hold on the job, such as a paused Project or the Project schedules preview
+being off, returns 409 before Station claims a run or looks up the request key.
+This response omits `persisted` because an earlier request with the same key
+may have run. Check the job's history before starting another run.
+
 The body may be `{requestKey, jobId}`; no other field is read. `requestKey` is
 8 to 100 characters, and anything else is ignored. `jobId` is the job's
 immutable id (`unattendedPrincipal.jobId` in `GET /scheduler/jobs`).

@@ -35,6 +35,7 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { CATALOG_REFRESHING_REASON } from '../../../services/execution-target/execution-target-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -142,11 +143,23 @@ function json(data: unknown, status = 200): Response {
 }
 
 /** This Station's own reads, in the shapes its routes return. */
-function installCurrentStation(projectDirectory: string) {
+function installCurrentStation(projectDirectory: string, refreshing = false) {
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const url = String(input);
     if (url === `${CURRENT_API}/.well-known/station/v1`)
       return json({ environmentId: ENVIRONMENT_ID });
+    if (url === `${CURRENT_API}/api/agents/task-lead` && refreshing) {
+      refreshing = false;
+      return json({
+        success: true,
+        data: {
+          slug: 'task-lead',
+          name: 'Task lead',
+          available: false,
+          unavailableReason: CATALOG_REFRESHING_REASON,
+        },
+      });
+    }
     if (url === `${CURRENT_API}/api/agents/task-lead`)
       return json({
         success: true,
@@ -326,6 +339,21 @@ describe('Task dispatch binds its Session to the Task Agent (#4005)', () => {
     });
     return { status: response.status, body: await readJson(response) };
   }
+
+  test('a dispatch during an Agent catalog refresh starts one Session with the refreshed binding', async () => {
+    installCurrentStation(workspace, true);
+    const { app, claude } = compose();
+    const taskId = await createTask(app);
+    const result = await dispatch(app, taskId, { agentId: 'task-lead' });
+    expect(result.body).toMatchObject({
+      success: true,
+      data: {
+        task: { status: 'in_progress', agentId: 'task-lead' },
+        dispatch: { provider: 'claude', outcome: 'started' },
+      },
+    });
+    expect(claude.startSession).toHaveBeenCalledTimes(1);
+  });
 
   test('a dispatched Session runs as its Agent and accepts a turn through the continuation seam', async () => {
     installCurrentStation(workspace);

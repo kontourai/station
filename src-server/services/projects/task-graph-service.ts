@@ -105,7 +105,10 @@ import type {
   AssignmentClaimService,
 } from '../evidence/assignment-claim-service.js';
 import type { WorkflowSidecarService } from '../evidence/workflow-sidecar-service.js';
-import { AgentCatalogRefreshingError } from '../execution-target/execution-target-resolver.js';
+import {
+  AgentCatalogRefreshingError,
+  resolveOnceAgentsAreRead,
+} from '../execution-target/execution-target-resolver.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import { captureExecutionWorkspaceBinding } from '../orchestration/execution-workspace-binding.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
@@ -5462,18 +5465,23 @@ export class TaskGraphService {
               ? { modelOptions: input.runtimeConfig.modelOptions }
               : {}),
           };
-          agentStart = await resolveAgentStart(startInput);
-          // #5068: the Project's Task model and effort, where the dispatch
-          // chose none and the Agent's engine takes them.
-          const withDefaults = withProjectTaskDefaults(
-            startInput,
-            agentStart.provider,
-            projectTaskDefaults?.(projectSlug),
-          );
-          if (withDefaults) agentStart = await resolveAgentStart(withDefaults);
+          agentStart = await resolveOnceAgentsAreRead(async () => {
+            const resolved = await resolveAgentStart(startInput);
+            // Recompute Project defaults for the current engine on each read.
+            const withDefaults = withProjectTaskDefaults(
+              startInput,
+              resolved.provider,
+              projectTaskDefaults?.(projectSlug),
+            );
+            return withDefaults ? resolveAgentStart(withDefaults) : resolved;
+          }, input.signal);
         } catch (error) {
           if (error instanceof AgentCatalogRefreshingError)
-            return { kind: 'unavailable' as const, reason: error.message };
+            return {
+              kind: 'unavailable' as const,
+              reason:
+                'The Agent catalog is still refreshing. Try dispatching the Task again.',
+            };
           return {
             kind: 'refused' as const,
             reason: `Agent '${agentId}' cannot start this Task: ${errorMessage(error)}`,
