@@ -14,7 +14,13 @@
 
     "docs/decisions/rc-promotion-provenance.md",
 
-    "config/channel-ports.json"
+    "config/channel-ports.json",
+
+    "config/desktop-updater-keys.json",
+
+    "scripts/lib/desktop-updater-keys.mjs",
+
+    "src-desktop/src/desktop_update.rs"
   ],
 
   "checks": []
