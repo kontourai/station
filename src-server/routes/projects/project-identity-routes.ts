@@ -13,7 +13,7 @@ import {
 } from '../../domain/project-file-transactions.js';
 import { ProjectIdentityValidationError } from '../../domain/project-identity-record.js';
 import { InvalidPathSegmentError } from '../../knowledge-index/path-safety.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   type ProjectIdentityService,
   ProjectSetupUnfinishedError,
@@ -176,7 +176,7 @@ export function createProjectIdentityRoutes(
   const canCorrect = (request: Request) =>
     !!repositoryHeld &&
     !!repositoryAttachment &&
-    isOperatorInPersonNotAgent(request) &&
+    isOperatorActingInPerson(request) &&
     !request.signal.aborted &&
     repositoryAttachment.current(request) &&
     mutationCurrent?.(request, false) === true;
@@ -184,7 +184,7 @@ export function createProjectIdentityRoutes(
     '/:slug/identity/repositories',
     validate(repositoryMutationSchema),
     async (c) => {
-      if (!isOperatorInPersonNotAgent(c.req.raw))
+      if (!isOperatorActingInPerson(c.req.raw))
         return c.json(
           {
             success: false,
@@ -205,7 +205,7 @@ export function createProjectIdentityRoutes(
       const current = () =>
         'replaceWith' in input
           ? canCorrect(c.req.raw)
-          : isOperatorInPersonNotAgent(c.req.raw) &&
+          : isOperatorActingInPerson(c.req.raw) &&
             repositoryAttachment?.current(c.req.raw) === true &&
             !c.req.raw.signal.aborted;
       if (!current())

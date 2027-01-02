@@ -147,10 +147,6 @@ const REVIEWED: Record<string, readonly [number, string]> = {
     2,
     "In-person check (operator credential, this computer's sessions or an owner device; never a narrowed device or an agent) for operator setup.",
   ],
-  'src-server/routes/projects/project-identity-routes.ts': [
-    2,
-    "In-person check (operator credential, this computer's sessions or an owner device; never a narrowed device or an agent) for Project identity changes.",
-  ],
   'src-server/routes/projects/projects.ts': [
     4,
     "In-person check (operator credential, this computer's sessions or an owner device; never a narrowed device or an agent) for Project administration.",

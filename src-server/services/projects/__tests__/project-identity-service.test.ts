@@ -32,6 +32,10 @@ import {
   parseProjectPortableIdentity,
 } from '../../../domain/project-identity-record.js';
 import { createProjectIdentityRoutes } from '../../../routes/projects/project-identity-routes.js';
+import {
+  bindRuntimeLocalOperator,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import { execGit } from '../../../utils/git-exec.js';
 import {
   type CheckoutRemoteReader,
@@ -113,6 +117,74 @@ function harness(
 }
 
 describe('portable Project attachment', () => {
+  test('a narrowed device can read identity but cannot discover or change repositories', async () => {
+    const folder = directory();
+    const git = (...args: string[]) => execGit(args, { cwd: folder });
+    await git('init', '-q');
+    await git('remote', 'add', 'origin', 'https://git.example/acme/repo.git');
+    await git('remote', 'add', 'upstream', 'https://git.example/acme/site.git');
+    const { home, projects, service } = harness({ reader: readCheckoutRemotes });
+    const local = await projects.createProject({
+      name: 'Local',
+      slug: 'local',
+      workingDirectory: folder,
+    });
+    const before = await service.read('local');
+    const app = createProjectIdentityRoutes(
+      service,
+      {
+        acquisitions: { get: () => null, projectSource: vi.fn() },
+        bindings: new ProjectBindingsStore(home),
+        current: () => true,
+      },
+      () => true,
+      () => false,
+    );
+    const request = (standing: 'owner-device' | 'narrowed', body?: object) => {
+      const req = new Request(
+        'https://station.test/local/identity' +
+          (body ? '/repositories' : '?repositoryChoices=1'),
+        body && {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+      setRuntimeAuthenticatedRequestPrincipal(req, {
+        kind: 'credential',
+        credential: 'paired',
+        authority: 'device-credential',
+        deviceId: 'paired',
+        deviceKind: 'device',
+        source: 'bearer',
+        standing,
+      });
+      bindRuntimeLocalOperator(req);
+      return app.request(req);
+    };
+    const replaceWith = 'git.example/acme/site';
+    expect(await (await request('owner-device')).json()).toEqual({
+      success: true,
+      data: { ...before, repositoryChoices: [replaceWith] },
+    });
+    expect(await (await request('narrowed')).json()).toEqual({
+      success: true,
+      data: before,
+    });
+    const expected = {
+      expectedLocalProjectId: local.id,
+      expectedIdentity: before.identity,
+    };
+    for (const action of [
+      { replaceWith },
+      { acquisitionId: randomUUID(), useForCode: true },
+    ]) {
+      const response = await request('narrowed', { ...expected, ...action });
+      expect(response.status).toBe(403);
+    }
+    expect(await service.read('local')).toEqual(before);
+  });
+
   test('a refused checkout is unavailable instead of an empty list of alternatives', async () => {
     const folder = directory();
     const git = (...args: string[]) => execGit(args, { cwd: folder });
