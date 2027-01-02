@@ -1097,8 +1097,9 @@ the hourly and pending caps at max + 1, exclusions, restart hand-over),
 coordinator's engine once, on ACP and a Claude-provider seam),
 `coordinator.routes.test.ts`, `session-agent-resolution.test.ts`, and
 `coordinator-tools-successor.test.ts` (real service and store with a fake
-Codex adapter; it does not establish live provider behavior). The preview's
-wiring: `runtime-routes-coordinator-preview.test.ts`,
+Codex adapter; it does not establish live provider behavior). For coverage of
+the `coordinatorChat` setting across the runtime and routes, see
+`runtime-routes-coordinator-preview.test.ts`,
 `station-runtime-coordinator-preview.test.ts`,
 `runtime-initialize-coordinator-preview.test.ts` and
 `context-efficiency-runtime.test.ts`.
