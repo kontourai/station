@@ -2019,12 +2019,30 @@ requests return 404. Other callers are refused. Reads are private, no-store.
   with the previous revision. A delta includes every current key in order
   and the changed rows. Drop keys absent from the response. A response
   without keys replaces the entire snapshot.
+- `GET /api/pull-request-feedback/work-map?projection=review-selection`
+  returns `{success: true, data: WorkReviewSelection | null}`. Only the
+  [selected package](../guides/distribution-profiles.md#offer-a-review-order)
+  is inspected. Missing, incompatible and changed packages yield null.
+  No Project inventory or local bindings are read.
 - `POST /api/pull-request-feedback/work-map` accepts a strict
   [WorkEdit](../../packages/contracts/src/work-follow-up.ts), up to 12 KiB.
   A create requires a UUID and an accessible Task incarnation or session.
   An exact retry reuses the record. Updates use the current history length
   as revision. Settings carry their own revision. Invalid input returns 400
   and a stale edit or changed source returns 409. Refetch after a write.
+
+- `GET /api/pull-request-feedback/work-map/review-draft` returns the
+  personal owner's [draft state](contracts.md#private-review-drafts).
+  Initially `current`, `previous` and `revision` are null. An older Station
+  may return 404. Check the preview and update Station if needed.
+- `POST /api/pull-request-feedback/work-map/review-draft` takes
+  `{expectedRevision, draft}` up to 2 KiB. Use the last returned revision.
+  A change saves the old draft as `previous` and returns the new state.
+  An identical retry returns the current state without rotating history.
+  For a different stale edit (409), read again and compare before saving.
+  To undo, submit `previous` against the current revision. Invalid choices
+  and additional fields return 400. The [store](../../src-server/services/projects/work-review-draft.ts)
+  holds choices only. No Task, schedule, grant or message is created.
 
 ## Read Project work facts
 
@@ -8438,6 +8456,10 @@ the copy and match the staged digest. A missing ID cannot establish support.
 Preview and install reject extra files or executable contributions in a review.
 An update must retain its review ID. Installing an ordinary plugin in its
 place requires separate removal and approval.
+Changing a review reloads the Agent registry. The local plugin routes
+return 409 if a turn is running when Station checks a review install,
+update, recovery or removal. Wait for the turn to finish and preview the
+change again. This check does not apply to withdrawing permissions.
 The optional top-level `hasBundle` reports whether the staged
 source already contains `dist/bundle.js`. It is not a manifest field or runtime
 readiness. Installation can build client code from `manifest.entrypoint` even

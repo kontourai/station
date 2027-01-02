@@ -1,0 +1,7 @@
+{
+  "revision": "849fd566aa6192369ce14a51d089dfca2f1fb90f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The suggestion button reports an absent or unavailable offer in place. Verified the editor retains manual ranking and an explicit retry after a missing offer, without an additional message covering the field.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/ReviewDraft.tsx"]}
+  ]
+}

@@ -10,6 +10,7 @@ import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { inspectPluginReview } from '../agent-plugin-review.js';
 import { buildPlugin } from '../build.js';
+import { computePluginTreeDigest } from '../plugin-tree-digest.js';
 
 const makeTempDir = trackTempDirs();
 const example = resolve('examples/unblock-review/package');
@@ -62,6 +63,7 @@ describe('no-code review author validation', () => {
     save();
     expect(inspectPluginReview(directory)).toMatchObject({
       skills: [],
+      source: { packageDigest: computePluginTreeDigest(directory) },
       effective: review.defaults,
     });
     await expect(buildPlugin(directory)).resolves.toEqual({ built: false });

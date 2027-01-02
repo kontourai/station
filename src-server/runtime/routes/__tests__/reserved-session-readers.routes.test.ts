@@ -282,3 +282,47 @@ test('the private facts read checks current claim visibility and refuses a relea
   spy.mockRestore();
   expect((await read()).revision).toBe(other.revision);
 });
+
+test('the personal Work map binding reads the active profile without inspecting a Session or Project', async () => {
+  const { home, store, orchestration } = startedChat([ANNA]);
+  const read = async (distributionProfile?: 'minimal') => {
+    const work = bindWorkFollowUp(
+      {
+        appConfig: { distributionProfile },
+        orchestrationEventStore: store,
+        orchestrationService: orchestration,
+        configLoader: { getProjectHomeDir: () => home },
+        featurePreviews: {
+          bind: () => ({
+            select: (is: { enabled: () => boolean }) => is.enabled(),
+          }),
+        },
+      } as never,
+      {
+        current: () => true,
+        taskReadable: () => false,
+        authority: () => as(ANNA),
+        links: new ConversationPullRequestLinkStore(home),
+        resolutions: {} as never,
+      },
+    );
+    if (!work) throw new Error('Missing personal Work map');
+    const request = new Request(
+      'http://station.test/?projection=review-selection',
+    );
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      credential: 'test-only',
+      authority: 'operator-credential',
+      source: 'bearer',
+    });
+    const response = await createWorkFollowUpRoutes(work).request(request);
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  expect(await read()).toMatchObject({
+    success: true,
+    data: { question: 'What can I unblock?', order: 'downstream-impact' },
+  });
+  expect(await read('minimal')).toEqual({ success: true, data: null });
+});

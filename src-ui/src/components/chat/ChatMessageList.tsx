@@ -1206,6 +1206,9 @@ function ChatMessageListComponent({
     return heldAtEndRef.current;
   }, [messagesContainerRef]);
   const currentReaderBookmark = useCallback(() => {
+    // Scroll to bottom keeps the reader marked away until the last frame.
+    // Leaving during that trip should reopen at the requested destination.
+    if (scrollAnimationRef.current) return;
     if (!isUserScrolledUpRef.current && !readerHoldRef.current) return;
     if (!isUserScrolledUpRef.current && holdingOnlyTheEnd()) return;
     const anchor = reopenedAnchorRef.current ?? visibleAnchorRef.current;

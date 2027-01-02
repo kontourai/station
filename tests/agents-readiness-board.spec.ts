@@ -348,12 +348,19 @@ test.describe('Agents list at 390px', () => {
 
     const runsOn = agentRow(page, name).locator('.agents-list__runs-on');
     await expect(runsOn).toBeVisible();
+    const engine = runsOn.getByText('Engine unavailable', { exact: true });
     expect(
-      await runsOn.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return [style.whiteSpace, style.textOverflow];
+      await engine.evaluate((element) => {
+        const text = [...element.childNodes].find(
+          (node) =>
+            node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        if (!text) throw new Error('Missing engine label');
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getClientRects().length;
       }),
-    ).toEqual(['nowrap', 'ellipsis']);
+    ).toBe(1);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

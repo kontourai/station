@@ -70,10 +70,11 @@ describe('useStreamingContent', () => {
     });
   }
 
-  test('flushes the latest tail within 50 ms and batches sustained output at 80 ms', () => {
+  test('shows the first text immediately, then batches growth at 50 ms and sustained output at 80 ms', () => {
     const hook = renderHook(() => useStreamingContent('session'));
+    act(() => publishTail('a'));
+    expect(hook.result.current.streamingText).toBe('a');
     act(() => {
-      publishTail('a');
       vi.advanceTimersByTime(40);
       publishTail('ab');
       vi.advanceTimersByTime(9);
@@ -81,7 +82,7 @@ describe('useStreamingContent', () => {
     expect(hook.result.current).toEqual({
       hasContent: true,
       contentParts: [],
-      streamingText: '',
+      streamingText: 'a',
       contentRevision: 1,
     });
     act(() => vi.advanceTimersByTime(1));
@@ -139,31 +140,37 @@ describe('useStreamingContent', () => {
     expect(hook.result.current.streamingText).toBe('abc');
   });
 
-  test('a hidden page renders no streamed text until it is shown', () => {
-    let hidden = false;
-    const hiddenProperty = vi
-      .spyOn(document, 'hidden', 'get')
-      .mockImplementation(() => hidden);
-    try {
-      const hook = renderHook(() => useStreamingContent('session'));
-      act(() => {
-        publishTail('pending');
-        hidden = true;
-        document.dispatchEvent(new Event('visibilitychange'));
-        publishTail('while away');
-        vi.advanceTimersByTime(500);
-      });
-      expect(hook.result.current.streamingText).toBe('');
+  test.each(['', 'visible'])(
+    'a hidden page keeps %j until it is shown',
+    (initial) => {
+      let hidden = false;
+      const hiddenProperty = vi
+        .spyOn(document, 'hidden', 'get')
+        .mockImplementation(() => hidden);
+      try {
+        const hook = renderHook(() => useStreamingContent('session'));
+        act(() => {
+          if (initial) {
+            publishTail(initial);
+            publishTail('pending');
+          }
+          hidden = true;
+          document.dispatchEvent(new Event('visibilitychange'));
+          publishTail('while away');
+          vi.advanceTimersByTime(500);
+        });
+        expect(hook.result.current.streamingText).toBe(initial);
 
-      hidden = false;
-      act(() => {
-        document.dispatchEvent(new Event('visibilitychange'));
-      });
-      expect(hook.result.current.streamingText).toBe('while away');
-    } finally {
-      hiddenProperty.mockRestore();
-    }
-  });
+        hidden = false;
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(hook.result.current.streamingText).toBe('while away');
+      } finally {
+        hiddenProperty.mockRestore();
+      }
+    },
+  );
 
   test('a row handed another streaming chat shows that chat and keeps flushing', () => {
     const streaming = (content: string): Partial<ChatUIState> => ({
@@ -266,20 +273,15 @@ describe('useStreamingContent', () => {
     const hook = renderHook(() => useStreamingContent('session'));
     expect(hook.result.current.contentRevision).toBe(0);
 
-    act(() => {
-      store.publish({
-        session: {
-          streamingMessage: {
-            role: 'assistant',
-            content: 'a',
-            contentParts: [{ type: 'text', content: 'a' }],
-          },
-        },
-      });
-    });
+    act(() => publishTail('a'));
     expect(hook.result.current.contentRevision).toBe(1);
 
     act(() => vi.runOnlyPendingTimers());
+    expect(hook.result.current.contentRevision).toBe(1);
+    act(() => {
+      publishTail('ab');
+      vi.runOnlyPendingTimers();
+    });
     expect(hook.result.current.contentRevision).toBe(2);
 
     act(() => {
@@ -287,9 +289,9 @@ describe('useStreamingContent', () => {
         session: {
           streamingMessage: {
             role: 'assistant',
-            content: 'a',
+            content: 'ab',
             contentParts: [
-              { type: 'text', content: 'a' },
+              { type: 'text', content: 'ab' },
               { type: 'tool-invocation', toolCallId: 'tool-1' },
             ],
           },

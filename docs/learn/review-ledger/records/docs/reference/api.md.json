@@ -892,6 +892,10 @@
 
     "src-server/services/projects/__tests__/work-follow-up.test.ts",
 
+    "src-server/services/projects/work-review-draft.ts",
+
+    "packages/contracts/src/work-review.ts",
+
     "src-server/domain/migrations/personal-board-recovery.ts",
 
     "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts"

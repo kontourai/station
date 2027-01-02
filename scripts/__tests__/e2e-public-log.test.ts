@@ -18,6 +18,20 @@ const [failures, exit] = JSON.parse(process.env.STAND_IN);
 console.log('  \\u2718  1 [chromium] \\u203a tests/x.spec.ts ${SECRET} (3.2s)');
 console.log('    Error: expect(locator).toBeVisible() failed ${SECRET}');
 console.error('[e2e] Station server failure ${SECRET}');
+if (process.argv.includes('--lane=native-relay-key-prepare')) {
+  console.log('[relay-proof] preparing key');
+  console.log('[relay-proof] process started');
+  console.log('[relay-proof] driver connected');
+  console.log('[relay-proof] WebView hidden');
+  console.log('[relay-proof] WebView visible');
+  console.log('[relay-proof] waiting for Home');
+  console.log('[relay-proof] local server answered');
+  console.log('[relay-proof] page preparing');
+  console.log('[relay-proof] page preparing ${SECRET}');
+  console.log('[relay-proof] WebView hidden ${SECRET}');
+  console.log('[relay-proof] requesting metadata ${SECRET}');
+  console.log('[relay-proof] ${SECRET}');
+}
 if (failures) {
   const dir = 'test-results/e2e-product-2/shared';
   mkdirSync(dir, { recursive: true });
@@ -32,7 +46,7 @@ if (exit) throw new Error('npx playwright test exited with 1 ${SECRET}');
 
 function run(
   failures: [string, string, string][] | null,
-  { exit = true, specs = [] as string[], shell = '' } = {},
+  { exit = true, specs = [] as string[], shell = '', lane = '' } = {},
 ) {
   const cwd = makeTempDir('e2e-public-log-');
   writeFileSync(join(cwd, 'runner.cjs'), RUNNER);
@@ -59,6 +73,7 @@ function run(
     SCRIPT,
     process.execPath,
     'runner.cjs',
+    ...(lane ? [`--lane=${lane}`] : []),
     ...specs.map((spec) => `--spec=tests/${spec}.spec.ts`),
   ];
   const result = shell
@@ -135,6 +150,25 @@ it('keeps quiet about a crash, and about a command that names no spec', () => {
     expect(out).not.toContain('SECRET');
     expect(out).toContain('It failed without naming a test.');
   }
+});
+
+it('only names known stages of the private packaged WebView check', () => {
+  const { status, out } = run(null, { lane: 'native-relay-key-prepare' });
+  expect(status).toBe(1);
+  expect(
+    out.split('\n').filter((line) => line.startsWith('Packaged WebView:')),
+  ).toEqual([
+    'Packaged WebView: preparing key',
+    'Packaged WebView: process started',
+    'Packaged WebView: driver connected',
+    'Packaged WebView: WebView hidden',
+    'Packaged WebView: WebView visible',
+    'Packaged WebView: waiting for Home',
+    'Packaged WebView: local server answered',
+    'Packaged WebView: page preparing',
+  ]);
+  expect(out).not.toContain('requesting metadata');
+  expect(out).not.toContain('SECRET');
 });
 
 it('passes on a green result, and the whole output when every spec is public', () => {

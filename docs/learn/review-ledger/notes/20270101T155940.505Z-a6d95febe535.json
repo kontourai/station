@@ -1,0 +1,11 @@
+{
+  "revision": "b67de0dc85b65c2b3b63aa60c9885087a55698d0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed module-map, verification-and-evidence and testing guide claims against explicit safe.directory git args under isolatedRunnerEnv; revision/dirty-state binding and isolation unchanged.","inputs":["scripts/run-journey-profiles.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Reviewed module-map, verification-and-evidence and testing guide claims against explicit safe.directory git args under isolatedRunnerEnv; revision/dirty-state binding and isolation unchanged.","inputs":["scripts/run-journey-profiles.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed module-map, verification-and-evidence and testing guide claims against explicit safe.directory git args under isolatedRunnerEnv; revision/dirty-state binding and isolation unchanged.","inputs":["scripts/run-journey-profiles.mjs"]}
+  ]
+}

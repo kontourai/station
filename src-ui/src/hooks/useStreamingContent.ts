@@ -19,7 +19,7 @@ type StreamingState = {
 
 // Reserve time for rendering within the 100 ms delta-to-paint budget.
 // Sustained streams keep their slower Markdown cadence.
-const FIRST_FLUSH_MS = 50;
+const TEXT_BATCH_MS = 50;
 const BURST_FLUSH_MS = 80;
 
 function sameContentParts(
@@ -132,14 +132,14 @@ export function useStreamingContent(sessionId: string) {
         isDocumentVisible()
       ) {
         const delay =
-          performance.now() < burstUntil ? BURST_FLUSH_MS : FIRST_FLUSH_MS;
+          performance.now() < burstUntil ? BURST_FLUSH_MS : TEXT_BATCH_MS;
         timer = setTimeout(() => {
           timer = undefined;
           // Multiple deltas in one window signal a sustained stream.
           burstUntil =
             text === latest.streamingText
               ? 0
-              : performance.now() + FIRST_FLUSH_MS;
+              : performance.now() + TEXT_BATCH_MS;
           publish();
         }, delay);
       }
@@ -149,7 +149,9 @@ export function useStreamingContent(sessionId: string) {
         latest.contentParts === previous.contentParts
       )
         return;
-      publish(Boolean(text));
+      // The first visible delta already replaces the empty row. Include its
+      // text in that render and keep the timer for coalescing later deltas.
+      publish(Boolean(text) && (previous.hasContent || !isDocumentVisible()));
     });
     const stopWatchingVisibility = subscribeDocumentVisibility(() => {
       cancel();

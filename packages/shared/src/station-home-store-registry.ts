@@ -177,6 +177,7 @@ export const STATION_HOME_ROOTS: Readonly<
   'untrusted-conversation-marks.json': 'state',
   vectordb: 'state',
   'work-follow-up.json': 'state',
+  'work-review-draft.json': 'state',
   workflows: 'state',
   'workspace-home-role.json': 'state',
 

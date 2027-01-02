@@ -627,7 +627,10 @@ export default function TurnActionsMenu({
   );
 }
 
+const loadReviewDraft = () => import('../../views/work-follow-up/ReviewDraft');
+
 export interface UserMessageActionsMenuProps {
+  reviewMessage?: string;
   restorePoint?: RestorePoint;
   onCopyText?: () => void;
   redesigned?: boolean;
@@ -675,6 +678,7 @@ export interface UserMessageActionsMenuProps {
 /** Overflow for a user bubble: fork or a new-chat seed (#2216). Copy is the
  * bubble's own icon button, never a second entry here. */
 export function UserMessageActionsMenu({
+  reviewMessage,
   restorePoint,
   onCopyText,
   redesigned = false,
@@ -692,9 +696,9 @@ export function UserMessageActionsMenu({
   const withheldId = useId();
   // 'picker': the Task dialog is open and this owner stays mounted (with the
   // menu hidden) until it settles, exactly as the answer menu does.
-  const [view, setView] = useState<'closed' | 'menu' | 'picker' | 'restore'>(
-    'closed',
-  );
+  const [view, setView] = useState<
+    'closed' | 'menu' | 'picker' | 'restore' | 'review'
+  >('closed');
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () =>
@@ -707,6 +711,7 @@ export function UserMessageActionsMenu({
       ? onNewChatFromMessage
       : undefined;
   const rowCount =
+    Number(Boolean(reviewMessage)) +
     (pinsToTask ? 1 : 0) +
     (onEditAndResend ? 1 : 0) +
     (canFork ? 1 : 0) +
@@ -770,6 +775,7 @@ export function UserMessageActionsMenu({
       );
     return (
       <>
+        {reviewMessage && item('Draft review…', () => setView('review'))}
         {pinsToTask && taskTarget && (
           <LazyBoundary
             load={loadConnectedAttachUserInputToTaskButton}
@@ -874,11 +880,27 @@ export function UserMessageActionsMenu({
       </>
     );
   };
+  const review = view === 'review' && reviewMessage && (
+    <LazyBoundary
+      load={loadReviewDraft}
+      opens={{ title: 'Draft review', closeLabel: 'Close review' }}
+      componentProps={{
+        message: reviewMessage,
+        onClose: () => setView('closed'),
+      }}
+    />
+  );
   if (inline)
     return (
-      <fieldset className="message-details__menu" aria-label="Message actions">
-        {rows(() => {})}
-      </fieldset>
+      <>
+        <fieldset
+          className="message-details__menu"
+          aria-label="Message actions"
+        >
+          {rows(() => {})}
+        </fieldset>
+        {review}
+      </>
     );
   return (
     <span className="turn-footer__actions-menu">
@@ -893,6 +915,7 @@ export function UserMessageActionsMenu({
       >
         <MoreActionsGlyph />
       </button>
+      {review}
       {view !== 'closed' && (
         <AnchoredMenu
           open={open}

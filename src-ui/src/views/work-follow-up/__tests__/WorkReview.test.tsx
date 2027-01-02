@@ -12,6 +12,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import ReviewDraft from '../ReviewDraft';
 import WorkReview from '../WorkReview';
 
 const host = vi.hoisted(() => ({
@@ -95,13 +96,13 @@ const saved: LayoutConfig = {
     },
   },
 };
-const pull = {
-  provider: 'github',
-  host: 'forge.test',
-  repository: { owner: 'team', name: 'web' },
-  ref: '9',
-};
 function page(id: string) {
+  const pull = {
+    provider: id === 'a' ? 'github' : 'gitlab',
+    host: 'forge.test',
+    repository: { owner: 'team', name: id === 'a' ? 'web' : 'research' },
+    ref: '9',
+  };
   const observedAt = new Date().toISOString();
   const base = {
     taskCreatedAt: created,
@@ -158,6 +159,8 @@ function page(id: string) {
 }
 const requests =
   vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+const selection =
+  vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 const ok = (data: unknown) => Response.json({ success: true, data });
 const denied = () =>
   Response.json({ success: false, error: 'Denied' }, { status: 403 });
@@ -181,7 +184,12 @@ beforeEach(() => {
     .mockImplementation(async (url) =>
       ok(page(new URL(url).searchParams.get('projectId')!)),
     );
-  vi.stubGlobal('fetch', requests);
+  selection.mockReset().mockImplementation(async () => ok(null));
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    new URL(url).searchParams.get('projection') === 'review-selection'
+      ? selection(url, init)
+      : requests(url, init),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -222,6 +230,7 @@ test('reorders and regroups the same evidence without dispatch, saves settings o
   choose('Show', 'Ranked only');
   expect(screen.queryByText('Unverified')).toBeNull();
   expect(requests).toHaveBeenCalledTimes(1);
+  expect(selection).not.toHaveBeenCalled();
   requests.mockImplementationOnce(async () =>
     ok({ slug: 'review-copy', name: 'Blocked Tasks' }),
   );
@@ -264,11 +273,14 @@ test('a saved cross-Project link withdraws the entire result on failed refresh, 
   const ui = mount({ saved });
   await screen.findByText('Proposed · Private paper');
   expect(screen.getByText('Proposed · Private release')).toBeTruthy();
+  expect(screen.getByText(/Waiting on checks · team\/web#9/)).toBeTruthy();
+  expect(screen.getByText(/Waiting on checks · team\/research!9/)).toBeTruthy();
   click('Swap Projects');
   expect(screen.getAllByRole('region')[0].getAttribute('aria-label')).toBe(
     'research',
   );
   expect(requests).toHaveBeenCalledTimes(2);
+  expect(selection).not.toHaveBeenCalled();
   requests.mockImplementationOnce(async () => denied());
   click('Refresh');
   expect(screen.queryByText(/Private paper/)).toBeNull();
@@ -347,9 +359,46 @@ test('no Project read for mismatched subjects, unknown definitions or disabled p
     saved: { ...saved, config: { workReview: { version: 2 } } },
   }).unmount();
   host.enabled = false;
-  mount({ saved });
+  mount({ projectId: 'a' });
+  expect(selection).not.toHaveBeenCalled();
   expect(screen.getByText(/Work map is off/)).toBeTruthy();
   expect(requests).not.toHaveBeenCalled();
+});
+
+test('a saved draft reads no live facts until a Project is chosen and carries only order and presentation', async () => {
+  requests.mockResolvedValueOnce(
+    ok({
+      revision: 'one',
+      previous: null,
+      current: {
+        order: 'oldest-first',
+        scope: 'exclude-tooling',
+        trigger: 'monday',
+        coordinator: 'coordinate',
+        reviewer: 'release-review',
+        destination: 'plan',
+        presentation: 'grouped',
+      },
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewDraft onClose={() => {}} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview draft' }));
+  click('Try on live Tasks…');
+  await screen.findByRole('button', { name: 'Project, Choose a Project' });
+  expect(requests.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+    '/api/pull-request-feedback/work-map/review-draft',
+  ]);
+  choose('Project', 'Web');
+  expect(await screen.findByText('Proposed · Private release')).toBeTruthy();
+  expect(screen.getByText('Insufficient evidence')).toBeTruthy();
+  expect(requests).toHaveBeenCalledTimes(2);
+  click('Back to draft');
+  expect(screen.getByText('Review preview')).toBeTruthy();
+  expect(screen.queryByText('Proposed · Private release')).toBeNull();
 });
 
 test('a second save after editing keeps both views private and uses a new identity', async () => {
@@ -383,4 +432,54 @@ test('a second save after editing keeps both views private and uses a new identi
   expect(second.subject).toBeUndefined();
   expect(second.name).toBe('Both teams copy');
   expect(second.config.workReview.presentation).toBe('grouped');
+});
+
+const offer = {
+  name: 'review',
+  author: 'Research',
+  version: '2.1.0',
+  question: 'What is waiting?',
+  order: 'downstream-impact',
+  packageDigest: `sha256:${'a'.repeat(64)}`,
+};
+
+test('the optional order follows reviewed bytes until a person picks a ranking', async () => {
+  selection.mockResolvedValueOnce(ok(offer));
+  mount({ projectId: 'a' });
+  await screen.findByText('Proposed · Schema');
+  expect(screen.getByText(offer.question)).toBeTruthy();
+  fireEvent.click(screen.getByText(/Suggested by Research/));
+  expect(screen.getByText(new RegExp(offer.packageDigest))).toBeTruthy();
+  choose('Presentation', 'Grouped by rank');
+  expect(requests).toHaveBeenCalledTimes(1);
+  expect(selection).toHaveBeenCalledTimes(1);
+  click('Refresh');
+  await screen.findByText('Private release');
+  await waitFor(() => expect(screen.queryByText(offer.question)).toBeNull());
+  expect(screen.queryByText(/Proposed ·/)).toBeNull();
+  expect(screen.getAllByText(/No ranking selected/)).toHaveLength(3);
+  selection.mockResolvedValueOnce(
+    ok({ ...offer, order: 'oldest-first', author: 'Library' }),
+  );
+  click('Refresh');
+  await screen.findByText('Proposed · Private release');
+  expect(screen.getByText(/Suggested by Library/)).toBeTruthy();
+  choose('Ranking', 'No ranking');
+  click('Refresh');
+  await screen.findByText('Private release');
+  expect(screen.queryByText(/Proposed ·|Suggested by Library/)).toBeNull();
+  expect(selection).toHaveBeenCalledTimes(3);
+  expect(requests).toHaveBeenCalledTimes(4);
+});
+
+test('a refused offer leaves the ordinary Task reader and explicit ranking available', async () => {
+  selection.mockResolvedValueOnce(denied());
+  mount({ projectId: 'a' });
+  await screen.findByText('Suggested ranking unavailable');
+  await screen.findByText('Private release');
+  expect(screen.queryByText(/Proposed ·/)).toBeNull();
+  choose('Ranking', 'Oldest wait first');
+  expect(screen.getByText('Proposed · Private release')).toBeTruthy();
+  expect(requests).toHaveBeenCalledTimes(1);
+  expect(selection).toHaveBeenCalledTimes(1);
 });

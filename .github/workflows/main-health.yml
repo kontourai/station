@@ -27,7 +27,7 @@ on:
       # build-ios.yml). PR and merge-group runs fail the head_branch guard below;
       # a push run that skipped its build never closes the tracker.
       - "PR: iOS build"
-      # A skipped Windows floor leaves the tracker open under the default close guard.
+      # The PR classifier always skips on main. Recovery requires a tested landing.
       - "PR: Windows"
       # Scheduled housekeeping on main. Its scheduled runs skip no job, so
       # a green run closes the tracker; a dry-run dispatch skips the issue
@@ -369,10 +369,16 @@ jobs:
                   return;
                 }
               }
-            } else if (workflowName === 'PR: iOS build') {
-              // Retry jobs are queue-only. A main push must actually build
-              // and pass its verdict on this attempt to close a tracker.
-              const required = ['iOS build attempt 1', 'build-ios-verification'];
+            } else if (workflowName === 'PR: iOS build' || workflowName === 'PR: Windows') {
+              // iOS retries are queue-only. Windows skips its PR classifier on
+              // main, and its verdict can pass even when the floor skipped.
+              const windows = workflowName === 'PR: Windows';
+              if (windows && (run.event !== 'push' || jobs.some(job =>
+                job.conclusion === 'skipped' && job.name !== 'Classify Windows PR inputs'
+              ))) return;
+              const required = windows
+                ? ['Windows landing range', 'Windows PR portable floor', 'Windows landing verdict']
+                : ['iOS build attempt 1', 'build-ios-verification'];
               if (!run.run_attempt || !required.every(name => jobs.some(job =>
                 job.name === name && job.run_id === run.id &&
                 job.run_attempt === run.run_attempt && job.conclusion === 'success'

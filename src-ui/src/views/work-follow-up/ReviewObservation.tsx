@@ -21,6 +21,7 @@ interface Props {
   view: ReviewView;
   change: (patch: Partial<ReviewView>) => void;
   packageDigest: string;
+  refreshSelection?: () => void;
   name?: string;
   onNavigate?: () => void;
 }
@@ -43,7 +44,10 @@ export function ReviewObservation(props: Props) {
     <Observation
       key={generation}
       {...props}
-      refresh={() => refresh((g) => g + 1)}
+      refresh={() => {
+        props.refreshSelection?.();
+        refresh((g) => g + 1);
+      }}
     />
   );
 }

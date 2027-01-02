@@ -26,7 +26,7 @@ export function retainChatTranscript(
         ? parts.map((part) => part.content ?? '')
         : [message.content]
     )
-      .filter(Boolean)
+      .filter((content) => typeof content === 'string' && content.length > 0)
       .map((content) => ({
         role: message.role as 'user' | 'assistant',
         content,
@@ -36,7 +36,11 @@ export function retainChatTranscript(
   let remaining = MAX_TEXT_BYTES;
   for (const row of rows.slice(-MAX_ROWS).reverse()) {
     let content = row.content;
-    while (new TextEncoder().encode(content).length > remaining)
+    // UTF-8 uses at least one byte per UTF-16 code unit.
+    while (
+      content.length > remaining ||
+      new TextEncoder().encode(content).length > remaining
+    )
       content = content.slice(Math.ceil(content.length / 4));
     if (content) kept.unshift({ ...row, content });
     remaining -= new TextEncoder().encode(content).length;
@@ -74,11 +78,13 @@ export function readRetainedChatTranscript(
   return retainChatTranscript(
     binding,
     conversationId,
-    copy.messages.filter(
-      (row) =>
-        row &&
-        (row.role === 'user' || row.role === 'assistant') &&
-        typeof row.content === 'string',
-    ),
+    copy.messages
+      .filter(
+        (row) =>
+          row &&
+          (row.role === 'user' || row.role === 'assistant') &&
+          typeof row.content === 'string',
+      )
+      .map(({ role, content }) => ({ role, content })),
   );
 }

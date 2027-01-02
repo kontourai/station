@@ -374,10 +374,11 @@ resolves in this order — first match wins:
 | 6 | Active local Station | owner-safe local service record |
 | 7 | Loopback default target | the selected channel's runtime-resolver server port (or `STATION_PORT`) |
 
-`--home`, `--base` and `--instance` belong to the commands that run a Station,
-such as `start`, `stop`, `open` and `service`. A command that talks to a
-Station refuses them and names the options above, so it never asks another
-Station than the one you meant. The commands that work on a Station's files
+Only commands that run a Station, such as `start`, `stop`, `open` and
+`service`, accept `--home`, `--base` and `--instance` to select a runtime.
+For [`plugin share`](#plugin-share-and-plugin-restore-review), `--base` names
+the original review directory to compare with `--upstream`. It never
+selects a Station. The commands that work on a Station's files
 (`export`, `config --offline`, `doctor`, `environment show`, `environment
 credential` and `environment reset`) refuse them too: set
 `STATION_HOME=<directory>` for those.
@@ -5626,12 +5627,18 @@ exact previous directory. To undo, put the two directories back in reverse
 order and repeat the replacement review. Inspect and rebind local choices
 whenever the digest changes.
 
+Finish running turns before restoring, updating or removing a review.
+Station reloads Agents for these changes, even for an inactive review.
+If Station reports a running turn, wait for it to finish and try again.
+Older hosts can interrupt a reply during the reload.
+
 If interrupted, inspect `station plugin info team-review` before another
 write. Follow the [managed recovery instructions](#plugin-recover-name)
 for a pending installation. Remove it with `station plugin remove team-review`.
 Keep your working copies and private bindings separately. Station can retain
-old code and data for recovery. Removal leaves existing work in place and
-does not cancel independent runs or revoke separately granted access.
+old code and data for recovery. Removal leaves saved work in place.
+Check independent runs and separately granted access before assuming
+that work has stopped.
 
 ### `plugin experience inspect|review`
 

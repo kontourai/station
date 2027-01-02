@@ -6,6 +6,8 @@
  * its cap.
  */
 
+import { jsonCodeUnitBytes } from './json-text-bytes.js';
+
 /** Bytes `value` occupies once serialized as JSON (escapes included). */
 export function serializedBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
@@ -16,15 +18,17 @@ export function serializedBytes(value: unknown): number {
  * form fits `maxBytes`.
  */
 export function clipSerialized(text: string, maxBytes: number): string {
-  if (serializedBytes(text) <= maxBytes) return text;
-  const points = Array.from(text);
-  let low = 0;
-  let high = points.length;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (serializedBytes(points.slice(0, middle).join('')) <= maxBytes)
-      low = middle;
-    else high = middle - 1;
+  // Each UTF-16 unit costs at least one byte. Only serialize the whole
+  // string when it could fit, including both JSON quotes.
+  if (text.length + 2 <= maxBytes && serializedBytes(text) <= maxBytes)
+    return text;
+
+  let bytes = 2;
+  let end = 0;
+  while (end < text.length && bytes < maxBytes) {
+    bytes += jsonCodeUnitBytes(text, end);
+    if (bytes > maxBytes) break;
+    end += text.codePointAt(end)! > 0xffff ? 2 : 1;
   }
-  return points.slice(0, low).join('');
+  return text.slice(0, end);
 }

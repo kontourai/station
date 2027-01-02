@@ -1,0 +1,7 @@
+{
+  "revision": "37eaac199296c218b586a41df2a9515d97f040ec",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"Checked the planner and EventStore append and resolution paths. Spillable roots are disjoint, structural spills stop traversal, and strings have no descendants. Only replacing a whole root can remove earlier references. The focused SQLite tests confirm that swallowed bodies are dropped and a body shared with another approval field still resolves. The documented storage and replay behavior is unchanged.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/event-content-spill.ts"]}
+  ]
+}

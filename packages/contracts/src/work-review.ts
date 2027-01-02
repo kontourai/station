@@ -3,6 +3,16 @@ import type { ProjectWorkFacts, ProjectWorkTask } from './work-follow-up.js';
 
 type Order = ReviewDefaultsV1['order'];
 
+/** Attribution and order only. A profile offer carries no work data or authority. */
+export interface WorkReviewSelection {
+  name: string;
+  author: string;
+  version: string;
+  question: string;
+  packageDigest: string;
+  order: Order;
+}
+
 function waitingChats(task: ProjectWorkTask) {
   const link =
     task.blocker?.kind === 'pull-request-checks'
@@ -127,4 +137,26 @@ export function compareWorkReview(
       policy.order === 'oldest-first' ? 'downstream-impact' : 'oldest-first',
     ),
   };
+}
+
+/** Private proposals only. No transcript, installed identity, binding or authority. */
+export interface WorkReviewDraft {
+  order: Order | 'customer-impact' | 'undecided';
+  scope: 'all' | 'exclude-tooling' | 'releases';
+  trigger: 'manual' | 'weekly' | 'monday' | 'friday';
+  coordinator: 'none' | 'coordinate';
+  reviewer: 'none' | 'release-review' | 'evidence-review';
+  destination: 'chat' | 'plan';
+  presentation: 'compact' | 'grouped';
+}
+
+export interface WorkReviewDraftState {
+  revision: string | null;
+  current: WorkReviewDraft | null;
+  previous: WorkReviewDraft | null;
+}
+
+export interface SaveWorkReviewDraft {
+  expectedRevision: string | null;
+  draft: WorkReviewDraft;
 }

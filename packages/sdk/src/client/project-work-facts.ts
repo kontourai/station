@@ -3,6 +3,7 @@ import type {
   ProjectWorkFacts,
   ProjectWorkTask,
 } from '@kontourai/station-contracts/work-follow-up';
+import type { WorkReviewSelection } from '@kontourai/station-contracts/work-review';
 import { type ApiRequestScope, getJson } from './http';
 import { unwrapProjectResponse } from './project-response';
 import { getProjectSharedTaskPublication } from './project-shared-tasks';
@@ -18,6 +19,32 @@ async function read<T>(
     maxResponseBytes: 2 * 1024 * 1024,
   });
   return unwrapProjectResponse<T>(response, 'Project work unavailable.');
+}
+
+/** Owner-only profile offer. A legacy Work map snapshot is never a policy. */
+export async function getWorkReviewSelection(
+  scope: ApiRequestScope,
+  signal?: AbortSignal,
+): Promise<WorkReviewSelection | null> {
+  const data = await read<WorkReviewSelection | null>(
+    scope,
+    '/api/pull-request-feedback/work-map?projection=review-selection',
+    signal,
+  );
+  if (data === null) return null;
+  if (
+    !data ||
+    ![data.name, data.author, data.version, data.question].every(
+      (value) => typeof value === 'string' && value.trim(),
+    ) ||
+    typeof data.packageDigest !== 'string' ||
+    !/^sha256:[a-f0-9]{64}$/.test(data.packageDigest) ||
+    (data.order !== 'downstream-impact' && data.order !== 'oldest-first')
+  )
+    throw new Error(
+      'Review selection incompatible. Check the Station version.',
+    );
+  return data;
 }
 
 /** One observation. Never fall back to a broader audience or the old card list. */

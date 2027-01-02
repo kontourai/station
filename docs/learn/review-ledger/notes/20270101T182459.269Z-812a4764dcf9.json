@@ -1,0 +1,9 @@
+{
+  "revision": "2ecdf0dd44a556733ded97705ec07edf5b84295e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the Task Details selection test and markdownPreviewLine against TaskTurnReferenceView. The picker, selected article and support dialog still use the same answer labels. Inspect evidence still receives the exact reference ID and the Basis host remains in Details. Agent request dispatch and publication are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the Task Details selection test and markdownPreviewLine against TaskTurnReferenceView. The picker, selected article and support dialog still use the same answer labels. Inspect evidence still receives the exact reference ID and the Basis host remains in Details. Agent request dispatch and publication are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

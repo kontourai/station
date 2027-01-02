@@ -14,6 +14,7 @@ import {
   type WorkSource,
   workSignal,
 } from '@kontourai/station-contracts/work-follow-up';
+import type { WorkReviewSelection } from '@kontourai/station-contracts/work-review';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
 import { JsonFileStore } from '../infra/json-store.js';
@@ -25,6 +26,7 @@ import {
   workFactsPage,
 } from './project-work-facts.js';
 import { projectWork, sameSource, type WorkInputs } from './work-map.js';
+import { WorkReviewDraftStore } from './work-review-draft.js';
 
 const id = z
   .string()
@@ -149,12 +151,14 @@ export class WorkEditError extends Error {
   }
 }
 export class WorkFollowUp {
+  readonly drafts: WorkReviewDraftStore;
   private file: JsonFileStore<State>;
   private running = false;
   private lastTick?: number;
   constructor(
     private readonly deps: {
       home: string;
+      reviewSelection?(): WorkReviewSelection | null;
       enabled(): boolean;
       owner(request: Request): boolean;
       inputs(request?: Request, extra?: string): WorkInputs;
@@ -173,6 +177,9 @@ export class WorkFollowUp {
       hasTurn(sessionId: string, turnId: string): boolean;
     },
   ) {
+    this.drafts = new WorkReviewDraftStore(deps.home, (request) =>
+      this.allowed(request),
+    );
     this.file = new JsonFileStore<State>(
       join(deps.home, 'work-follow-up.json'),
       {
@@ -211,6 +218,10 @@ export class WorkFollowUp {
     } finally {
       await release();
     }
+  }
+  reviewSelection(request: Request) {
+    if (!this.allowed(request)) throw new WorkEditError('accessChanged');
+    return this.deps.reviewSelection?.() ?? null;
   }
   async workFacts(request: Request, projectId: string, query: WorkFactsQuery) {
     if (!this.allowed(request)) throw new WorkEditError('accessChanged');

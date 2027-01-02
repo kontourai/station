@@ -15,6 +15,7 @@ const MAX_SERVED_TURN_RECORDS = 200;
 const CHANGED_FILE_READ_CONCURRENCY = 4;
 const MAX_CHANGED_FILES_PER_TURN = 500;
 const MAX_DIFF_OUTPUT_BYTES = 512 * 1024;
+const BY_PATH = new Intl.Collator('en', { sensitivity: 'variant' });
 
 type GitDiffRunner = typeof execGit;
 
@@ -232,9 +233,7 @@ async function changedFilesBetween(
         };
       }
     }
-    files.sort((left, right) =>
-      left.path.localeCompare(right.path, 'en', { sensitivity: 'variant' }),
-    );
+    files.sort((left, right) => BY_PATH.compare(left.path, right.path));
     return { status: 'available', files };
   } catch {
     return { status: 'unavailable', reason: 'diff_failed' };

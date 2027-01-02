@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   ProjectWorkFacts,
   ProjectWorkTask,
@@ -38,7 +39,7 @@ function evidence(task: ProjectWorkTask) {
     return `Repair stopped · ${wait.reason.replaceAll('-', ' ')}`;
   const pull = wait.pullRequest;
   return pull
-    ? `Waiting on checks · ${pull.repository.owner}/${pull.repository.name}#${pull.ref}`
+    ? `Waiting on checks · ${pull.repository.owner}/${pull.repository.name}${pullRequestWording(pull).reference}`
     : 'Waiting on pull request checks';
 }
 
