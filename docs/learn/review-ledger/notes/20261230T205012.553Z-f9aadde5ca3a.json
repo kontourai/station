@@ -1,0 +1,7 @@
+{
+  "revision": "37feb213b7c9e55098ff745e9d261f92828f23be",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the getting started approval route and phone selection after moving family retention to the same layout effect as selection. This keeps automatically opened children visible after resolution without changing approval actions.","inputs":["src-ui/src/components/chat-dock/InboxGroupList.tsx"]}
+  ]
+}
