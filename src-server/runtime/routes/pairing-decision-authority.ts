@@ -11,6 +11,7 @@ import { isOperatorActingInPerson } from '../../security/narrowed-operator-devic
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   isCurrentDesktopOperator,
+  isDesktopOperatorMintKind,
 } from '../../security/runtime-request-security.js';
 import { deviceBoundPrincipal } from '../../services/access/device-binding-principal.js';
 import { deviceLogin } from '../../services/access/station-people.js';
@@ -215,10 +216,10 @@ export function pairingLoginAuthority(
     if (pairing.credentialLocality(actor.credential) !== 'home-possession')
       return undefined;
     if (
-      actor.mintKind === 'desktop-host'
+      isDesktopOperatorMintKind(actor.mintKind) &&
+      (actor.mintKind === 'desktop-host'
         ? isCurrentDesktopOperator(request, pairing)
-        : actor.mintKind === 'local-grant' &&
-          pairing.credentialMintKind(actor.credential) === 'local-grant'
+        : pairing.credentialMintKind(actor.credential) === actor.mintKind)
     )
       return { ...owner, desktop: true };
     return actor.mintKind === 'ui-bootstrap' &&
