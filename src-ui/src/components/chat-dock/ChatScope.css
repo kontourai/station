@@ -48,7 +48,7 @@ button.chat-scope {
    Keep the same 28px control row while the rest of Chat loads. */
 .region-chrome
   .chat-dock__header-identity:has(.chat-dock__identity-lines > .chat-scope) {
-  margin-block: calc(-1 * var(--space-2));
+  margin-block: calc(-1 * var(--k-space-1));
 }
 
 .chat-scope > :last-child:not(svg, bdi) {
