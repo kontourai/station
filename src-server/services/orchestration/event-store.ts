@@ -11939,11 +11939,27 @@ export class EventStore extends SessionListingReader {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1_000) {
       throw new Error('An event-method page limit must be between 1 and 1000');
     }
+    const select = `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+                    FROM orchestration_events`;
+    // Merge ordered method seeks so sparse pages skip unrelated events and
+    // dense pages stop at the limit without sorting payloads. Bound the SQL
+    // size for larger lists and preserve IN semantics for repeated methods.
+    if (methods.length <= 8) {
+      const unique = [...new Set(methods)];
+      const seek = `${select} INDEXED BY idx_events_history_projection
+                    WHERE thread_id = ? AND method = ? AND sequence > ?`;
+      const query = unique.map(() => seek).join(' UNION ALL ');
+      return this.cachedStatement(`${query} ORDER BY sequence ASC LIMIT ?`)
+        .all(
+          ...unique.flatMap((method) => [threadId, method, afterSequence]),
+          limit,
+        )
+        .map((row) => this.mapEventRow(row));
+    }
     const placeholders = methods.map(() => '?').join(', ');
     return this.db
       .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
-           FROM orchestration_events
+        `${select}
            WHERE thread_id = ? AND method IN (${placeholders}) AND sequence > ?
            ORDER BY sequence ASC
            LIMIT ?`,

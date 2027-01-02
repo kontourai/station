@@ -426,13 +426,11 @@
 
     "src-ui/src/views/settings/privacy/UsageNumbersSection.tsx",
 
-    "src-ui/src/components/chat-start/WorkModelDefaults.tsx",
+    "src-ui/src/views/settings/CoreUpdateCheck.tsx",
 
-    "src-ui/src/components/chat-start/StartPickerMenus.tsx",
+    "src-ui/src/components/updates/UpdateJourney.tsx",
 
-    "docs/user/away.md",
-
-    "docs/user/task-acceptance.md"
+    "src-ui/src/components/updates/UpdateJourney.css"
   ],
 
   "checks": [

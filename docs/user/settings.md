@@ -1701,6 +1701,11 @@ settings** takes you directly to the app or server update controls in **System**
 To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
 
+When you restart a separately installed server, keep its update card open
+to see the steps the server reports. Choose **Make smaller** to follow the
+restart in the card. If you’re typing, the window is short or another screen
+started the restart, Station keeps the status compact.
+
 **Station in the desktop app.** The desktop app updates its built-in Station
 with itself, so there is nothing else to run. `station upgrade` updates a
 Station you installed separately with the installer or from source. It never
