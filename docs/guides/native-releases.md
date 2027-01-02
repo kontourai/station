@@ -933,10 +933,23 @@ provisioning, keystore, updater-key, or store credential files.
 
 ### Desktop updater keys
 
-Stable and Nightly desktop updates are signed with different keys, so neither
-channel's signer can update the other's apps. The public halves are reviewed
-source in [`desktop-updater-keys.json`](../../config/desktop-updater-keys.json).
-Until both are recorded, a tagged desktop build stops.
+Before the first tagged build with separate keys, record the new Stable
+public key and the public key used by Nightly in
+[`desktop-updater-keys.json`](../../config/desktop-updater-keys.json).
+The build stops if either entry is missing or both identify the same key.
+Keep the current Nightly signer if existing Nightly installs must keep
+updating without a migration.
+
+**Decide how to move existing installs first.** Changing the feed cannot
+replace the key an installed app trusts. A Stable build that trusts the
+old shared key keeps running but rejects an update signed only with the
+new Stable key. Its users need a verified installer or a transition update
+signed by the old key that installs the new trust settings. This workflow
+does not produce that transition update. If automatic migration is required,
+plan it before switching signers, as described in
+[ADR 0020 D6](../adr/0020-distribution-two-trains-channels-as-pointers.md#d6-client-updates-are-signed-per-trust-boundary).
+While Nightly still uses the shared key, older Stable builds still trust
+that signer.
 
 - **The app.** A tagged build carries both public keys and both feeds. It uses
   only the key and feed of its own channel, and
@@ -965,8 +978,8 @@ Until both are recorded, a tagged desktop build stops.
 
 #### Before you approve update signing
 
-Approving signs these builds, so every Stable app would accept them. It does
-not ship them: apps are offered the update only after `Release: Publish`.
+Approving signs these builds for apps that trust the new Stable key. Apps
+are offered the update only after `Release: Publish`.
 Check:
 
 1. **You expected it.** The run is `Release: Stage`, for a tag you or your
