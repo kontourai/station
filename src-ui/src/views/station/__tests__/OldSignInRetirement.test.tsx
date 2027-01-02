@@ -198,8 +198,8 @@ it.each([
 ])('says what happened when it was not retired: %s', (error, message) => {
   render(<OldSignInRetirement />);
   failWith(error);
-  if (message === null) expect(screen.queryByRole('alert')).toBeNull();
-  else expect(screen.getByRole('alert').textContent).toBe(message);
+  if (message === null) expect(screen.getByRole('status').textContent).toBe('');
+  else expect(screen.getByRole('status').textContent).toBe(message);
 });
 
 it('reads the state again after any failure, since a lost answer may still have retired it', () => {
@@ -222,13 +222,13 @@ it.each([
     failWith(error);
     rerender(<OldSignInRetirement />);
     expect(state.query.isError).toBe(false);
-    expect(screen.getByRole('alert').textContent).toBe(UPDATE);
+    expect(screen.getByRole('status').textContent).toBe(UPDATE);
     expect(retire()).toHaveProperty('disabled', true);
 
     // Another Station carries none of it over.
     state.apiBase = OTHER_STATION;
     rerender(<OldSignInRetirement />);
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
     expect(retire()).toHaveProperty('disabled', false);
   },
 );
@@ -241,7 +241,7 @@ it('never shows or acts on an answer that came back for a Station no longer show
     Object.assign(new Error('old'), { code: 'pinned_decision_unsupported' }),
     STATION,
   );
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('');
   expect(screen.getByRole('button', { name: 'Retire…' })).toHaveProperty(
     'disabled',
     false,
@@ -291,7 +291,7 @@ it('reads the cutover state only as its exact contract', async () => {
     });
 });
 
-it('offers nothing to press while the state cannot be read', () => {
+it('offers a retry but prevents retirement while the state cannot be read', () => {
   state.query = {
     data: undefined,
     isPending: false,
@@ -301,7 +301,9 @@ it('offers nothing to press while the state cannot be read', () => {
     }),
   };
   render(<OldSignInRetirement />);
-  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(screen.getByRole('status').textContent).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(state.refetch).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: 'Retire…' })).toHaveProperty(
     'disabled',
     true,
@@ -322,7 +324,7 @@ it.each([
 
     state.query = { data: undefined, isPending: false, isError: true, error };
     render(<OldSignInRetirement />);
-    expect(screen.getByRole('alert').textContent).toBe(UPDATE);
+    expect(screen.getByRole('status').textContent).toBe(UPDATE);
     expect(screen.getByRole('button', { name: 'Retire…' })).toHaveProperty(
       'disabled',
       true,

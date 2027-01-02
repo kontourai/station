@@ -7,7 +7,6 @@ import {
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
-import { ErrorState } from '../../components/state';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 
@@ -227,22 +226,28 @@ export function OldSignInRetirement() {
           </Button>
         ) : null
       }
-      outcome={
-        // The shared error surface carries the alert role. Its one line is
-        // the whole message, so a screen reader announces exactly that.
-        problem ? (
-          <ErrorState variant="compact" title={problem} />
-        ) : state.isError ? (
-          <ErrorState
-            variant="compact"
-            title={readFailureText(state.error)}
-            // Asking an older Station again cannot help; anything else may.
-            onRetry={
-              unsupported(state.error) ? undefined : () => void state.refetch()
+      notice={
+        state.isError
+          ? {
+              tone: unsupported(state.error) ? 'danger' : 'warning',
+              text: readFailureText(state.error),
+              action: unsupported(state.error)
+                ? undefined
+                : {
+                    label: 'Retry',
+                    onClick: () => void state.refetch(),
+                    pending: state.isFetching,
+                  },
             }
-            retrying={state.isFetching}
-          />
-        ) : null
+          : problem && actionable
+            ? {
+                tone: retireUnsupported ? 'danger' : 'warning',
+                text: problem,
+                onDismiss: retireUnsupported
+                  ? undefined
+                  : () => setFailure(null),
+              }
+            : null
       }
     />
   );

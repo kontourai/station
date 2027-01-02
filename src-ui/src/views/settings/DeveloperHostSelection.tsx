@@ -1,8 +1,10 @@
-import { Field, Input, Select } from '@kontourai/ui/react';
+import { Field, Input } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
-import { ErrorState } from '../../components/state';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
+import { LastingState } from '../../components/state/LastingState';
 import {
   type DeveloperHostAction,
   type DeveloperHostChannel,
@@ -119,11 +121,13 @@ export function DeveloperHostSelection() {
       aria-labelledby={`${channelId}-heading`}
     >
       <h3 id={`${channelId}-heading`}>Developer host</h3>
-      {state.label && (
-        <p className="settings__field-hint" role="status">
-          {state.label}
-        </p>
-      )}
+      <LastingState>
+        {state.label && (
+          <p className="settings__field-hint" role="status">
+            {state.label}
+          </p>
+        )}
+      </LastingState>
       <dl className="settings__provenance-list">
         {(
           [
@@ -148,13 +152,21 @@ export function DeveloperHostSelection() {
           </div>
         ))}
       </dl>
-      {error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t change the developer host"
-          description={error}
-        />
-      )}
+      <AttachedNotice
+        notice={
+          error
+            ? {
+                tone: 'warning',
+                text: error,
+                onDismiss: () => setError(undefined),
+              }
+            : null
+        }
+      >
+        <p className="settings__field-hint">
+          A different host takes effect when you restart the app.
+        </p>
+      </AttachedNotice>
       {!state.enabled ? (
         <ActionRow
           overflowLabel="More developer host actions"
@@ -168,20 +180,17 @@ export function DeveloperHostSelection() {
       ) : (
         <>
           <Field label="Host channel" htmlFor={channelId}>
-            <Select
-              id={channelId}
+            <ChoiceMenu<DeveloperHostChannel>
+              fieldId={channelId}
+              label="Host channel"
               value={channel}
               disabled={busy}
-              onChange={(event) =>
-                setForm({
-                  channel: event.target.value as DeveloperHostChannel,
-                  version,
-                })
-              }
-            >
-              <option value="stable">Stable</option>
-              <option value="nightly">Nightly</option>
-            </Select>
+              options={[
+                { id: 'stable', label: 'Stable' },
+                { id: 'nightly', label: 'Nightly' },
+              ]}
+              onChange={(next) => setForm({ channel: next, version })}
+            />
           </Field>
           <Field
             label="Host version"

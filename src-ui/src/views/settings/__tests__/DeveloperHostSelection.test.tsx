@@ -64,7 +64,7 @@ test('Developer tools shows the running host, its source, supervisor and both pr
     channel: null,
     version: null,
   });
-  expect(screen.getByRole('status').textContent).toBe(local.label);
+  expect(screen.getByText(local.label!)).toBeTruthy();
   expect(screen.getByText('Local checkout (unverified)')).toBeTruthy();
   expect(screen.getByText('This app (only while it is open)')).toBeTruthy();
   expect(
@@ -83,9 +83,7 @@ test('a version request sends only a channel and version, never a path', async (
   });
   act(() => deviceSettingsStore.set('developerToolsEnabled', true));
   render(<DeveloperFeatures />);
-  fireEvent.change(await screen.findByLabelText('Host channel'), {
-    target: { value: 'stable' },
-  });
+  await screen.findByRole('button', { name: 'Host channel, Stable' });
   fireEvent.change(screen.getByLabelText(/Host version/), {
     target: { value: '0.12.1' },
   });
@@ -131,9 +129,7 @@ async function openWith(state: DeveloperHostState) {
   act(() => deviceSettingsStore.set('developerToolsEnabled', true));
   render(<DeveloperFeatures />);
   return {
-    channel: (await screen.findByLabelText(
-      'Host channel',
-    )) as HTMLSelectElement,
+    channel: await screen.findByRole('button', { name: /^Host channel,/ }),
     version: screen.getByLabelText(/Host version/) as HTMLInputElement,
   };
 }
@@ -158,27 +154,30 @@ test.each([
   ],
 ])('the form opens on %s', async (_, selection, channel, version) => {
   const form = await openWith({ ...verified, selection });
-  expect(form.channel.value).toBe(channel);
+  expect(form.channel.textContent?.trim().toLowerCase()).toBe(channel);
   expect(form.version.value).toBe(version);
 });
 
 test('a confirmed change moves the form; a cancelled one or an error keeps the edits', async () => {
   const form = await openWith(verified);
-  fireEvent.change(form.channel, { target: { value: 'nightly' } });
+  fireEvent.click(form.channel);
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', { name: 'Nightly' }),
+  );
   fireEvent.change(form.version, { target: { value: '0.14.0-nightly.2' } });
   // Cancelled in the native dialog: the same saved choice comes back.
   invoke.mockResolvedValueOnce(verified);
   fireEvent.click(screen.getByRole('button', { name: 'Use this host' }));
   await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
   await act(async () => {});
-  expect(form.channel.value).toBe('nightly');
+  expect(form.channel.textContent?.trim().toLowerCase()).toBe('nightly');
   expect(form.version.value).toBe('0.14.0-nightly.2');
   // Refused: the reason shows and the edits stay.
   invoke.mockRejectedValueOnce('That host version is unavailable.');
   fireEvent.click(screen.getByRole('button', { name: 'Use this host' }));
-  expect((await screen.findByRole('alert')).textContent).toContain(
-    'That host version is unavailable.',
-  );
+  expect(
+    await screen.findByText('That host version is unavailable.'),
+  ).toBeTruthy();
   expect(form.version.value).toBe('0.14.0-nightly.2');
   // Confirmed elsewhere (a reset): the form shows the new saved choice.
   invoke.mockResolvedValueOnce({
@@ -187,7 +186,9 @@ test('a confirmed change moves the form; a cancelled one or an error keeps the e
     restartRequired: false,
   });
   fireEvent.click(screen.getByRole('button', { name: 'Use this host' }));
-  await waitFor(() => expect(form.channel.value).toBe('stable'));
+  await waitFor(() =>
+    expect(form.channel.textContent?.trim().toLowerCase()).toBe('stable'),
+  );
   expect(form.version.value).toBe('');
 });
 

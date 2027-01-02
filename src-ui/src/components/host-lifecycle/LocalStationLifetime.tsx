@@ -9,7 +9,10 @@ import {
 } from '../../platform/native/hostLifecycle';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Button } from '../Button';
-import { ErrorState } from '../state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
 import { Toggle } from '../Toggle';
 import '@kontourai/station-sdk/choice-tile.css';
 import './LocalStationLifetime.css';
@@ -70,8 +73,6 @@ function LifetimeChoice({
   );
 }
 
-type Notice = { tone: 'status' | 'error'; text: string } | null;
-
 function turnsLine(turns: number | null) {
   if (turns === null || turns === 0) return null;
   return turns === 1
@@ -95,7 +96,7 @@ export function LocalStationLifetime({
   const { view, setView } = useHostLifecycle(isDesktop);
   const previewId = useId();
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<AttachedNoticeMessage | null>(null);
   if (!view || (variant === 'updates' && !view.preview)) return null;
 
   const run = async (action: LifecycleAction) => {
@@ -112,13 +113,14 @@ export function LocalStationLifetime({
         // means it was cancelled at the confirmation or did not apply.
         setNotice(
           next.mode === before
-            ? { tone: 'status', text: 'Nothing changed.' }
-            : { tone: 'status', text: 'Station is restarting to switch.' },
+            ? { tone: 'info', text: 'Nothing changed.' }
+            : { tone: 'info', text: 'Station is restarting to switch.' },
         );
       }
     } catch (reason) {
       setNotice({
-        tone: 'error',
+        tone: 'warning',
+        onDismiss: () => setNotice(null),
         text:
           typeof reason === 'string'
             ? reason
@@ -137,10 +139,10 @@ export function LocalStationLifetime({
         <Field
           htmlFor={previewId}
           label="Background Station preview on this device"
-          hint="Choose whether Station keeps running after you close the app."
         >
           <Toggle
             id={previewId}
+            describedBy={`${previewId}-${notice || (view.preview && view.recovering) ? 'notice' : 'hint'}`}
             checked={view.preview}
             disabled={busy}
             onChange={(enabled) =>
@@ -149,11 +151,20 @@ export function LocalStationLifetime({
           />
         </Field>
       )}
+      <AttachedNotice
+        notice={
+          view.preview && view.recovering
+            ? { tone: 'info', text: 'Station is finishing an earlier switch.' }
+            : notice
+        }
+        id={`${previewId}-notice`}
+      >
+        <p id={`${previewId}-hint`} className="settings__field-hint">
+          Choose whether Station keeps running after you close the app.
+        </p>
+      </AttachedNotice>
       {view.preview && (
         <>
-          {view.recovering && (
-            <p role="status">Station is finishing an earlier switch.</p>
-          )}
           {choice ? (
             <LifetimeChoice
               legend="Local Station"
@@ -209,10 +220,6 @@ export function LocalStationLifetime({
             </div>
           )}
         </>
-      )}
-      {notice?.tone === 'status' && <p role="status">{notice.text}</p>}
-      {notice?.tone === 'error' && (
-        <ErrorState variant="compact" title={notice.text} />
       )}
     </div>
   );
