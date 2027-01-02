@@ -3,7 +3,7 @@ let clockFormatter: Intl.DateTimeFormat | undefined;
 /** "8:00 AM" for an hour and minute of the wall clock, in the reader's locale. */
 export function wallClock(hour: number, minute: number): string {
   const time = Date.UTC(2001, 0, 1, hour, minute);
-  if (Number.isNaN(time)) return 'Invalid Date';
+  if (Number.isNaN(time)) return new Date(time).toLocaleTimeString();
   if (!clockFormatter) {
     clockFormatter = new Intl.DateTimeFormat(undefined, {
       hour: 'numeric',
