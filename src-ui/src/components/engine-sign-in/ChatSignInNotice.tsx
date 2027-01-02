@@ -1,3 +1,4 @@
+import { useUiLabels } from '../../i18n/UiMessages';
 import { SIGN_IN_ELSEWHERE } from '../../utils/chatErrorTranslation';
 import { Button } from '../Button';
 import './ChatSignInNotice.css';
@@ -12,7 +13,7 @@ export interface ResendAfterSignIn {
  * stored history, which has no card for the refusal.
  */
 export function ChatSignInNotice({
-  engineName = 'The engine',
+  engineName,
   signedInAgain,
   onDismiss,
   mayNotSignIn = false,
@@ -27,6 +28,8 @@ export function ChatSignInNotice({
   onSignIn?: () => void;
   resend?: ResendAfterSignIn;
 }) {
+  const text = useUiLabels();
+  const name = engineName ?? text('The engine');
   return (
     <div
       role="status"
@@ -34,13 +37,14 @@ export function ChatSignInNotice({
     >
       <p>
         {signedInAgain
-          ? `Signed in to ${engineName}. Your last message didn’t get an answer yet.`
-          : `${engineName}’s sign-in has expired. Your last message didn’t get an answer.${mayNotSignIn ? ` ${SIGN_IN_ELSEWHERE}` : ''}`}
+          ? `Signed in to ${name}. Your last message didn’t get an answer yet.`
+          : `${name}’s sign-in has expired. Your last message didn’t get an answer.`}
+        {!signedInAgain && mayNotSignIn && <> {text(SIGN_IN_ELSEWHERE)}</>}
       </p>
       {signedInAgain
         ? resend && (
             <Button size="sm" onClick={resend.onClick}>
-              {resend.label}
+              {resend.label === 'Continue' ? 'Continue' : 'Send again'}
             </Button>
           )
         : onSignIn &&

@@ -1,22 +1,26 @@
 import type { WorkspaceWriter } from '@kontourai/station-contracts/orchestration';
 import { useState } from 'react';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { Dialog } from '../Dialog';
 import '../InlineLink.css';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
 
-function activity(writer: WorkspaceWriter) {
+function activity(
+  writer: WorkspaceWriter,
+  text: ReturnType<typeof useUiLabels>,
+) {
   if (writer.kind !== 'anonymous') {
     if (writer.waitingFor === 'approval')
       return writer.yours
-        ? 'is waiting for your yes in this folder.'
-        : 'is waiting for approval in this folder.';
+        ? text('is waiting for your yes in this folder.')
+        : text('is waiting for approval in this folder.');
     if (writer.waitingFor === 'answer')
       return writer.yours
-        ? 'is waiting for your answer in this folder.'
-        : 'is waiting for an answer in this folder.';
+        ? text('is waiting for your answer in this folder.')
+        : text('is waiting for an answer in this folder.');
   }
-  return 'is also working in this folder.';
+  return text('is also working in this folder.');
 }
 
 export function FolderWriterNotice({
@@ -24,13 +28,14 @@ export function FolderWriterNotice({
 }: {
   writers: WorkspaceWriter[];
 }) {
+  const text = useUiLabels();
   const { navigate } = useNavigationActions();
   const [open, setOpen] = useState(false);
   const first =
     writers.find((writer) => writer.kind !== 'anonymous') ?? writers[0];
   if (!first) return null;
   function link(writer: WorkspaceWriter) {
-    if (writer.kind === 'anonymous') return 'Somebody else';
+    if (writer.kind === 'anonymous') return text('Somebody else');
     return (
       <button
         type="button"
@@ -58,14 +63,14 @@ export function FolderWriterNotice({
               className="inline-link"
               onClick={() => setOpen(true)}
             >
-              {writers.length - 1} more
+              {`${writers.length - 1} more`}
             </button>{' '}
             are working in this folder.
           </>
         ) : first.kind === 'anonymous' ? (
           'is working in this folder.'
         ) : (
-          activity(first)
+          activity(first, text)
         )}
       </span>
       {open && writers.length > 1 && (
@@ -85,7 +90,7 @@ export function FolderWriterNotice({
               {link(writer)}{' '}
               {writer.kind === 'anonymous'
                 ? 'is working in this folder.'
-                : activity(writer)}
+                : activity(writer, text)}
             </p>
           ))}
         </Dialog>

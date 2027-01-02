@@ -106,6 +106,23 @@ test.each([
     'views/settings/settings-catalog.ts',
     ['Language', 'Settings: {target}', 'Use device languages'],
   ],
+  [
+    'components/chat-dock/ReviewChats.tsx',
+    ['Mark {0} done', '{0} of {1} selected', 'Choose excerpts · {0}'],
+  ],
+  [
+    'utils/modelRouteFailure.ts',
+    ['Provider limit reached', 'Provider access rejected'],
+  ],
+  [
+    'utils/chatErrorTranslation.ts',
+    [
+      'OpenCode connection failed',
+      'Wait for the limit to reset or choose another model, then try again.',
+      'Ask its administrator to check provider access in OpenCode, then try again.',
+      'Ask the operator to check provider access, then try again.',
+    ],
+  ],
   ['views/settings/SettingsScopeBadge.tsx', ['Saved only on this device.']],
   ['components/header/section-crumbs.ts', ['Agents', 'Tools', 'Tool servers']],
   ['app-shell/destination-registry.ts', ['Chats', 'Automations']],

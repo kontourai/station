@@ -3,6 +3,7 @@ import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useState } from 'react';
 import { canBrowseHistory } from '../../connections/history-profile';
 import { useStationConnectionsOptional } from '../../connections/StationConnectionsContext';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { LazyBoundary } from '../LazyBoundary';
 import { useConversationWorkState } from './useConversationWorkState';
@@ -26,6 +27,7 @@ export function useChatListSources({
   actions: { key: string; label: string; onSelect: () => void }[];
   dialog: ReactNode;
 } {
+  const text = useUiLabels();
   const work = useConversationWorkState();
   const stations = useStationConnectionsOptional();
   const scope = stations?.scope;
@@ -49,13 +51,15 @@ export function useChatListSources({
     work.canReview &&
     work.scopeKey === JSON.stringify([scope.apiBase, authorityKey]);
   const sources = [
-    ...(canReview ? [{ key: 'review' as const, label: 'Review chats' }] : []),
+    ...(canReview
+      ? [{ key: 'review' as const, label: text('Review chats') }]
+      : []),
     ...(on(EXTERNAL_SESSION_HISTORY_PREVIEW)
-      ? [{ key: 'import' as const, label: 'Import from other tools…' }]
+      ? [{ key: 'import' as const, label: text('Import from other tools…') }]
       : []),
     ...(on(STATION_FLEET_PREVIEW) &&
     stations?.otherStations().some(canBrowseHistory)
-      ? [{ key: 'stations' as const, label: 'Chats on another Station…' }]
+      ? [{ key: 'stations' as const, label: text('Chats on another Station…') }]
       : []),
   ];
   const close = () => ask(undefined);
