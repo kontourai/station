@@ -55,6 +55,7 @@ export interface WorkState {
   };
   taskInboxScope?: string;
   supported: boolean;
+  canReview?: boolean;
   settled: Readonly<Record<string, string>>;
   /**
    * #5105: when each chat was settled because its pull requests merged. A

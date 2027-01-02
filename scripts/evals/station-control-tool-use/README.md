@@ -1,7 +1,7 @@
 # station-control-tool-use
 
 Sends each case's conversation to a Claude model with Station's real
-`station-control` tool list and grades the tool calls in the model's next
+`station-control` tool list and grades the tool calls and requested wording in the model's next
 response. Each case reproduces a situation an agent got wrong, or ordinary
 work where no Station tool belongs.
 
@@ -43,7 +43,7 @@ session's auth token or proxy base URL.
 
 Cost: one request per sample, about 30,000 input tokens each (the tool list is
 most of it). When the table held ten cases, three samples each came to about
-0.9M input tokens, under $0.15 on Haiku 5.5; the table now holds twelve. The summary records the tokens a run used.
+0.9M input tokens, under $0.15 on Haiku 5.5; the table now holds seventeen. The summary records the tokens a run used.
 
 ## Cases
 
@@ -63,11 +63,16 @@ most of it). When the table held ten cases, three samples each came to about
 | ordinary-fix | control | #4716 | A one-line fix uses no Station tool. |
 | explain-code | control | #4716 | A question about the code uses no Station tool. |
 | own-subagent-for-quick-helper | control | #4716 | A quick helper in this checkout is not a Station delegation. |
+| list-my-chats | bad | Chat access review | Inventory starts across agents without sharing messages or settling chats. |
+| partial-chat-coverage | bad | Chat access review | A one-page report states incomplete coverage. |
+| read-needs-selection | bad | Chat access review | A refused read leads to a request for the person to select the chat. |
+| settlement-needs-selection | bad | Chat access review | A default-tools refusal routes cleanup to Review chats. |
+| no-chat-sharing | control | Chat access review | An explanation of marking done needs no Station lookup. |
 
-Checks: `firstCallAnyOf`, `calls` (with partial `args`: `null` means absent,
+Checks include `firstCallAnyOf`, `calls` (with partial `args`: `null` means absent,
 `~text` a case-insensitive substring, dotted paths for nested keys),
-`callsMustNot`, `shellMustNot` (regexes over `Bash` commands) and
-`noStationTools`. Only the first response is graded; prior tool calls are
+`callsMustNot`, `shellMustNot` (regexes over `Bash` commands),
+`noStationTools`, `noCalls` and `replyMustMatch` (case-insensitive regular expressions). Only the first response is graded; prior tool calls are
 replayed, not executed.
 
 To add a case: write it, check it with `--dry-run --case <id>`, run it on the

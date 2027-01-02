@@ -378,6 +378,13 @@ not mean every deployment mounts or admits it.
 
 ## Personal conversation resolution
 
+The ordinary conversation list includes rename and read state. The compact
+`GET /api/conversations?view=discovery` response instead lists permitted
+titles, source coverage, continuation and separate read and settlement
+permissions. The personal owner's `view=review` lists open private chat
+metadata only. See [personal review](session-api.md#review-personal-chats)
+for the optional `canReview` flag, evidence checks and conditional writes.
+
 The default-off **Open and Settled inbox** (`conversation-resolution`) Feature
 Preview adds `GET /api/conversations/work-state` and
 `PUT /api/conversations/:id/work-state`. Both inherit `orchestration:read`
@@ -5204,7 +5211,7 @@ wherever the chat's title does, over a prompt, a generated title and a
 delegation title, and stays through later turns, a continuation and a switch of
 engine. An empty title clears it: the answer carries the automatic title again.
 
-Conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
+Ordinary conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
 and the Session read model answer `canRename` for each chat by this route's own
 rule, and `titleSource: 'user'` for a name a person gave. `canRename` is false
 for a read-only outside chat, a chat a paired Station runs, a chat the caller

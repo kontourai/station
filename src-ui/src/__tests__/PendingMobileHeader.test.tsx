@@ -24,6 +24,19 @@ test('names the chat and goes back before the bar has loaded', () => {
   expect(back).toHaveBeenCalledOnce();
 });
 
+test('shows the project without offering a dialog that would close when the bar loads', () => {
+  render(
+    <PendingMobileHeader
+      sessionTitle="Harbour tides"
+      scope={{ project: 'Coast' }}
+      dockToggle={open}
+    />,
+  );
+  expect(screen.getByText('Coast')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Chats' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Chat scope/ })).toBeNull();
+});
+
 test('names where a chat runs with the label the full bar uses', () => {
   const { rerender } = render(
     <PendingMobileHeader

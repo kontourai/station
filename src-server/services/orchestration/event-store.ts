@@ -14951,6 +14951,38 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /**
+   * The route at a particular outcome. OpenCode's step emits a model-only
+   * configuration after the start metadata that names the saved connection.
+   */
+  readModelRouteAt(
+    threadId: string,
+    eventId: string,
+  ): { connectionId: string; model: string } | undefined {
+    const row = this.cachedStatement(
+      `SELECT
+        (SELECT json_extract(config.payload, '$.metadata.connectionId')
+           FROM orchestration_events config
+          WHERE config.thread_id = terminal.thread_id AND config.sequence <= terminal.sequence
+            AND config.method IN ('session.configured','session.started')
+            AND json_type(config.payload, '$.metadata.connectionId') = 'text'
+          ORDER BY config.sequence DESC LIMIT 1) AS connectionId,
+        (SELECT json_extract(config.payload, '$.model')
+           FROM orchestration_events config
+          WHERE config.thread_id = terminal.thread_id AND config.sequence <= terminal.sequence
+            AND config.method = 'session.configured' AND json_type(config.payload, '$.model') = 'text'
+          ORDER BY config.sequence DESC LIMIT 1) AS model
+        FROM orchestration_events terminal
+       WHERE terminal.id = ? AND terminal.thread_id = ?`,
+    ).get(eventId, threadId) as
+      | { connectionId?: unknown; model?: unknown }
+      | undefined;
+    return typeof row?.connectionId === 'string' &&
+      typeof row.model === 'string'
+      ? { connectionId: row.connectionId, model: row.model }
+      : undefined;
+  }
+
   /** The engine connection this thread's Session was started on. */
   readSessionConnectionId(threadId: string): string | undefined {
     const row = this.cachedStatement(

@@ -267,6 +267,15 @@ export class StationControlToolRegistry {
     );
   }
 
+  /** Chat hints and result flags follow the same selection as tools/list. */
+  get conversationAccess() {
+    return {
+      read: this.offers('read_conversation'),
+      settle: this.offers('settle_conversation'),
+      bound: this.listableFor === 'bound',
+    };
+  }
+
   /** Whether this server offers `name` at all. */
   private offers(name: string): boolean {
     if (this.allowedTools && !this.allowedTools.includes(name)) return false;

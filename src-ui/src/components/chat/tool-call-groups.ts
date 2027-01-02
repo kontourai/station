@@ -240,7 +240,7 @@ function classifyCall<P extends ToolCallLike>(
   naming: Pick<StationCallNaming, 'sessionTitle'> = {},
 ): Omit<ClassifiedToolCall<P>, 'recovered'> {
   const toolName = toolNameOf(part);
-  const args = toolDisplayView(part).args;
+  const { args, error, result } = toolDisplayView(part);
   const kind = classifyToolCall({
     toolName,
     toolKind: part.toolKind,
@@ -261,6 +261,9 @@ function classifyCall<P extends ToolCallLike>(
   const label = callLabel(kind, toolName, args, phase, {
     server: part.server,
     title: part.toolTitle,
+    error,
+    result,
+    refusal: part.stationControlRefusal,
     ...naming,
   });
   const activity =

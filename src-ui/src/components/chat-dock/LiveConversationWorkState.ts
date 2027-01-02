@@ -185,6 +185,7 @@ function useLiveConversationWorkState(
     query,
     change,
     supported,
+    canReview: supported && query.data?.canReview === true,
     settled: query.data?.settled ?? EMPTY_SETTLED,
     // #5105: only while both of its previews are on now, whatever an
     // earlier read carried.

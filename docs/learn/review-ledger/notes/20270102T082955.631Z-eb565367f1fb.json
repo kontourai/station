@@ -1,0 +1,27 @@
+{
+  "revision": "bfb7bf205945d3256918f4a79b3aa858eacd4261",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The chat header now says View only instead of Read only when a chat cannot be continued from here, matching the other access labels. This page does not quote the old wording, and the header's other facts and behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

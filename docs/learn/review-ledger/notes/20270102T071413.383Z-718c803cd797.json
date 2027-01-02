@@ -1,0 +1,17 @@
+{
+  "revision": "2684605872e022ae8e85ca8a5aa2e8d990940c7e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Since the review at 3300e373df1 this file only replaces two copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The New Chat form, its rendered text and the states shown here are unchanged.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Since the review at 3300e373df1 this file only replaces two copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The New Chat form, its rendered text and the states shown here are unchanged.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Since the review at 3300e373df1 this file only replaces two copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The New Chat form, its rendered text and the states shown here are unchanged.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Since the review at 3300e373df1 this file only replaces two copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The New Chat form, its rendered text and the states shown here are unchanged.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Since the review at 3300e373df1 this file only replaces two copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The New Chat form, its rendered text and the states shown here are unchanged.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Since the review at 3300e373df1 this file only replaces two copies of the text Loading project… with the shared PROJECT_PENDING_LABEL. The New Chat form, its rendered text and the states shown here are unchanged.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

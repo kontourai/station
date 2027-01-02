@@ -360,6 +360,23 @@ describe('EnginesPage', () => {
     expect(screen.queryByText(/on this Mac/)).toBeNull();
   });
 
+  test('a provider warning names the affected route without asking for engine sign-in', () => {
+    state.engines = [
+      {
+        ...OPENCODE,
+        routeFailures: [{ model: 'codex/example', reason: 'limit' }],
+      },
+    ];
+    render(<EnginesPage />);
+    const unchecked = group('Installed, sign-in not checked');
+    expect(
+      within(unchecked).getByText(/Provider limit reached · codex\/example/),
+    ).toBeTruthy();
+    expect(
+      within(unchecked).queryByRole('button', { name: /Sign in/ }),
+    ).toBeNull();
+  });
+
   test('a running engine names its provider and account, what is left, and the default', () => {
     render(<EnginesPage />);
     const running = group('What can run now');

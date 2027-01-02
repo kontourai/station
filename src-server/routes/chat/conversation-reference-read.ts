@@ -134,13 +134,12 @@ const REFUSALS: Record<
 > = {
   conversation_not_found: {
     status: 404,
-    explanation:
-      'No conversation with this id is readable here. Check the id, or ask the person to reference the conversation in a message to you.',
+    explanation: 'No conversation with this id is readable here. Check the id.',
   },
   conversation_out_of_scope: {
     status: 403,
     explanation:
-      "This conversation is outside your session's Project (or global space), and no person referenced it in your conversation. Ask the person to reference it in a message to you.",
+      "This conversation is outside your session's Project (or global space), and no person referenced it in your conversation.",
   },
   conversation_deleted: {
     status: 410,
@@ -194,13 +193,13 @@ const REFUSALS: Record<
 const OUT_OF_SCOPE_BY_REASON: Partial<
   Record<StationControlOutOfScopeReason, string>
 > = {
-  host: 'This conversation runs unconfined on the host, and this Session is not one Station hosts in-process, so it may not read it on its own. Ask the person to reference the conversation in a message to you.',
+  host: 'This conversation runs unconfined on the host, and this Session is not one Station hosts in-process, so it may not read it on its own.',
   remote:
-    'This conversation is on another Station, which this Session may not reach. Ask the person to reference the conversation in a message to you.',
+    'This conversation is on another Station, which this Session may not reach.',
   'target-unavailable':
-    'Station cannot confirm which Project this conversation is in, so it cannot tell whether this Session may read it. Ask the person to reference the conversation in a message to you.',
+    'Station cannot confirm which Project this conversation is in, so it cannot tell whether this Session may read it.',
   'unreadable-caller':
-    'Station cannot confirm which Project your own Session is in, so it cannot tell whether this Session may read this conversation. Ask the person to reference the conversation in a message to you.',
+    'Station cannot confirm which Project your own Session is in, so it cannot tell whether this Session may read this conversation.',
 };
 
 /**
@@ -209,29 +208,47 @@ const OUT_OF_SCOPE_BY_REASON: Partial<
  * for may not read it there.
  */
 const NOT_ADMITTED =
-  'Station will not let this Session read this conversation on its own: it is on another Station, or the person this Session acts for may not read it there. Ask the person to reference the conversation in a message to you.';
+  'Station will not let this Session read this conversation on its own: it is on another Station, or the person this Session acts for may not read it there.';
 
 function refuse(
   c: Context,
   code: ConversationReadRefusalCode,
   scope?: StationControlRefusal,
 ) {
+  return c.json(
+    conversationReadRefusalBody(
+      code,
+      scope,
+      stationControlRequestAuthority(c.req.raw)?.kind === 'caller',
+    ),
+    REFUSALS[code].status,
+  );
+}
+
+export function conversationReadRefusalBody(
+  code: ConversationReadRefusalCode,
+  scope: StationControlRefusal | undefined,
+  caller: boolean,
+) {
   const refusal = REFUSALS[code];
   const reason =
     scope?.code === 'station_control_out_of_scope' ? scope.reason : undefined;
   const notAdmitted = Boolean(scope) && reason === undefined;
-  return c.json(
-    {
-      success: false,
-      code,
-      error:
-        (reason && OUT_OF_SCOPE_BY_REASON[reason]) ||
+  const remedy =
+    (code === 'conversation_out_of_scope' ||
+      code === 'conversation_not_found') &&
+    caller
+      ? ' If needed, ask the person to mention one chat via @ Chats in a message, or select chats in personal Inbox → Review chats (Open and Settled preview). A title or a broad request grants no access.'
+      : '';
+  return {
+    success: false,
+    code,
+    error:
+      ((reason && OUT_OF_SCOPE_BY_REASON[reason]) ||
         (notAdmitted && NOT_ADMITTED) ||
-        refusal.explanation,
-      ...(reason ? { reason } : {}),
-    },
-    refusal.status,
-  );
+        refusal.explanation) + remedy,
+    ...(reason ? { reason } : {}),
+  };
 }
 
 export type ReadConversationMessage = ConversationReadMessage;
