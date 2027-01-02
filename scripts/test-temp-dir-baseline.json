@@ -410,7 +410,6 @@
     "src-server/runtime/__tests__/pairing-approval-transport.test.ts": 3,
     "src-server/runtime/__tests__/project-task-room-two-context.e2e.test.ts": 1,
     "src-server/runtime/__tests__/push-routes.test.ts": 1,
-    "src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts": 2,
     "src-server/runtime/__tests__/task-answer-support-runtime-factory.test.ts": 2,
     "src-server/runtime/__tests__/work-item-capture-frameworks.test.ts": 1,
     "src-server/runtime/__tests__/work-item-capture.test.ts": 1,
