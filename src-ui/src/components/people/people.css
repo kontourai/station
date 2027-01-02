@@ -217,6 +217,34 @@
   min-height: 44px;
 }
 
+.invitation-access + .invite-flow__route {
+  margin-block-start: var(--k-space-1);
+}
+
+.invite-flow__route {
+  display: grid;
+  gap: var(--k-space-1);
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.invite-flow__settings bdi {
+  overflow-wrap: anywhere;
+}
+.invite-flow__caption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-2);
+  justify-content: space-between;
+}
+
+.invite-flow__method {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  white-space: nowrap;
+}
+
 .invite-flow__address {
   display: grid;
   min-inline-size: 0;
@@ -231,6 +259,8 @@
   color: var(--k-text);
 }
 
+.invite-flow__method,
+.invite-flow__route small,
 .invite-flow__address p,
 .invitation-link p {
   margin: 0;

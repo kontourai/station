@@ -12146,6 +12146,19 @@ saved Station and still checks each against the public handshake before use
 ([Station routes](../design/station-routes.md),
 [service](../../src-server/services/connections/station-routes.ts)).
 
+With **Dynamic HTTPS routes** on, a local operator using the built-in account
+provider can request `GET /api/system/routes?purpose=invitation`. The response
+can include `invitation: { defaultOrigin, passwordOrigins }` for configured
+HTTPS origins admitted by both account and browser policies. Without that
+preview, permission or a suitable alternative, this field is absent.
+`POST /api/pairing/endpoint-check` with `purpose: "invitation"` requires an
+exact eligible origin and the same preview and operator checks. It returns
+`403` if admission fails. In addition to the public handshake it checks
+`/account/join` and the local password issuer at `/api/account-auth` without
+credentials or redirects. Only a response with `purpose: "invitation"` and
+`result: "same-station"` confirms the address. Both responses use
+`Cache-Control: no-store`. The invitation token stays in the link fragment.
+
 Behind the `host-reachability` Feature Preview (otherwise a typed `404`; removal
 stays available while it is off), three pairing leaves explain and fix a
 missing HTTPS route

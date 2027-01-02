@@ -5,8 +5,9 @@
  * probe lives in `services/connections/tailscale-serve-exposure.ts`.
  *
  * The host reads the address, not the browser, so a missing CORS header
- * cannot hide the answer. The read is the public Station handshake, with no
- * credentials, so it can tell only which Station (if any) answers there. The
+ * cannot hide the answer. Pairing checks the public Station handshake.
+ * Invitations also require the guest UI and local password issuer at an
+ * explicitly admitted address. Neither check sends credentials. The
  * caller must be one who may make a pairing code, and never an agent: this
  * makes the host fetch an address someone typed.
  */
@@ -18,6 +19,7 @@ import {
 import type { Context } from 'hono';
 import {
   checkStationEndpoint,
+  createStationInvitationProbe,
   type StationEndpointProbe,
   type TailscaleRunner,
 } from '../../services/connections/tailscale-serve-exposure.js';
@@ -28,6 +30,11 @@ export interface PairingEndpointCheckOptions {
   readonly environmentId: () => Promise<string>;
   readonly runner: TailscaleRunner;
   readonly probe?: StationEndpointProbe;
+  readonly mayCheckInvitation?: (
+    request: Request,
+    origin: string,
+  ) => Promise<boolean>;
+  readonly invitationProbe?: StationEndpointProbe;
 }
 
 /** Checks running at once; more are refused rather than queued. */
@@ -63,6 +70,8 @@ export function configurePairingEndpointCheckRoute(
     readonly approvalRequiresOperator: (c: Context) => Response;
   },
 ): void {
+  const invitationProbe =
+    input.options?.invitationProbe ?? createStationInvitationProbe();
   let running = 0;
   app.post(STATION_ENDPOINT_CHECK_PATH, async (c) => {
     const options = input.options;
@@ -78,28 +87,43 @@ export function configurePairingEndpointCheckRoute(
     } catch {
       body = undefined;
     }
-    const endpoint = checkableOrigin(
-      body && typeof body === 'object'
-        ? (body as { endpoint?: unknown }).endpoint
-        : undefined,
-    );
+    const candidate =
+      body && typeof body === 'object' && 'endpoint' in body
+        ? body.endpoint
+        : undefined;
+    const endpoint = checkableOrigin(candidate);
     if (!endpoint) return c.json({ error: 'invalid_request' }, 400);
+    const invitation =
+      !!body &&
+      typeof body === 'object' &&
+      'purpose' in body &&
+      body.purpose === 'invitation';
+    if (invitation && candidate !== endpoint)
+      return c.json({ error: 'invalid_request' }, 400);
     if (running >= MAX_CONCURRENT_CHECKS) return c.json({ error: 'busy' }, 429);
     running += 1;
     let result: StationEndpointCheck['result'];
     try {
+      if (
+        invitation &&
+        !(await options.mayCheckInvitation?.(request, endpoint))
+      )
+        return c.json({ error: 'route_unavailable' }, 403);
       result = await checkStationEndpoint({
         origin: endpoint,
         environmentId: await options.environmentId(),
         runner: options.runner,
-        probe: options.probe,
+        probe: invitation ? invitationProbe : options.probe,
       });
     } finally {
       running -= 1;
     }
     if (!input.isPrincipalCurrent(request))
       return c.json({ error: 'unauthorized' }, 401);
+    if (invitation && !(await options.mayCheckInvitation?.(request, endpoint)))
+      return c.json({ error: 'route_unavailable' }, 403);
     c.header('Cache-Control', 'no-store');
-    return c.json({ endpoint, result } satisfies StationEndpointCheck);
+    const check = { endpoint, result } satisfies StationEndpointCheck;
+    return c.json(invitation ? { ...check, purpose: 'invitation' } : check);
   });
 }

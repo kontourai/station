@@ -721,12 +721,14 @@ test.each(
       const computer = (name: RegExp) =>
         remoteRow(name).locator('.station-run-label bdi');
       expect(await peer.textContent()).toContain('Delegated task');
-      expect(await peer.textContent()).toContain('Can’t stop here');
+      expect(
+        await peer.getByText('View only', { exact: true }).isVisible(),
+      ).toBe(true);
       const finishedPeer = remoteRow(/Open Check storage/);
       expect(await finishedPeer.textContent()).toContain('Run finished');
       expect(await finishedPeer.textContent()).toContain('Delegated task');
       expect(await finishedPeer.textContent()).not.toMatch(
-        /Working|stop|Linked|Codex|Local namesake|synthetic-model|station-agent|peer-delegation:/i,
+        /Working|stop|View only|Linked|Codex|Local namesake|synthetic-model|station-agent|peer-delegation:/i,
       );
       expect(
         await panel.getByRole('button', { name: /Stop Check storage/ }).count(),
@@ -797,9 +799,7 @@ test.each(
         .getByText('Studio Mac', { exact: true })
         .waitFor({ timeout: 3000 });
       expect(
-        await inspector
-          .getByText('Can’t stop here', { exact: true })
-          .isVisible(),
+        await inspector.getByText('View only', { exact: true }).isVisible(),
       ).toBe(true);
       const clocks = await inspector
         .locator('.agent-line__elapsed')

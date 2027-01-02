@@ -24,6 +24,14 @@ The React-free client exports `mutateBinary(url, method, options, blob)` for
 binary requests. Pass a captured `requestScope` to bind dispatch and response
 reads to that Station authority; the helper sends `application/octet-stream`.
 
+For one Project, `readCopiedProjectChats(apiBase, projectSlug, options)` from
+`@kontourai/station-sdk/client` returns `CopiedChats` with eligible and retained
+counts and the current or last deletion. After confirmation,
+`deleteCopiedProjectChats` takes the same arguments and starts or joins the job.
+Both calls require the Station operator in the app. Pass the same
+`requestScope` to both. With copying on, deletion returns `copying_is_on`
+(409). Read progress until the job is done or stopped.
+
 Credential and raw-egress resolvers receive an optional request selector with
 the destination URL and a snapshotted `requestScope`. Scoped consumers retain
 the captured scope rather than select credentials by URL: profiles can share
@@ -2906,6 +2914,12 @@ when the host answers without a `window-v1` page, as an older host does.
 newest `limit` sessions, still oldest first; an older host ignores it and
 answers every session. A `limit` that is not an integer from 1 to 1,000
 rejects with `RangeError` before any request is sent.
+
+On a full Session list, treat
+[`workspaceWriters`](session-api.md#other-writers-in-the-same-folder) as
+an optional snapshot for this reader. Replace it on refresh, including
+when a newer row omits it. Only named entries provide a Conversation or
+Task id. A limited list or an older Station can omit the entire field.
 
 ### `useAgentsQuery(config?)`
 

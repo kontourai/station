@@ -1,0 +1,7 @@
+{
+  "revision": "8601c4c704178859c2f566ab145b5aba2e40ac5d",
+
+  "notes": [
+    {"path":"README.md","note":"The plugin guide edit adds steps for opening saved app views in Library. The README links to that guide for installation, recovery and inspection, which remain accurate.","inputs":["README.md","docs/guides/plugins.md"]}
+  ]
+}

@@ -5,6 +5,7 @@ import {
   INVITATION_STATE_KEY,
   readAccountEntryContinuation,
   rememberSharedWork,
+  saveSignInDestination,
 } from '../account-entry-continuation';
 
 afterEach(() => {
@@ -211,4 +212,106 @@ test('reports a callback failure without reflecting provider text or losing the 
   expect(readAccountEntryContinuation()).not.toHaveProperty(
     'authenticationError',
   );
+});
+
+describe('external sign-in returns', () => {
+  const marker = '05086c7c-eca0-433c-b941-939320ba9217';
+  const callback = `/account?signInReturn=${marker}`;
+  const task = { projectId: 'p/a', shareId: 's&b', discussion: 'e'.repeat(64) };
+  const open = (url: string) => {
+    window.history.replaceState(null, '', url);
+    return readAccountEntryContinuation();
+  };
+
+  test.each(['', '&error=access_denied&error_description=private'])(
+    'restores the exact discussion for success or retry and consumes the marker (%s)',
+    (suffix) => {
+      saveSignInDestination(marker, task);
+      const flow = open(callback + suffix);
+      expect(flow.destination).toEqual(task);
+      expect(Boolean(flow.authenticationError)).toBe(Boolean(suffix));
+      expect(window.location.search).toBe('');
+      expect(window.location.hash).toBe(
+        `#project=p%2Fa&share=s%26b&discussion=${task.discussion}`,
+      );
+      expect(readAccountEntryContinuation().destination).toEqual(task);
+      expect(open(callback).destination).toBeUndefined();
+    },
+  );
+
+  test.each([
+    '/account',
+    `${callback}0`,
+    `${callback}&signInReturn=${marker}`,
+    `/account/reset?signInReturn=${marker}#token=reset-proof-1234567890`,
+    `${callback}#project=second&share=other`,
+    `/account/join#invitation=${'a'.repeat(43)}`,
+  ])('a different visit or new link cancels the return (%s)', (url) => {
+    saveSignInDestination(marker, task);
+    const flow = open(url);
+    expect(flow.destination?.projectId).toBe(
+      url.includes('second') ? 'second' : undefined,
+    );
+    if (url.includes('invitation='))
+      expect(flow.invitation).toBe('a'.repeat(43));
+    if (url.includes('token='))
+      expect(flow.resetToken).toBe('reset-proof-1234567890');
+    const old = open(callback);
+    expect(old.destination).toBeUndefined();
+    expect(old.invitation).toBeUndefined();
+  });
+
+  test('restores only Station account links and refuses outside addresses', () => {
+    for (const path of [
+      'https://other.example.test/account#project=p&share=s',
+      '//other.example.test/account#project=p&share=s',
+      '/account#project=p&share=s&redirect=https://other.example.test',
+      '/settings#project=p&share=s',
+    ]) {
+      sessionStorage.setItem(
+        'station-sign-in-destination',
+        JSON.stringify({ marker, path, started: Date.now() }),
+      );
+      expect(open(callback).destination).toBeUndefined();
+      expect(
+        window.location.pathname +
+          window.location.search +
+          window.location.hash,
+      ).toBe('/account');
+    }
+  });
+
+  test('abandoning ordinary sign-in and reopening the account page needs no link', () => {
+    saveSignInDestination(marker);
+    const flow = open('/account');
+    expect(flow.lostSignInLink).toBeUndefined();
+    expect(flow.destination).toBeUndefined();
+    expect(sessionStorage.getItem('station-sign-in-destination')).toBeNull();
+  });
+
+  test('a missing marker asks to reopen the link only when a member return was pending', () => {
+    saveSignInDestination(marker, task);
+    expect(open('/account').lostSignInLink).toBe(true);
+    expect(open('/account').lostSignInLink).toBeUndefined();
+    saveSignInDestination(marker);
+    expect(open(callback).lostSignInLink).toBeUndefined();
+    saveSignInDestination(marker, task);
+    expect(open('/account#project=another').lostSignInLink).toBeUndefined();
+  });
+
+  test('drops stale and malformed returns, and keeps login usable without storage', () => {
+    saveSignInDestination(marker, task);
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
+    const expired = open(callback);
+    expect(expired.destination).toBeUndefined();
+    expect(expired.lostSignInLink).toBe(true);
+    saveSignInDestination(marker, { ...task, discussion: 'bad' });
+    expect(open(callback).destination).toBeUndefined();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Denied', 'SecurityError');
+    });
+    saveSignInDestination(marker, task);
+    expect(open(callback).destination).toBeUndefined();
+    expect(window.location.search).toBe('');
+  });
 });

@@ -297,6 +297,28 @@ test('a transcript-file handle gets no button; a session handle opens that sessi
   expect(onOpenSession).toHaveBeenCalledWith('d-1');
 });
 
+test('only a running task on a paired Station needs a view-only label', () => {
+  const peer = {
+    peerReceipt: true,
+    remote: { kind: 'peer', name: 'Studio' },
+  } as const;
+  const delegate = {
+    producer: 'station-delegate',
+    childId: 'peer-delegation:1',
+  } as const;
+  const active = mount(row(delegate, peer));
+  const open = screen.getByRole('button', { name: /Open Survey the repo/ });
+  expect(within(open).getByText('Studio')).toBeTruthy();
+  expect(within(open).getByText('View only')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Stop / })).toBeNull();
+  fireEvent.click(open);
+  expect(onOpenSession).toHaveBeenCalledWith(delegate.childId);
+  active.unmount();
+  mount(row({ ...delegate, status: 'completed' }, peer));
+  expect(screen.getByText('Studio')).toBeTruthy();
+  expect(screen.queryByText('View only')).toBeNull();
+});
+
 test.each([false, true])(
   'the Work inspector shows the destination and only reads host activity with Chat workspace %s',
   (enabled) => {
@@ -327,7 +349,7 @@ test.each([false, true])(
       work({ peerReceipt: true, remote: { kind: 'peer', name: 'Studio' } }),
     );
     expect(screen.getByText('Studio')).toBeTruthy();
-    expect(screen.getByText('Can’t stop here')).toBeTruthy();
+    expect(screen.getByText('View only')).toBeTruthy();
     expect(screen.queryByText('Parent computer')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Stop / })).toBeNull();
     view.rerender(work({ peerReceipt: true }));

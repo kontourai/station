@@ -468,7 +468,11 @@
 
     "src-ui/src/views/work-follow-up/WorkReview.tsx",
 
-    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"
+    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx",
+
+    "src-ui/src/views/project-settings/CopiedChatsRow.tsx",
+
+    "src-server/services/orchestration/copied-chats-deletion.ts"
   ],
 
   "checks": [

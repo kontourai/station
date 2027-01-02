@@ -204,7 +204,9 @@ export default function ProjectSidebarBoards({
    * pointer's, identical for every Board, and `useDockSlotDevice` subscribes
    * to a resize and a media query — one subscription for a list of forty.
    */
-  const pillRegions = useSidebarPillRegions();
+  const pillRegions = useSidebarPillRegions(
+    isMobile ? onAfterNavigate : undefined,
+  );
 
   /**
    * The open row's `⋯` button, so the outside-pointer dismissal below can tell

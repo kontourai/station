@@ -2736,6 +2736,17 @@ about it; the chat's Details say **No project**. The label provides folder conte
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
+While you work in a Project chat, a notice above the message box can tell
+you that another chat or Task is working in the same folder. Choose the
+Agent's name to open that chat or Task. Choose **2 more**, for example,
+to see the other entries. **Somebody else** means Station has kept the
+details private. It can stand for several chats or Tasks.
+
+You can keep typing and send your message. If both Agents might change the
+same files, check the other work first. The notice clears when Station
+refreshes the list and there’s no other work to show. Even without a
+notice, another program could still be changing files.
+
 When a Project gives each chat a separate copy (a Git worktree), Station keeps
 that worktree and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first says which files and commits
@@ -2893,11 +2904,19 @@ them out, turn off **Copy chats from other tools** in **Project settings →
 Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
 its repository. Where one Project's folder lies inside another's, the inner
 Project decides; where two Projects share a folder, one that has it off is
-enough. What Station already copied stays, and Station has no way to delete a
-copied conversation. Turning it on again also brings in what was written
-meanwhile. You can still import a single conversation
-yourself under **Third-party history**. Turning it on takes the same permission
-as choosing the Project's folder.
+enough. Turning copying off keeps the chats Station already copied.
+
+After saving, the Station operator can choose **Delete…** below the switch
+when there are copies to remove. Check the Project and count before confirming.
+The originals stay in the other tools. Station keeps chats someone continued
+here, chats other work needs and chats from folders shared by several Projects.
+The page shows how many Station has deleted and whether any are waiting.
+You can leave the page. Station retries busy chats and resumes after a restart.
+
+Turning copying back on stops the remaining deletions. Station can copy the
+chats again, including what was written meanwhile. Turning copying on requires
+the same permission as choosing the Project's folder. You can still import a
+single conversation under **Third-party history**.
 
 While at least one Project has it off, Station reads a conversation outside
 your Projects only once it is sure where it belongs. Until then it waits and
