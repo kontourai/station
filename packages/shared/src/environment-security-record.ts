@@ -25,6 +25,9 @@ export class EnvironmentSecurityRecordError extends Error {
   }
 }
 
+/** A request can yield and try again, but this read must still fail closed. */
+export class EnvironmentSecurityRecordReplacedError extends EnvironmentSecurityRecordError {}
+
 function validateRecord(value: unknown): EnvironmentSecurityRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new EnvironmentSecurityRecordError(
@@ -78,9 +81,13 @@ function validateRecord(value: unknown): EnvironmentSecurityRecord {
  * finds the new one. More than one link is something else, a second name
  * somebody gave the file, and is for the caller to refuse at once.
  */
+function wasReplaced(status: Stats): boolean {
+  return status.nlink === 0 && status.isFile();
+}
+
 function lookAtRecord(recordPath: string): Stats {
   let status = lstatSync(recordPath);
-  for (let looks = 1; status.nlink === 0; looks += 1) {
+  for (let looks = 1; wasReplaced(status); looks += 1) {
     if (looks === REPLACED_RECORD_LOOKS) break;
     status = lstatSync(recordPath);
   }
@@ -100,9 +107,10 @@ export function readEnvironmentSecurityRecord(
     );
   }
   if (!status.isFile() || status.isSymbolicLink() || status.nlink !== 1) {
-    throw new EnvironmentSecurityRecordError(
-      'Unsafe environment security record type',
-    );
+    const Refusal = wasReplaced(status)
+      ? EnvironmentSecurityRecordReplacedError
+      : EnvironmentSecurityRecordError;
+    throw new Refusal('Unsafe environment security record type');
   }
   if (process.platform !== 'win32' && (status.mode & 0o777) !== 0o600) {
     throw new EnvironmentSecurityRecordError(
