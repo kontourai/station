@@ -2648,15 +2648,8 @@ describe('configureRuntimeRoutes: station-control reads for the owner of the cal
   test.each(['Task room', 'Project room', 'channel-bound Standing Agent'])(
     'a %s only sees its recorded Project with and without a search model',
     async (kind) => {
-      const {
-        base,
-        store,
-        aProject,
-        aTask,
-        appConfig,
-        home,
-        setSearchModel,
-      } = await setup(false, undefined, undefined, false, true, true);
+      const { base, store, aProject, aTask, appConfig, home, setSearchModel } =
+        await setup(false, undefined, undefined, false, true, true);
       vi.stubEnv('STATION_HOME', home);
       closers.push(() => {
         vi.unstubAllEnvs();
@@ -2763,9 +2756,9 @@ describe('configureRuntimeRoutes: station-control reads for the owner of the cal
             'A-PRIVATE-TRANSCRIPT',
           );
         }
-        expect(
-          (await direct('get_knowledge_record', ref)).data.body,
-        ).toContain('A-PRIVATE-TRANSCRIPT');
+        expect((await direct('get_knowledge_record', ref)).data.body).toContain(
+          'A-PRIVATE-TRANSCRIPT',
+        );
         expect((await room('get_knowledge_record', ref)).success).toBe(false);
       }
       expect(await room('list_knowledge_roots', {})).toMatchObject({
