@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
+import type { OrchestrationConversationEventWindow } from '@kontourai/station-contracts/orchestration';
+import type { ForegroundMessageReceipt } from '@kontourai/station-sdk/client';
 import { expect, type Page } from '@playwright/test';
 import { findInFolder } from './helpers/find-in-folder';
 import { test } from './helpers/fixture-audit';
@@ -119,19 +121,13 @@ test.describe
           .sessionId;
       await expect.poll(session, { timeout: 45_000 }).toBeTruthy();
       const chat = (await session())!;
-      type Event = { method: string; prompt?: string; turnId?: string };
-      const events = () =>
-        ask<Event[]>(
-          page,
-          `/api/orchestration/sessions/${encodeURIComponent(chat)}/events`,
-        );
-      // Dispatch opens a session. The first message starts its first turn.
+      // The first turn can start a successor Session in the same chat.
       const target = {
         environment: { kind: 'current' },
         agent: 'claude',
         workspace: { kind: 'project', projectSlug: 'harbour' },
       };
-      const sent = await ask<{ sessionId: string; providerTurnId: string }>(
+      const sent = await ask<ForegroundMessageReceipt>(
         page,
         '/api/orchestration/chat',
         'POST',
@@ -151,8 +147,20 @@ test.describe
           ],
         },
       );
-      expect(sent.sessionId).toBe(chat);
+      expect(sent.conversationId).toBe(chat);
+      expect(sent.sessionId).toBeTruthy();
       expect(sent.providerTurnId).toBeTruthy();
+      const window = await ask<OrchestrationConversationEventWindow>(
+        page,
+        `/api/orchestration/conversations/${encodeURIComponent(chat)}/event-window?turnLimit=1`,
+      );
+      expect(window.currentSessionId).toBe(sent.sessionId);
+      type Event = { method: string; prompt?: string; turnId?: string };
+      const events = () =>
+        ask<Event[]>(
+          page,
+          `/api/orchestration/sessions/${encodeURIComponent(sent.sessionId)}/events`,
+        );
       await expect
         .poll(
           async () =>
@@ -185,7 +193,7 @@ test.describe
       expect(turnId).toBe(sent.providerTurnId);
       await ask(page, `/api/tasks/${task.id}/references`, 'POST', {
         kind: 'turn',
-        sessionId: chat,
+        sessionId: sent.sessionId,
         turnId,
       });
       for (const title of ['Berths', 'Berths for the summer'])
