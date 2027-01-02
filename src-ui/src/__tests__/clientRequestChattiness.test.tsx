@@ -19,7 +19,6 @@ import {
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../../../packages/sdk/src/api-core';
-import { useBoardRecentWorkQuery } from '../../../packages/sdk/src/query-domains/personalBoards';
 
 const providerScope = vi.hoisted(() => ({
   apiBase: 'https://provider-lifecycle.example.test',
@@ -266,7 +265,7 @@ test('mounted details share one host stream, hydrate before it opens, isolate th
   ).not.toContain('retired-source');
 });
 
-test('board and shell share the live safety poll and discover peer changes without a stream frame', async () => {
+test('the shell safety poll discovers peer changes without a stream frame', async () => {
   vi.useFakeTimers({
     toFake: [
       'setTimeout',
@@ -310,7 +309,6 @@ test('board and shell share the live safety poll and discover peer changes witho
   const view = renderHook(
     () => ({
       shell: { ...useOrchestrationSessionsQuery() },
-      board: { ...useBoardRecentWorkQuery(host.scope) },
     }),
     {
       wrapper: ({ children }: { children: ReactNode }) => (
@@ -326,7 +324,6 @@ test('board and shell share the live safety poll and discover peer changes witho
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(view.result.current.shell.isSuccess).toBe(true);
-  expect(view.result.current.board.isSuccess).toBe(true);
   expect(fetcher).toHaveBeenCalledTimes(1);
   rows = [
     {
@@ -347,7 +344,6 @@ test('board and shell share the live safety poll and discover peer changes witho
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(view.result.current.shell.data).toEqual(rows);
-  expect(view.result.current.board.data).toEqual(rows);
   rows = [
     {
       threadId: 'peer-task',
@@ -362,7 +358,6 @@ test('board and shell share the live safety poll and discover peer changes witho
     await vi.advanceTimersByTimeAsync(1);
   });
   expect(view.result.current.shell.data).toEqual(rows);
-  expect(view.result.current.board.data).toEqual(rows);
   expect(fetcher).toHaveBeenCalledTimes(3);
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['orchestration-sessions'] });
@@ -612,68 +607,6 @@ test('the mounted provider refreshes lists from detail-only lifecycle frames wit
   });
   expect(reads).toBe(6);
   expect(view.result.current.data).toEqual([]);
-});
-
-test('a Board without scope cannot observe or refetch the host cache', async () => {
-  const scope = {
-    apiBase: 'https://board-authority.example.test',
-    authorityKey: 'alice',
-    isCurrent: () => true,
-  };
-  const fetcher = vi.fn(async () =>
-    Response.json({
-      success: true,
-      data: [
-        { threadId: 'private-host-row', answerability: { answerable: true } },
-      ],
-    }),
-  );
-  vi.stubGlobal('fetch', fetcher);
-  setClientCredentialResolver(() => ({
-    origin: scope.apiBase,
-    requestAuthority: scope,
-  }));
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  clients.push(client);
-  const view = renderHook(
-    () => ({
-      host: useOrchestrationSessionsQuery(),
-      board: useBoardRecentWorkQuery(),
-    }),
-    {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>
-          <OrchestrationSessionsContext.Provider
-            value={{ scope, streamLive: true }}
-          >
-            {children}
-          </OrchestrationSessionsContext.Provider>
-        </QueryClientProvider>
-      ),
-    },
-  );
-  await waitFor(() =>
-    expect(view.result.current.host.data).toEqual([
-      { threadId: 'private-host-row', answerability: { answerable: true } },
-    ]),
-  );
-  expect(view.result.current.board.data).toBeUndefined();
-  expect(fetcher).toHaveBeenCalledOnce();
-  await act(async () => {
-    expect((await view.result.current.board.refetch()).error).toBeInstanceOf(
-      StationRequestAuthorityError,
-    );
-  });
-  expect(view.result.current.board.data).toBeUndefined();
-  expect(
-    client.getQueryData(['orchestration-sessions-unavailable']),
-  ).toBeUndefined();
-  expect(view.result.current.host.data).toEqual([
-    { threadId: 'private-host-row', answerability: { answerable: true } },
-  ]);
-  expect(fetcher).toHaveBeenCalledOnce();
 });
 
 test('an open empty inbox makes four safety reads per minute and stream changes refresh only its exact authority and conversation', async () => {

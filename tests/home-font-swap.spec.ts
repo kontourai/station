@@ -91,7 +91,7 @@ for (const width of [360, 390, 1440]) {
         await expect(fallbackPicker).toBeVisible();
         await expect(
           fallbackPicker.getByRole('button', {
-            name: 'gpt-5.3-codex',
+            name: 'GPT 5.3 Codex',
             exact: true,
           }),
         ).toBeEnabled();
@@ -137,7 +137,7 @@ for (const width of [360, 390, 1440]) {
         );
         await expect(
           picker.getByRole('button', {
-            name: 'gpt-5.3-codex',
+            name: 'GPT 5.3 Codex',
             exact: true,
           }),
         ).toBeEnabled();

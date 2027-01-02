@@ -92,7 +92,12 @@ test.describe('ensureChatDockOpen', () => {
   });
 
   // The closed dock may also say what waits in it.
-  for (const name of ['Show Chats', 'Show Chats 2 need you 1 working'])
+  for (const name of [
+    'Show Chats',
+    'Show Chats 2 need you 1 working',
+    'Show Chats, 1 needs you, 2 working, 3 unread',
+    'Show Chats, 2 unread',
+  ])
     test(`opens the dock from a button named "${name}"`, async ({ page }) => {
       await page.setContent(`
         <button onclick="this.textContent = 'Hide Chat'">${name}</button>
@@ -108,6 +113,8 @@ test.describe('ensureChatDockOpen', () => {
       'Show all chats',
       'Show Chat in the dock',
       'Show Chats on another Station',
+      'Show Chats, 2 unread on another Station',
+      'Show chats, 1 working',
       'Show 1 in other Projects',
       'Search chats',
       'New chat',

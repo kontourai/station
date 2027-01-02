@@ -44,7 +44,7 @@ describe('Tauri embedded WebDriver boundary', () => {
     }
   });
 
-  test('only the manual Nearby lane receives its remote fixture settings', () => {
+  test('keeps Nearby and packaged upgrade inputs in their own shell lanes', () => {
     const nearby = SHELL_E2E_LANES.find(
       (lane) => lane.name === 'native-nearby-discovery',
     );
@@ -61,8 +61,19 @@ describe('Tauri embedded WebDriver boundary', () => {
       for (const name of inputs) vi.stubEnv(name, 'fixture');
       vi.stubEnv('STATION_NEARBY_UNUSED', 'private');
       vi.stubEnv('SSH_AUTH_SOCK', 'private');
+      vi.stubEnv('STATION_TAURI_E2E_OLDER_BINARY', 'previous-app');
+      vi.stubEnv('CARGO_PROFILE_DEV_DEBUG', '0');
+      vi.stubEnv('CARGO_INCREMENTAL', '0');
+      expect(
+        SHELL_E2E_LANES.some((lane) => lane.name === 'packaged-start'),
+      ).toBe(true);
       for (const lane of SHELL_E2E_LANES) {
         const env: NodeJS.ProcessEnv = tauriShellLaneEnv(lane);
+        expect(env.STATION_TAURI_E2E_OLDER_BINARY).toBe(
+          lane.name === 'packaged-start' ? 'previous-app' : undefined,
+        );
+        expect(env.CARGO_PROFILE_DEV_DEBUG).toBeUndefined();
+        expect(env.CARGO_INCREMENTAL).toBeUndefined();
         for (const name of inputs)
           expect(env[name]).toBe(lane === nearby ? 'fixture' : undefined);
         expect(env.STATION_NEARBY_UNUSED).toBeUndefined();

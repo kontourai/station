@@ -1,0 +1,11 @@
+{
+  "revision": "4090d27fb46cb4964200f70e0c213635e465e68f",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked the listener against the frontend reconnect rule, notification delivery and distribution withdrawal. A resumed general stream now refreshes preview choices too. It does not replay toasts, change layout eligibility or grant authority.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the listener against the frontend reconnect rule, notification delivery and distribution withdrawal. A resumed general stream now refreshes preview choices too. It does not replay toasts, change layout eligibility or grant authority.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the listener against the frontend reconnect rule, notification delivery and distribution withdrawal. A resumed general stream now refreshes preview choices too. It does not replay toasts, change layout eligibility or grant authority.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]}
+  ]
+}

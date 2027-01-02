@@ -1,0 +1,7 @@
+{
+  "revision": "9d782a5c8be1d34faf1f7870ddb261212d7d5329",
+
+  "notes": [
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the workspace checkpoint guide against settle-time retention. Real Git sweeps still remove the oldest excess refs, protect the latest baseline and defer cleanup on unreadable refs. Batching changes local reads only. Capture timing, restore checks and availability after Git cleanup are unchanged.","inputs":["src-server/services/checkpoints/checkpoint-ref-store.ts"]}
+  ]
+}

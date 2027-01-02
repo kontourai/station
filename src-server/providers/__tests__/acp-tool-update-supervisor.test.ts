@@ -164,6 +164,36 @@ describe('AcpToolUpdateSupervisor', () => {
     ).toBeLessThanOrEqual(ACP_TOOL_UPDATE_LIMITS.maxRetainedBytesPerCall);
   });
 
+  test('keeps the longest raw output tail that fits after JSON escaping', () => {
+    const { events, supervisor } = harness();
+    const limit = ACP_TOOL_UPDATE_LIMITS.maxRetainedBytesPerCall;
+    const dropped = 'discard\udfff\t😀';
+    const tail = '"\\\n\u0000\ud800尾👍';
+    const budget = Buffer.byteLength(JSON.stringify(tail));
+    supervisor.acceptStarted({
+      toolCallId: 'escaped',
+      hasRawInput: true,
+      rawInput: 'x'.repeat(limit - budget - 2),
+    });
+    supervisor.acceptUpdate({
+      toolCallId: 'escaped',
+      hasRawOutput: true,
+      rawOutput: dropped + tail,
+      status: 'completed',
+      hasStatus: true,
+    });
+    expect(events.at(-1)).toMatchObject({
+      method: 'tool.completed',
+      output: tail,
+      outputReceipt: {
+        reasons: ['bytes'],
+        retainedBytes: limit,
+        omittedBytesAtLeast: Buffer.byteLength(dropped),
+        strategy: 'utf8-tail',
+      },
+    });
+  });
+
   test('counts object JSON structure against one raw aggregate budget', () => {
     const { events, supervisor } = harness();
     const rawInput = Object.fromEntries(
@@ -452,7 +482,7 @@ describe('AcpToolUpdateSupervisor', () => {
     expect(JSON.stringify(events.at(-1))).not.toContain('secret-bytes');
   });
 
-  test('keeps a useful UTF-8 tail and survives poisoned ownKeys, descriptors, and getters', () => {
+  test('survives poisoned ownKeys, descriptors, and getters', () => {
     const { events, supervisor } = harness();
     const poisoned = new Proxy([], {
       ownKeys() {
@@ -482,21 +512,35 @@ describe('AcpToolUpdateSupervisor', () => {
         reasons: expect.arrayContaining(['getter']),
       },
     });
-
-    const { events: longEvents, supervisor: long } = harness();
-    long.acceptStarted({ toolCallId: 'long' });
-    long.acceptUpdate({
-      toolCallId: 'long',
-      content: text(`${'discard'.repeat(2000)}✓tail`),
-      hasContent: true,
-    });
-    long.acceptUpdate({
-      toolCallId: 'long',
-      status: 'completed',
-      hasStatus: true,
-    });
-    expect(JSON.stringify(longEvents.at(-1))).toContain('✓tail');
   });
+
+  test.each(['✓tail', 'ASCII\n'])(
+    'keeps the full UTF-8 content budget ending in %j',
+    (suffix) => {
+      const { events, supervisor } = harness();
+      const limit = ACP_TOOL_UPDATE_LIMITS.maxRetainedBytesPerCall;
+      const tail = 'x'.repeat(limit - Buffer.byteLength(suffix)) + suffix;
+      const dropped = 'discard'.repeat(2000);
+      supervisor.acceptStarted({ toolCallId: 'long' });
+      supervisor.acceptUpdate({
+        toolCallId: 'long',
+        content: text(dropped + tail),
+        hasContent: true,
+      });
+      supervisor.acceptUpdate({
+        toolCallId: 'long',
+        status: 'completed',
+        hasStatus: true,
+      });
+      expect(events.at(-1)).toMatchObject({
+        output: [{ type: 'text', text: tail }],
+        outputReceipt: {
+          retainedBytes: limit,
+          omittedBytesAtLeast: Buffer.byteLength(dropped),
+        },
+      });
+    },
+  );
 
   test('bounds 10,001 updates and reports unavailable full output honestly', () => {
     const { events, supervisor } = harness();

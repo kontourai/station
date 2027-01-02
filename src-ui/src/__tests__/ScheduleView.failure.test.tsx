@@ -1579,7 +1579,16 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     ).toBeTruthy();
   });
 
-  test('automations that share a name are told apart by a Created date, and unique names carry none', () => {
+  test('automations that share a name are told apart by a Created date, and unique names carry none', ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-05T12:00:00Z'),
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     schedulerHooks.jobs.data = [
       job({
         name: 'weekly-brief',

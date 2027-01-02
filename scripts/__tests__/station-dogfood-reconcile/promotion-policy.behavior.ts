@@ -374,10 +374,6 @@ export function registerPromotionPolicy() {
       ).toBe(true);
     });
 
-    // Labelled rather than interpolating the expiry, so the derived
-    // `OVERLONG_WAIVER_EXPIRY` date never reaches the checked-in
-    // scenario-names.json manifest: a policy revision should not have to
-    // regenerate that gate.
     it.each([
       ['missing', undefined],
       ['already expired', '2026-07-01T00:00:00.000Z'],

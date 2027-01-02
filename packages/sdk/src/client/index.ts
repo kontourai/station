@@ -45,6 +45,7 @@ export * from './cli-session-groups';
 export { setClientOriginResolver } from './client-origin.js';
 export * from './cloud-move';
 export { createConnectedAppResource } from './connected-app-resource';
+export { resolveChatOpen } from './conversation-open';
 export * from './conversationStationHandoff';
 export * from './conversations';
 export * from './copied-chats';
@@ -108,8 +109,11 @@ export {
 export * from './milestone-feed';
 export * from './orchestration';
 export * from './peer-enrollments';
-export * from './personal-boards';
-export { listPersonalLayouts } from './personal-layouts';
+export {
+  createPersonalLayout,
+  getPersonalLayout,
+  listPersonalLayouts,
+} from './personal-layouts';
 export { getPluginHeaders } from './plugin-headers';
 export {
   createPluginTelemetry,
@@ -119,6 +123,7 @@ export * from './plugins';
 export * from './project-library';
 export * from './project-memory';
 export * from './project-task-rooms';
+export * from './project-work-facts';
 export * from './projects';
 export * from './relay-enrollment';
 export * from './request-inspection';

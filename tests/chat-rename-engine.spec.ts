@@ -4,7 +4,6 @@ import { dirname } from 'node:path';
 import { expect, type Locator } from '@playwright/test';
 import {
   deleteAgent,
-  ensureChatDockOpen,
   seedAgent,
   testWithReadyEngine,
   waitForAgentRemoved,
@@ -57,7 +56,6 @@ test('a person renames a chat an engine runs, and the name stays', async ({
       .getByRole('textbox', { name: 'What would you like done?', exact: true })
       .fill('Draft the release notes for Friday');
     await draft.getByRole('button', { name: 'Start', exact: true }).click();
-    await ensureChatDockOpen(page);
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
     // A page load has its own allowance, so a slow one is not read as a name
     // that did not stay.
@@ -76,8 +74,9 @@ test('a person renames a chat an engine runs, and the name stays', async ({
       );
     };
     const automatic = 'Draft the release notes for Friday';
+    // In Chat workspace the selected panel tab carries the conversation name.
     const title = (region: Locator) =>
-      region.locator('.chat-workspace-header__title');
+      region.getByRole('tab', { selected: true });
     expect(await chat()).toMatchObject({
       title: automatic,
       titleSource: 'prompt',

@@ -1515,6 +1515,7 @@ export interface PairSavedStationInput {
 
 export interface PairSavedStationDependencies
   extends AccessRequestDependencies {
+  onMatchNumber?: (number: string) => void;
   stdout?: (value: string) => void;
 }
 
@@ -1654,6 +1655,7 @@ export async function pairSavedStation(
     throw new Error(
       `${origin} didn’t send a number with this request. Run this again.`,
     );
+  dependencies.onMatchNumber?.(matchNumber);
   const minutes = Math.max(0, Math.ceil((expiresAt - now()) / 60_000));
   const expiry = Number.isFinite(minutes)
     ? ` (expires in ${minutes} minute${minutes === 1 ? '' : 's'})`

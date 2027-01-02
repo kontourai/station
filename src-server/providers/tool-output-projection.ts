@@ -42,6 +42,19 @@ export function projectBoundedToolOutput(input: unknown): {
       // Count JSON escaping, not only the source's UTF-8 bytes. Keep the tail
       // (where command failures and exit summaries usually appear).
       const budget = Math.min(8192, remaining);
+      // A standalone delta has no siblings to charge. Even a lone surrogate
+      // costs at most six JSON bytes per UTF-16 code unit, plus both quotes.
+      if (depth === 0 && value.length * 6 + 2 <= budget) return value;
+
+      if (value.length + 2 <= budget) {
+        const size = bytes(value);
+        // A suffix starting halfway through a pair can cost two bytes more
+        // than the whole string. Preserve the search below at that boundary.
+        if (size + 2 <= budget) {
+          remaining -= size;
+          return value;
+        }
+      }
       let low = 0;
       let high = Math.min(value.length, budget);
       while (low < high) {

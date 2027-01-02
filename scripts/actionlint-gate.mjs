@@ -53,7 +53,6 @@ import {
   ACTIONLINT_ARTIFACT_JOB,
   collectRequiredBrowserSmokeFindings,
   FAST_CHECKS_AGGREGATE_RUN,
-  FAST_CHECKS_LEGACY_DETECT_RUN,
   FAST_CHECKS_PART_RESULTS_RUN,
   FAST_CHECKS_PLAN_RUN,
   FAST_CHECKS_PROVISIONAL_RUN,
@@ -67,6 +66,8 @@ import {
   LANDING_RECORD_STEP,
   MERGE_INTEGRATION_DECISION_STEP,
   REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION,
+  REQUIRED_FAST_CHECKS_CONDITION,
+  REQUIRED_FAST_CHECKS_JOURNEYS_CONDITION,
   REQUIRED_FAST_CHECKS_STATICS_CONDITION,
 } from './ci-workflow-governance.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
@@ -367,9 +368,9 @@ const MAX_PHYSICAL_HOST_CAPACITY_JOB_TIMEOUT_MINUTES = Math.floor(
 );
 const DESKTOP_WIN_HOST_ID = 'desktop-win';
 const FAST_FEEDBACK_LEASE_WEIGHT = 1;
-// The statics job covers checkout, ci:fast, its bounded steps and
-// setup/cleanup: 5 + 5 + 20 + 15 + 18 + 3 minutes.
-export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 66;
+// The statics job covers checkout, actionlint, install, ci:fast and
+// setup/smoke: 5 + 5 + 15 + 15 + 5 minutes.
+export const FAST_CHECKS_JOB_TIMEOUT_MINUTES = 45;
 const MAX_NON_FAST_DESKTOP_WIN_LEASE_WEIGHT = 9;
 const REQUIRED_CAPACITY_INPUTS = [
   'coordination-root',
@@ -389,11 +390,11 @@ const FORK_SMOKE_JOB = Object.freeze({
   file: '.github/workflows/ci.yml',
   jobId: 'fork-smoke',
 });
-const SAME_REPOSITORY_FAST_CHECKS_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}`;
+const SAME_REPOSITORY_FAST_CHECKS_CONDITION = REQUIRED_FAST_CHECKS_CONDITION;
 const FORK_SMOKE_CONDITION = `\${{ always() && !cancelled() && needs.${ACTIONLINT_ARTIFACT_JOB}.result == 'success' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository }}`;
-// #2176: the whole-tree source scans run for same-repository pull requests
-// and merge groups. A fork candidate never reaches it (fork-smoke owns forks).
-const REPO_SCANS_CONDITION = `\${{ always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed' && needs.pr-admission.outputs.heavy != 'false') && github.event.pull_request.head.repo.full_name == github.repository)) }}`;
+// #2176: the whole-tree source scans run on coalesced main pushes, merge
+// groups, dispatch, and pull requests opting in via `full-checks`.
+const REPO_SCANS_CONDITION = `\${{ always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.pr-admission.outputs.full-checks == 'true' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository)) }}`;
 const PULL_REQUEST_TARGET = 'pull_request_target';
 const MERGE_GROUP = 'merge_group';
 const MERGE_GROUP_TYPES = ['checks_requested'];
@@ -407,9 +408,6 @@ const CI_ROUTER_PR_TARGET_TYPES = [
 ];
 const UI_FIRST_PAINT_JOB_SHA256 =
   'c763d764b18c0eb3b2a673fd17d0a623a0e09c17394fb3ecc38e4b162f7d56bf';
-const FIRST_PAINT_AA_WORKFLOW = '.github/workflows/first-paint-aa.yml';
-const FIRST_PAINT_AA_SHA256 =
-  '4db96fe3e11eb8a52b7e4b606ed51845105b08e94ddb01910f5cd040e118f70e';
 
 function matchesPolicyDigest(document, digest) {
   return (
@@ -427,7 +425,7 @@ const MAIN_FIRST_PAINT_JOB = 'main-first-paint';
 const MAIN_FIRST_PAINT_JOB_SHA256 =
   '48ec6d328a7827bd7a7675e9bb5b113e981d509a8cfc5b515780739ab9dde175';
 const UI_BUNDLE_DELTA_JOB = 'ui-bundle-delta';
-const UI_BUNDLE_DELTA_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}`;
+const UI_BUNDLE_DELTA_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.pr-admission.outputs.full-checks == 'true' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}`;
 const UI_BUNDLE_DELTA_STEP = Object.freeze({
   name: 'Report UI entry bundle delta',
   run: 'node scripts/ui-bundle-delta-report.mjs',
@@ -447,6 +445,7 @@ const PRIMARY_ROUTER_JOBS = new Set([
   'fast-checks-plan',
   'fast-checks-shard',
   'fast-checks-statics',
+  'fast-checks-journeys',
   'fork-smoke',
   UI_BUNDLE_DELTA_JOB,
   UI_FIRST_PAINT_JOB,
@@ -709,7 +708,6 @@ const BASE_CONTROLLED_PR_WORKFLOWS = new Set([
   '.github/workflows/ecosystem-packaging.yml',
   '.github/workflows/gallery-pr-check.yml',
   '.github/workflows/install-smoke.yml',
-  '.github/workflows/merge-queue-regression.yml',
   '.github/workflows/portable-server-archives.yml',
   '.github/workflows/security-analysis.yml',
   '.github/workflows/windows-pr-verification.yml',
@@ -884,7 +882,6 @@ const UNTRUSTED_REVIEWED_REMOTE_WORKFLOWS = new Set([
 const MERGE_QUEUE_WORKFLOWS = new Set([
   '.github/workflows/build-ios.yml',
   '.github/workflows/ci.yml',
-  '.github/workflows/merge-queue-regression.yml',
   SECRET_SCAN_WORKFLOW,
   '.github/workflows/security-analysis.yml',
   '.github/workflows/windows-pr-verification.yml',
@@ -1846,7 +1843,7 @@ function isExactDeliveryPlanner(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-      '87751358c6f1e5382439af5c483cf2c161350b9266a2f744f731807feddc63db'
+      '99f65878c1312c436b516148d64b52d0c28802250bd887ee4ae59e5bca71b8b8'
   );
 }
 
@@ -2702,6 +2699,7 @@ function fullRegressionActionlintFindings(file, document) {
 /** Status functions that keep a skipped ancestor from skipping the job. */
 const SKIP_TOLERANT_STATUS_FUNCTION = /\b(?:always|cancelled|failure)\s*\(/i;
 const FAST_CHECKS_STATICS_JOB = 'fast-checks-statics';
+const FAST_CHECKS_JOURNEYS_JOB = 'fast-checks-journeys';
 const FAST_CHECKS_PLAN_JOB = 'fast-checks-plan';
 const FAST_CHECKS_SHARD_JOB = 'fast-checks-shard';
 const FAST_CHECKS_AGGREGATE_JOB = 'fast-checks';
@@ -2797,28 +2795,40 @@ function fastChecksShardingFindings(file, jobs) {
       plan,
       ['actions/checkout@', 'actions/setup-node@', 'actions/upload-artifact@'],
       [
-        // TRANSITIONAL (#2709): detection plus the legacy candidate's own
-        // unsharded lane, the same commands fast-checks-statics runs.
-        {
-          name: 'Detect a candidate without the sharded lane',
-          run: FAST_CHECKS_LEGACY_DETECT_RUN,
-        },
-        {
-          name: 'Install pinned actionlint',
-          run: PINNED_ACTIONLINT_PROVISION_RUN,
-        },
         { name: undefined, run: 'npm run dependencies:ci' },
-        CHANGED_SET_CHROMIUM_STEP,
-        { name: 'Run legacy unsharded ci:fast', run: 'npm run ci:fast' },
         { name: 'Plan the affected-test selection', run: FAST_CHECKS_PLAN_RUN },
         MERGE_INTEGRATION_DECISION_STEP,
       ],
     );
-    if (!hasPinnedActionlintProvision(plan, 'Run legacy unsharded ci:fast'))
+  }
+  const journeys = jobs[FAST_CHECKS_JOURNEYS_JOB];
+  if (journeys) {
+    if (journeys.if !== REQUIRED_FAST_CHECKS_JOURNEYS_CONDITION)
       finding(
-        FAST_CHECKS_PLAN_JOB,
-        'fast-checks-plan must provision pinned and checksummed actionlint before its legacy ci:fast',
+        FAST_CHECKS_JOURNEYS_JOB,
+        'ci.yml fast-checks-journeys must use the exact reviewed journeys guard',
       );
+    isolated(
+      FAST_CHECKS_JOURNEYS_JOB,
+      journeys,
+      ['actions/checkout@', 'actions/setup-node@', 'actions/upload-artifact@'],
+      [
+        {
+          name: 'Check queue before setup',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        { name: undefined, run: 'npm run dependencies:ci' },
+        CHANGED_SET_CHROMIUM_STEP,
+        {
+          name: 'Stop rejected queue work',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
+          name: 'Verify critical browser journeys before merge',
+          run: 'npm run test:e2e:pr-smoke',
+        },
+      ],
+    );
   }
   const shard = jobs[FAST_CHECKS_SHARD_JOB];
   if (shard) {
@@ -2925,7 +2935,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    '70be2f7338b478cf0e6db5e96e42df22d5e7c549ec1cd01f9535fff68d9cab5d'
+    'e8597e0fe2cae609ffcc47b2f9920514eb6a4c27fb5e47ded6aaca837c5bc48a'
   );
 }
 
@@ -3141,7 +3151,7 @@ function primaryCiRouterFindings(file, document) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(deliveryJobs)))
       .digest('hex') !==
-    '892d1cf9fef56a44894775cacd7ba347431fc90348751d1957c9999544b96ea1'
+    'a8e34af10237ee5a5fb3c03da35b7c6f84ae23a1741c69d20e4f71ef70046348'
   )
     findings.push({
       file,
@@ -3491,19 +3501,6 @@ function primaryCiRouterFindings(file, document) {
 const LANDING_POLICY_SHA256 =
   '09c83ebc6770e539955819a3e16ebf31c7038ab735c983d2d59a37c38aae9f9a';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
-  if (file === FIRST_PAINT_AA_WORKFLOW) {
-    return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
-      ? []
-      : [
-          {
-            file,
-            jobId: 'aa',
-            message:
-              'Cold Home A/A must retain its reviewed dispatch-only hosted topology and read-only permissions',
-          },
-        ];
-  }
-
   if (file === '.github/workflows/pr-ci-supersession.yml') {
     const digest = createHash('sha256')
       .update(JSON.stringify(canonicalValue(document)))
@@ -3525,7 +3522,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'ce83e066e8c96612718d213dde1da1fdbe8220c62a109b35987b693f065591b5'
+      '046d94b876c3f0409b31f50ef32cd14aa8823b2b18170e1df4c933d6e786a5b5'
       ? []
       : [
           {
@@ -3736,15 +3733,11 @@ function isReviewedCacheRestore(file, jobId, step, jobs) {
     return step?.uses === REVIEWED_CACHE_RESTORE_ACTION;
   const chromiumCondition =
     jobId === 'fast-checks-shard'
-      ? `\${{ steps.slice.outputs.empty == 'false' }}`
-      : jobId === 'fast-checks-plan'
-        ? `\${{ steps.mode.outputs.legacy == 'true' }}`
-        : undefined;
+      ? `\${{ steps.slice.outputs.empty == 'false' && steps.slice.outputs.requires-chromium != 'false' }}`
+      : undefined;
   if (
     file === '.github/workflows/ci.yml' &&
-    ['fast-checks-plan', 'fast-checks-shard', 'fast-checks-statics'].includes(
-      jobId,
-    )
+    ['fast-checks-shard', 'fast-checks-journeys'].includes(jobId)
   )
     return (
       isOptionalChromiumCacheRestore(step) && step.if === chromiumCondition
@@ -4031,7 +4024,8 @@ export function readWorkflowDocuments({ asWritten = false } = {}) {
 // new schema field from a temporary lint copy. Security policy uses originals.
 const BACKGROUND_QUALIFICATION_GROUP = `\${{ inputs.capacity_class == 'background' && 'station-background-compute' || inputs.capacity_class == 'release' && 'station-release-qualification' || format('station-integration-qualification-{0}', inputs.source_sha) }}`;
 const PR_SOURCE_FIFO_GROUPS = {
-  'fast-checks-statics': `\${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' || github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') && github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-{0}-{1}', matrix.part, (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd') || github.event_name == 'pull_request_target' && format('ci-pr-{0}-{1}', matrix.part, (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' || (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' || 'even') || format('ci-fast-{0}-{1}-{2}-{3}-{4}', matrix.part, github.event_name, github.event.pull_request.number || github.ref, github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}`,
+  'fast-checks-statics': `\${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' || github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') && github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-statics-{0}', (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd') || github.event_name == 'pull_request_target' && format('ci-pr-statics-{0}', (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' || (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' || 'even') || format('ci-fast-statics-{0}-{1}-{2}-{3}', github.event_name, github.event.pull_request.number || github.ref, github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}`,
+  'fast-checks-journeys': `\${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' || github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') && github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-journeys-{0}', (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd') || github.event_name == 'pull_request_target' && format('ci-pr-journeys-{0}', (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' || (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' || 'even') || format('ci-fast-journeys-{0}-{1}-{2}-{3}', github.event_name, github.event.pull_request.number || github.ref, github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}`,
   'fast-checks-shard': `\${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' || github.event_name == 'pull_request_target' && format('{0}{1}', (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && ( matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' || matrix.shard == 5 && 'ci-pr-shards-fifth' || matrix.shard == 6 && 'ci-pr-shards-even' || matrix.shard == 7 && 'ci-pr-shards-odd' || matrix.shard == 8 && 'ci-pr-shards-third' || matrix.shard == 9 && 'ci-pr-shards-fourth' || matrix.shard == 10 && 'ci-pr-shards-fifth' || matrix.shard == 11 && 'ci-pr-shards-even' || matrix.shard == 12 && 'ci-pr-shards-odd' || matrix.shard == 13 && 'ci-pr-shards-third' || matrix.shard == 14 && 'ci-pr-shards-fourth' || matrix.shard == 15 && 'ci-pr-shards-fifth' || matrix.shard == 16 && 'ci-pr-shards-even' ) || (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '6')) && ( matrix.shard == 1 && 'ci-pr-shards-odd' || matrix.shard == 2 && 'ci-pr-shards-third' || matrix.shard == 3 && 'ci-pr-shards-fourth' || matrix.shard == 4 && 'ci-pr-shards-fifth' || matrix.shard == 5 && 'ci-pr-shards-even' || matrix.shard == 6 && 'ci-pr-shards-odd' || matrix.shard == 7 && 'ci-pr-shards-third' || matrix.shard == 8 && 'ci-pr-shards-fourth' || matrix.shard == 9 && 'ci-pr-shards-fifth' || matrix.shard == 10 && 'ci-pr-shards-even' || matrix.shard == 11 && 'ci-pr-shards-odd' || matrix.shard == 12 && 'ci-pr-shards-third' || matrix.shard == 13 && 'ci-pr-shards-fourth' || matrix.shard == 14 && 'ci-pr-shards-fifth' || matrix.shard == 15 && 'ci-pr-shards-even' || matrix.shard == 16 && 'ci-pr-shards-odd' ) || (endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '7')) && ( matrix.shard == 1 && 'ci-pr-shards-third' || matrix.shard == 2 && 'ci-pr-shards-fourth' || matrix.shard == 3 && 'ci-pr-shards-fifth' || matrix.shard == 4 && 'ci-pr-shards-even' || matrix.shard == 5 && 'ci-pr-shards-odd' || matrix.shard == 6 && 'ci-pr-shards-third' || matrix.shard == 7 && 'ci-pr-shards-fourth' || matrix.shard == 8 && 'ci-pr-shards-fifth' || matrix.shard == 9 && 'ci-pr-shards-even' || matrix.shard == 10 && 'ci-pr-shards-odd' || matrix.shard == 11 && 'ci-pr-shards-third' || matrix.shard == 12 && 'ci-pr-shards-fourth' || matrix.shard == 13 && 'ci-pr-shards-fifth' || matrix.shard == 14 && 'ci-pr-shards-even' || matrix.shard == 15 && 'ci-pr-shards-odd' || matrix.shard == 16 && 'ci-pr-shards-third' ) || (endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '8')) && ( matrix.shard == 1 && 'ci-pr-shards-fourth' || matrix.shard == 2 && 'ci-pr-shards-fifth' || matrix.shard == 3 && 'ci-pr-shards-even' || matrix.shard == 4 && 'ci-pr-shards-odd' || matrix.shard == 5 && 'ci-pr-shards-third' || matrix.shard == 6 && 'ci-pr-shards-fourth' || matrix.shard == 7 && 'ci-pr-shards-fifth' || matrix.shard == 8 && 'ci-pr-shards-even' || matrix.shard == 9 && 'ci-pr-shards-odd' || matrix.shard == 10 && 'ci-pr-shards-third' || matrix.shard == 11 && 'ci-pr-shards-fourth' || matrix.shard == 12 && 'ci-pr-shards-fifth' || matrix.shard == 13 && 'ci-pr-shards-even' || matrix.shard == 14 && 'ci-pr-shards-odd' || matrix.shard == 15 && 'ci-pr-shards-third' || matrix.shard == 16 && 'ci-pr-shards-fourth' ) || (endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '9')) && ( matrix.shard == 1 && 'ci-pr-shards-fifth' || matrix.shard == 2 && 'ci-pr-shards-even' || matrix.shard == 3 && 'ci-pr-shards-odd' || matrix.shard == 4 && 'ci-pr-shards-third' || matrix.shard == 5 && 'ci-pr-shards-fourth' || matrix.shard == 6 && 'ci-pr-shards-fifth' || matrix.shard == 7 && 'ci-pr-shards-even' || matrix.shard == 8 && 'ci-pr-shards-odd' || matrix.shard == 9 && 'ci-pr-shards-third' || matrix.shard == 10 && 'ci-pr-shards-fourth' || matrix.shard == 11 && 'ci-pr-shards-fifth' || matrix.shard == 12 && 'ci-pr-shards-even' || matrix.shard == 13 && 'ci-pr-shards-odd' || matrix.shard == 14 && 'ci-pr-shards-third' || matrix.shard == 15 && 'ci-pr-shards-fourth' || matrix.shard == 16 && 'ci-pr-shards-fifth' ), (matrix.shard == 6 || matrix.shard == 7 || matrix.shard == 8 || matrix.shard == 9 || matrix.shard == 10 || matrix.shard == 16) && '-second' || '') || format('ci-fast-shard-{0}-{1}-{2}-{3}-{4}', matrix.shard, github.event_name, github.event.pull_request.number || github.ref, github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}`,
 };
 export function legacyActionlintSources(workflows) {

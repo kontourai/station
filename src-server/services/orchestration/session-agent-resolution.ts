@@ -121,7 +121,10 @@ interface SessionAgentResolverOptions {
   ) => Promise<{ names: string[] } | undefined>;
   toolServerInstanceId?: (id: string) => string | undefined;
   /** Resolve a Station skill id to its installed on-disk directory; `null` when unknown. */
-  resolveSkillDir: (id: string) => Promise<string | null>;
+  resolveSkillDir: (
+    id: string,
+    bindings?: AgentSpec['skillBindings'],
+  ) => Promise<string | null>;
   logger?: { warn?: (message: string, ...args: unknown[]) => void };
   /**
    * #3628: whether this Session's conversation is a person's designated
@@ -1165,7 +1168,7 @@ export function createSessionAgentResolver(
             authoredSkills,
             channels.skills,
             async (id) => {
-              const dir = await resolveSkillDir(id);
+              const dir = await resolveSkillDir(id, spec.skillBindings);
               if (!dir) return { ok: false, reason: 'not-found' };
               return { ok: true, value: { id, dir } };
             },

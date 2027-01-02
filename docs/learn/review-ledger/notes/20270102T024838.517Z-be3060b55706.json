@@ -1,0 +1,31 @@
+{
+  "revision": "4d901fb3b437f18f23a570e1217b81f93d9579d1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed Task listing, opening, workspace discovery, dispatch, resume and collaboration. Every read still loads current bytes and validates changed content. Selecting detached Task records before sorting preserves project scope, newest-first order and workspace binding. The store limit, recovery, authority checks and mutation paths are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the read snapshot evidence. The tests now exercise a second Project, newest-first ordering and mutation of nested fields before opening the Task again. Existing corruption, recovery, invalidation and size checks remain in place.","inputs":["src-server/services/projects/__tests__/task-graph-cache.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the UnifiedSearchService contract. Task matches keep scan-order observation times, scope and stable ranking, including exact ID priority. Only the returned window needs title and snippet formatting. Partial results and worker deadlines are unchanged.","inputs":["src-server/services/search/station-search-providers.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked the code intelligence reference against the stdio reader and pool. Fragmented bodies grow only as bytes arrive within the 1 MiB frame limit. The eight-second deadline, server pool, workspace checks and failure on incomplete transport remain unchanged.","inputs":["src-server/services/lsp/lsp-stdio.ts"]}
+  ]
+}

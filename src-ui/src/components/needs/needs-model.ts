@@ -414,10 +414,6 @@ export function collectNeeds({
     (item) => !item.environmentId,
   );
   const asks = (attention ?? []).filter(isNeedsYouAttentionItem);
-  // A question left on a Task stands at the Task, any other at its chat.
-  const isOf = (request: AttentionItem, item: HomeLaneItem) =>
-    (request.kind === 'task-question') === (item.kind === 'task') &&
-    isRequestOf(request, workRequestIds(item, workFacts?.get(item.id)));
   const chats = new Map<
     string,
     { items: AttentionItem[]; messages: UnsentMessage[] }
@@ -427,7 +423,20 @@ export function collectNeeds({
     chats.set(key, chat);
     return chat;
   };
-  for (const item of asks) chatOf(needsYouKey(item)).items.push(item);
+  const requestsById = new Map<string, AttentionItem[]>();
+  for (const item of asks) {
+    chatOf(needsYouKey(item)).items.push(item);
+    const ids =
+      item.kind === 'task-question'
+        ? [item.source?.taskId]
+        : [item.conversationId, item.sessionId];
+    for (const id of ids) {
+      if (!id) continue;
+      const requests = requestsById.get(id) ?? [];
+      requests.push(item);
+      requestsById.set(id, requests);
+    }
+  }
   for (const message of unsentOnlyHere(unsent, attention))
     chatOf(unsentChat(message)).messages.push(message);
   // A chat a restart cut off that needs more than that has its own row.
@@ -444,35 +453,53 @@ export function collectNeeds({
     ...list.filter(({ kind }) => kind !== 'task'),
     ...list.filter(({ kind }) => kind === 'task'),
   ];
-  const others = [
-    ...(lanes.running ?? []),
-    ...(lanes.idle ?? []),
-    ...(lanes.recentlyFinished ?? []),
-    ...(lanes.settled ?? []),
-  ].filter((item) => !item.environmentId);
+  // The first eligible row wins across all requests and aliases in a group.
+  const owners = new Map<string, HomeLaneItem>();
+  for (const row of requestsById.size ? chatsFirst(work) : []) {
+    const ids = workRequestIds(row, workFacts?.get(row.id));
+    for (const id of ids) {
+      for (const item of requestsById.get(id) ?? []) {
+        if ((item.kind === 'task-question') !== (row.kind === 'task')) continue;
+        const key = needsYouKey(item);
+        if (!owners.has(key) && isRequestOf(item, ids)) owners.set(key, row);
+      }
+    }
+    if (owners.size === chats.size) break;
+  }
+  const messageRows = unsent.length
+    ? chatsFirst(
+        [
+          ...work,
+          ...(lanes.running ?? []),
+          ...(lanes.idle ?? []),
+          ...(lanes.recentlyFinished ?? []),
+          ...(lanes.settled ?? []),
+        ].filter((item) => !item.environmentId),
+      )
+    : [];
   const groups = [...chats]
     .filter(([, { items }]) => !items[0] || !inRestart.has(items[0]))
     .map(([key, { items, messages }]) => ({
       items,
       messages,
       owner:
-        chatsFirst(work).find((one) => items.some((item) => isOf(item, one))) ??
+        owners.get(key) ??
         (messages.length
-          ? chatsFirst([...work, ...others]).find((one) =>
+          ? messageRows.find((one) =>
               workRequestIds(one, workFacts?.get(one.id)).includes(key),
             )
           : undefined),
     }));
+  const counts = new Map<HomeLaneItem, number>();
+  for (const { owner } of groups)
+    if (owner) counts.set(owner, (counts.get(owner) ?? 0) + 1);
   const rows = groups.map(({ items, messages, owner }) => {
     const need = together([
       ...items.map((item) => attentionNeed(item, projectNames, now)),
       ...messages.map((message) => unsentNeed(message, projectNames)),
     ]);
     // What the bell counts as two chats stays two rows, each in its own words.
-    const chat =
-      groups.filter((one) => one.owner === owner).length === 1
-        ? owner
-        : undefined;
+    const chat = owner && counts.get(owner) === 1 ? owner : undefined;
     return chat
       ? {
           ...need,
@@ -489,9 +516,7 @@ export function collectNeeds({
     ? []
     : lanes.needsYou.filter(
         (item) =>
-          !item.environmentId &&
-          item.kind !== 'task' &&
-          groups.every(({ owner }) => owner !== item),
+          !item.environmentId && item.kind !== 'task' && !counts.has(item),
       );
   return [
     ...waiting.map((item) => workNeed(item, now, workFacts)),

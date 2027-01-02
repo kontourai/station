@@ -8,6 +8,7 @@ a sibling checkout or a package asset does not establish an importable API.
 
 | Responsibility | Current Station owner |
 | --- | --- |
+| Skill enrollment | [Skill inventory and cutover](../design/skill-package-inventory.md) and [Skills](../user/skills.md) |
 | Flow execution and evidence | [Flow run service](../../src-server/services/flow/flow-run-service.ts) and [Evidence, reviews and gates](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates) |
 | Repository readiness | [Veritas for Station](../../.veritas/README.md) and [Evidence, reviews and gates](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates) |
 | Knowledge records and source observation | [Knowledge guide](../guides/knowledge.md) and the Knowledge branch of the [module map](../architecture/module-map.md) |

@@ -1,0 +1,17 @@
+{
+  "revision": "bcacdcda6396869848b9f2478e2f54dbd2e7a9c5",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the repository URL and anchor for the optional package guide, which is outside the public Pages projection. The loading or failed suggestion replaces the author disclosure without hiding the underlying Tasks or preventing a manual ranking.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Work map row links to the distribution guide in the repository. Preview ownership and activation stay unchanged. Public documentation hygiene accepted the destination.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked that a failed suggestion replaces its loading state and permits a retry or an explicit choice. Project work still loads independently and saved views still omit the selection request.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/work-follow-up/WorkReview.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked downstream references to Settings. This edit changes the destination for the package instructions to a repository URL. The preview name, owner and controls remain the same.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked downstream references to Settings. This edit changes the destination for the package instructions to a repository URL. The preview name, owner and controls remain the same.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked downstream references to Settings. This edit changes the destination for the package instructions to a repository URL. The preview name, owner and controls remain the same.","inputs":["docs/user/settings.md"]}
+  ]
+}

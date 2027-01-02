@@ -134,8 +134,12 @@ export async function prepareRuntimeAgentInstance(
     .join('\n\n');
   // Asked at every turn, never kept: an Agent lives for days, and a skill that
   // was missing, edited or added meanwhile must reach it without saving it.
+  const skills = spec.skills ?? [];
   const withSkills = (prompt: string) =>
-    [prompt, context.skillService.getSkillCatalogPrompt(spec.skills)]
+    [
+      prompt,
+      context.skillService.getSkillCatalogPrompt(skills, spec.skillBindings),
+    ]
       .filter(Boolean)
       .join('\n\n');
   const instructions = () =>
@@ -234,15 +238,13 @@ export async function prepareRuntimeAgentInstance(
       logger: context.logger,
       serverPort: context.serverPort,
       integrationSecretResolver: context.integrationSecretResolver,
+      skillTool:
+        context.skillService.getSkillTool(skills, spec.skillBindings) ??
+        undefined,
       guardTools: context.guardTools,
       runtimeOwnedStation: context.runtimeOwnedStation,
     },
   );
-
-  const skillTool = context.skillService.getSkillTool(spec.skills);
-  if (skillTool) {
-    bundle.tools.push(skillTool as ITool);
-  }
 
   context.logger.info('[Agent Initialized]', {
     agent: context.agentSlug,
@@ -289,9 +291,16 @@ function applyRuntimeAgentBundle(
   context.agentFixedTokens.set(agentSlug, bundle.fixedTokens);
   context.agentHooksMap.set(agentSlug, hooks);
 
-  for (const tool of agentTools) {
-    if (!context.globalToolRegistry.has(tool.name)) {
-      context.globalToolRegistry.set(tool.name, tool);
-    }
+  registerGlobalTools(context.globalToolRegistry, agentTools);
+}
+
+export function registerGlobalTools(
+  registry: Map<string, ITool>,
+  tools: ITool[],
+) {
+  for (const tool of tools) {
+    // Activation closes over one Agent's assignment, even across rediscovery.
+    if (tool.name !== 'activate_skill' && !registry.has(tool.name))
+      registry.set(tool.name, tool);
   }
 }

@@ -1,0 +1,33 @@
+{
+  "revision": "ee76f6acb5c0b721c45dc4838fdacd675cfda3b2",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"The new work-review subpath owns pure ranking and draft shapes. The public contract and adapter boundary described here remains intact.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the new sent-message action against the existing reply, draft and checkpoint paths. It opens a separate editor and leaves the composer and send controller unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed MessageBubble gating. The action consumes the existing Work map visibility flag and adds no new settings store.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The new personal draft endpoints and Work map preview copy do not alter shared Task agent requests or the coordinator path.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The additive work-review export leaves the Task room history and agent request contract imports intact.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the new personal draft GET and POST alongside the existing terminal transport reference. Socket admission and credit limits are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the new inactive review types against Project, Task and Session definitions. They do not establish a binding or change the existing work identities.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked Work map preview text and its separation from Agent tool family controls. Opening a draft adds no engine request or capability.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The existing Work map row still identifies the preview, personal audience, disabled behavior and costs. Draft editing adds no switch.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The reference links still lead to API and contracts guidance with the additional personal draft request and response. The experimental source setup is unaffected.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Checked the user message menu against the answer actions. Copying a review sentence creates no answer link and leaves the provenance flow intact.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The new message action does not change the checkpoint eligibility test or the restore menu item, permissions or confirmation.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The work-review export and private draft shapes stay in the owning pure contract module. Filesystem and request authority remain server concerns.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"The additive work-review subpath resolves to TypeScript source under src, in line with the source distribution guidance. No package release claim.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]}
+  ]
+}

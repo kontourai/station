@@ -65,7 +65,7 @@ describe('listThreadRecordsWithObjectStatus', () => {
     writeFileSync(join(repo, 'added.txt'), 'added\n');
     writeFileSync(join(repo, 'modified.txt'), 'after\n');
     rmSync(join(repo, 'deleted.txt'));
-    git(repo, 'mv', 'committed.txt', 'renamed.txt');
+    git(repo, 'mv', 'committed.txt', 'Renamed.txt');
     const settle = await refStore.capture({
       repoDir: repo,
       threadId: 'thread-diff',
@@ -92,7 +92,7 @@ describe('listThreadRecordsWithObjectStatus', () => {
         { path: 'deleted.txt', status: 'deleted' },
         { path: 'modified.txt', status: 'modified' },
         {
-          path: 'renamed.txt',
+          path: 'Renamed.txt',
           previousPath: 'committed.txt',
           status: 'renamed',
         },

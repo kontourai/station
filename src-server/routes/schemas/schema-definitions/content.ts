@@ -33,7 +33,6 @@ import {
 } from '../../../../src-shared/authored-artifact-limits.js';
 import { projectViewPreferencesSchema } from '../../../domain/file-storage-schemas.js';
 import { isSafePathSegment } from '../../../knowledge-index/path-safety.js';
-import { personalBoardDefinitionSchema } from './personal-board.js';
 
 /** Mirrors `SkillSourceContext` in `@kontourai/station-contracts/catalog`. */
 const skillSourceContextSchema = z.object({
@@ -403,13 +402,11 @@ const layoutComponentRefSchema = z.union([
 const layoutConfigSchema = z.record(z.unknown()).superRefine((config, ctx) => {
   for (const field of ['dashboard', 'dashboardProposal']) {
     if (config[field] === undefined) continue;
-    const result = personalBoardDefinitionSchema.safeParse(config[field]);
-    if (!result.success)
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: [field],
-        message: result.error.issues[0]?.message ?? 'Invalid Board definition',
-      });
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [field],
+      message: 'Saved dashboards and proposals are read-only.',
+    });
   }
   const tabs = config.tabs;
   if (tabs === undefined) return;
@@ -549,6 +546,14 @@ export const workflowUpdateSchema = z.object({
 // Agents
 export const agentCreateSchema = z
   .object({
+    skills: z.array(z.string().min(1)).optional(),
+    skillBindings: z
+      .object({
+        mode: z.enum(['inherit', 'selected']),
+        sources: z.record(z.string().regex(/^[a-f0-9]{64}$/)),
+      })
+      .strict()
+      .optional(),
     name: z.string().min(1).max(100),
     slug: z
       .string()

@@ -78,12 +78,16 @@ export function historyTail(
   retention: ConversationRetention,
   session: HistorySelection['records'][number],
 ) {
-  const rows = retention.read(session.threadId, (db) =>
-    db
-      .prepare(
-        `SELECT payload FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1000`,
-      )
-      .all(session.threadId),
+  const { rows, archived } = retention.read(
+    session.threadId,
+    (db, archived) => ({
+      archived,
+      rows: db
+        .prepare(
+          `SELECT payload FROM orchestration_events WHERE thread_id = ? ORDER BY sequence DESC LIMIT 1000`,
+        )
+        .all(session.threadId),
+    }),
   );
   const events = rows.reverse().map((row) => {
     if (
@@ -102,6 +106,8 @@ export function historyTail(
   const { lifecycleState, lifecycleChangedAt, pendingReview } =
     facts.foldedLifecycle;
   return {
+    archived,
+    delegated: !!facts.delegation,
     status: session.status,
     controlMode: facts.controlMode,
     lifecycleState,

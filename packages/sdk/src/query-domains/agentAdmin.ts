@@ -46,21 +46,9 @@ import {
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
 import { agentQueries, isAgentToolsActivatingError } from '../queryFactories';
-import {
-  connectAndMaterializeACPRegistryEngine,
-  useTemplatesQuery as useWorkspaceTemplatesQuery,
-} from './acpWorkspace';
+import { connectAndMaterializeACPRegistryEngine } from './acpWorkspace';
 
 export type { AgentCreateResult } from '../client/agents';
-
-export interface AgentTemplate {
-  id: string;
-  label: string;
-  description?: string;
-  icon?: string;
-  source?: string;
-  form?: Record<string, unknown>;
-}
 
 export async function createAgent(
   agent: Record<string, unknown>,
@@ -371,10 +359,6 @@ export function useAgentQuery(
     ...config,
     enabled: !!agentSlug && (config?.enabled ?? true),
   });
-}
-
-export function useAgentTemplatesQuery(config?: QueryConfig<AgentTemplate[]>) {
-  return useWorkspaceTemplatesQuery<AgentTemplate>('agent', config);
 }
 
 /**

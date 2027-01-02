@@ -1,0 +1,7 @@
+{
+  "revision": "e08393115049624774a154ef5df6438e065a5a9c",
+
+  "notes": [
+    {"path":"docs/design/skill-package-inventory.md","note":"Verified the directory listings against @kontourai/flow-agents 11.5.1. All 26 SKILL.md entries match the tables, including six general, nineteen Builder and one Knowledge Skill. Qualified each directory with the dependency name and checked the deliver example. Runtime and measurement claims are unchanged.","inputs":["docs/design/skill-package-inventory.md"]}
+  ]
+}

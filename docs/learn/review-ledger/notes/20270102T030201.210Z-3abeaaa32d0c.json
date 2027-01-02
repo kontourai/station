@@ -1,0 +1,11 @@
+{
+  "revision": "bae9b872f12b560366b0e7ef240b429e8335095c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the testing guide and script ownership rules. The LSP transport suite directly imports ChildProcess for its in-memory streams. Its explicit process-heavy classification uses the existing two-worker pool. The discovery and disjoint resource checks passed with no change to scheduling or policy.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the testing guide and script ownership rules. The LSP transport suite directly imports ChildProcess for its in-memory streams. Its explicit process-heavy classification uses the existing two-worker pool. The discovery and disjoint resource checks passed with no change to scheduling or policy.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the testing guide and script ownership rules. The LSP transport suite directly imports ChildProcess for its in-memory streams. Its explicit process-heavy classification uses the existing two-worker pool. The discovery and disjoint resource checks passed with no change to scheduling or policy.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

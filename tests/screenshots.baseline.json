@@ -662,18 +662,6 @@
       "sha256": "78c4d8c39e813f8031fadee039e45a9403b5e6a9685bec7ac2316524b410d01c"
     },
     {
-      "name": "personal-board-projects-unavailable-desktop",
-      "width": 1440,
-      "height": 900,
-      "sha256": "598e62cbafdf127a779607514b647608482ad46ea251c3b15f8d6126ac3b0d46"
-    },
-    {
-      "name": "personal-board-projects-unavailable-mobile",
-      "width": 390,
-      "height": 844,
-      "sha256": "053b869ba33533254cfb2ab081d0bcaa4505ac2221ddf7960134e24b6151c8c9"
-    },
-    {
       "name": "plugins",
       "width": 1440,
       "height": 900,

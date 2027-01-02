@@ -185,7 +185,7 @@ On a phone: A segmented lane picker with counts, one lane at a time (swipe). The
 
 On a phone: The view tabs scroll. "+" is hidden on phone, and adding views is a desktop task (no phone layout is specified).
 
-1. **"+" on the view tabs opens "Views in Acme Web": Tasks and added app views, then "Add one of your apps" and "Find apps with a project view".** Knowledge Docs and Enterprise are offered. Daily brief is greyed ("Not for projects"). The menu omits per-view scope copy. It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
+1. **"+" on the view tabs opens "Views in Acme Web": Tasks and added app views, then "Add one of your apps" and "Find apps with a project view".** Knowledge Docs and Enterprise are offered. Only eligible apps offer a Project view. The menu omits per-view scope copy. It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
 
 ### `projects-12` Task page
 
@@ -288,7 +288,7 @@ On a phone: This screen is phone only.
 | People and access | Keep | For the operator, shown only when sharing is set up. |
 | Task Work chats tab | Simplify | Merged into the Overview "Linked chats" card. Today it is an empty select. |
 | "Plugin preview" pane name | Keep | It appears only in a project that is itself a plugin being developed. "Plugin" stays the packaging and developer word. |
-| Boards (create flow, templates, Daily brief) | Remove | Superseded. Boards are now a built-in kind of app made with chat, and Daily brief is a built-in app. |
+| Boards (create flow, templates, Daily brief) | Remove | The [Personal Boards decision](../decisions/personal-boards.md) keeps private Project customization separate from changing shared tabs. |
 
 ## New work
 
@@ -324,5 +324,5 @@ On a phone: This screen is phone only.
 - "You can close this window, Station keeps going" was removed from the creating screen because creation is driven by the browser today. Keeping it going after the window closes is listed as new work.
 - The phone and emulator pane is hidden for v1. "Device" now means something that signs in to Station, and the pane needs hardware most first users will not have.
 - Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decided recovery does not offer reuse because an interrupted clone leaves nothing reusable.
-- The Boards screens were removed. Today's boards are one built-in kind of app, made with chat.
+- The Boards screens were removed. The earlier plan to rename them as apps was superseded by #7155.
 - Project settings › Views has its own screen in this record.

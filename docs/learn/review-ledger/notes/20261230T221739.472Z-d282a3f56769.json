@@ -1,0 +1,195 @@
+{
+  "revision": "1e675a9f4f8506f3e4d9ced37d3500a5b3829af3",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked Task experience against Details, the installed pane catalog, registry and receipt. Direct remains native. A Task mode and a live renderer replace the fixed names. The old resolver was removed.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-experiences.ts","src-ui/src/views/task-workspace/TaskApps.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the selected Task through Project identity, mode admission and SDK target. The plugin is mounted only on request inside its own frame. Details keeps native references and the other tabs are independent.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskApps.tsx","src-ui/src/workspace-panes/resolvedWorkspacePaneCatalog.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Compared the declaration against the example and parsed it through the public contract. Traced selection, source and grant checks, signer, target and fallback. The CLI built the example. No hosted or device claim.","inputs":["docs/guides/workspace-pane-authoring.md","src-ui/src/views/task-workspace/TaskApps.tsx","examples/related-reports/plugin.json","examples/related-reports/src/index.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Plugin apps row with the existing pane-apps preview, updated description and Task Details mount. No change to sidebar eligibility, preview default or installation permissions. Removed an obsolete comment pointer in the settings component.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/strategy/task-experience-composition.md","note":"The historical table and results describe the original implementation. The current-state banner now sends authors to the supported Task pane declaration and migration.","inputs":["docs/strategy/task-experience-composition.md"]},
+
+    {"path":"examples/related-reports/README.md","note":"Inspected the Task brief descriptor, component registration, related target and Task query. The example builds with the Station CLI. The isolated frame shows only the ID. Existing report list actions are unchanged.","inputs":["examples/related-reports/README.md","examples/related-reports/plugin.json","examples/related-reports/src/index.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The Task experience entry now describes optional installed panes. Tracker sync, Task ownership and the domain map do not depend on any of the retired product labels.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The Task experience entry now describes optional installed panes. Tracker sync, Task ownership and the domain map do not depend on any of the retired product labels.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"The Task experience entry now describes optional installed panes. Tracker sync, Task ownership and the domain map do not depend on any of the retired product labels.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Plugin apps preview now describes Task Details. The shared Task channel, efficiency and preview policy claims do not rely on the former sidebar-only description.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Plugin apps preview now describes Task Details. The shared Task channel, efficiency and preview policy claims do not rely on the former sidebar-only description.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Plugin apps preview now describes Task Details. The shared Task channel, efficiency and preview policy claims do not rely on the former sidebar-only description.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the runtime diff against the cited surfaces and capture subjects. Only explanatory text for Plugin apps changed. The same preview ID and default govern sidebar placement. The route handlers, authorization, operator sign-in and step-up screens are untouched.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics after the Settings change. The Station Docs reference describes adding a context-free pane to the sidebar, which remains supported. No manual-topic or tool behavior changed.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed Details composition and the Task workspace callers. Direct files and references remain mounted. Task apps are optional inside Details. Overview, room requests, Plan, shared document, starter and recovery navigation and the related capture remain unaffected.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the changed app controls and removed optional status styling with the cited Task scenes. The selectors are confined to inspection choices and do not change connection states, Plan, shared document or starter controls.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared the changed app controls and removed optional status styling with the cited Task scenes. The selectors are confined to inspection choices and do not change connection states, Plan, shared document or starter controls.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the changed app controls and removed optional status styling with the cited Task scenes. The selectors are confined to inspection choices and do not change connection states, Plan, shared document or starter controls.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Compared the changed app controls and removed optional status styling with the cited Task scenes. The selectors are confined to inspection choices and do not change connection states, Plan, shared document or starter controls.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the changed app controls and removed optional status styling with the cited Task scenes. The selectors are confined to inspection choices and do not change connection states, Plan, shared document or starter controls.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the changed app controls and removed optional status styling with the cited Task scenes. The selectors are confined to inspection choices and do not change connection states, Plan, shared document or starter controls.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The capability-only regression now expects no destination or publisher. Inspected the unchanged room request, workspace identity and local-file assertions independently.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The capability-only regression now expects no destination or publisher. Inspected the unchanged room request, workspace identity and local-file assertions independently.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the Task workspace rationale changed to reflect installed pane execution and withdrawal. Suite membership, the live bucket, scheduler, fixture and smoke coverage policies are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Only the Task workspace rationale changed to reflect installed pane execution and withdrawal. Suite membership, the live bucket, scheduler, fixture and smoke coverage policies are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Only the Task workspace rationale changed to reflect installed pane execution and withdrawal. Suite membership, the live bucket, scheduler, fixture and smoke coverage policies are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only the Task workspace rationale changed to reflect installed pane execution and withdrawal. Suite membership, the live bucket, scheduler, fixture and smoke coverage policies are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Only the Task workspace rationale changed to reflect installed pane execution and withdrawal. Suite membership, the live bucket, scheduler, fixture and smoke coverage policies are unchanged.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

@@ -1,20 +1,30 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { VERITAS_RECEIPT_FILE } from '../lib/local-verified-sha.mjs';
 
 const wrapperSource = fileURLToPath(
   new URL('../run-veritas-readiness.mjs', import.meta.url),
 );
+const libSourceDir = fileURLToPath(new URL('../lib', import.meta.url));
 
 // Stands in for the Veritas CLI with its range semantics: the changed set is
 // the two-point `git diff from to`, and each changed file is read from the
 // checkout, which is where the real CLI fails with ENOENT (#5120).
 const FAKE_VERITAS = `
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 const args = process.argv.slice(2);
 const value = (flag) => { const at = args.lastIndexOf(flag); return at >= 0 ? args[at + 1] : undefined; };
 let files = [];
@@ -25,10 +35,29 @@ if (from) {
   files = diff.stdout.split('\\n').filter(Boolean);
   for (const file of files) readFileSync(file);
 }
+if (process.env.FAKE_VERITAS_WRITE_EVIDENCE === '1') {
+  const dir = join(process.cwd(), '.kontourai', 'veritas', 'evidence');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'veritas-test.json'),
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      source_kind: 'branch-diff',
+      baseline_ci_fast_passed: process.env.FAKE_VERITAS_FAIL !== '1',
+      selected_evidence_checks: [
+        { id: 'style-standard', passed: true },
+        { id: 'repo-governance', passed: true },
+        { id: 'documentation-truth', passed: true },
+      ],
+      policy_results: [{ enforcement: 'deny', passed: true }],
+    }),
+  );
+}
 const shellProbe = args.includes('--probe-shell')
   ? spawnSync('sh', ['-c', 'npm --version'], { encoding: 'utf8', windowsHide: true })
   : undefined;
 process.stdout.write(JSON.stringify({ args, files, shellProbe }));
+if (process.env.FAKE_VERITAS_FAIL === '1') process.exit(1);
 `;
 
 const gitEnv = (): NodeJS.ProcessEnv => {
@@ -99,6 +128,7 @@ describe('run-veritas-readiness merge-base range (#5120)', () => {
     });
     wrapper = join(tool, 'scripts/run-veritas-readiness.mjs');
     copyFileSync(wrapperSource, wrapper);
+    cpSync(libSourceDir, join(tool, 'scripts/lib'), { recursive: true });
     writeFileSync(
       join(tool, 'node_modules/@kontourai/veritas/bin/veritas.mjs'),
       FAKE_VERITAS,
@@ -178,6 +208,68 @@ describe('run-veritas-readiness merge-base range (#5120)', () => {
       '--working-tree',
       '--format',
       'json',
+    ]);
+  });
+
+  test('writes an exact-SHA receipt inside git-dir on clean pass and refuses on dirty tree, failure, or skipped evidence', () => {
+    writeFileSync(join(repo, '.git', 'info', 'exclude'), '/.kontourai/\n');
+    const receiptPath = join(
+      repo,
+      git('rev-parse', '--git-dir'),
+      VERITAS_RECEIPT_FILE,
+    );
+
+    // Skipped evidence check writes no receipt.
+    runWrapper(['--skip-evidence-check'], {
+      ...gitEnv(),
+      FAKE_VERITAS_WRITE_EVIDENCE: '1',
+    });
+    expect(existsSync(receiptPath)).toBe(false);
+
+    // Failed readiness writes no receipt.
+    const failed = spawnSync(
+      process.execPath,
+      [wrapper, '--changed-from', mergeBase, '--changed-to', 'HEAD'],
+      {
+        cwd: repo,
+        encoding: 'utf8',
+        env: {
+          ...gitEnv(),
+          FAKE_VERITAS_WRITE_EVIDENCE: '1',
+          FAKE_VERITAS_FAIL: '1',
+        },
+        windowsHide: true,
+      },
+    );
+    expect(failed.status).toBe(1);
+    expect(existsSync(receiptPath)).toBe(false);
+
+    // Dirty tree writes no receipt.
+    writeFileSync(join(repo, 'dirty.txt'), 'untracked\n');
+    runWrapper(['--changed-from', mergeBase, '--changed-to', 'HEAD'], {
+      ...gitEnv(),
+      FAKE_VERITAS_WRITE_EVIDENCE: '1',
+    });
+    expect(existsSync(receiptPath)).toBe(false);
+
+    // Clean tree + passing readiness writes exact-SHA receipt inside git-dir.
+    writeFileSync(
+      join(repo, '.git', 'info', 'exclude'),
+      '/.kontourai/\ndirty.txt\n',
+    );
+    runWrapper(['--changed-from', mergeBase, '--changed-to', 'HEAD'], {
+      ...gitEnv(),
+      FAKE_VERITAS_WRITE_EVIDENCE: '1',
+    });
+    expect(existsSync(receiptPath)).toBe(true);
+    const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
+    expect(receipt.headSha).toBe(git('rev-parse', 'HEAD'));
+    expect(receipt.treeSha).toBe(git('rev-parse', 'HEAD^{tree}'));
+    expect(receipt.baseSha).toBe(git('rev-parse', 'origin/main'));
+    expect(receipt.checks).toEqual([
+      'docs:freshness:check',
+      'lint:check',
+      'proof:repo-governance',
     ]);
   });
 });

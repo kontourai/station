@@ -1,0 +1,7 @@
+{
+  "revision": "87d0816b07f43edbdd49f3e32de61c09f21a0d66",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Re-checked line 47 citation of AGENTS.md for #NNNN vs archive#NNNN issue reference rules; Issue references section in AGENTS.md is unchanged. Limits: source inspection of citing paragraph.","inputs":[".agents/skills/troubleshoot-report-intake/SKILL.md","AGENTS.md"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "ef18cbc01c1789f31715fffa65454337e888dd38",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI entry points, distribution and automation references, runtime selection, and triage guidance. The review comparison directory belongs to plugin share only. Existing Station selection, local file commands, diagnostics and publication rules stay the same.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI entry points, distribution and automation references, runtime selection, and triage guidance. The review comparison directory belongs to plugin share only. Existing Station selection, local file commands, diagnostics and publication rules stay the same.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI entry points, distribution and automation references, runtime selection, and triage guidance. The review comparison directory belongs to plugin share only. Existing Station selection, local file commands, diagnostics and publication rules stay the same.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the CLI entry points, distribution and automation references, runtime selection, and triage guidance. The review comparison directory belongs to plugin share only. Existing Station selection, local file commands, diagnostics and publication rules stay the same.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the CLI entry points, distribution and automation references, runtime selection, and triage guidance. The review comparison directory belongs to plugin share only. Existing Station selection, local file commands, diagnostics and publication rules stay the same.","inputs":["docs/reference/cli.md"]}
+  ]
+}

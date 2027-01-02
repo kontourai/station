@@ -4094,12 +4094,12 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
     page.getByRole('menuitem', { name: 'Chat settings' }),
   ).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Details', exact: true });
+  await details.getByRole('button', { name: 'Setup', exact: true }).click();
   await expect(
-    page
-      .getByRole('dialog', { name: 'Details', exact: true })
-      .getByRole('link', {
-        name: 'More chat options in Settings › Chat',
-      }),
+    details.getByRole('link', {
+      name: 'More chat options in Settings › Chat',
+    }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -7324,7 +7324,7 @@ for (const savedFirst of [true, false]) {
         .toBe('Review the design');
       const trigger = page.getByRole('button', { name: 'Drafts', exact: true });
       const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
-      const saved = dialog.getByRole('button', { name: /Project prompt/ });
+      const saved = dialog.getByRole('button', { name: /^Project prompt\b/ });
       const image = page.getByRole('button', { name: 'Preview diagram.png' });
       const save = async () => {
         await page.locator('#chat-dock .attachment-input').setInputFiles({
@@ -7368,7 +7368,7 @@ for (const savedFirst of [true, false]) {
         await otherTrigger.press('Enter');
         await expect(otherDialog).toBeVisible();
         await expect
-          .soft(otherDialog.getByRole('button', { name: /Project prompt/ }))
+          .soft(otherDialog.getByRole('button', { name: /^Project prompt\b/ }))
           .toBeVisible();
         await other.keyboard.press('Escape');
         await expect(otherDialog).toBeHidden();
@@ -7452,7 +7452,7 @@ for (const width of [390, 1440]) {
       const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
       const name = dialog.getByRole('textbox', { name: /Draft name/ });
       const save = dialog.getByRole('button', { name: 'Save current prompt' });
-      const saved = dialog.getByRole('button', { name: /Design review/ });
+      const saved = dialog.getByRole('button', { name: /^Design review\b/ });
       await name.fill('Design review');
       // Refuse only the first write containing the image. A text-only
       // partial write would appear to succeed and leave a duplicate on retry.

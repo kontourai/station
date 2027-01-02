@@ -75,13 +75,55 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: node scripts/ci-merge-group-verdict.mjs
 
+  classify:
+    name: Classify Windows PR inputs
+    if: "!cancelled() && github.event_name == 'pull_request_target' && (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))"
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 8
+    outputs:
+      relevant: ${{ steps.relevance.outputs.relevant }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+      - id: relevance
+        name: Classify Windows-specific inputs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FULL_CHECKS: ${{ contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+        run: |
+          if [[ "$FULL_CHECKS" == "true" ]]; then
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$RUNNER_TEMP/windows-pr-changes"
+          if git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$changed" && [[ -s "$changed" ]] &&
+             ! grep -qiE '(^\.github/workflows/windows-pr-verification\.yml$|^src-desktop/|^patches/|^schemas/|^config/portable-server-node-runtime\.json$|^packages/shared/src/installer/|^packages/shared/src/data-folder-wait\.ts$|^packages/cli/src/commands/profile-store\.ts$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc)$|windows|win32|portable-server|owned-process|node-pty|openssh|\.(ps1|cmd|bat|exe|msi|wxs)$)' "$changed"; then
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Confirm no Windows-specific inputs
+        if: steps.relevance.outputs.relevant == 'false'
+        run: echo "Windows PR portable floor not required by the trusted classifier"
+
   windows-pr-portable:
     name: Windows PR portable floor
     # The same draft and release-PR guard as build-ios.yml and
     # gallery-pr-check.yml (scripts/__tests__/ci-workflow-contract.test.ts
-    # pins all three); the header says why it fits this workflow's trust rule.
-    needs: landing-range
-    if: "!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
+    # pins all three); on PRs it also skips unless the trusted classifier
+    # sees Windows-specific paths or the PR carries `full-checks`. Coalesced
+    # pushes to main still run the full floor for `Windows landing verdict`.
+    needs: [landing-range, classify]
+    if: "!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (github.event_name != 'pull_request_target' || (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true')) && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]' || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null) && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue') && github.event_name == 'merge_group' && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue') && github.event_name == 'merge_group' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
     # Across 30 successful full-history checkouts, the median was 60 seconds.
     # One took 1,470 seconds (run 52041594201) and the job still passed.

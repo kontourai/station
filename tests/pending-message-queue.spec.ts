@@ -148,6 +148,11 @@ async function enqueue(
   pending: number,
 ) {
   await composer.fill(text);
+  // After the dock switches layouts the draft can be editable while the
+  // chat is still opening. Enter only queues once sending is available.
+  await expect(
+    page.getByRole('button', { name: 'Queue for next turn', exact: true }),
+  ).toBeEnabled();
   await composer.press('Enter');
   await expect(queueButton(page, pending)).toBeVisible();
 }
@@ -199,7 +204,7 @@ test.describe('Pending message queue (#613)', () => {
     await expect(composer).toHaveValue('queued alpha');
     await composer.fill('queued alpha edited');
     await page
-      .getByRole('region', { name: 'Queue', exact: true })
+      .getByRole('region', { name: 'Dock', exact: true })
       .getByRole('button', { name: 'Save', exact: true })
       .click();
     await expect(

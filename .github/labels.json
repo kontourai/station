@@ -210,6 +210,11 @@
       "name": "full-checks",
       "color": "5319E7",
       "description": "Runs the heavy PR: CI checks before arming (STATION_PR_HEAVY_CHECKS=when-armed)"
+    },
+    {
+      "name": "plumb:ci-incident",
+      "color": "b60205",
+      "description": "Plumb CI incident tracked by Main Guardian"
     }
   ]
 }

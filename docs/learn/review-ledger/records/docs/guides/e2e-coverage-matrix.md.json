@@ -108,7 +108,9 @@
 
     "tests/route-view-transitions.spec.ts",
 
-    "tests/boot-stability.spec.ts"
+    "tests/boot-stability.spec.ts",
+
+    "tests/personal-layouts.spec.ts"
   ],
 
   "checks": [

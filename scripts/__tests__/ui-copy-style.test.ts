@@ -326,3 +326,32 @@ describe('rewriting the baseline', () => {
     ).toEqual(['a.tsx:emoji', 'c.tsx:filler']);
   });
 });
+
+describe('title case policy', () => {
+  it('flags title-cased UI labels while accepting sentence case and product names', () => {
+    expect(
+      kinds(
+        'const title = "Chat settings"; const view = <p>Connect to Claude Code or GitHub. Open Task. Choose a Project. Do Not Track. Chat inventory. Ask a Viewer. Ask a Contributor. Ask an Admin. Ask an Owner. Manage Viewers. Manage Contributors. Manage Admins. Manage Owners. Wi-Fi. Live Activities. Visual Studio. Google Drive. Press Enter to send. Press Esc to close. Shift+Return adds a line. Ctrl/Cmd+Return sends. Search Tasks. Recent Tasks. All Projects. Shared Projects. No Kontour destination is configured.</p>;',
+      ).filter((kind) => kind === 'title-case'),
+    ).toEqual([]);
+
+    for (const label of [
+      'Chat Settings',
+      'Open Project Settings',
+      'macOS Settings',
+      'Claude Code Settings',
+      'Session History',
+      'Close Chat inventory',
+      'Loading Chat inventory',
+      'Workspace Pane',
+      'Basis App',
+      'Model Provider',
+      'Whole Session',
+      'Per-Model Breakdown',
+      'Default Model:',
+      'Choose a Model to continue.',
+    ]) {
+      expect(kinds(`<p>${label}</p>`), label).toContain('title-case');
+    }
+  });
+});
