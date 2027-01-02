@@ -5342,9 +5342,9 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
           screen.getByRole('button', { name: 'Check connection again' }),
         );
       });
-      expect(screen.getByText(/no longer waiting/).textContent).toContain(
-        'Devices with access',
-      );
+      const ended = screen.getByText(/no longer waiting/);
+      expect(ended.getAttribute('role')).toBe('status');
+      expect(ended.textContent).toContain('Devices with access');
       expect(screen.queryByText('New phone is connected')).toBeNull();
       expect(screen.queryByText('CODE1')).toBeNull();
     } finally {

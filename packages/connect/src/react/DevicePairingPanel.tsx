@@ -3487,11 +3487,14 @@ export function HostDevicePairingPanel({
           <p>{decisionMessage.message}</p>
         </div>
       )}
-      {focusRequestId && !error && visibleRequests.length === 0 && (
+      {((focusRequestId && !error && visibleRequests.length === 0) ||
+        (reviewEnded && requestsLoaded)) && (
         <p role="status">
-          {requestsLoaded
-            ? pairingApprovalCopy.decided
-            : 'Loading access request…'}
+          {reviewEnded
+            ? 'This request is no longer waiting. Check Devices with access to see whether the phone connected. To try again, close this screen and choose Connect a device.'
+            : requestsLoaded
+              ? pairingApprovalCopy.decided
+              : 'Loading access request…'}
         </p>
       )}
       {visibleRequests.length > 0 && (
@@ -4160,15 +4163,8 @@ export function HostDevicePairingPanel({
           )}
         </RequestList>
       )}
-      {focusRequestId || phoneRequest ? null : reviewEnded ? (
-        requestsLoaded && (
-          <p role="status">
-            This request is no longer waiting. Check Devices with access to see
-            whether the phone connected. To try again, close this screen and
-            choose Connect a device.
-          </p>
-        )
-      ) : quickPair && (offer || !showOtherOptions) ? (
+      {focusRequestId || phoneRequest || reviewEnded ? null : quickPair &&
+        (offer || !showOtherOptions) ? (
         <div className="pairing-quick">
           {/* A choice only when there is one to make; a single route is
               shown as its address under the code instead. */}
