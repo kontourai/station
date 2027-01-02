@@ -1072,10 +1072,7 @@ function ReviewOwner({
               <Button onClick={() => selectTab('checks')}>View checks</Button>
             )}
           </div>
-          <PullRequestFeedbackStrip
-            strip={feedback}
-            reference={`${target.owner}/${target.repository} #${target.ref}`}
-          />
+          <PullRequestFeedbackStrip strip={feedback} reference={reference} />
           {linkedGroups && linkedGroups.length > 0 && (
             <div className="pull-request-review__meta">
               {linkedGroups.map((group) => (
