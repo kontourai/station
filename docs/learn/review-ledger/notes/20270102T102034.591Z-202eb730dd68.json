@@ -1,0 +1,23 @@
+{
+  "revision": "cdd65f189388fe657d9d993b8210a62e265f3d70",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the Main browser workflow's counts-only upload, the focused runner's trace collection and the Playwright project settings. Loading the config confirmed that Main skips tracing while local and focused runs retain failures. The Home mock now replays the same identified turn as the stream. The Pixel 7 case still checks the reply and the model control after Send.","inputs":["docs/guides/testing.md","playwright.config.ts","tests/helpers/task-first-home.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Home row against the task-first Home spec and its mock. The nine selected desktop and mobile cases passed locally, including the Pixel 7 model picker and return from chat links. The same mocked journeys cover navigation and composer access. No live-provider claim changes.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the testing guide references in contributor instructions, script routing, code quality and Daily Driver qualification. They do not depend on Main browser trace capture. The change preserves local diagnostics, Gallery settings, fixture requirements and other workflows.","inputs":["docs/guides/testing.md"]}
+  ]
+}

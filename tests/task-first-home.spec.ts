@@ -3,6 +3,7 @@ import type {
   AccountPreferencesPatch,
   AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
+import type { OrchestrationConversationStreamBinding } from '@kontourai/station-contracts/orchestration';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { devices, expect, type Locator, type Page } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
@@ -126,35 +127,51 @@ async function sendDraft(
  */
 async function completeStartedTurn(
   page: Page,
-  prompt: string,
+  { prompt, clientTurnId }: { prompt: string; clientTurnId: string },
   provider = 'codex',
   outputText = 'Ready.',
 ) {
   await waitForMockOrchestrationSse(page);
+  const threadId = 'task-first-home';
+  const turnId = 'task-first-home-start';
+  const startedAt = '2026-07-13T00:00:02Z';
   const event = (
     sequence: number,
-    suffix: string,
-    method: string,
+    method: 'turn.started' | 'turn.completed',
     extra = {},
   ) =>
     emitMockOrchestrationEvent(
       page,
       'orchestration:event',
       {
+        conversation: {
+          conversationId: threadId,
+          currentSessionId: threadId,
+          activity: {
+            conversationId: threadId,
+            currentThreadId: threadId,
+            asOfSequence: sequence,
+            openTurn:
+              method === 'turn.started'
+                ? { threadId, turnId, startedAt }
+                : undefined,
+          },
+        } satisfies OrchestrationConversationStreamBinding,
         event: {
-          eventId: `task-first-home-start-${suffix}`,
+          eventId: `${turnId}-${sequence}`,
           provider,
-          threadId: 'task-first-home',
-          turnId: 'task-first-home-start',
-          createdAt: '2026-07-13T00:00:02Z',
+          threadId,
+          turnId,
+          createdAt:
+            method === 'turn.started' ? startedAt : '2026-07-13T00:00:03Z',
           method,
           ...extra,
         },
       },
       { sequence },
     );
-  await event(1, 'started', 'turn.started', { prompt });
-  await event(2, 'completed', 'turn.completed', {
+  await event(1, 'turn.started', { prompt, clientTurnId });
+  await event(2, 'turn.completed', {
     outputText,
     finishReason: 'stop',
   });
@@ -166,20 +183,35 @@ async function completeStartedTurn(
 
 async function startProjectTask(
   page: Page,
-  options: { settle?: boolean } = {},
+  opened?: Awaited<ReturnType<typeof openNewChatDraft>>,
 ) {
   const prompt = 'Start the project task.';
+  const draft = opened ?? (await openProjectDraft(page));
+  // The optimistic header can appear before the dock routes this Session's events.
+  const windowRead = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname ===
+        '/api/orchestration/conversations/task-first-home/event-window' &&
+      response.request().method() === 'GET',
+  );
   const sent = page.waitForResponse(
     (response) =>
-      response.url().includes('/api/orchestration/chat') &&
+      new URL(response.url()).pathname === '/api/orchestration/chat' &&
       response.request().method() === 'POST',
   );
-  await sendDraft(await openProjectDraft(page), prompt);
-  await sent;
+  const [response, history] = await Promise.all([
+    sent,
+    windowRead,
+    sendDraft(draft, prompt),
+  ]);
+  expect(history.ok()).toBe(true);
+  expect(response.ok()).toBe(true);
+  const { clientTurnId } = response.request().postDataJSON();
+  expect(clientTurnId).toEqual(expect.stringMatching(/\S/));
   const chatHeader = page.locator('.chat-dock__header');
   await expect(chatHeader).toBeVisible();
   await expect(chatHeader).toContainText(prompt);
-  if (options.settle) await completeStartedTurn(page, prompt);
+  return { prompt, clientTurnId };
 }
 
 /** Closes the dock as a person does: its button, or on a phone its handle. */
@@ -1289,9 +1321,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await installMockOrchestrationSse(page);
     await mockStationModelProviders(page);
     await page.goto('/');
-    await startProjectTask(page);
+    const turn = await startProjectTask(page);
     await ensureChatDockOpen(page);
-    await completeStartedTurn(page, 'Start the project task.', 'station-agent');
+    await completeStartedTurn(page, turn, 'station-agent');
 
     // The reply trigger opens the shared Agent & model picker (#6559),
     // grouped by provider. A provider this Agent cannot use is not offered,
@@ -1780,9 +1812,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       },
     );
     await page.goto('/');
-    await startProjectTask(page);
+    const turn = await startProjectTask(page);
     await ensureChatDockOpen(page);
-    await completeStartedTurn(page, 'Start the project task.');
+    await completeStartedTurn(page, turn);
 
     await page.locator('.chat-input .attachment-input').setInputFiles({
       name: 'launcher-context.md',
@@ -1918,13 +1950,13 @@ test.describe('Task-first Home (#332, mocked)', () => {
       // The Automations page reads its runs.
       await page.route('**/api/runs', (route) => route.fulfill(json([])));
       await page.goto('/');
-      await startProjectTask(page);
+      const turn = await startProjectTask(page);
       const dock = page.locator('#chat-dock');
       const transcript = dock.getByRole('log', {
         name: 'Conversation transcript',
       });
       await ensureChatDockOpen(page);
-      await completeStartedTurn(page, prompt);
+      await completeStartedTurn(page, turn);
       await expect(transcript).toContainText(prompt);
       await picture('1-started');
 
@@ -1963,9 +1995,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await installMockOrchestrationSse(page);
     await mockTaskFirstHome(page);
     await page.goto('/');
-    await startProjectTask(page);
+    const turn = await startProjectTask(page);
     await ensureChatDockOpen(page);
-    await completeStartedTurn(page, 'Start the project task.');
+    await completeStartedTurn(page, turn);
 
     await profileJourney(
       page,
@@ -2365,7 +2397,6 @@ test.describe('Task-first Home (#332, mocked)', () => {
       };
 
       await installMockOrchestrationSse(page);
-      await mockTaskFirstHome(page);
       await mockStationModelProviders(page);
       await page.goto('/');
 
@@ -2381,21 +2412,17 @@ test.describe('Task-first Home (#332, mocked)', () => {
 
       // After Send it is reached from the dock composer's Model control, and
       // closing it returns focus there.
-      const prompt = 'Start the project task.';
-      const sent = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/orchestration/chat' &&
-          response.request().method() === 'POST',
-      );
-      await sendDraft(opened, prompt);
-      expect((await sent).ok()).toBe(true);
+      const turn = await startProjectTask(page, opened);
       await expect(
         page.getByRole('button', {
           name: 'Stop the current turn',
           exact: true,
         }),
       ).toBeVisible();
-      await completeStartedTurn(page, prompt);
+      await completeStartedTurn(page, turn, 'station-agent');
+      await expect(
+        page.getByRole('log', { name: 'Conversation transcript' }),
+      ).toContainText('Ready.');
       const modelButton = replyModelTrigger(
         page,
         'Station Agent, Codex · Work, Shared model',
@@ -2917,10 +2944,10 @@ test.describe('Task-first Home (#332, mocked)', () => {
               : rejectUnexpectedFixtureRequest(route),
         );
         await page.goto('/');
-        await startProjectTask(page);
+        const turn = await startProjectTask(page);
         await completeStartedTurn(
           page,
-          'Start the project task.',
+          turn,
           'codex',
           'See [App.tsx](src-ui/src/App.tsx) and [PR 2049](https://github.com/kontourai/station/pull/2049).',
         );
@@ -2969,7 +2996,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await installMockOrchestrationSse(page);
       await mockTaskFirstHome(page);
       await page.goto('/');
-      await startProjectTask(page, { settle: true });
+      await completeStartedTurn(page, await startProjectTask(page));
 
       await page.evaluate(() =>
         (window as any).__setTaskFirstViewport(520, 260),
