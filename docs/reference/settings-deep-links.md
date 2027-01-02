@@ -210,16 +210,17 @@ Station for everybody using it.
 
 ## Answer delivery
 
-The device-scoped **Answer delivery** control offers three display modes. “Show
-text as it arrives” applies each canonical text delta immediately. “Reveal text
-at a steady pace” smooths paint cadence. “Show text at action boundaries” holds
-text and reasoning only in this device's chat projection, then reveals it before
-the next tool event, approval request or resolution, terminal event, or error.
-Once its lazy-loaded buffer is ready, it spills before accepting a delta
-that would take one thread past 24,000 JavaScript string units (UTF-16 code
-units), or after 4,096 held events. A larger single delta passes through.
+**Answer delivery** controls how this device displays live answers. Your choice
+follows your account on this Station. “Show text as it arrives” displays each
+piece of text immediately. “Reveal text at a steady pace” smooths the pace of
+updates. “Show text at action boundaries” holds text and reasoning in the
+active chat and its session transcript until the next non-text event, such as
+a tool call, approval request, resolution, end of turn, or error.
+
+Buffering starts with the first live delta after you select this mode. The
+device reveals held text before another delta would take a thread past 24,000
+UTF-16 code units or 4,096 events. A larger single delta passes through.
 The buffer also caps held threads at 64 and total text at 96,000 string units.
-Events arriving while that module loads pass through immediately.
 
 Leaving buffered mode flushes held text. A transient stream interruption
 schedules a flush; a terminal authority interruption drops the held projection.

@@ -1,0 +1,17 @@
+{
+  "revision": "0c529cfac643292a1652d2903d07015f1a6a4662",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed Answer delivery from the saved preference through the live handler, buffer and both transcript readers. The first delta is held, including sequenced copies in history. Verified the bounds in code and checked display timing, approval, completion and mode changes with mocked SSE in Chromium. No physical phone or live engine was exercised.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/hooks/orchestration/eventHandlers.ts","src-ui/src/hooks/orchestration/semanticDeliveryBuffer.ts","src-ui/src/hooks/orchestration/sequencedLiveEvents.ts","src-ui/src/hooks/orchestration/useActiveChatTranscript.ts","src-ui/src/hooks/orchestration/useSessionTranscriptEvents.ts","src-ui/src/hooks/orchestration/useTranscriptLiveEvents.ts","tests/buffered-answer-delivery.spec.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the Answer delivery reference against the personal preference and reset behavior in settings architecture. Only display timing changes. Saving both fields, account scope and reset behavior are unchanged.","inputs":["docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed replay routing and Answer delivery. The host records raw events before buffering live display. Replay threads still bypass buffering. Focused event and replay tests cover capture and playback.","inputs":["src-ui/src/hooks/orchestration/eventHandlers.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed replay routing and Answer delivery. The host records raw events before buffering live display. Replay threads still bypass buffering. Focused event and replay tests cover capture and playback.","inputs":["src-ui/src/hooks/orchestration/eventHandlers.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the projected chat transcript against the composer design and Answer delivery. Only pending text and reasoning are withheld from message projection. Raw activity, pending prompts, tool events, composer layout and child controls retain their existing owners.","inputs":["src-ui/src/hooks/orchestration/useActiveChatTranscript.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reviewed the projected chat transcript against the composer design and Answer delivery. Only pending text and reasoning are withheld from message projection. Raw activity, pending prompts, tool events, composer layout and child controls retain their existing owners.","inputs":["src-ui/src/hooks/orchestration/useActiveChatTranscript.ts"]}
+  ]
+}

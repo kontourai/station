@@ -1,6 +1,10 @@
-import type { StationStateScope } from '../../connections/station-state';
+import {
+  type StationStateScope,
+  stationPartitionKey,
+} from '../../connections/station-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { notifyTranscriptReaders } from './sequencedLiveEvents';
 import type { OrchestrationEvent } from './types';
 
 export const SEMANTIC_DELIVERY_SPILL_CHARS = 24_000;
@@ -16,10 +20,10 @@ type DeltaEvent = Extract<
 interface Segment {
   event: DeltaEvent;
   chunks: string[];
-  apiBase: string;
   provenance?: unknown;
-  station?: StationStateScope;
 }
+
+export let deviceBuffer: SemanticDeliveryBuffer | undefined;
 
 export function createDeviceSemanticDeliveryBuffer(
   dispatch: (
@@ -33,9 +37,10 @@ export function createDeviceSemanticDeliveryBuffer(
     deviceSettingsStore.get('featureSettings').bufferedDelivery === true;
   const buffer = new SemanticDeliveryBuffer(
     (event, apiBase, provenance, station) =>
-      dispatch(apiBase, event, provenance, ...(station ? [station] : [])),
+      dispatch(apiBase, event, provenance, station),
     enabled,
     deviceOwnerOf,
+    notifyTranscriptReaders,
   );
   let unsubscribeChat: (() => void) | undefined = buffer.bindChatOwnership();
   deviceSettingsStore.subscribe(() => {
@@ -46,6 +51,7 @@ export function createDeviceSemanticDeliveryBuffer(
       unsubscribeChat = undefined;
     }
   });
+  deviceBuffer = buffer;
   return buffer;
 }
 
@@ -56,6 +62,7 @@ interface PendingThread {
   segments: Segment[];
   chars: number;
   events: number;
+  ids: Set<string>;
 }
 
 function isDelta(event: OrchestrationEvent): event is DeltaEvent {
@@ -105,93 +112,62 @@ export class SemanticDeliveryBuffer {
       threadId: string,
       station?: StationStateScope,
     ) => string = () => 'owner',
+    private readonly onChange?: (
+      apiBase: string,
+      discarded?: ReadonlySet<string>,
+    ) => void,
   ) {}
-  private emit(
-    event: OrchestrationEvent,
-    apiBase: string,
-    provenance?: unknown,
-    station?: StationStateScope,
-  ) {
-    this.dispatch(event, apiBase, provenance, ...(station ? [station] : []));
-  }
   offer(
     event: OrchestrationEvent,
     apiBase = '',
     provenance?: unknown,
     station?: StationStateScope,
   ): void {
-    if (!this.ownerOf(event.threadId, station)) {
-      this.emit(event, apiBase, provenance, station);
+    const owner = this.ownerOf(event.threadId, station);
+    if (!owner) {
+      this.dispatch(event, apiBase, provenance, station);
       return;
     }
     const key = this.key(apiBase, event.threadId, station);
-    if (!isDelta(event)) {
+    if (!isDelta(event) || !this.buffered()) {
       this.flushKey(key);
-      this.emit(event, apiBase, provenance, station);
+      this.dispatch(event, apiBase, provenance, station);
       return;
     }
 
-    if (!this.buffered()) {
-      // A setting change must reveal already-held text before the first event
-      // delivered under the newly selected mode.
-      this.flushKey(key);
-      this.emit(event, apiBase, provenance, station);
-      return;
-    }
+    if (
+      (!this.pending.has(key) &&
+        this.pending.size >= SEMANTIC_DELIVERY_MAX_THREADS) ||
+      (this.totalChars > 0 &&
+        this.totalChars + event.delta.length > SEMANTIC_DELIVERY_TOTAL_CHARS)
+    )
+      this.flushAll();
 
     let held = this.pending.get(key);
-    if (!held) {
-      if (this.pending.size >= SEMANTIC_DELIVERY_MAX_THREADS) this.flushAll();
-      held = {
-        apiBase,
-        owner: this.ownerOf(event.threadId, station),
-        station,
-        segments: [],
-        chars: 0,
-        events: 0,
-      };
-      this.pending.set(key, held);
-    }
-
     if (
-      this.totalChars > 0 &&
-      this.totalChars + event.delta.length > SEMANTIC_DELIVERY_TOTAL_CHARS
-    ) {
-      this.flushAll();
-      held = {
-        apiBase,
-        owner: this.ownerOf(event.threadId, station),
-        station,
-        segments: [],
-        chars: 0,
-        events: 0,
-      };
-      this.pending.set(key, held);
-    }
-
-    // Spill before accepting an event that would cross the advertised bound.
-    // A canonical delta larger than the bound is dispatched directly; it
-    // cannot be made smaller here without inventing new event boundaries.
-    if (
-      held.events > 0 &&
+      held &&
       (held.chars + event.delta.length > SEMANTIC_DELIVERY_SPILL_CHARS ||
         held.events >= SEMANTIC_DELIVERY_MAX_EVENTS)
     ) {
       this.flushKey(key);
+      held = undefined;
+    }
+    // A larger delta cannot be split without inventing event boundaries.
+    if (event.delta.length > SEMANTIC_DELIVERY_SPILL_CHARS) {
+      this.dispatch(event, apiBase, provenance, station);
+      return;
+    }
+    if (!held) {
       held = {
         apiBase,
-        owner: this.ownerOf(event.threadId, station),
+        owner,
         station,
         segments: [],
         chars: 0,
         events: 0,
+        ids: new Set(),
       };
       this.pending.set(key, held);
-    }
-    if (event.delta.length > SEMANTIC_DELIVERY_SPILL_CHARS) {
-      this.pending.delete(key);
-      this.emit(event, apiBase, provenance, station);
-      return;
     }
 
     const last = held.segments.at(-1);
@@ -201,14 +177,22 @@ export class SemanticDeliveryBuffer {
       held.segments.push({
         event,
         chunks: [event.delta],
-        apiBase,
         provenance,
-        station,
       });
     }
     held.chars += event.delta.length;
     this.totalChars += event.delta.length;
     held.events += 1;
+    if (event.eventId) held.ids.add(event.eventId);
+    if (held.events === 1) this.onChange?.(apiBase);
+  }
+
+  heldIds(
+    apiBase: string,
+    threadId: string,
+    station?: StationStateScope,
+  ): ReadonlySet<string> | undefined {
+    return this.pending.get(this.key(apiBase, threadId, station))?.ids;
   }
 
   flushApiBase(apiBase: string): void {
@@ -247,27 +231,32 @@ export class SemanticDeliveryBuffer {
     }
   }
 
-  private dropKey(key: string): void {
+  private takeKey(key: string) {
     const held = this.pending.get(key);
     if (!held) return;
     this.pending.delete(key);
     this.totalChars -= held.chars;
+    return held;
+  }
+
+  private dropKey(key: string) {
+    const held = this.takeKey(key);
+    if (held) this.onChange?.(held.apiBase, held.ids);
   }
 
   private flushKey(key: string): void {
-    const held = this.pending.get(key);
+    const held = this.takeKey(key);
     if (!held) return;
-    this.pending.delete(key);
-    this.totalChars -= held.chars;
+    this.onChange?.(held.apiBase);
     for (const segment of held.segments) {
-      this.emit(
+      this.dispatch(
         {
           ...segment.event,
           delta: segment.chunks.join(''),
         } as OrchestrationEvent,
-        segment.apiBase,
+        held.apiBase,
         segment.provenance,
-        segment.station,
+        held.station,
       );
     }
   }
@@ -291,6 +280,10 @@ export class SemanticDeliveryBuffer {
     threadId: string,
     station?: StationStateScope,
   ): string {
-    return JSON.stringify([apiBase, station?.runtimeKey, threadId]);
+    return JSON.stringify([
+      apiBase,
+      stationPartitionKey(station ?? apiBase),
+      threadId,
+    ]);
   }
 }

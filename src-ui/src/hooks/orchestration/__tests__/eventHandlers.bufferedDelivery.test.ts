@@ -77,6 +77,10 @@ describe('production orchestration event seam — buffered delivery', () => {
       );
       // An unrelated store notification must not retire the buffered owner.
       activeChatsStore.updateChat(THREAD_ID, { input: 'Host draft' });
+      expect(
+        activeChatsStore.getSnapshot()['remote-buffered-tab'].streamingMessage
+          ?.content,
+      ).toBe('');
       handleOrchestrationEvent(
         station.targetApiBase,
         event('turn.completed'),
@@ -104,7 +108,7 @@ describe('production orchestration event seam — buffered delivery', () => {
       activeChatsStore.removeChat('remote-buffered-tab');
     },
   );
-  beforeEach(async () => {
+  beforeEach(() => {
     recordReplayRuntime.mockClear();
     activeChatsStore.removeChat(THREAD_ID);
     activeChatsStore.initChat(THREAD_ID, {
@@ -118,15 +122,6 @@ describe('production orchestration event seam — buffered delivery', () => {
       smoothReveal: false,
       bufferedDelivery: true,
     });
-    // The optional chunk deliberately falls through during its first event.
-    // A lifecycle event starts the load without delaying that control fact;
-    // later deltas exercise the loaded buffered path.
-    handleOrchestrationEvent(
-      API_BASE,
-      event('session.started', { sessionId: THREAD_ID }),
-    );
-    await vi.dynamicImportSettled();
-    recordReplayRuntime.mockClear();
   });
 
   afterEach(() => {
